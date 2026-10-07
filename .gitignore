@@ -1,0 +1,3 @@
+# Local data is stored outside Git on encrypted storage.
+/data
+.DS_Store
