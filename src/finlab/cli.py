@@ -179,6 +179,26 @@ def doctor(ctx: typer.Context) -> None:
     _run(action)
 
 
+@app.command("schema")
+def schema(model: str = "statement") -> None:
+    """Emit a current JSON schema directly from the installed typed contract."""
+    from finlab.contracts import (
+        EvidenceDocument, FrozenSplitManifest, PermissionRecord, ReviewRevision,
+        StatementRecord,
+    )
+
+    def action() -> dict[str, Any]:
+        models = {
+            "statement": StatementRecord, "evidence": EvidenceDocument,
+            "permission": PermissionRecord, "review": ReviewRevision,
+            "splits": FrozenSplitManifest,
+        }
+        if model not in models:
+            raise FinlabError("unknown_schema", "Choose statement/evidence/permission/review/splits.", exit_code=2)
+        return models[model].model_json_schema()
+    _run(action)
+
+
 @source_app.command("list")
 def source_list(ctx: typer.Context) -> None:
     def action() -> dict[str, Any]:
