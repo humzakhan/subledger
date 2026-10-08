@@ -23,10 +23,11 @@ Separate discovery and private processing deployments. Discovery may use the
 internet to inspect permitted public samples. Private processing denies outbound
 network access and uses separately prefetched, hashed, licensed model artifacts.
 Disabling Docling remote services does not prevent first-use weight downloads;
-enforce offline behavior at the OS/network boundary as well. No such deployment
-or isolation is configured by this scaffold.
+enforce offline behavior at the OS/network boundary as well. Code authors this
+boundary and refuses missing prerequisites; no exercised private deployment or
+isolation is claimed by code review.
 
-## Data flow to implement later
+## Data flow
 
 ```text
 permissioned originals
@@ -39,7 +40,7 @@ permissioned originals
 fictional numeric truth -> HTML/CSS -> actual PDF -> the same intake path
 ```
 
-Each arrow is a future stage with its own versioned input/output contract.
+Each stage has its own versioned input/output contract.
 Predictions, normalized results, and human-approved gold are distinct artifacts.
 An extraction model copies visible values and references evidence. Code performs
 arithmetic. Schema validity alone cannot establish that a result is correct.
@@ -58,7 +59,7 @@ interpretation rules. Preserve FX original and posted amounts separately; do not
 invent rates or conversions. Historical currency metadata needs a versioned
 source snapshot appropriate to the statement date.
 
-## Future execution model
+## Execution model
 
 Start with one coordinator holding an OS lock for a data root. Workers receive
 bounded tasks and write only to their own staging directories. The coordinator
@@ -84,22 +85,24 @@ documented consistent method), followed by all immutable objects referenced by
 that snapshot. Copying an active database file alone can lose WAL state. Restore
 validation must verify every reference before the backup is called complete.
 
-None of these runtime mechanisms exist yet; they are constraints for future work.
+These mechanisms are the implementation scope and remain execution-unverified.
+The user requested no new tests or validation jobs; source review and user-run
+processing are separate. See [the current workstream](../planning/implementation-workstream.md).
 
 ## Repository ownership
 
-| Location | Purpose | Initial state |
+| Location | Purpose | Implementation scope |
 | --- | --- | --- |
-| `src/finlab/cli.py` | Package help/version entry point | Minimal implementation, execution unverified |
-| `contracts.py` | Versioned boundary contracts | Placeholder |
-| `store.py`, `batch.py` | Manifest, artifact store, bounded coordinator | Placeholders |
-| `sources.py` | Permission-aware public discovery and acquisition | Placeholder |
-| `intake.py` | Native text / optional OCR adapters and evidence | Placeholder |
-| `normalize.py` | Exact financial/date/currency rules | Placeholder |
-| `review.py` | Annotation and adjudication | Placeholder |
-| `synth/` | Code-generated truth, templates, PDF variants | Placeholder |
-| `evaluate.py`, `release.py` | Frozen evaluations and gated exports | Placeholders |
-| `configs/` | Empty draft registries; no live sources or runtime configuration | Inert scaffold |
+| `src/finlab/cli.py` | Configuration, store/source/process/review/release CLI | User-run interface |
+| `contracts.py`, `config.py` | Versioned contracts and bounded config loading | Shared typed boundaries |
+| `store.py`, `batch.py`, `platforms/`, `worker.py` | Manifest, immutable objects, bounded confined coordinator/worker | Linux/ext4 reference |
+| `sources.py` | Permission-aware manual local source import | No internet collector |
+| `intake.py`, `extract.py` | Actual native evidence and conservative table candidates | OCR disabled |
+| `normalize.py` | Exact financial/date/currency rules | Explicit unresolved states |
+| `review.py`, `csv_export.py` | Blank annotation packets, revisions, exact CSV | Human approval separate |
+| `synth/` | Fictional truth, templates, actual-PDF alignment | Three fictional families |
+| `evaluate.py`, `release.py` | Frozen selections, row metrics, gated JSONL | Fixture-only until review gates |
+| `configs/` | Fictional pilot and external-drive examples | Nonsensitive metadata only |
 | `schemas/archive/` | Historical CAD-only design fixtures | Excluded from training |
 | `tests/fixtures/` | Fictional fixtures only | Policy only |
 | `.agents/skills/` | Canonical Codex/Claude skill content | Seven focused skills |

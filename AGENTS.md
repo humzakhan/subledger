@@ -122,10 +122,10 @@ pending tasks, workers, native threads, memory, and wall time. Python 3.12 does
 not support the later executor `buffersize` argument. A future timeout does not
 terminate a running process; design explicit cancellation and process cleanup.
 
-Future storage uses one coordinator/manifest writer per data root, an OS lock,
+The storage design uses one coordinator/manifest writer per data root, an OS lock,
 worker-owned staging, verified immutable publication before SQLite commit, and
 recoverable attempts. Use consistent SQLite snapshots and referenced object
-copies for backups. These are future constraints, not implemented facilities.
+copies for backups. Distinguish authored code from user-operated runtime evidence.
 
 HTML/CSS generation uses reviewed local templates, escaped descriptions,
 allowlisted local fonts/assets, explicit page styles, and bounded rendering.
