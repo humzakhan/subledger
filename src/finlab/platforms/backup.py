@@ -121,6 +121,18 @@ def restore_store(store: LocalStore, backup: Path) -> dict:
         component(old.get("dataset_id", ""))
         if config.storage.expected_dataset_id not in {None, old["dataset_id"]}:
             raise FinlabError("dataset_mismatch", "Restore dataset differs from configuration.")
+        intended_binding = {"binding_version": "1", "dataset_id": old["dataset_id"],
+                            "volume_id": probe["volume_id"]}
+        # Preserve an old-volume binding. A new sidecar pathname is an explicit
+        # operator migration choice; refuse conflicts before mutating the target.
+        with directory(config.storage.binding_file.parent) as binding_parent:
+            try:
+                existing_binding = _metadata(binding_parent, config.storage.binding_file.name)
+            except FileNotFoundError:
+                pass
+            else:
+                if existing_binding != intended_binding:
+                    raise FinlabError("restore_binding_conflict", "Choose a new binding sidecar path before restoring to another volume.")
         descriptor = os.open("manifest.sqlite3", FILE_FLAGS, dir_fd=source_fd)
         try:
             regular(descriptor, single_link=True)
@@ -189,8 +201,7 @@ def restore_store(store: LocalStore, backup: Path) -> dict:
                     guard.inspect(write=True)
                     _immutable_metadata(target_fd, "store.json", canonical_json(restored))
                     with directory(config.storage.binding_file.parent) as parent:
-                        _immutable_metadata(parent, config.storage.binding_file.name, canonical_json({
-                            "binding_version": "1", "dataset_id": old["dataset_id"], "volume_id": probe["volume_id"]}))
+                        _immutable_metadata(parent, config.storage.binding_file.name, canonical_json(intended_binding))
                 finally:
                     os.close(lock)
         finally:

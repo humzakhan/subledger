@@ -118,14 +118,14 @@ and `target`; at most sixteen unique targets
 are allowed. Targets are `/lib`, `/lib64`, `/usr/lib`, `/usr/lib64`, architecture
 subdirectories `x86_64-linux-gnu`/`aarch64-linux-gnu` under `/lib` or `/usr/lib`,
 `/usr/share/fonts`, `/etc/fonts`, and `/usr/share/fontconfig`. Sources must be
-subpaths of the runtime bundle, or exactly reviewed physical system roots:
-`/usr/lib/x86_64-linux-gnu`, `/usr/lib/aarch64-linux-gnu`, `/usr/lib64`,
-`/usr/share/fonts`, `/etc/fonts`, `/usr/share/fontconfig`. `/lib` aliases are not
-followed: bind a physical approved source to the required `/lib` target instead.
+subpaths of the prefetched runtime bundle. Copied native/font/linker snapshots
+using the `cp -aL` recipe are mandatory; direct host system-root binds are refused.
+Host absolute symlink resolution is not sandbox-target resolution, so all bundle
+symlinks (including dangling links) fail with `unsafe_runtime_bind`. `/lib` aliases
+are materialized during preparation, then bound to their required sandbox targets.
 Store ancestors, store descendants, homes, sockets and arbitrary sources/targets
 are rejected.
-Runtime sources must contain only regular files/directories or symlinks resolving
-within the approved source roots. A bounded streamed inventory fingerprints actual
+Runtime sources must contain only regular files and directories. A bounded streamed inventory fingerprints actual
 runtime/native/asset bytes (100,000 entries, depth 32, eight GiB total) **once per
 session/run**, avoiding repeated tree hashing across the 24-document pilot. Every
 use rechecks setup/root inode/device/timestamps; jobs also compare worker package
@@ -267,8 +267,19 @@ opaque units only, marks attempts interrupted and preserves staging. A durable
 `prepared` attempt has not passed the prelaunch transition and can be interrupted
 without querying a nonexistent unit. A `running` attempt always requires unit
 termination inspection, including the crash window before actual service launch.
-No stale
-staging/orphan cleanup, watcher or background worker fleet exists.
+An exited launcher or missing cgroup alone does not prove descendant death.
+
+After the operator establishes external quiescence, an explicit
+`recover(abandon_unavailable=["<exact-attempt-id>"])` may mark only the selected
+running attempts interrupted when their recorded unit returns **LoadState=not-found**.
+Unavailable manager responses, loaded/active units, unknown IDs and prepared or
+finished attempts refuse this option. No unavailable unit is stopped/killed/reset.
+The durable reason is `operator_asserted_unit_quiescent`; the recovery report
+separates these assertions and explicitly says they do not verify death. Ordinary
+recovery retains its conservative termination requirements. Root's CLI exposes
+repeatable `storage recover --abandon-unavailable <attempt-id>`; supplying that
+option is an operator assertion, not an automatic fix for a failed launcher.
+No stale staging/orphan cleanup, watcher or background worker fleet exists.
 
 ## Sources, permissions, batch and backups
 
@@ -307,7 +318,10 @@ location; filesystem compatibility is not an encryption assertion.
 `LocalStore.restore(backup)` verifies snapshot consistency/references/object bytes
 and restores only into an empty **uninitialized** configured target, preserving
 dataset ID and explicitly binding its current filesystem UUID. A completed marker
-is published last. Interrupted restore never silently resumes/overwrites a
+is published last. The intended new dataset/volume binding is preflighted before
+target creation or any copies. A conflicting old-volume sidecar fails with
+`restore_binding_conflict`: explicitly configure a new sidecar pathname before
+migration. The old binding is never implicitly overwritten. Interrupted restore never silently resumes/overwrites a
 nonempty target. Restored immutable export objects are present; exported bundle
 folder materializations can be recreated from their immutable manifests. Mutable
 working packets and abandoned staging are intentionally absent. No destructive

@@ -85,6 +85,13 @@ def _setup(session: StoreSession) -> dict:
 
 
 def _validate_setup(session: StoreSession, value: dict) -> dict:
+    try:
+        return _validated_setup(session, value)
+    except OSError as exc:
+        raise FinlabError("unsafe_runtime_bind", "Runtime setup requires accessible, link-free copied bundle paths.") from exc
+
+
+def _validated_setup(session: StoreSession, value: dict) -> dict:
     required = {"setup_version", "runtime_root", "interpreter", "library_binds"}
     if set(value) != required or value.get("setup_version") != "1":
         raise FinlabError("invalid_runtime_setup", "Runtime setup schema is invalid.", exit_code=2)
@@ -129,9 +136,6 @@ def _validate_setup(session: StoreSession, value: dict) -> dict:
                "/usr/share/fontconfig", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu",
                "/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu"}
     destinations = set()
-    system_sources = {Path(path) for path in (
-        "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64",
-        "/usr/share/fonts", "/etc/fonts", "/usr/share/fontconfig")}
     for bind in binds:
         if (not isinstance(bind, dict) or set(bind) != {"source", "target"}
                 or not isinstance(bind["target"], str) or not isinstance(bind["source"], str)
@@ -141,8 +145,8 @@ def _validate_setup(session: StoreSession, value: dict) -> dict:
         source = Path(bind["source"])
         if not source.is_absolute() or source.is_relative_to(store) or store.is_relative_to(source):
             raise FinlabError("unsafe_runtime_bind", "Library bind must be disjoint from the store.")
-        if not source.is_relative_to(root) and source not in system_sources:
-            raise FinlabError("unsafe_runtime_bind", "Library sources must be reviewed system roots or runtime-bundle subpaths.")
+        if not source.is_relative_to(root):
+            raise FinlabError("unsafe_runtime_bind", "Native/font sources must be copied inside the prefetched runtime bundle.")
         for part in source.parts[1:]:
             component(part)
         with directory(source):
@@ -199,10 +203,7 @@ def runtime_identity(session: StoreSession) -> str:
                     info = os.stat(name, dir_fd=fd, follow_symlinks=False)
                     relative = "/".join(parts + (name,))
                     if stat.S_ISLNK(info.st_mode):
-                        resolved = (path / name).resolve(strict=True)
-                        if not any(resolved.is_relative_to(Path(candidate)) for candidate in roots):
-                            raise FinlabError("unsafe_runtime_bind", "A runtime symlink escapes approved runtime sources.")
-                        records.append([root_name, relative, "symlink", os.readlink(name, dir_fd=fd)])
+                        raise FinlabError("unsafe_runtime_bind", "Materialize runtime/native/font symlinks during bundle preparation.")
                     elif stat.S_ISDIR(info.st_mode):
                         stack.append((path / name, parts + (name,)))
                     elif stat.S_ISREG(info.st_mode):
@@ -296,6 +297,20 @@ def _unit_cgroup(unit: str) -> tuple[dict[str, str], Path | None]:
         raise FinlabError("recovery_blocked", "Recorded unit state is unavailable; termination cannot be established.")
     relative = properties["ControlGroup"]
     return properties, _cgroup(relative) if relative else None
+
+
+def unit_unavailable(unit: str) -> bool:
+    """Only an explicit not-found result permits an operator quiescence assertion."""
+    if not UNIT.fullmatch(unit):
+        raise FinlabError("invalid_unit", "Only a recorded opaque finlab unit may be inspected.")
+    payload = _control(["show", unit, "--no-pager", "--property=LoadState"], allow_failure=True)
+    lines = payload.splitlines()
+    if len(lines) != 1 or not lines[0].startswith("LoadState="):
+        raise FinlabError("recovery_blocked", "Recorded unit availability cannot be inspected.")
+    state = lines[0].split("=", 1)[1]
+    if state not in {"not-found", "loaded", "stub", "error", "merged", "masked", "bad-setting"}:
+        raise FinlabError("recovery_blocked", "Recorded unit load state is unavailable.")
+    return state == "not-found"
 
 
 def _dead(unit: str, *, recorded_cgroup: Path | None = None) -> bool:

@@ -307,9 +307,9 @@ class LocalStore:
         with self.session(write=False) as session:
             return session.verify()
 
-    def recover(self) -> dict:
+    def recover(self, *, abandon_unavailable: list[str] | None = None) -> dict:
         with self.session() as session:
-            return session.recover()
+            return session.recover(abandon_unavailable=abandon_unavailable)
 
     def backup(self, target: Path) -> dict:
         with self.session() as session:
@@ -740,13 +740,34 @@ class StoreSession:
         return {"dataset_id": self._marker["dataset_id"], "objects_verified": count,
                 "unfinished_attempts": sum(row["status"] in {"prepared", "running"} for row in self.attempts())}
 
-    def recover(self) -> dict:
+    def recover(self, *, abandon_unavailable: list[str] | None = None) -> dict:
         self.guard(write=True)
-        from finlab.platforms.runtime import release_unit, terminate_unit
+        from finlab.platforms.runtime import release_unit, terminate_unit, unit_unavailable
+        attempts = self.attempts()
+        requested = abandon_unavailable or []
+        if len(requested) > 100 or len(set(requested)) != len(requested):
+            raise FinlabError("invalid_recovery_request", "Recovery IDs must be unique and bounded.", exit_code=2)
+        selected = set(requested)
+        recorded = {attempt["attempt_id"]: attempt for attempt in attempts}
+        for attempt_id in selected:
+            component(attempt_id)
+            attempt = recorded.get(attempt_id)
+            if attempt is None or attempt["status"] != "running":
+                raise FinlabError("invalid_recovery_request", "An assertion must select an exact running attempt.", exit_code=2)
+            if not unit_unavailable(attempt["unit"]):
+                raise FinlabError("abandon_refused", "Operator abandonment requires explicit unavailable unit metadata.")
         recovered = []
         terminated = []
-        for attempt in self.attempts():
+        asserted = []
+        for attempt in attempts:
             if attempt["status"] == "running":
+                if attempt["attempt_id"] in selected:
+                    if not unit_unavailable(attempt["unit"]):
+                        raise FinlabError("abandon_refused", "Recorded unit availability changed before the assertion.")
+                    self.finish_attempt(attempt["attempt_id"], "interrupted", "operator_asserted_unit_quiescent")
+                    recovered.append(attempt["attempt_id"])
+                    asserted.append(attempt["attempt_id"])
+                    continue  # Never stop, kill or reset a unit whose identity/state is unavailable.
                 terminate_unit(attempt["unit"])
                 self.finish_attempt(attempt["attempt_id"], "interrupted", "coordinator_interrupted")
                 recovered.append(attempt["attempt_id"])
@@ -760,7 +781,8 @@ class StoreSession:
                 release_unit(unit)
             except FinlabError:
                 pass
-        return {**report, "interrupted_attempts": recovered, "staging_preserved": True}
+        return {**report, "interrupted_attempts": recovered, "staging_preserved": True,
+                "operator_asserted_quiescent": asserted, "assertions_verify_death": False}
 
     def backup(self, target: Path) -> dict:
         from finlab.platforms.backup import create_backup
