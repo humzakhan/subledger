@@ -75,10 +75,14 @@ finlab --config <yaml> evaluate --split-manifest <id> --selection <json> --task 
 Generation optionally copies originals using `--copy-to-source <configured-id>`.
 Freezing supports `--manifest-id <id>`. For locally curated real correlations,
 use `dataset freeze --groups <json>` instead of `--spec`. The strict group file is
-`{"split_spec_version":"group-split-v1","groups":[...]}`; each group has
+`{"freeze_version":"grouped-real-v1","manifest_id":"opaque-id",`
+`"groups":[...],"correlation_links":[...],"grouping_complete":true}`; each group has
 `group_id`, `split`, `document_ids`, `family_ids`, and `parent_ids`. Include all
 known correlated accounts, sources, layouts, parents and variants in one group;
-the software cannot infer every real-world relationship from a PDF hash.
+the software cannot infer every real-world relationship from a PDF hash. Declare
+known links as `{ "kind": "<documented-kind>", "document_ids": [...] }` and
+attest grouping completeness only after local curation. See
+[the release contract](dataset-release.md) for exact link kinds and checks.
 
 Release selection file:
 

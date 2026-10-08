@@ -85,9 +85,9 @@ def run_fictional(session: StoreSession, spec: SynthSpec) -> dict[str, Any]:
                                       purpose="fixture_test", task="visible_extraction")
             # Store the release object separately; do not echo examples or paths.
             report["release"] = "produced"
-            if hasattr(released, "manifest"):
-                manifest = released.manifest
-                report["release_manifest_artifact_id"] = getattr(manifest, "sha256", None)
+            report["release_manifest_artifact_id"] = released.manifest.sha256
+            report["release_eligible_count"] = released.eligible_count
+            report["release_excluded_count"] = released.excluded_count
         except FinlabError as exc:
             if exc.exit_code != 6:
                 raise
@@ -107,6 +107,7 @@ def run_fictional(session: StoreSession, spec: SynthSpec) -> dict[str, Any]:
     report["status"] = (
         "completed" if report["release"] == "produced" and report["evaluation"] == "produced"
         and run.counts.get("aligned", 0) == len(spec.cases)
+        and report.get("release_excluded_count", 0) == 0
         and imported.status == "available" else "partial")
     reference = session.publish_bytes(canonical_json(report), "application/json")
     session.put_named("pilot_reports", reference.sha256, reference)

@@ -385,11 +385,10 @@ def dataset_freeze(
     manifest_id: Annotated[str | None, typer.Option("--manifest-id")] = None,
 ) -> None:
     """Freeze synthetic declarations or explicit locally curated correlation groups."""
-    from finlab.contracts import SplitGroup
-    from finlab.release import freeze_splits, freeze_synthetic_splits
+    from finlab.release import freeze_splits, freeze_synthetic_splits, load_real_split_spec
     from finlab.store import LocalStore
     from finlab.synth.spec import load_spec
-    from finlab.util import identity, load_json, source_fingerprint
+    from finlab.util import identity
 
     def action() -> Any:
         if (spec_path is None) == (groups_path is None):
@@ -398,16 +397,12 @@ def dataset_freeze(
             if spec_path is not None:
                 return freeze_synthetic_splits(session, load_spec(spec_path), manifest_id=manifest_id)
             assert groups_path is not None
-            value = load_json(groups_path)
-            if (set(value) != {"split_spec_version", "groups"}
-                    or value["split_spec_version"] != "group-split-v1"
-                    or not isinstance(value["groups"], list)
-                    or not 1 <= len(value["groups"]) <= 1000):
-                raise FinlabError("invalid_split_selection", "Use a bounded group-split-v1 envelope.", exit_code=2)
-            groups = [SplitGroup.model_validate(group) for group in value["groups"]]
-            spec_sha = identity(value)
-            selected_id = manifest_id or "groups-" + identity([spec_sha, source_fingerprint()])[:24]
-            return freeze_splits(session, manifest_id=selected_id, groups=groups, spec_sha256=spec_sha)
+            spec = load_real_split_spec(groups_path)
+            if manifest_id is not None and manifest_id != spec.manifest_id:
+                raise FinlabError("split_manifest_mismatch", "--manifest-id differs from the grouped spec.", exit_code=2)
+            return freeze_splits(session, manifest_id=spec.manifest_id, groups=spec.groups,
+                                 spec_sha256=identity(spec), correlation_links=spec.correlation_links,
+                                 grouping_complete=spec.grouping_complete)
     _run(action)
 
 
