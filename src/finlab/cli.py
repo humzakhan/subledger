@@ -263,6 +263,121 @@ def process(
     _run(action)
 
 
+@dataset_app.command("freeze")
+def dataset_freeze(
+    ctx: typer.Context,
+    spec_path: Annotated[Path, typer.Option("--spec")],
+    manifest_id: Annotated[str | None, typer.Option("--manifest-id")] = None,
+) -> None:
+    """Freeze the declared synthetic families before generation/augmentation."""
+    from finlab.release import freeze_synthetic_splits
+    from finlab.store import LocalStore
+    from finlab.synth.spec import load_spec
+
+    def action() -> Any:
+        spec = load_spec(spec_path)
+        with LocalStore(_config(ctx)).session() as session:
+            return freeze_synthetic_splits(session, spec, manifest_id=manifest_id)
+    _run(action)
+
+
+@dataset_app.command("export")
+def dataset_export(
+    ctx: typer.Context,
+    selection: Annotated[Path, typer.Option("--selection")],
+    split_manifest: Annotated[str, typer.Option("--split-manifest")],
+    purpose: Annotated[str, typer.Option("--purpose")],
+    task: Annotated[str, typer.Option("--task")] = "visible_extraction",
+    release_id: Annotated[str | None, typer.Option("--release-id")] = None,
+) -> None:
+    """Export only explicitly selected labels through task and permission gates."""
+    from finlab.release import export_dataset, load_release_selections
+    from finlab.store import LocalStore
+
+    def action() -> Any:
+        selected = load_release_selections(selection)
+        with LocalStore(_config(ctx)).session() as session:
+            return export_dataset(session, split_manifest, selected, purpose=purpose,
+                                  task=task, release_id=release_id)
+    _run(action)
+
+
+@app.command("evaluate")
+def evaluate(
+    ctx: typer.Context,
+    selection: Annotated[Path, typer.Option("--selection")],
+    split_manifest: Annotated[str, typer.Option("--split-manifest")],
+    task: Annotated[str, typer.Option("--task")] = "normalization",
+    report_id: Annotated[str | None, typer.Option("--report-id")] = None,
+) -> None:
+    """Score exact selected label/prediction pairs; never infer a latest gold set."""
+    from finlab.evaluate import EvaluationPair, save_evaluation
+    from finlab.store import LocalStore
+    from finlab.util import load_json
+
+    def action() -> Any:
+        value = load_json(selection)
+        if (set(value) != {"selection_version", "pairs"}
+                or value["selection_version"] != "evaluation-selection-v1"
+                or not isinstance(value["pairs"], list)
+                or not 1 <= len(value["pairs"]) <= 1000):
+            raise FinlabError("invalid_selection", "Use a bounded evaluation-selection-v1 envelope.", exit_code=2)
+        pairs = [EvaluationPair.model_validate(pair) for pair in value["pairs"]]
+        with LocalStore(_config(ctx)).session() as session:
+            return save_evaluation(session, pairs, manifest_id=split_manifest,
+                                   task=task, report_id=report_id)
+    _run(action)
+
+
+@synth_app.command("generate")
+def synth_generate(
+    ctx: typer.Context,
+    spec_path: Annotated[Path, typer.Option("--spec")],
+    split_manifest: Annotated[str, typer.Option("--split-manifest")],
+    copy_to_source: Annotated[str | None, typer.Option("--copy-to-source")] = None,
+) -> None:
+    """Generate the bounded declared cases through the confined local worker."""
+    from finlab.store import LocalStore
+    from finlab.synth.service import generate_synthetic
+    from finlab.synth.spec import load_spec
+
+    def action() -> Any:
+        spec = load_spec(spec_path)
+        with LocalStore(_config(ctx)).session() as session:
+            return generate_synthetic(session, split_manifest, spec=spec,
+                                      copy_to_source=copy_to_source)
+    _run(action)
+
+
+@synth_app.command("approve-template")
+def synth_approve_template(
+    ctx: typer.Context,
+    render_manifest: Annotated[str, typer.Option("--render-manifest")],
+    review_record: Annotated[Path, typer.Option("--review-record")],
+) -> None:
+    """Record the user's explicit representative-page review, with no auto-pass."""
+    from finlab.store import LocalStore
+    from finlab.synth.records import RepresentativePage
+    from finlab.synth.service import approve_template
+    from finlab.util import load_json
+
+    def action() -> Any:
+        value = load_json(review_record)
+        required = {"reviewer_id", "method", "human_reviewed", "representative",
+                    "visible_fields_checked", "rows_checked"}
+        if (not required <= set(value)
+                or set(value) - required - {"findings", "unresolved_findings"}
+                or any(type(value[key]) is not bool for key in
+                       ("human_reviewed", "visible_fields_checked", "rows_checked"))
+                or not isinstance(value["representative"], list)):
+            raise FinlabError("invalid_review_record", "Template review fields are invalid.", exit_code=2)
+        value["representative"] = [RepresentativePage.model_validate(item)
+                                   for item in value["representative"]]
+        with LocalStore(_config(ctx)).session() as session:
+            return approve_template(session, render_manifest, **value)
+    _run(action)
+
+
 def main() -> None:
     """Installed console entry point; user execution is separate from code review."""
     app()
