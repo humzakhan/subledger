@@ -17,17 +17,24 @@ from typing import TYPE_CHECKING
 
 from finlab.contracts import ArtifactRef
 from finlab.errors import FinlabError
+from finlab.platforms.allocation import allocation_policy
 from finlab.platforms.filesystem import (
-    FILE_FLAGS, child_directory, component, directory, hash_fd, read_json_path, regular, write_all,
+    FILE_FLAGS, child_directory, component, directory, hash_fd, regular, write_all,
 )
+from finlab.platforms.signals import read_control, write_control
 from finlab.util import canonical_json, identity
 
 if TYPE_CHECKING:
     from finlab.store import StoreSession
 
-POLICY_VERSION = "bubblewrap-systemd-v1"
+POLICY_VERSION = "bubblewrap-systemd-v2"
 UNIT = re.compile(r"finlab-[0-9a-f]{32}\.service\Z")
 OUTPUTS = {"intake": {"evidence": "evidence.json"}, "render": {"pdf": "statement.pdf"}}
+
+
+def _scratch_bytes(output_limit: int) -> int:
+    page = int(os.sysconf("SC_PAGE_SIZE"))
+    return ((output_limit + page - 1) // page) * page
 
 
 def _manager_env() -> dict[str, str]:
@@ -267,7 +274,7 @@ def readiness(session: StoreSession) -> dict:
     if not {"memory", "cpu", "pids"} <= controllers:
         raise FinlabError("runtime_controller_missing", "User manager lacks delegated memory/cpu/pids controllers.")
     policy = {"policy_version": POLICY_VERSION, "setup": setup, "runtime_identity": runtime_identity(session),
-              "tool_hashes": tool_hashes,
+              "tool_hashes": tool_hashes, "allocation_policy": allocation_policy(),
               "limits": session.config.limits.model_dump(mode="json"),
               "kernel": os.uname().release, "uid": os.getuid(),
               "user_namespace_limit": namespace_limit,
@@ -366,7 +373,7 @@ def _duration_us(value: str) -> int:
     return total
 
 
-def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str) -> Path:
+def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str, job_path: Path) -> Path:
     from finlab.config import Limits
     if not isinstance(limits, Limits):
         raise FinlabError("invalid_limits", "Worker limits have an invalid contract.")
@@ -408,6 +415,12 @@ def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str)
     if len(matches) != 1:
         raise FinlabError("runtime_confinement_failure", "Cannot identify exactly one namespaced worker.")
     host_pid = matches[0]
+    status_fields = dict(line.split(":", 1) for line in
+                         _text(Path(f"/proc/{host_pid}/status")).splitlines() if ":" in line)
+    if (status_fields.get("Seccomp", "").strip() != "2"
+            or status_fields.get("NoNewPrivs", "").strip() != "1"
+            or status_fields.get("CapEff", "").strip() != "0000000000000000"):
+        raise FinlabError("runtime_confinement_failure", "Worker allocation, privilege or capability policy is absent.")
     from finlab.util import source_fingerprint
     if ready.get("source_fingerprint") != source_fingerprint():
         raise FinlabError("runtime_source_mismatch", "Packaged worker code/assets differ from coordinator code/assets.")
@@ -416,20 +429,29 @@ def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str)
             raise FinlabError("runtime_confinement_failure", "Worker shares a forbidden coordinator namespace.")
     expected_mounts = {"/runtime", "/work", "/tmp", "/proc", "/dev",
                        "/input/original" if task == "intake" else "/input/truth"}
-    readonly = {"/runtime", "/input/original" if task == "intake" else "/input/truth"}
+    readonly = {"/runtime", "/work", "/work/spec.json", "/work/go.json",
+                "/input/original" if task == "intake" else "/input/truth"}
+    writable = {f"/work/{filename}" for filename in (*OUTPUTS[task].values(), "ready.json", "done.json")}
     readonly.update(bind["target"] for bind in setup["library_binds"])
     expected_mounts.update(readonly)
+    expected_mounts.update(writable)
     observed = set()
     private_proc = {"/proc/sys", "/proc/sysrq-trigger", "/proc/irq", "/proc/bus"}
     private_devices = {"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom",
                        "/dev/tty", "/dev/pts", "/dev/shm", "/dev/mqueue"}
     for line in _text(Path(f"/proc/{host_pid}/mountinfo")).splitlines():
-        fields = line.split(" - ", 1)[0].split()
+        left, right = line.split(" - ", 1)
+        fields = left.split()
+        filesystem = right.split()[0]
         mountpoint = fields[4]
         if mountpoint in expected_mounts:
             observed.add(mountpoint)
         if mountpoint in readonly and "ro" not in fields[5].split(","):
             raise FinlabError("runtime_confinement_failure", "A runtime or input bind is writable.")
+        if mountpoint in writable and ("rw" not in fields[5].split(",") or filesystem != "ext4"):
+            raise FinlabError("runtime_confinement_failure", "A declared writable file bind has the wrong filesystem policy.")
+        if mountpoint == "/tmp" and (filesystem != "tmpfs" or "rw" not in fields[5].split(",")):
+            raise FinlabError("runtime_confinement_failure", "Worker scratch must be a writable private tmpfs.")
         if mountpoint == "/" and "ro" not in fields[5].split(","):
             raise FinlabError("runtime_confinement_failure", "Worker root filesystem is writable.")
         if mountpoint in private_proc and "ro" not in fields[5].split(","):
@@ -439,6 +461,23 @@ def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str)
             raise FinlabError("runtime_confinement_failure", "Worker has an undeclared filesystem mount.")
     if not expected_mounts <= observed:
         raise FinlabError("runtime_confinement_failure", "Worker mount policy is incomplete.")
+    try:
+        scratch = os.statvfs(f"/proc/{host_pid}/root/tmp")
+        capacity = scratch.f_blocks * scratch.f_frsize
+        if capacity <= 0 or capacity > _scratch_bytes(limits.max_worker_output_bytes):
+            raise FinlabError("runtime_confinement_failure", "Worker tmpfs exceeds its declared byte capacity.")
+        with directory(job_path) as job:
+            for filename in (*OUTPUTS[task].values(), "ready.json", "done.json", "go.json", "spec.json"):
+                fd = os.open(filename, FILE_FLAGS, dir_fd=job)
+                try:
+                    expected_inode = regular(fd, single_link=True)
+                    actual_inode = os.stat(f"/proc/{host_pid}/root/work/{filename}", follow_symlinks=False)
+                    if (actual_inode.st_dev, actual_inode.st_ino) != (expected_inode.st_dev, expected_inode.st_ino):
+                        raise FinlabError("runtime_confinement_failure", "Worker file bind differs from its precreated inode.")
+                finally:
+                    os.close(fd)
+    except OSError as exc:
+        raise FinlabError("runtime_confinement_failure", "Cannot inspect actual scratch capacity or file-bind identity.") from exc
     return cgroup
 
 
@@ -457,7 +496,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         verified_inputs[name] = session.object_path(ref.sha256)
         if task == "intake" and options.get("original_sha256") != ref.sha256:
             raise FinlabError("worker_input_mismatch", "Intake input differs from the declared original hash.")
-    spec = {"worker_protocol": "1", "task": task, "options": options,
+    spec = {"worker_protocol": "2", "task": task, "options": options,
             "limits": limits.model_dump(mode="json"),
             "inputs": {name: f"/input/{name}" for name in inputs}, "outputs": OUTPUTS[task]}
     payload = canonical_json(spec)
@@ -470,16 +509,27 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
                 with child_directory(fd, (name,), create=True):
                     pass
             with child_directory(fd, ("job",)) as job:
-                with child_directory(job, ("tmp",), create=True):
-                    pass
                 _immutable_metadata(job, "spec.json", payload)
+                for filename in (*OUTPUTS[task].values(), "ready.json", "done.json", "go.json"):
+                    control = os.open(filename, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                      0o600, dir_fd=job)
+                    try:
+                        os.fsync(control)
+                    finally:
+                        os.close(control)
+                os.fsync(job)
     except BaseException:
         session.finish_attempt(attempt_id, "failed", "worker_setup_failed")
         raise
     bwrap = ["/usr/bin/bwrap", "--unshare-all", "--unshare-user", "--die-with-parent", "--new-session", "--clearenv",
              "--ro-bind", setup["runtime_root"], "/runtime", "--dir", "/input",
-             "--bind", str(attempt / "job"), "/work", "--bind", str(attempt / "job" / "tmp"), "/tmp",
+             "--ro-bind", str(attempt / "job"), "/work",
+             "--size", str(_scratch_bytes(limits.max_worker_output_bytes)), "--tmpfs", "/tmp",
              "--proc", "/proc", "--dev", "/dev", "--chdir", "/work"]
+    for filename in (*OUTPUTS[task].values(), "ready.json", "done.json"):
+        bwrap += ["--bind", str(attempt / "job" / filename), f"/work/{filename}"]
+    for filename in ("spec.json", "go.json"):
+        bwrap += ["--ro-bind", str(attempt / "job" / filename), f"/work/{filename}"]
     for bind in setup["library_binds"]:
         bwrap += ["--ro-bind", bind["source"], bind["target"]]
     for name, path in verified_inputs.items():
@@ -512,28 +562,25 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         while time.monotonic() < startup:
             if process.poll() is not None:
                 raise FinlabError("worker_start_failed", "Confined worker failed before startup inspection.", exit_code=5)
-            try:
-                ready = read_json_path(ready_path, 4096)
+            ready = read_control(ready_path)
+            if ready is not None:
                 break
-            except FileNotFoundError:
-                time.sleep(0.05)
+            time.sleep(0.05)
         else:
             raise FinlabError("worker_start_timeout", "Confined worker did not reach its startup gate.", exit_code=5)
-        cgroup = _inspect_job(unit, ready, limits, setup, task)
+        cgroup = _inspect_job(unit, ready, limits, setup, task, attempt / "job")
         session.guard(write=True)
-        with directory(attempt / "job") as fd:
-            _immutable_metadata(fd, "go.json", canonical_json({"policy_fingerprint": inspection["policy_fingerprint"]}))
+        write_control(attempt / "job" / "go.json", {"policy_fingerprint": inspection["policy_fingerprint"]})
         done_path = attempt / "job" / "done.json"
         while time.monotonic() < deadline:
-            try:
-                done = read_json_path(done_path, 4096)
+            done = read_control(done_path)
+            if done is not None:
                 if done != {"task_completed": True}:
                     raise FinlabError("worker_output_invalid", "Worker completion signal is invalid.", exit_code=5)
                 break
-            except FileNotFoundError:
-                if process.poll() is not None:
-                    raise FinlabError("worker_failed", "Worker failed before declaring task completion.", exit_code=5)
-                time.sleep(0.05)
+            if process.poll() is not None:
+                raise FinlabError("worker_failed", "Worker failed before declaring task completion.", exit_code=5)
+            time.sleep(0.05)
         else:
             raise FinlabError("worker_timeout", "Worker exceeded its wall time limit.", exit_code=5)
         terminate_unit(unit, recorded_cgroup=cgroup)
@@ -545,7 +592,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         if runtime_identity(session) != inspection["runtime_identity"]:
             raise FinlabError("runtime_changed", "Runtime dependencies changed during the job.")
         with directory(attempt / "job") as job:
-            permitted = set(OUTPUTS[task].values()) | {"spec.json", "ready.json", "go.json", "done.json", "tmp"}
+            permitted = set(OUTPUTS[task].values()) | {"spec.json", "ready.json", "go.json", "done.json"}
             if set(os.listdir(job)) != permitted:
                 raise FinlabError("worker_output_invalid", "Worker returned missing or undeclared outputs.", exit_code=5)
             accepted = {}

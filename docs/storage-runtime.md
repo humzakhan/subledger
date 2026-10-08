@@ -16,7 +16,7 @@ outputs. These inspections are application boundary code, not tests run here.
 ## Store API and identity
 
 `LocalStore(config)` provides `probe()`, `initialize(bind=False)`,
-`session(write=True)`, `verify()`, `recover()`, `backup(target: Path)`, and
+`session(write=True)`, `verify()`, `recover(*, abandon_unavailable=None)`, `backup(target: Path)`, and
 `restore(backup: Path)`. Session signatures follow
 [the workstream](../planning/implementation-workstream.md). Extra session helpers
 are `guard(write=False)`, `verify_object(sha256)`, `attempts()`, `verify()`,
@@ -224,8 +224,9 @@ layout; an incompatible layout is a real prerequisite failure.
 
 `run_worker(session, *, task, inputs, options)` accepts only intake and render.
 It durably records `finlab-<attempt-id>.service` before launch. The task spec,
-startup handshake, gate, caches, temporary files and task outputs are confined to
-`staging/<attempt-id>/job`. `accepted` is a separate coordinator staging directory
+startup handshake, gate and fixed task output inodes reside under
+`staging/<attempt-id>/job`. Scratch and caches reside only in private tmpfs.
+`accepted` is a separate coordinator staging directory
 that is never bound into the worker. Input bind names are `original` or `truth`;
 source filenames and financial content never enter command arguments or journals.
 
@@ -233,21 +234,50 @@ The transient service sets MemoryMax, MemorySwapMax=0, TasksMax, CPUQuota=100%,
 RuntimeMaxSec, TimeoutStopSec=5, KillMode=control-group, no core dumps and bounded
 NOFILE/CPU/FSIZE. Bubblewrap clears environment, drops capabilities, uses separate
 user/PID/mount/network namespaces and a read-only root, binds only approved
-runtime/library roots and hash-addressed input, and redirects caches/TMP into the
-attempt. The worker lazily imports PDF/render libraries after the startup gate.
+runtime/library roots and hash-addressed input. `/work` is read-only except for
+the exact precreated output file and `ready.json`/`done.json` file binds. Spec and
+`go.json` are explicit read-only file binds. The worker cannot add/remove host
+output files or replace these inodes. Scratch, fonts' writable cache and rendering
+temporary PDFs use `/tmp`, a private tmpfs with an explicit `--size` equal to
+`max_worker_output_bytes`, rounded up to a host memory page. Its memory is charged
+to the job cgroup with swap disabled. The renderer keeps its new-file contract:
+it creates `/tmp/statement.pdf`, then bounded stream-copies it to the precreated
+`/work/statement.pdf`. The configured scratch limit must fit the temporary PDF
+and font/cache working set together, and MemoryMax must also fit library/process
+memory. Exhaustion is a typed worker refusal with no unbounded scratch fallback.
+The worker lazily imports PDF/render libraries after the startup gate.
 Worker/coordinator installed source/asset fingerprints must match.
 
+File-size limits alone do not bound physical allocations: ext4
+`fallocate(KEEP_SIZE)` can allocate without extending the file or invoking the
+file-size check ([Linux ext4 source](https://github.com/torvalds/linux/blob/v6.8/fs/ext4/extents.c)).
+Before signaling READY, the single-threaded worker installs an inherited native
+seccomp filter with no-new-privileges. It denies fallocate, ioctl (including extent
+reservation/cloning), extended-attribute writes, legacy AIO, io_uring setup and
+copy_file_range. Syscall numbers beyond the reviewed native table and other ABIs
+are refused. This deliberately narrow allocation policy supports Linux native
+x86_64/aarch64; denied optional native-library operations may cause a real refusal.
+Ordinary synchronous writes remain subject to the hard per-file limit. Thus each
+worker can write at most three fixed host files, each bounded by
+`max_worker_output_bytes`, plus finite ext4 block/extent metadata overhead; it
+cannot preallocate beyond that data bound. This is a live-staging bound, not a
+quota for the complete dataset, accepted copies or backup. Immutable store growth
+still requires operator-managed capacity. The seccomp policy is application code
+and has not been executed or independently certified here.
+
 The coordinator inspects actual service limits, cgroup memory/swap/pids/cpu files,
-worker namespace identities and declared read-only mounts before releasing the
+worker namespace identities, seccomp/no-new-privileges/empty effective capability
+state, declared read-only and exact writable mounts, tmpfs type/capacity, and
+precreated file-bind inode identities before releasing the
 gate. Service and launcher output both go to `/dev/null`. After termination,
 outputs are opened relative to the job directory with O_NOFOLLOW, required to be
 regular single-link files, bounded and copied through coordinator-owned staging.
-Extra declared-root output files fail. Temporary cache content is preserved under
-its isolated `tmp` subtree. Final store publication always copies/hashes accepted
+Extra declared-root output files fail. Temporary cache content disappears with
+the private tmpfs. Final store publication always copies/hashes accepted
 bytes; worker files are never directly hardlinked into the object store.
 
 After dispatch, the worker fsyncs/closes each output and the job directory,
-atomically publishes bounded `done.json`, then waits at a finite shutdown gate
+publishes bounded `done.json`, then waits at a finite shutdown gate
 without further output edits. The coordinator deliberately SIGKILLs only this
 recorded job cgroup. `CollectMode=inactive` preserves the resulting failed service
 metadata for inspection: task completion is distinct from the intentional unit
@@ -257,6 +287,17 @@ because clean success can garbage-collect unit state before death is inspected.
 After empty-cgroup confirmation, accepted-output fsync and durable completed
 attempt state, only that owned unit's retained failure metadata is reset. If
 metadata release is unavailable it remains retained, with no active worker.
+
+Lifecycle control frames are JSON capped at **4096 bytes**, independently of the
+larger hard output-file limit. All three control files are fixed precreated
+inodes: writers take nonblocking exclusive flock, write once and fsync; readers
+take nonblocking shared flock and treat empty/busy as pending. `go.json` is written
+by the coordinator under this lock without link/rename replacement. These locks
+support coherent protocol reads, not worker trust; malformed, oversized or
+changing frames refuse the job. Worker protocol **2**, sandbox policy
+`bubblewrap-systemd-v2` and `fixed-output-allocation-v1` enter stage identity,
+invalidating earlier policy cache keys. A packaged runtime must contain the same
+new worker/helper sources as its coordinator.
 
 Success is not consumed until the recorded unit is inactive/failed and its cgroup
 is absent or unpopulated with no processes. Cancellation explicitly kills only
