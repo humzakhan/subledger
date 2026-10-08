@@ -17,17 +17,49 @@ validation. It is updated with the final bootstrap review results before handoff
   no implementation blockers and requested minor documentation corrections for
   OCR wheel platforms, review status, and the upcoming separate agent commit.
   These corrections and optional fixture/ignore/link notes are addressed in the
-  candidate and receive follow-up review before commit.
+  candidate; the second read-only Claude review approved the core batch with no
+  remaining material findings. Environment/source and architecture/docs commits
+  were pushed individually to `main`.
 - Core authoring review covered lock/project consistency, CPU index entries,
   editable package metadata pointing to `src/`, the console entry point, module
   boundaries, relative document links, and whitespace/newline hygiene. Parent
   `git diff --check` completed. CLI behavior has not been executed.
+- Parent authoring checks parsed 13 Python source files as AST, project/lock TOML,
+  and archived JSON without project imports or execution. All seven skills passed
+  the skill-creator `quick_validate.py` metadata validator. UI prompt names and
+  description lengths, seven relative skill symlinks, seven Claude persona YAML
+  headers, and seven Codex persona TOML manifests are structurally consistent.
+- Native-library inventory found missing Pango/HarfBuzz. Host sudo policy rejected
+  system installation. Eight Ubuntu packages were downloaded and extracted into
+  ignored `.venv/native/root`, with archive SHA-256 hashes in
+  `.venv/native/manifest.json`. Expected library files are present; DejaVu fonts
+  were already installed. Loading/rendering is **not** verified. See
+  [native setup](native-dependencies.md) for versions and shell environment.
+- Native file presence checked: `libpango-1.0.so.0`, `libpangoft2-1.0.so.0`,
+  `libharfbuzz.so.0`, `libharfbuzz-subset.so.0`, `libthai.so.0`, `libdatrie.so.1`,
+  and `libgraphite2.so.3`. Archive checksums are tracked in
+  [native-packages.sha256](native-packages.sha256), outside the ignored environment.
+- The first Claude agent-batch review covered every skill, both instruction files,
+  all provider personas/symlinks, native setup, and related documentation changes.
+  It reasoned through seven fictional role exercises and found a collection-policy
+  conflict for sensitive public uploads. The skill and dataset plan now require
+  metadata-only rejection without downloading them. Native checksum reproducibility
+  and helper path notes were also tightened. The second Claude agent-batch review
+  approved the complete corrected candidate with no remaining material findings.
+  It reviewed the seven fictional role exercises again, including the corrected
+  collection decision. These were reasoning exercises, not application tests or
+  native skill/persona launch checks.
+- Parent and reviewer verified all eight native archive checksums against the
+  tracked snapshot. Parent `bash -n .venv/native/env.sh` checked helper syntax only;
+  the helper and native libraries were not executed. All local Markdown links
+  resolved across 30 candidate files, and the artifact inventory contained no
+  tracked PDF, native archive, database, or model weights.
 - Application CLI, lint/type checks, pytest, rendering, OCR, and benchmarks: **not
   executed**, under the account's remote-testing isolation restriction.
-- No model weights, private statements, source downloads, or generated dataset.
+- No model weights, private statements, statement-source downloads, or generated dataset.
 - No execution pipeline, unattended workers, runner integration, or universal
   extraction schema has been implemented.
 
-Metadata/syntax review cannot establish native library availability, CLI behavior,
+Metadata/syntax review cannot establish successful native-library loading, CLI behavior,
 OCR accuracy, cross-platform execution, or application correctness. Those require
 approved isolated checks when execution becomes available.

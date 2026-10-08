@@ -5,10 +5,10 @@ target is North American banks, statement formats, and currencies. The first
 evidence-backed benchmark starts with Canada/Quebec statements in English and
 French; the user's permitted documents have not yet been inspected.
 
-**Status: development scaffold.** Dependencies are locked; module boundaries and
-dataset design are prepared. Agent setup follows in a separate commit. The CLI provides help and
-version only. Collection, parsing, normalization, annotation, generation,
-evaluation, training, and release pipelines are not implemented.
+**Status: development scaffold.** Dependencies are locked; module boundaries,
+dataset design, seven skills, and development personas are prepared. The CLI
+provides help and version only. Collection, parsing, normalization, annotation,
+generation, evaluation, training, and release pipelines are not implemented.
 
 ```sh
 uv python install 3.12.14
@@ -27,6 +27,9 @@ claimed as passed.
 - [Dataset and evaluation plan](docs/dataset-plan.md)
 - [Technology decisions and sources](docs/technology.md)
 - [Bootstrap verification](docs/bootstrap-verification.md)
+- [Skills and agent personas](docs/agents.md)
+- [Shared agent policy](AGENTS.md) and [Claude instructions](CLAUDE.md)
+- [Native library setup](docs/native-dependencies.md)
 - [Consolidated questions for later](docs/questions.md)
 - [Archived CAD-only draft](schemas/archive/README.md)
 

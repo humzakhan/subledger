@@ -102,8 +102,8 @@ None of these runtime mechanisms exist yet; they are constraints for future work
 | `configs/` | Empty draft registries; no live sources or runtime configuration | Inert scaffold |
 | `schemas/archive/` | Historical CAD-only design fixtures | Excluded from training |
 | `tests/fixtures/` | Fictional fixtures only | Policy only |
-| `.agents/skills/` | Canonical Codex/Claude skill content | Added in the agent setup commit |
-| `.claude/agents/`, `.codex/agents/` | Provider-specific persona discovery | Added in the agent setup commit |
+| `.agents/skills/` | Canonical Codex/Claude skill content | Seven focused skills |
+| `.claude/agents/`, `.codex/agents/` | Provider-specific persona discovery | Seven roles per provider; native launch unverified |
 | `datagen/`, `baselines/`, `eval/`, `train/`, `export/` | Reserved research outputs/scripts | Empty legacy directories |
 
 Runtime data is outside the checkout. Logs should contain opaque document IDs,

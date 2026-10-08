@@ -32,6 +32,12 @@ rendering. Lockfile resolution across platforms is not evidence of runtime
 validation on each platform. No system service, container, or database daemon is
 needed by this scaffold.
 
+On this host, missing native libraries were extracted without root from Ubuntu
+packages under `.venv/native/`. From the repository root, source
+`.venv/native/env.sh` before a future authorized renderer run. This shell setup
+does not authorize execution. See [native library setup](native-dependencies.md)
+for the reproducible host-specific recipe and extraction limitations.
+
 ## Execution boundary
 
 On this OVH account, read
