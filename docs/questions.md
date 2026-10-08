@@ -22,10 +22,9 @@ the corresponding details.
    the first app: OS, processor/chip, RAM, and any GPU? Is encrypted storage already
    configured there? Working default: the thesis's 16 GB laptop target; no verified
    hardware or storage configuration is assumed.
-5. **First useful output:** Should the first successful import produce a CSV,
-   structured JSON, or records for an existing finance database? If a database,
-   what input contract does it accept? Working default: reviewed CSV plus JSON
-   retaining source evidence and validation results.
+5. **Existing finance integration:** CSV companions plus canonical JSON are now
+   the agreed first output. If an existing finance database should receive these,
+   what input contract does it accept? No database integration is assumed.
 6. **Workload and latency:** How many statements/pages form a typical batch, and
    what processing time would be acceptable for that batch? Working default:
    asynchronous single-user processing, with latency measured before choosing a
@@ -35,8 +34,16 @@ the corresponding details.
    reference set, with explicit ambiguity notes and review of critical fields.
 8. **Experiment budget:** What total compute budget should constrain the first
    synthetic-data and fine-tuning experiments? Working default: baseline-first,
-   a 500-example pilot, and no paid workloads until a budget and approved execution
+   the authored 24-case fictional pilot, and no paid workloads until a budget and approved execution
    path exist.
+
+The current executor supports Linux/ext4 and requires systemd user services,
+delegated cgroups v2, bubblewrap, and a copied local runtime bundle. A macOS or
+Windows deployment needs a later supported adapter rather than an unconfined
+fallback. The packaged currency snapshot is an honestly labeled four-currency
+fictional fixture; choose authoritative licensed metadata before broader real
+currency/historical coverage. These are setup decisions for the user's local
+pilot, not questions blocking code authoring.
 
 These questions request missing project details. They are not a request to upload
 private financial content to this OVH workspace or to authorize any workload.
