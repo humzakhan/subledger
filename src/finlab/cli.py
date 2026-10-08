@@ -286,8 +286,8 @@ def review_prepare(
             session.guard(write=True)
             written = write_packet(packet, target)
             session.guard(write=True)
-            return {"packet_id": packet.packet_id, "manifest_artifact_id": packet.manifest.sha256,
-                    "files": [path.name for path in written.files], "created": written.created,
+            return {"packet_id": packet.packet_id, "manifest_artifact_id": packet.manifest_ref.sha256,
+                    "files": list(written.files), "created": written.created,
                     "blind": True}
     _run(action)
 
