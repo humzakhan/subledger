@@ -37,11 +37,13 @@ def source_fingerprint() -> str:
     package_root = Path(__file__).parent
     items: list[tuple[str, str]] = []
     for path in sorted(package_root.rglob("*")):
-        if "__pycache__" in path.parts or not path.is_file():
+        if "__pycache__" in path.parts:
             continue
         if path.is_symlink():
             from finlab.errors import FinlabError
             raise FinlabError("unsafe_runtime", "Runtime package assets must not be symlinks.")
+        if not path.is_file():
+            continue
         digest, _ = hash_file(path, max_bytes=64 * 1024 * 1024)
         items.append((path.relative_to(package_root).as_posix(), digest))
     return identity(items)

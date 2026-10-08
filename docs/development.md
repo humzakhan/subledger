@@ -1,7 +1,9 @@
 # Development setup
 
-This checkout contains the development scaffold, not a working ingestion pipeline.
-Python modules other than the help/version CLI are documentation placeholders.
+This checkout is implementing the local native-PDF dataset pilot. Code is reviewed
+but execution is unverified until the user runs it locally. The current user
+instruction is to write no tests and run no validation jobs. See
+[the workstream](../planning/implementation-workstream.md) for the exact scope.
 
 ## Toolchain and installation
 
@@ -11,11 +13,11 @@ dependency ranges in `pyproject.toml` express upgrade boundaries.
 
 ```sh
 uv python install 3.12.14
-uv sync --frozen --all-extras --group dev
+uv sync --frozen --no-dev
 ```
 
-The bootstrap installs core, development, and optional OCR dependencies. For a
-lighter future checkout, `uv sync --frozen --group dev` omits OCR. SQLite is part
+The original bootstrap installed core, development, and optional OCR dependencies.
+The pilot needs only core dependencies; OCR is disabled. SQLite is part
 of Python's standard library. Linux and Windows Torch dependencies use the CPU
 wheel index; macOS uses standard wheels. GPU acceleration is a separate decision.
 Installed dependencies do not include pretrained OCR/model weights.
@@ -57,24 +59,17 @@ On a development machine without this account restriction, use that machine's
 applicable instructions. Private-data processing needs its own offline deployment
 and operating-system isolation as described in [architecture](architecture.md).
 
-## Checks to run after execution is authorized
+## Review and user execution
 
-These are prepared commands, **not checks reported as executed**:
+This workstream authors no tests, runs no lint/type/test/application checks, and
+creates no validation jobs. Reviews inspect source and concrete diffs, fix
+material issues, and report limitations honestly. Installed development packages
+from the scaffold do not imply that their tools were used.
 
-```sh
-uv run --frozen ruff format --check .
-uv run --frozen ruff check .
-uv run --frozen mypy
-uv run --frozen finlab --help
-uv run --frozen finlab --version
-uv run --frozen pytest
-```
-
-Run pytest only after meaningful tests exist; no-tests-collected is not a pass.
-Rendering/OCR smoke checks will need fictional PDFs, confirmed native libraries,
-approved model artifacts, and bounded isolated execution. Record exact source
-commit, toolchain, environment, commands, exit codes, and output. Do not upgrade
-the lockfile incidentally through a check command.
+The user-operated commands are in [the local pilot runbook](local-pilot.md).
+Running the application on the user's authorised local machine is separate from
+this OVH authoring task. No test pass, runtime benchmark, measured resource use,
+real-bank coverage or private isolation is claimed by the implementation.
 
 ## Dependency changes
 
