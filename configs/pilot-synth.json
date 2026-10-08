@@ -1,0 +1,220 @@
+{
+  "spec_version": "pilot-synth-v1",
+  "generator_version": "synth-gen-1",
+  "seed_namespace": "finlab-pilot-synth-2026-10",
+  "source_id": "synthetic-pilot-synth-gen-1",
+  "families": [
+    {
+      "family_id": "fam-a",
+      "split": "train",
+      "layout": "ledger",
+      "group_id": "grp-synth-fam-a"
+    },
+    {
+      "family_id": "fam-b",
+      "split": "dev",
+      "layout": "banded",
+      "group_id": "grp-synth-fam-b"
+    },
+    {
+      "family_id": "fam-c",
+      "split": "test",
+      "layout": "compact",
+      "group_id": "grp-synth-fam-c"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "fam-a-dep-en-1",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-dep-en-1",
+      "product": "deposit",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-a-dep-en-2",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-dep-en-2",
+      "product": "deposit",
+      "language": "en",
+      "currency": "USD"
+    },
+    {
+      "case_id": "fam-a-dep-fr-1",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-dep-fr-1",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-a-dep-fr-2",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-dep-fr-2",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "USD"
+    },
+    {
+      "case_id": "fam-a-card-en-1",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-card-en-1",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-a-card-en-2",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-card-en-2",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "USD"
+    },
+    {
+      "case_id": "fam-a-card-fr-1",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-card-fr-1",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-a-card-fr-2",
+      "family_id": "fam-a",
+      "parent_id": "par-fam-a-card-fr-2",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "USD"
+    },
+    {
+      "case_id": "fam-b-dep-en-1",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-dep-en-1",
+      "product": "deposit",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-b-dep-en-2",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-dep-en-2",
+      "product": "deposit",
+      "language": "en",
+      "currency": "EUR"
+    },
+    {
+      "case_id": "fam-b-dep-fr-1",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-dep-fr-1",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-b-dep-fr-2",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-dep-fr-2",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "EUR"
+    },
+    {
+      "case_id": "fam-b-card-en-1",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-card-en-1",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-b-card-en-2",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-card-en-2",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "EUR"
+    },
+    {
+      "case_id": "fam-b-card-fr-1",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-card-fr-1",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-b-card-fr-2",
+      "family_id": "fam-b",
+      "parent_id": "par-fam-b-card-fr-2",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "EUR"
+    },
+    {
+      "case_id": "fam-c-dep-en-1",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-dep-en-1",
+      "product": "deposit",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-c-dep-en-2",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-dep-en-2",
+      "product": "deposit",
+      "language": "en",
+      "currency": "JPY"
+    },
+    {
+      "case_id": "fam-c-dep-fr-1",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-dep-fr-1",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-c-dep-fr-2",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-dep-fr-2",
+      "product": "deposit",
+      "language": "fr",
+      "currency": "JPY"
+    },
+    {
+      "case_id": "fam-c-card-en-1",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-card-en-1",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-c-card-en-2",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-card-en-2",
+      "product": "credit_card",
+      "language": "en",
+      "currency": "JPY"
+    },
+    {
+      "case_id": "fam-c-card-fr-1",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-card-fr-1",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "CAD"
+    },
+    {
+      "case_id": "fam-c-card-fr-2",
+      "family_id": "fam-c",
+      "parent_id": "par-fam-c-card-fr-2",
+      "product": "credit_card",
+      "language": "fr",
+      "currency": "JPY"
+    }
+  ]
+}

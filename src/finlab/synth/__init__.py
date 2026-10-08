@@ -1,6 +1,6 @@
-"""Placeholder: fictional financial truth, HTML/CSS templates, and PDF variants.
+"""Fictional statement generation: code-owned truth, reviewed templates, evidence alignment.
 
-Future numeric truth is generated in code before rendering. Templates use
-escaped text and allowlisted local assets; evidence is extracted from actual
-rendered PDFs. No statement generation is implemented.
+Entry points: `truth.generate_truth`, `render.render_pdf` (render worker only),
+`align.align_truth`, `service.generate_synthetic`, `service.approve_template`.
+Heavy imports (WeasyPrint, Jinja) happen only inside render functions.
 """

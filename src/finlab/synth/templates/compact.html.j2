@@ -1,0 +1,27 @@
+{% import "_macros.html.j2" as m %}<!DOCTYPE html>
+<html lang="{{ lang }}"><head><meta charset="utf-8"><title>Statement</title>
+<style>
+{{ font_faces }}
+@page { size: 612pt 792pt; margin: 48pt 40pt 60pt 40pt;
+  @bottom-left { content: element(foot); font: 6.5pt "CompactSans"; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 6.5pt "CompactSans"; } }
+.foot { position: running(foot); }
+body { font: 7.5pt/9.5pt "CompactSans"; color: #000; }
+.hd { border-bottom: 2pt double #000; padding-bottom: 4pt; margin-bottom: 6pt; }
+.hd .n { font: bold 12pt "CompactSans"; } .hd .t { font-size: 8pt; }
+table.facts { border-collapse: collapse; margin-bottom: 8pt; table-layout: fixed; width: 300pt; }
+table.facts td { padding: 1pt 2pt; } table.facts td.l { width: 130pt; }
+table.facts .v { margin-right: 10pt; }
+table.tx { border-collapse: collapse; width: 100%; table-layout: fixed; }
+table.tx th { border-bottom: 1pt solid #000; padding: 2pt 9pt; text-transform: none; }
+table.tx td { padding: 1.5pt 9pt; vertical-align: top; border-bottom: 0.25pt solid #999; }
+table.tx tr { break-inside: avoid; }
+th.left, td.left { text-align: left; } th.right, td.right { text-align: right; }
+col.date { width: 54pt; } col.description { width: auto; } col.debit, col.credit, col.balance { width: 66pt; }
+</style></head><body>
+<div class="foot">{{ ps.footer }}</div>
+<div class="hd"><div class="n">{{ ps.institution }}</div><div class="t">{{ ps.title }}</div></div>
+<table class="facts">{% for f in ps.facts %}<tr><td class="l">{{ f.label }}</td><td>{{ m.fact_value(f) }}</td></tr>{% endfor %}</table>
+<table class="tx"><colgroup>{% for c in ps.columns %}<col class="{{ c.key }}">{% endfor %}</colgroup>
+{{ m.head(ps) }}{{ m.body(ps) }}</table>
+</body></html>
