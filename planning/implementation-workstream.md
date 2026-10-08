@@ -45,6 +45,12 @@ Canonical JSON and identities come from `finlab.util`. No artifact includes
 its own content hash in the bytes being hashed. Document/revision/split IDs can
 be opaque independent identifiers.
 
+Optional geometry preserves `EvidencePage.backend_mediabox` and
+`backend_to_canonical_offset` alongside canonical width/height/cropbox. Printed
+FX rates/fees and typed raw extensions are representable in JSON. The CSV header
+remains exactly `transactions-v1`; optional JSON fields imply neither parsing
+coverage nor resolved financial semantics.
+
 ### Store/runtime
 
 `LocalStore(config: AppConfig)` provides `probe()`, `initialize(bind=False)` and

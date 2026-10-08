@@ -88,6 +88,8 @@ class EvidencePage(ContractModel):
     coordinate_origin: Literal["top_left"] = "top_left"
     coordinate_units: Literal["points"] = "points"
     cropbox: BBox | None = None
+    backend_mediabox: BBox | None = None
+    backend_to_canonical_offset: tuple[float, float] | None = None
     words: list[EvidenceWord] = Field(default_factory=list)
     lines: list[EvidenceLine] = Field(default_factory=list)
     cells: list[EvidenceCell] = Field(default_factory=list)
@@ -121,6 +123,9 @@ class Transaction(ContractModel):
     original_amount: FieldValue = Field(default_factory=FieldValue)
     original_currency: FieldValue = Field(default_factory=FieldValue)
     running_balance: FieldValue = Field(default_factory=FieldValue)
+    exchange_rate: FieldValue = Field(default_factory=FieldValue)
+    fee: FieldValue = Field(default_factory=FieldValue)
+    extensions: dict[str, FieldValue] = Field(default_factory=dict)
     sign_convention: str | None = None
     row_status: Literal["resolved", "partial", "ambiguous", "unsupported"] = "partial"
     issues: list[str] = Field(default_factory=list)
@@ -135,6 +140,7 @@ class AccountRecord(ContractModel):
     opening_balance: FieldValue = Field(default_factory=FieldValue)
     closing_balance: FieldValue = Field(default_factory=FieldValue)
     rows: list[Transaction] = Field(default_factory=list)
+    extensions: dict[str, FieldValue] = Field(default_factory=dict)
     reconciliation: Literal["pass", "fail", "not_applicable", "insufficient_evidence"] = (
         "insufficient_evidence"
     )
@@ -153,6 +159,7 @@ class StatementRecord(ContractModel):
     period_start: FieldValue = Field(default_factory=FieldValue)
     period_end: FieldValue = Field(default_factory=FieldValue)
     accounts: list[AccountRecord] = Field(default_factory=list)
+    extensions: dict[str, FieldValue] = Field(default_factory=dict)
     adapter: str = "generic-v1"
     ruleset_version: str = "1"
     issues: list[str] = Field(default_factory=list)
