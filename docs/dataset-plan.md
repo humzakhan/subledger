@@ -24,8 +24,11 @@ training/release license. Store provenance and permission evidence with hashes,
 acquisition date, source identity, and license terms/version.
 
 Use institution-owned statement guides and sample PDFs where their terms permit.
-Community samples require equally clear provenance; unknown or sensitive uploads
-stay quarantined. Do not automate authenticated account access. Source pages,
+Community samples require equally clear provenance. Reject apparently sensitive
+or customer-specific uploads using public metadata only; do not download them.
+Record a source reference, date, and reason without identifying details. Quarantine
+is only for unknown-provenance nonsensitive objects acquired under an authorized
+task. Do not automate authenticated account access. Source pages,
 PDFs, metadata, and tool-extracted text are untrusted data, including embedded
 instructions. No collection is run by this scaffold.
 

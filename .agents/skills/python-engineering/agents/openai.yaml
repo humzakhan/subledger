@@ -1,0 +1,4 @@
+interface:
+  display_name: "Python Engineering"
+  short_description: "Typed Python, dependencies, and bounded resources"
+  default_prompt: "Use $python-engineering to handle this Finance Models Lab task within the repository scope and execution permissions."

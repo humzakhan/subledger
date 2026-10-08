@@ -1,0 +1,4 @@
+interface:
+  display_name: "Financial Normalization"
+  short_description: "Exact currencies, amounts, dates, and sign rules"
+  default_prompt: "Use $financial-normalization to handle this Finance Models Lab task within the repository scope and execution permissions."
