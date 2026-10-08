@@ -429,8 +429,12 @@ def dataset_export(
     def action() -> Any:
         selected = load_release_selections(selection)
         with LocalStore(_config(ctx)).session() as session:
-            return export_dataset(session, split_manifest, selected, purpose=purpose,
-                                  task=task, release_id=release_id)
+            result = export_dataset(session, split_manifest, selected, purpose=purpose,
+                                    task=task, release_id=release_id)
+            return {"release_id": result.release_id,
+                    "manifest_artifact_id": result.manifest.sha256,
+                    "eligible_count": result.eligible_count,
+                    "excluded_count": result.excluded_count, "label": result.label}
     _run(action)
 
 
@@ -443,18 +447,11 @@ def evaluate(
     report_id: Annotated[str | None, typer.Option("--report-id")] = None,
 ) -> None:
     """Score exact selected label/prediction pairs; never infer a latest gold set."""
-    from finlab.evaluate import EvaluationPair, save_evaluation
+    from finlab.evaluate import load_evaluation_pairs, save_evaluation
     from finlab.store import LocalStore
-    from finlab.util import load_json
 
     def action() -> Any:
-        value = load_json(selection)
-        if (set(value) != {"selection_version", "pairs"}
-                or value["selection_version"] != "evaluation-selection-v1"
-                or not isinstance(value["pairs"], list)
-                or not 1 <= len(value["pairs"]) <= 1000):
-            raise FinlabError("invalid_selection", "Use a bounded evaluation-selection-v1 envelope.", exit_code=2)
-        pairs = [EvaluationPair.model_validate(pair) for pair in value["pairs"]]
+        pairs = load_evaluation_pairs(selection)
         with LocalStore(_config(ctx)).session() as session:
             return save_evaluation(session, pairs, manifest_id=split_manifest,
                                    task=task, report_id=report_id)

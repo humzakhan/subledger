@@ -110,11 +110,11 @@ def _guarded_copy(session: StoreSession, source: SourceConfig, document_id: str,
         temporary = f".copy-{uuid.uuid4().hex}"
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
         try:
-            write_all(fd, payload)
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        try:
+            try:
+                write_all(fd, payload)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
             session.guard()
             try:
                 os.link(temporary, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)

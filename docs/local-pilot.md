@@ -54,8 +54,8 @@ Run one finite production batch after setup:
 ```
 
 The finite `pilot fictional` command freezes the declared synthetic families,
-generate the 24 original PDFs, run the native evidence path, save draft companions
-and fixture-only aligned labels, and report unresolved/ineligible cases. It will
+generates the 24 original PDFs, runs the native evidence path, saves draft companions
+and fixture-only aligned labels, and reports unresolved/ineligible cases. It will
 not claim a training-ready dataset or manufacture human review. Read the opaque
 report ID printed by the command. A partial result reports unresolved cases;
 the detailed private report remains an immutable store object. See

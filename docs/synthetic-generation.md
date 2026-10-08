@@ -22,6 +22,9 @@ Each family is one group: `SplitGroup(group_id, split, document_ids=[],
 family_ids=[family], parent_ids=[its 8 parents])`. No parent is shared across
 families, so groups never merge. Layout names are fixed in code
 (`layouts.LAYOUT_BY_FAMILY`); a spec whose layout differs is refused.
+The current spec requires a distinct parent for every case. Shared-parent scan
+or render variants need a later spec and generation change; they are not silently
+accepted by this pilot's freeze command.
 
 24 cases = 3 families x 2 products x 2 languages x 2 parents. Parent -1 is CAD;
 parent -2 is USD (fam-a), EUR (fam-b), JPY (fam-c, zero minor units).

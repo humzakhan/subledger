@@ -27,11 +27,11 @@ this authoring checkout.
 
 | Workstream | Model | Provisional owned implementation |
 | --- | --- | --- |
-| Storage/runtime | Codex gpt-6.1-sol, high | `f41b13f`, follow-up fixes `a9b0673` |
+| Storage/runtime | Codex gpt-6.1-sol, high | `f41b13f`, follow-up fixes `a9b0673`, `28ddba1` |
 | Native intake/normalization | Codex gpt-6.1-sol, high | `958814c`, `9593c3a` |
 | Fictional generation/alignment | Claude Sonnet 5.5, medium | `ce2ad20` |
 | Blind review/CSV | Claude Opus 5.5, medium | `a4e95f8` |
-| Grouped release/evaluation | Codex gpt-6.1-sol, high | Awaiting final owned handoff |
+| Grouped release/evaluation | Codex gpt-6.1-sol, high | `2a74ab6`, review corrections in progress |
 
 The orchestrator owns shared contracts/configuration/CLI/pilot/runbooks and
 integration corrections. Each implementation uses a separate T3-bound worktree;
@@ -55,8 +55,17 @@ Review is read-only and executes no application workloads.
    findings covered inline values inside PDF words and reviewed-gold snapshot
    provenance, plus a known final packet-report API mismatch. These are corrected
    in subsequent root commits and await the final concrete review.
-3. **Final integration:** pending complete runtime/release handoffs and review of
-   their exact diffs plus subsequent root fixes.
+3. **Release/evaluation round:** `b2c8529..ce8aad4`, changes requested. The earlier
+   inline binding, immutable candidate snapshot, CLI report, scoped recovery,
+   copied runtime and restore-preflight fixes were accepted. Account anchors
+   differed between whole-line drafts and value-only gold, blocking correct row
+   matching. A second finding separated visible printed labels from semantic
+   normalization abstention. Both corrections are in progress. Multiple
+   non-shareable fields inside one evidence word remain a documented binder
+   limitation. The current synthetic spec intentionally requires unique parents.
+4. **Bounded runtime round:** `ce8aad4..299b18d`, pending read-only review of
+   fixed writable inodes, bounded private tmpfs, fixed-inode lifecycle signals
+   and the inherited allocation syscall guard.
 
 Responses so far: all ambiguous/unreadable/unsupported values stay unresolved;
 missing visible fixture fields retain issues; normalization snapshots are exact
@@ -66,7 +75,10 @@ quiescence assertion, with no automatic claim of death. Unique inline values
 can bind to actual whole-word boxes with explicit coarse-geometry provenance;
 multiple matches remain errors. Native libraries/fonts
 must be copied under the runtime root without symlinks. Restore binding is
-preflighted. The total writable-space correction is being authored.
+preflighted. The writable-space correction is integrated for review: only three
+fixed host files are writable per job, each size-limited; private scratch is a
+sized tmpfs. An inherited syscall guard blocks physical-allocation paths that
+bypass file-size limits. These authored mechanisms have not been exercised.
 
 Publication and final approval are not yet recorded here. Historical provisional
 commits are implementation checkpoints, not statements that those intermediate
