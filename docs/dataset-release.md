@@ -128,19 +128,28 @@ normalized values, generator truth/IDs, reviewer metadata, backend issue text an
 release labels do not enter `input`. The JSONL target is a separate object, never
 an instruction or prompt field. Account/row IDs in targets are example-local.
 
-`visible_extraction` targets retain raw printed lexemes, uncertainty and evidence;
+`visible_extraction` targets retain raw printed lexemes, status, reason and evidence;
 they omit normalized values, derived signed amounts, row currency inheritance,
 and reconciliation. Printed account currency can remain as a raw field. The task
 requires a visible account anchor, supported deposit/card semantics, visible date
-and description, and at least one resolved actual amount/debit/credit column.
+and description, and at least one copyable actual amount/debit/credit column.
+Exact supported raw text remains copyable when only its financial interpretation
+is ambiguous: `03/04`, `1,234`, or `$` can remain visible targets without a guessed
+date, numeric interpretation, or currency. Shared `visible_field_is_printed` and
+`visible_field_supported` helpers allow known semantic-only normalizer reasons.
+Unknown/annotator-declared ambiguity, absent/unreadable text, uncertain column/row
+assignment and mismatched/clipped fixture text remain visually unresolved. A row
+marked `fixture_visible_field_unresolved` is ineligible for a complete visible row.
 
 `normalization` additionally requires resolved normalized date, signed amount and
 posted currency with rule/sign semantics. It recomputes normalized values from
 raw fields using the exact immutable currency snapshot recorded in alignment or
 human candidate provenance, never the current configuration snapshot and never
 full synthetic truth. Snapshot and rule identities are included in the manifest.
-Optional unresolved fields have no answer value; required unresolved fields make
-a document ineligible. Partial status caused solely by optional fields can remain
+Optional visually unresolved fields have no copy answer; required visually
+unresolved fields make a visible document ineligible. Normalization still requires
+resolved interpreted values and deterministic semantics. Partial status caused
+solely by optional fields can remain
 eligible; failed/needs-OCR records cannot.
 
 Every resolved claim needs real word/cell tokens. A box without tokens does not
@@ -188,8 +197,13 @@ with typed payload-free errors, not a fabricated score.
 
 Local account IDs do not establish cross-artifact correspondence. Account mapping
 requires a mutually unique same-original canonical header anchor: same page/text
-and component IoU at least 0.80. A unique printed identifier/product fallback is
-permitted only with actual textual support when geometry anchors are unavailable.
+and component IoU at least 0.80. A containment fallback handles whole-line extractor
+references versus gold value-only references: both printed labels must be supported
+and equal, products must be equal and known, and one actual word-ID set must contain
+the other on the same original/page. Across evidence artifacts the contained words
+must also have equal actual text and token-box IoU at least 0.80; coincidental ID
+equality cannot establish correspondence. Both paths must remain mutually unique.
+This never uses arbitrary enclosing-box overlap or local account IDs.
 Ambiguous/unmatched sections abstain; all their gold rows are missed and all
 unmatched prediction rows are spurious. Wrong local row/account relationships are
 spurious and counted for attribution. Incorrect printed account values still
@@ -212,7 +226,7 @@ Mapped sections use bounded order-preserving one-to-one suffix DP:
 in substitution costs. Several simultaneous wrong critical values can change
 correspondence. The report states this limitation. Unresolved gold keys are
 ignored in costs, and unmatched rows remain in the denominators. Visible-task
-alignment uses resolved printed amount columns rather than derived signed values.
+alignment uses copyable printed amount columns rather than derived signed values.
 
 Amounts compare exact finite `Decimal` values from bounded strings; dates and
 currency codes compare exact valid normalized strings. Raw description output
@@ -229,7 +243,13 @@ prediction IDs, exact critical fields, status/coverage, unsupported predictions,
 account mapping and reconciliation. Duplicate diagnostics use multisets and never
 remove legitimate repeated rows. Rates are decimal strings with explicit integer
 counts; a zero denominator is null. Unresolved gold is separate from resolved
-field eligibility; emitted predictions cannot redefine gold denominators.
+field eligibility; emitted predictions cannot redefine gold denominators. In the
+visible task, `gold_resolved` counts task-copyable raw claims, including supported
+semantic abstentions; `prediction_resolved` counts emitted copy claims before the
+separate evidence check. Original `gold_status` and `prediction_status` counters
+still retain ambiguous/unsupported interpretation states. Visible exactness and
+coverage require actual copy evidence. Semantic status differences do not change
+visible duplicate keys or hide printed field denominators.
 
 Slices include declared group/split, product, language, currency, input class and
 fixture/human provenance. They can overlap. Declared withheld groups do not prove
@@ -246,3 +266,13 @@ not character-level boxes. The scorer reports `coarse_inline_prediction_spans`;
 IoU on a coarse token cannot establish character-level localization accuracy.
 This module depends on the root integration's shared `inline_value_spans` helper
 and immutable alignment/candidate currency-snapshot provenance.
+
+The account containment change was reviewed against integration `5f8dd3c` source:
+`extract._label_value` captures the value substring but keeps full-line tokens and
+geometry, while `_context` uses that captured text as raw/value. Synthetic
+`align._fact` cites the value chunks without the caption and preserves the same
+printed raw account label. This is the actual draft/fixture mismatch addressed by
+containment. Strict component text/IoU comparison remains unchanged for evidence
+quality metrics, so account mapping does not award a span-quality pass to a wider
+prediction. This follow-up received source/diff review only;
+**NO EXECUTION PERFORMED.**

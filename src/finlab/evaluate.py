@@ -23,7 +23,8 @@ from finlab.errors import FinlabError
 from finlab.release import (
     MAX_SELECTION_BYTES, MAX_SELECTIONS, SHA, ReleaseSelection, ReleaseTask,
     _evidence_structure, _frozen, _identifier, _load_model, _record_fields, _validate,
-    box_iou, evidence_components, field_supported, normalized_field_supported, selected_gold, whitespace,
+    box_iou, evidence_components, field_supported, normalized_field_supported, selected_gold,
+    visible_field_is_printed, visible_field_supported, whitespace,
 )
 from finlab.util import canonical_json, identity, load_json, source_fingerprint, utc_now
 
@@ -89,7 +90,10 @@ def _value_valid(name: str, field: FieldValue, task: ReleaseTask) -> bool:
 
 
 def _equal(name: str, gold: FieldValue, prediction: FieldValue, task: ReleaseTask) -> bool:
-    if gold.status != "resolved" or prediction.status != "resolved":
+    if task == "visible_extraction":
+        if not visible_field_is_printed(gold) or not visible_field_is_printed(prediction):
+            return False
+    elif gold.status != "resolved" or prediction.status != "resolved":
         return False
     left = gold.raw if task == "visible_extraction" else gold.value
     right = prediction.raw if task == "visible_extraction" else prediction.value
@@ -124,7 +128,10 @@ def _components_match(
     return text, geometry
 
 
-def _claim_supported(field: FieldValue, evidence: EvidenceDocument, sha: str) -> bool:
+def _claim_supported(field: FieldValue, evidence: EvidenceDocument, sha: str,
+                     task: ReleaseTask = "normalization") -> bool:
+    if task == "visible_extraction":
+        return visible_field_supported(field, evidence, sha)
     if field.status != "resolved":
         return False
     if field.raw is not None:
@@ -134,11 +141,35 @@ def _claim_supported(field: FieldValue, evidence: EvidenceDocument, sha: str) ->
     return normalized_field_supported(field, evidence, sha)
 
 
+def _contained_account_words(
+    left: FieldValue, right: FieldValue, left_evidence: EvidenceDocument,
+    right_evidence: EvidenceDocument,
+) -> bool:
+    """Containment uses actual words on the same original/page, never opaque IDs."""
+    if left_evidence.original_sha256 != right_evidence.original_sha256:
+        return False
+    left_words = {(p.page_index, w.word_id): w for p in left_evidence.pages for w in p.words}
+    right_words = {(p.page_index, w.word_id): w for p in right_evidence.pages for w in p.words}
+    left_ids = {(r.page_index, token) for r in left.evidence for token in r.token_ids}
+    right_ids = {(r.page_index, token) for r in right.evidence for token in r.token_ids}
+    if not left_ids or not right_ids or not left_ids.issubset(left_words) or not right_ids.issubset(right_words):
+        return False
+    if left_ids <= right_ids:
+        common = left_ids
+    elif right_ids <= left_ids:
+        common = right_ids
+    else:
+        return False
+    # Across backend artifacts equal IDs alone cannot establish word identity.
+    return all(left_words[key].text == right_words[key].text
+               and box_iou(left_words[key].bbox, right_words[key].bbox) >= 0.80 for key in common)
+
+
 def _account_mapping(
     gold: StatementRecord, prediction: StatementRecord, gold_evidence: EvidenceDocument,
     prediction_evidence: EvidenceDocument,
 ) -> tuple[dict[int, int], int]:
-    """Mutually unique canonical header anchors; IDs never establish a match."""
+    """Mutually unique strict anchors or supported equal labels with word containment."""
     candidates: dict[int, list[int]] = {}
     gold_anchors = [evidence_components(gold_evidence, gold.evidence_artifact_id, a.account_label.evidence)
                     for a in gold.accounts]
@@ -147,15 +178,19 @@ def _account_mapping(
     for i, account in enumerate(gold.accounts):
         possible = []
         for j, other in enumerate(prediction.accounts):
+            strict_anchor = False
             if gold_anchors[i] is not None and prediction_anchors[j] is not None:
                 text, geometry = _components_match(gold_anchors[i], prediction_anchors[j])
-                if text and geometry:
-                    possible.append(j)
-            elif (account.account_label.raw and other.account_label.raw
-                  and account.product != "unknown" and account.product == other.product
-                  and whitespace(account.account_label.raw) == whitespace(other.account_label.raw)
-                  and field_supported(account.account_label, gold_evidence, gold.evidence_artifact_id)
-                  and field_supported(other.account_label, prediction_evidence, prediction.evidence_artifact_id)):
+                strict_anchor = text and geometry
+            contained_label = (
+                account.account_label.raw is not None and other.account_label.raw is not None
+                and account.product != "unknown" and account.product == other.product
+                and whitespace(account.account_label.raw) == whitespace(other.account_label.raw)
+                and visible_field_supported(account.account_label, gold_evidence, gold.evidence_artifact_id)
+                and visible_field_supported(other.account_label, prediction_evidence, prediction.evidence_artifact_id)
+                and _contained_account_words(account.account_label, other.account_label, gold_evidence, prediction_evidence)
+            )
+            if strict_anchor or contained_label:
                 possible.append(j)
         candidates[i] = possible
     frequencies = Counter(j for values in candidates.values() for j in values)
@@ -173,7 +208,7 @@ def _row_cost(gold: Transaction, prediction: Transaction, i: int, j: int,
     exact = 0
     for name in critical:
         field = getattr(gold, name)
-        if field.status != "resolved":
+        if (not visible_field_is_printed(field) if task == "visible_extraction" else field.status != "resolved"):
             continue
         if _equal(name, field, getattr(prediction, name), task):
             exact += 1
@@ -253,14 +288,19 @@ def _score_field(
     if gold is not None:
         metric["gold_total"] += 1
         metric["gold_status"][gold.status] += 1
-        resolved = gold.status == "resolved" and _value_valid(name, gold, task)
+        resolved = (visible_field_supported(gold, gold_evidence, gold_sha) if task == "visible_extraction"
+                    else gold.status == "resolved" and _value_valid(name, gold, task))
         metric["gold_resolved" if resolved else "gold_unresolved"] += 1
         if prediction is not None and prediction.status == gold.status:
             metric["status_correct"] += 1
         if resolved:
-            if prediction is None or prediction.status != "resolved":
+            prediction_available = (prediction is not None and (
+                visible_field_supported(prediction, prediction_evidence, prediction_sha) if task == "visible_extraction"
+                else prediction.status == "resolved"
+            ))
+            if not prediction_available:
                 metric["abstained_or_missed"] += 1
-            elif _equal(name, gold, prediction, task):
+            elif prediction is not None and _equal(name, gold, prediction, task):
                 metric["exact"] += 1
             if task == "normalization" and name in _NUMERIC:
                 left = _number(gold.value)
@@ -270,10 +310,12 @@ def _score_field(
                     if right is not None and (left > 0) - (left < 0) == (right > 0) - (right < 0):
                         metric["sign_correct"] += 1
     metric["prediction_status"][prediction.status if prediction else "missing"] += 1
-    if prediction is None or prediction.status != "resolved":
+    if prediction is None or (
+        not visible_field_is_printed(prediction) if task == "visible_extraction" else prediction.status != "resolved"
+    ):
         return
     metric["prediction_resolved"] += 1
-    supported = _claim_supported(prediction, prediction_evidence, prediction_sha)
+    supported = _claim_supported(prediction, prediction_evidence, prediction_sha, task)
     prediction_parts = evidence_components(prediction_evidence, prediction_sha, prediction.evidence)
     if supported and prediction.raw is not None and prediction_parts:
         raw = whitespace(prediction.raw)
@@ -284,9 +326,12 @@ def _score_field(
                 metric["coarse_inline_prediction_spans"] += 1
     if not supported:
         metric["invalid_or_missing_prediction_evidence"] += 1
-    if gold is None or gold.status != "resolved" or not supported:
+    gold_available = gold is not None and (
+        visible_field_supported(gold, gold_evidence, gold_sha) if task == "visible_extraction" else gold.status == "resolved"
+    )
+    if not gold_available or not supported:
         metric["unsupported_predictions"] += 1
-    if gold is not None and gold.status == "resolved":
+    if gold_available and gold is not None:
         left = evidence_components(gold_evidence, gold_sha, gold.evidence)
         right = prediction_parts
         text, geometry = _components_match(left, right)
@@ -294,7 +339,7 @@ def _score_field(
             metric["evidence_text_disagreement"] += 1
         if not geometry:
             metric["evidence_geometry_disagreement"] += 1
-        if text and geometry and supported and _claim_supported(gold, gold_evidence, gold_sha):
+        if text and geometry and supported and _claim_supported(gold, gold_evidence, gold_sha, task):
             metric["evidence_correct"] += 1
 
 
@@ -321,14 +366,16 @@ def _row_key(row: Transaction, task: ReleaseTask) -> tuple[Any, ...]:
     """Diagnostic multiset key; never deduplicates or changes alignment."""
     names = ("transaction_date", "description", "signed_amount", "posted_currency") if task == "normalization" else (
         "transaction_date", "description", "amount", "debit", "credit")
-    return tuple((getattr(row, name).status,
-                  getattr(row, name).value if task == "normalization" else getattr(row, name).raw) for name in names)
+    if task == "visible_extraction":
+        return tuple((visible_field_is_printed(getattr(row, name)),
+                      getattr(row, name).raw if visible_field_is_printed(getattr(row, name)) else None) for name in names)
+    return tuple((getattr(row, name).status, getattr(row, name).value) for name in names)
 
 
 def _critical_names(row: Transaction, task: ReleaseTask) -> tuple[str, ...]:
     if task == "normalization":
         return ("transaction_date", "signed_amount", "posted_currency")
-    amounts = tuple(name for name in ("amount", "debit", "credit") if getattr(row, name).status == "resolved")
+    amounts = tuple(name for name in ("amount", "debit", "credit") if visible_field_is_printed(getattr(row, name)))
     return ("transaction_date", "description", *amounts)
 
 
@@ -336,7 +383,11 @@ def _row_supported(row: Transaction, evidence: EvidenceDocument, sha: str, task:
     names = _critical_names(row, task)
     if task == "visible_extraction" and len(names) == 2:
         return False
-    return all(_claim_supported(getattr(row, name), evidence, sha) for name in names)
+    if task == "visible_extraction" and (
+        row.row_status in ("ambiguous", "unsupported") or "fixture_visible_field_unresolved" in row.issues
+    ):
+        return False
+    return all(_claim_supported(getattr(row, name), evidence, sha, task) for name in names)
 
 
 def _record_structure(record: StatementRecord, *, bound: int, gold: bool) -> None:
@@ -405,9 +456,9 @@ def _score_document(
         for row in account.rows:
             critical = _critical_names(row, task)
             required = [getattr(row, name) for name in critical]
-            if (task == "normalization" or len(critical) > 2) and all(
-                f.status == "resolved" and (f.value if task == "normalization" else f.raw) is not None for f in required
-            ):
+            eligible = (_row_supported(row, gold_evidence, gsha, task) if task == "visible_extraction" else
+                        all(f.status == "resolved" and f.value is not None for f in required))
+            if eligible:
                 counts["eligible_critical_rows"] += 1
         for g, p in matches:
             grow, prow = account.rows[g], valid_prediction[p]
@@ -415,7 +466,9 @@ def _score_document(
             critical = _critical_names(grow, task)
             if (task == "normalization" or len(critical) > 2) and all(
                 _equal(name, getattr(grow, name), getattr(prow, name), task) for name in critical
-            ):
+            ) and (task == "normalization" or (
+                _row_supported(grow, gold_evidence, gsha, task) and _row_supported(prow, prediction_evidence, psha, task)
+            )):
                 counts["exact_critical_rows"] += 1
             _score_fields(fields, _ROW_FIELDS, grow, prow, gold_evidence, prediction_evidence, task, gsha, psha)
         for g in missed:
@@ -505,8 +558,13 @@ def evaluate_records(
         gold, gevidence, provenance = selected_gold(session, pair.gold, frozen, purpose=purpose)
         if gold.status in ("failed", "needs_ocr") or gevidence.status in ("failed", "needs_ocr"):
             _fail("gold_ineligible", "Selected gold lacks usable evidence; no score was produced.")
-        if any(f.status == "resolved" and not normalized_field_supported(f, gevidence, pair.gold.evidence_artifact_id)
-               for f in _record_fields(gold)):
+        unsupported_gold = any(
+            (visible_field_is_printed(f) and not visible_field_supported(f, gevidence, pair.gold.evidence_artifact_id))
+            if task == "visible_extraction" else
+            (f.status == "resolved" and not normalized_field_supported(f, gevidence, pair.gold.evidence_artifact_id))
+            for f in _record_fields(gold)
+        )
+        if unsupported_gold:
             _fail("gold_ineligible", "A resolved gold label lacks actual visible or dependency evidence.")
         if gold.original_sha256 in originals:
             _fail("split_conflict", "The same original is evaluated more than once.")

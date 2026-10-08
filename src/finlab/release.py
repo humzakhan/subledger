@@ -362,8 +362,39 @@ def evidence_components(
     return components or None
 
 
-def field_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: str) -> bool:
-    if field.status != "resolved" or field.raw is None:
+_SEMANTIC_ONLY_REASONS = frozenset({
+    "date_lexeme_limit", "year_requires_statement_period", "ambiguous_or_invalid_date",
+    "date_outside_statement_period", "unsupported_statement_period", "dollar_currency_unknown",
+    "currency_outside_snapshot", "currency_effective_date_unresolved", "money_lexeme_limit",
+    "conflicting_sign_markers", "unsupported_money_syntax", "ambiguous_three_digit_separator",
+    "invalid_decimal_separator", "invalid_fraction", "mixed_grouping_marks",
+    "invalid_digit_grouping", "invalid_integer", "invalid_decimal",
+    "balance_or_fx_suffix_semantics_unknown", "balance_suffix_semantics_unknown",
+    "balance_currency_unresolved", "printed_extra_field_semantics_unsupported",
+})
+_VISUAL_UNCERTAINTY_REASONS = frozenset({
+    "conflicting_visible_values", "uncertain_column_assignment", "uncertain_row_boundary",
+    "missing_token_evidence", "fixture_visible_field_unresolved", "unexpected visible text",
+    "visible text is a fragment of the printed value", "visible text differs from the printed value",
+    "several visible rows fit equally well", "label appears more than once",
+})
+
+
+def visible_field_is_printed(field: FieldValue) -> bool:
+    """Printed availability is distinct from interpretation of dates/money/currency.
+
+    Unknown/annotator-declared ambiguity remains visual uncertainty. Only known
+    semantic abstentions can retain a copy target; no normalized value is inferred.
+    """
+    if field.raw is None or not field.raw.strip() or field.reason in _VISUAL_UNCERTAINTY_REASONS:
+        return False
+    return field.status == "resolved" or (
+        field.status in ("ambiguous", "unsupported") and field.reason in _SEMANTIC_ONLY_REASONS
+    )
+
+
+def _raw_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: str) -> bool:
+    if field.raw is None:
         return False
     parts = evidence_components(evidence, artifact_id, field.evidence)
     if parts is None:
@@ -390,6 +421,15 @@ def field_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: 
         return any(re.search(r"(?<![A-Za-z])" + re.escape(raw) + r"(?![A-Za-z])", text)
                    is not None for text in texts)
     return False
+
+
+def field_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: str) -> bool:
+    return field.status == "resolved" and _raw_supported(field, evidence, artifact_id)
+
+
+def visible_field_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: str) -> bool:
+    """Require exact printed raw text and actual evidence, independently of semantics."""
+    return visible_field_is_printed(field) and _raw_supported(field, evidence, artifact_id)
 
 
 def normalized_field_supported(field: FieldValue, evidence: EvidenceDocument, artifact_id: str) -> bool:
@@ -444,7 +484,8 @@ def _eligible(record: StatementRecord, evidence: EvidenceDocument, sha: str, tas
         sections.add(account.section_id)
         if account.product not in ("deposit", "credit_card") or not account.rows:
             _fail("task_ineligible", "The task requires supported account semantics and rows.")
-        if not field_supported(account.account_label, evidence, sha):
+        anchor_support = visible_field_supported if task == "visible_extraction" else field_supported
+        if not anchor_support(account.account_label, evidence, sha):
             _fail("task_ineligible", "Account attribution requires a visible anchor.")
         for row in account.rows:
             if row.row_id in row_ids or row.account_id != account.account_id or row.section_id != account.section_id:
@@ -453,17 +494,20 @@ def _eligible(record: StatementRecord, evidence: EvidenceDocument, sha: str, tas
             # Optional absent/ambiguous fields do not remove an otherwise eligible row.
             if row.row_status in ("ambiguous", "unsupported"):
                 _fail("task_ineligible", "Unsupported or ambiguous rows are ineligible.")
+            if task == "visible_extraction" and "fixture_visible_field_unresolved" in row.issues:
+                _fail("task_ineligible", "Fixture visible matching has unresolved fields.")
             required = [row.transaction_date, row.description]
             if task == "normalization":
                 required.extend([row.signed_amount, row.posted_currency])
                 if not row.sign_convention or not row.signed_amount.rule_version:
                     _fail("task_ineligible", "Normalization requires explicit sign/rule semantics.")
             else:
-                amounts = [f for f in (row.amount, row.debit, row.credit) if f.status == "resolved"]
+                amounts = [f for f in (row.amount, row.debit, row.credit)
+                           if visible_field_supported(f, evidence, sha)]
                 if not amounts:
                     _fail("task_ineligible", "A visible amount column is required.")
                 required.extend(amounts)
-            support = normalized_field_supported if task == "normalization" else field_supported
+            support = normalized_field_supported if task == "normalization" else visible_field_supported
             if any(not support(f, evidence, sha) for f in required):
                 _fail("task_ineligible", "Required labels lack resolved visible evidence.")
             if task == "normalization":
@@ -480,8 +524,10 @@ def _eligible(record: StatementRecord, evidence: EvidenceDocument, sha: str, tas
                 except (ValueError, InvalidOperation):
                     _fail("task_ineligible", "Normalized financial fields are invalid.")
     for f in _record_fields(record):
-        if f.status == "resolved" and not normalized_field_supported(f, evidence, sha):
+        if task == "normalization" and f.status == "resolved" and not normalized_field_supported(f, evidence, sha):
             _fail("task_ineligible", "A resolved label lacks actual visible support.")
+        if task == "visible_extraction" and visible_field_is_printed(f) and not visible_field_supported(f, evidence, sha):
+            _fail("task_ineligible", "A printed label lacks actual visible support.")
 
 
 def _check_normalization(
@@ -670,17 +716,19 @@ def evidence_input(evidence: EvidenceDocument, artifact_id: str, task: ReleaseTa
                                   "word_ids": c.word_ids} for c in p.cells]} for p in evidence.pages]}
 
 
-def _target_field(field: FieldValue, task: ReleaseTask) -> dict[str, Any]:
+def _target_field(field: FieldValue, task: ReleaseTask, evidence: EvidenceDocument, sha: str) -> dict[str, Any]:
     # Optional unresolved fields retain status but no unsupported answer.
-    resolved = field.status == "resolved"
+    resolved = visible_field_supported(field, evidence, sha) if task == "visible_extraction" else field.status == "resolved"
     result: dict[str, Any] = {"raw": field.raw if resolved else None, "status": field.status,
                               "evidence": [r.model_dump(mode="json") for r in field.evidence] if resolved else []}
     if task == "normalization":
         result.update({"value": field.value if resolved else None, "rule_version": field.rule_version})
+    else:
+        result["reason"] = field.reason
     return result
 
 
-def _target(record: StatementRecord, task: ReleaseTask) -> dict[str, Any]:
+def _target(record: StatementRecord, task: ReleaseTask, evidence: EvidenceDocument, sha: str) -> dict[str, Any]:
     accounts = []
     for i, account in enumerate(record.accounts):
         account_id = f"account-{i}"
@@ -688,19 +736,19 @@ def _target(record: StatementRecord, task: ReleaseTask) -> dict[str, Any]:
         for j, row in enumerate(account.rows):
             # Currency may be inherited from account context and signs calculated.
             omitted = {"signed_amount", "posted_currency", "original_currency"} if task == "visible_extraction" else set()
-            fields = {name: _target_field(getattr(row, name), task) for name in type(row).model_fields
+            fields = {name: _target_field(getattr(row, name), task, evidence, sha) for name in type(row).model_fields
                       if isinstance(getattr(row, name), FieldValue) and name not in omitted}
             rows.append({"row_id": f"row-{i}-{j}", "account_id": account_id,
                          "fields": fields, "row_status": row.row_status})
-        fields = {name: _target_field(getattr(account, name), task)
+        fields = {name: _target_field(getattr(account, name), task, evidence, sha)
                   for name in ("account_label", "currency", "opening_balance", "closing_balance")
                   if task == "normalization" or getattr(account, name).raw is not None
                   or getattr(account, name).status != "resolved"}
         accounts.append({"account_id": account_id, "product": account.product, "fields": fields, "rows": rows})
     return {"target_version": "statement-target-v1", "task": task, "accounts": accounts,
-            "institution": _target_field(record.institution, task),
-            "period_start": _target_field(record.period_start, task),
-            "period_end": _target_field(record.period_end, task)}
+            "institution": _target_field(record.institution, task, evidence, sha),
+            "period_start": _target_field(record.period_start, task, evidence, sha),
+            "period_end": _target_field(record.period_end, task, evidence, sha)}
 
 
 def export_dataset(
@@ -744,7 +792,7 @@ def export_dataset(
             originals.add(record.original_sha256)
             example = {"example_version": "release-example-v1", "example_id": identity(selection),
                        "input": evidence_input(evidence, selection.evidence_artifact_id, task),
-                       "target": _target(record, task)}
+                       "target": _target(record, task, evidence, selection.evidence_artifact_id)}
             payload = canonical_json(example) + b"\n"
             total_bytes += len(payload)
             if total_bytes > session.config.limits.max_worker_output_bytes:
