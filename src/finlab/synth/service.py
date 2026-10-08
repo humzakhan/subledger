@@ -230,8 +230,10 @@ def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef
         # context and reconciliation. Keep fixture_reference provenance intact.
         from finlab.normalize import load_currency_snapshot, normalize_record
 
+        snapshot_ref = session.publish_file(session.config.normalization.currency_snapshot,
+                                            _JSON, max_bytes=1_048_576)
         record = normalize_record(record, currency_snapshot=load_currency_snapshot(
-            session.config.normalization.currency_snapshot))
+            session.object_path(snapshot_ref.sha256)))
         summary = alignment_summary(record)
         record_ref = session.publish_bytes(canonical_json(record), _JSON)
         manifest = AlignmentManifest(
@@ -241,7 +243,9 @@ def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef
             render_manifest_id=render_ref.sha256, evidence_artifact_id=evidence_ref.sha256,
             draft_artifact_id=draft_ref.sha256 if draft_ref else None,
             record_artifact_id=record_ref.sha256, record_status=record.status,
-            rule_version=ADAPTER, summary=summary)
+            rule_version=ADAPTER, currency_snapshot_artifact_id=snapshot_ref.sha256,
+            normalization_ruleset=session.config.normalization.ruleset_version,
+            summary=summary)
         manifest_ref = session.publish_bytes(canonical_json(manifest), _JSON)
         session.put_named("synth_alignment", _name(render_ref.sha256[:24], trace.case_id),
                           manifest_ref)

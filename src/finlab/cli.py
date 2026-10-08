@@ -284,10 +284,11 @@ def review_prepare(
                                     evidence_artifact_id=evidence_artifact)
             target = session.config.storage.root / "review" / "work" / packet.packet_id
             session.guard(write=True)
-            files = write_packet(packet, target)
+            written = write_packet(packet, target)
             session.guard(write=True)
             return {"packet_id": packet.packet_id, "manifest_artifact_id": packet.manifest.sha256,
-                    "files": [path.name for path in files], "blind": True}
+                    "files": [path.name for path in written.files], "created": written.created,
+                    "blind": True}
     _run(action)
 
 
@@ -313,7 +314,7 @@ def review_bind(
                                      rows_csv=row_bytes)
             report_ref = session.publish_bytes(canonical_json(result.report), "application/json")
             report: dict[str, Any] = {
-                "status": "bound" if result.candidate is not None else "annotation_incomplete",
+                "status": "bound" if result.candidate_ref is not None else "annotation_incomplete",
                 "packet_id": packet_id, "candidate_id": result.candidate_id,
                 "report_artifact_id": report_ref.sha256,
                 "error_count": len(result.report.get("errors", [])),

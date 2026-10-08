@@ -337,6 +337,8 @@ def align_truth(truth: dict[str, Any] | SyntheticTruth, evidence: EvidenceDocume
             good = all(f.status == "resolved" or f.reason == "blank in the printed cell"
                        for f in fields.values())
             tx["row_status"] = "resolved" if good else "partial"
+            if not good:
+                tx["issues"] = ["fixture_visible_field_unresolved"]
         transactions.append(Transaction(**tx))
 
     claimed = {m for m, _ in matches if m is not None}

@@ -68,6 +68,8 @@ class AlignmentManifest(ContractModel):
     human_approved: Literal[False] = False
     method: Literal["synthetic_alignment"] = "synthetic_alignment"
     rule_version: str
+    currency_snapshot_artifact_id: str = Field(pattern=_SHA)
+    normalization_ruleset: str
     summary: dict[str, Any]
 
 

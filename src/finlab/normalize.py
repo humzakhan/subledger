@@ -127,9 +127,7 @@ def _result(field: FieldValue, *, value: str | None = None,
 
 
 def _blocked(field: FieldValue) -> FieldValue | None:
-    if field.status in ("unreadable", "unsupported") or (
-        field.status == "ambiguous" and field.raw is None
-    ):
+    if field.status in ("ambiguous", "unreadable", "unsupported"):
         return _result(field, status=field.status, reason=field.reason)
     if field.raw is None or not field.raw.strip():
         return _result(field, status="absent", reason="not_printed")
