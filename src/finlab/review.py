@@ -170,7 +170,7 @@ def _squash(text: str) -> str:
 
 
 def _check_id(value: str, what: str) -> str:
-    if not _ID.match(value):
+    if not isinstance(value, str) or not _ID.fullmatch(value):
         raise FinlabError("invalid_identifier", f"Invalid {what} identifier.", exit_code=2)
     return value
 
@@ -178,7 +178,7 @@ def _check_id(value: str, what: str) -> str:
 def _require_access(session: Any, document_id: str) -> dict[str, Any]:
     document: dict[str, Any] = session.document(document_id)
     if session.effective_permission(document_id, "access") != "permitted":
-        raise FinlabError("permission_required", "Review requires access=permitted.", exit_code=2)
+        raise FinlabError("permission_required", "Review requires access=permitted.", exit_code=6)
     return document
 
 

@@ -274,7 +274,7 @@ def approve_template(session: StoreSession, render_manifest_id: str, *, reviewer
         raise _fail("approval_refused", "A named human reviewer must have inspected the pages.")
     if method not in ("independent_review", "single_annotator_two_pass"):
         raise _fail("approval_refused", "Unsupported review method.")
-    if not _REVIEWER.match(reviewer_id):
+    if not isinstance(reviewer_id, str) or not _REVIEWER.fullmatch(reviewer_id):
         raise _fail("approval_refused", "Reviewer ID is not valid.")
     manifest = RenderManifest.model_validate(session.read_json(render_manifest_id))
     cases = {c.case_id: c for c in manifest.cases}

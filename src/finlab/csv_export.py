@@ -229,7 +229,7 @@ def export_document(session: Any, document_id: str, *, state: ExportState,
         raise FinlabError("invalid_selection", "Give exactly the selector matching the export state.", exit_code=2)
     document = session.document(document_id)
     if session.effective_permission(document_id, "access") != "permitted":
-        raise FinlabError("permission_required", "Document export requires access=permitted.", exit_code=2)
+        raise FinlabError("permission_required", "Document export requires access=permitted.", exit_code=6)
 
     if state == "draft":
         assert draft_artifact_id is not None
