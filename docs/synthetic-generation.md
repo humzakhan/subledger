@@ -109,6 +109,9 @@ Boxes and token IDs come only from evidence words. Clipped text is `unreadable`,
 a disagreement is `ambiguous`, and invisible values are `absent`, each with a
 reason. The record is `state="fixture_reference"`, adapter `synthetic-alignment-v1`,
 and the alignment manifest has `human_approved=false`.
+Aligned records then pass through the same deterministic normalizer as drafts.
+Printed signed columns enter `amount`; derived signs/currencies/reconciliation
+stay distinct from the visible-copy fields. Matching uses printed separators.
 
 ## Visible conventions (for the generic extractor)
 

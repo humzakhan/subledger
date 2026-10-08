@@ -226,6 +226,12 @@ def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef
         evidence = EvidenceDocument.model_validate(session.read_json(evidence_ref.sha256))
         truth = session.read_json(trace.truth_artifact_id)
         record = align_truth(truth, evidence, evidence_ref.sha256)
+        # Alignment verifies visible lexemes; code owns signed amounts, currency
+        # context and reconciliation. Keep fixture_reference provenance intact.
+        from finlab.normalize import load_currency_snapshot, normalize_record
+
+        record = normalize_record(record, currency_snapshot=load_currency_snapshot(
+            session.config.normalization.currency_snapshot))
         summary = alignment_summary(record)
         record_ref = session.publish_bytes(canonical_json(record), _JSON)
         manifest = AlignmentManifest(

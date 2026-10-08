@@ -35,7 +35,7 @@ GAP_POINTS = 7.0  # column gaps are >= 16pt in the templates; intra-text gaps ar
 ANCHOR_TOLERANCE = 6.0
 MAX_TABLE_ROWS = 400
 _TX_FIELD = {"date": "transaction_date", "posting": "posting_date", "description": "description",
-             "debit": "debit", "credit": "credit", "signed": "signed_amount",
+             "debit": "debit", "credit": "credit", "signed": "amount",
              "balance": "running_balance"}
 _RIGHT = {"debit", "credit", "signed", "balance"}
 
@@ -307,13 +307,17 @@ def align_truth(truth: dict[str, Any] | SyntheticTruth, evidence: EvidenceDocume
     logical, preamble = _logical_rows(pages, printed, issues) if pages else ([], [])
     keys = [c.key for c in printed.columns]
     expected = _truth_values(model)
-    matches = _match(expected, keys, logical)
+    # Match the actual printed representation (grouping and decimal separators),
+    # then use exact lexeme agreement below to attach canonical truth values.
+    matches = _match([row.cells for row in printed.rows], keys, logical)
 
     transactions = []
     for index, (truth_row, (found, ambiguous)) in enumerate(zip(model.rows, matches, strict=True)):
         row_id = truth_row.row_id
         values = expected[index]
         tx: dict[str, Any] = {"row_id": row_id, "account_id": "acct-1", "section_id": "sec-1"}
+        if "signed" in keys:
+            tx["sign_convention"] = "printed_signed_amount"
         if found is None:
             reason = ("several visible rows fit equally well" if ambiguous
                       else "row not found in evidence")
