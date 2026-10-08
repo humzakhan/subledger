@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance-models-lab:statement-extraction:0.1.0",
+  "title": "Archived draft Canadian statement raw extraction",
+  "description": "Raw model output for CAD chequing statements. Normalize and calculate in code. Validate evidence against the supplied span manifest. This draft has not undergone automated validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "statement", "transactions", "issues"],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "scope": {
+      "type": "string",
+      "enum": ["complete_statement", "transaction_chunk"],
+      "description": "Must match the scope specified by the input builder. Code assembles all chunks before document reconciliation."
+    },
+    "statement": { "$ref": "#/$defs/statement" },
+    "transactions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/transaction" },
+      "description": "Rows in printed order. Legitimate repeated transactions remain separate entries. Empty statements may have no rows."
+    },
+    "issues": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "incomplete_input",
+          "unsupported_account_type",
+          "multiple_accounts",
+          "unsupported_currency",
+          "ambiguous_currency",
+          "ambiguous_columns",
+          "unreadable_header"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "rawString": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Copy the visible field. Null means missing or unreadable; do not infer a value from generator-only truth."
+    },
+    "spanIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^p[0-9]{4}\\.s[0-9]{6}$"
+      },
+      "description": "Stable input span IDs, for example p0001.s000006. Every reference must resolve in this input's span manifest."
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "institution_raw",
+        "account_reference_raw",
+        "period_start_raw",
+        "period_end_raw",
+        "currency_raw",
+        "opening_balance_raw",
+        "closing_balance_raw",
+        "source_span_ids"
+      ],
+      "properties": {
+        "institution_raw": { "$ref": "#/$defs/rawString" },
+        "account_reference_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed account reference, preserving existing masking. Genuine identifiers remain confined to private local data."
+        },
+        "period_start_raw": { "$ref": "#/$defs/rawString" },
+        "period_end_raw": { "$ref": "#/$defs/rawString" },
+        "currency_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed currency indication, including ambiguous symbols. Code must establish CAD from supported context before acceptance."
+        },
+        "opening_balance_raw": { "$ref": "#/$defs/rawString" },
+        "closing_balance_raw": { "$ref": "#/$defs/rawString" },
+        "source_span_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^p[0-9]{4}\\.s[0-9]{6}$"
+          },
+          "description": "Header and balance evidence. May be empty only when no header fields can be extracted; semantic validation enforces this relationship."
+        }
+      }
+    },
+    "transaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date_raw",
+        "value_date_raw",
+        "description_raw",
+        "debit_raw",
+        "credit_raw",
+        "amount_raw",
+        "balance_raw",
+        "source_span_ids",
+        "issues"
+      ],
+      "properties": {
+        "date_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed transaction/posting date. Infer a missing year only in deterministic normalization from verified context."
+        },
+        "value_date_raw": { "$ref": "#/$defs/rawString" },
+        "description_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Preserve printed wording, accents, and punctuation. Join wrapped spans with one space."
+        },
+        "debit_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed debit-column cell; null for empty cells or a single-amount-column layout."
+        },
+        "credit_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed credit-column cell; null for empty cells or a single-amount-column layout."
+        },
+        "amount_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Printed single-amount-column cell with its sign/marker; null for separate debit/credit layouts."
+        },
+        "balance_raw": {
+          "$ref": "#/$defs/rawString",
+          "description": "Only a balance actually printed for this transaction; never calculate a missing one."
+        },
+        "source_span_ids": { "$ref": "#/$defs/spanIds" },
+        "issues": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "missing_date",
+              "ambiguous_date",
+              "ambiguous_direction",
+              "missing_amount",
+              "unreadable_value",
+              "continuation_unresolved",
+              "incomplete_row"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
