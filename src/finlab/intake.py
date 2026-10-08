@@ -23,7 +23,7 @@ from finlab.contracts import (
 from finlab.errors import FinlabError
 from finlab.util import canonical_json
 
-BACKEND = "pdfplumber/native-v1"
+BACKEND = "pdfplumber"
 LINE_TOLERANCE = 3.0
 # Table intersection work is quadratic in backend edges, independently of cells.
 MAX_TABLE_EDGES = 1000
