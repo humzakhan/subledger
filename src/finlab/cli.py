@@ -134,11 +134,17 @@ def storage_verify(ctx: typer.Context) -> None:
 
 
 @storage_app.command("recover")
-def storage_recover(ctx: typer.Context) -> None:
+def storage_recover(
+    ctx: typer.Context,
+    abandon_unavailable: Annotated[list[str] | None, typer.Option(
+        "--abandon-unavailable",
+        help="Exact attempt ID; operator asserts external quiescence for missing unit metadata.",
+    )] = None,
+) -> None:
     """Inspect/record interrupted attempts only after owned workers terminate."""
     from finlab.store import LocalStore
 
-    _run(lambda: LocalStore(_config(ctx)).recover())
+    _run(lambda: LocalStore(_config(ctx)).recover(abandon_unavailable=abandon_unavailable))
 
 
 @storage_app.command("backup")

@@ -131,3 +131,10 @@ Typed JSON codes and private report artifacts explain the reason. A partial
 draft remains useful for local review; exit 5 does not promote it to gold.
 An absent source/drive does not create substitute storage. No automatic retries,
 daemon watcher, authenticated bank collector, cloud fallback or training job runs.
+
+If a recorded running unit's metadata is unavailable, recovery stays blocked
+because disappearance does not prove that descendants terminated. After the
+operator independently establishes quiescence, use
+`storage recover --abandon-unavailable <exact-attempt-id>` (repeat for another ID).
+This records an operator assertion, not verified process death. It never targets
+or resets an unavailable unit. Ordinary recovery needs no assertion option.
