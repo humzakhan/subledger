@@ -48,9 +48,13 @@ Review is read-only and executes no application workloads.
    recovery getting permanently blocked. Additional findings covered native
    source symlinks, total writable disk space, late restore-binding conflict,
    fixture row status and currency-snapshot provenance.
-2. **Review/export and correction round:** `2c7c8e8..b2c8529`, review in progress.
+2. **Review/export and correction round:** `2c7c8e8..b2c8529`, changes requested.
    This includes blind packets/binding/approvals, the 37-column CSV contract,
    expanded CLI, finite pilot glue and the first financial-provenance corrections.
+   Earlier ambiguity/row-status/alignment-snapshot fixes were accepted. New
+   findings covered inline values inside PDF words and reviewed-gold snapshot
+   provenance, plus a known final packet-report API mismatch. These are corrected
+   in subsequent root commits and await the final concrete review.
 3. **Final integration:** pending complete runtime/release handoffs and review of
    their exact diffs plus subsequent root fixes.
 
@@ -58,7 +62,9 @@ Responses so far: all ambiguous/unreadable/unsupported values stay unresolved;
 missing visible fixture fields retain issues; normalization snapshots are exact
 immutable inputs; human review revisions keep separate genuine operator
 attestations. Missing unit metadata requires an explicit scoped operator
-quiescence assertion, with no automatic claim of death. Native libraries/fonts
+quiescence assertion, with no automatic claim of death. Unique inline values
+can bind to actual whole-word boxes with explicit coarse-geometry provenance;
+multiple matches remain errors. Native libraries/fonts
 must be copied under the runtime root without symlinks. Restore binding is
 preflighted. The total writable-space correction is being authored.
 

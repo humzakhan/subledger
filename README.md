@@ -44,6 +44,7 @@ permissions are required for other releases. Synthetic output is not bank covera
 - [Dataset and evaluation plan](docs/dataset-plan.md)
 - [Technology decisions and sources](docs/technology.md)
 - [Bootstrap verification](docs/bootstrap-verification.md)
+- [Pilot build and Claude review record](docs/pilot-build-record.md)
 - [Skills and agent personas](docs/agents.md)
 - [Shared agent policy](AGENTS.md) and [Claude instructions](CLAUDE.md)
 - [Native library setup](docs/native-dependencies.md)
