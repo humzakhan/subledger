@@ -855,7 +855,9 @@ def bind_annotation(session: Any, packet_id: str, *, fields_csv: bytes, rows_csv
         draft = _assemble(evidence, evidence_id, statement, accounts, rows)
     except ValidationError as exc:
         raise FinlabError("invalid_annotation", "Annotation cannot form a statement record.", exit_code=2) from exc
-    snapshot = normalize.load_currency_snapshot(session.config.normalization.currency_snapshot)
+    snapshot_ref = session.publish_file(session.config.normalization.currency_snapshot,
+                                        _JSON, max_bytes=1_048_576)
+    snapshot = normalize.load_currency_snapshot(session.object_path(snapshot_ref.sha256))
     record = _restore_declared(normalize.normalize_record(draft, currency_snapshot=snapshot),
                                build.declared_raw)
     report: dict[str, Any] = {
@@ -888,6 +890,7 @@ def bind_annotation(session: Any, packet_id: str, *, fields_csv: bytes, rows_csv
         "rows_sha256": _file_identity(rows_csv)["sha256"],
         "binder_version": BINDER_VERSION,
         "normalization_ruleset": getattr(normalize, "RULESET_VERSION", record.ruleset_version),
+        "currency_snapshot_artifact_id": snapshot_ref.sha256,
         "rubric_version": packet["rubric_version"],
         "report": report,
     }

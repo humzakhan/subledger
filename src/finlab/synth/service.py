@@ -283,6 +283,18 @@ def approve_template(session: StoreSession, render_manifest_id: str, *, reviewer
         case = cases.get(item.case_id)
         if case is None or case.original_sha256 != item.original_sha256 or min(item.pages) < 1:
             raise _fail("approval_refused", "Representative page does not match the render manifest.")
+        if len(set(item.pages)) != len(item.pages):
+            raise _fail("approval_refused", "Representative page numbers must be distinct.")
+        visible_pages: set[int] = set()
+        for stage in session.stages(case.document_id):
+            evidence_ref = stage.artifacts.get("evidence")
+            if evidence_ref is None:
+                continue
+            evidence = EvidenceDocument.model_validate(session.read_json(evidence_ref.sha256))
+            if evidence.original_sha256 == case.original_sha256:
+                visible_pages.update(page.page_index + 1 for page in evidence.pages)
+        if not set(item.pages) <= visible_pages:
+            raise _fail("approval_refused", "Selected representative pages lack actual intake evidence.")
         families.add(case.family_id)
     if families != {c.family_id for c in manifest.cases}:
         raise _fail("approval_refused", "Every template family needs a reviewed representative.")
