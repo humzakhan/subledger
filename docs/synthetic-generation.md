@@ -149,8 +149,9 @@ host's Debian packages (no network). Hashes are in `synth/assets.py`.
 - No FX original/posted amount columns, scan variants, or multiple accounts yet.
 - Alignment assumes templates keep one fact per row and a single table per page.
 - Facts need a label chunk separated by more than 7pt from its value.
-- `register_document(source=spec.source_id)` and `new_acquisition=True` are
-  assumptions about the store API; confirm with the storage owner.
-- Source copies are written directly with `O_EXCL|O_NOFOLLOW` into the configured
-  fictional source directory; no store-level publication API was available.
+- The generator source must be configured as `kind: synthetic`; registration
+  uses that `SourceConfig` and a stable observation identity for unchanged bytes.
+  Reimported copies use their separately declared source permissions.
+- Optional source copies use descriptor-based directory traversal, a fsynced
+  temporary file, and an atomic no-overwrite link. Existing bytes must match.
 - Nothing was executed: expect first-run defects in rendering and alignment.

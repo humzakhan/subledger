@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Callable
@@ -62,6 +62,8 @@ def _report(value: Any) -> None:
     """Call only with safe summaries, never full financial records/annotation."""
     if hasattr(value, "model_dump"):
         value = value.model_dump(mode="json")
+    elif is_dataclass(value) and not isinstance(value, type):
+        value = asdict(value)
     typer.echo(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False, default=str))
 
 

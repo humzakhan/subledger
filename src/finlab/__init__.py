@@ -1,1 +1,1 @@
-"""Financial document research scaffold; processing stages are not implemented."""
+"""Local statement evidence and dataset tooling; heavy backends load on demand."""

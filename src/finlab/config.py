@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -85,7 +86,7 @@ def load_config(path: Path) -> AppConfig:
     """No YAML variable/shell expansion; guards own subsequent symlink checks."""
     import yaml
 
-    path = path.expanduser().absolute()
+    path = Path(os.path.abspath(path.expanduser()))
     try:
         with path.open("rb") as stream:
             payload = stream.read(1_048_577)
@@ -98,7 +99,9 @@ def load_config(path: Path) -> AppConfig:
     def resolve(value: Path | None) -> Path | None:
         if value is None:
             return None
-        return value if value.is_absolute() else path.parent / value
+        # Normalize lexical '.'/'..' without resolving filesystem symlinks.
+        # The descriptor-based storage/source guards still reject symlink hops.
+        return Path(os.path.abspath(value if value.is_absolute() else path.parent / value))
 
     storage = config.storage.model_copy(update={
         name: resolve(getattr(config.storage, name))

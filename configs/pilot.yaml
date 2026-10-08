@@ -13,6 +13,11 @@ sources:
     kind: fictional
     permission_record: ./fictional-permissions.json
     recursive: false
+  - source_id: synthetic-pilot-synth-gen-1
+    path: ../local/fictional-store/generated-input
+    kind: synthetic
+    permission_record: ./synthetic-permissions.json
+    recursive: false
 normalization:
   ruleset_version: "1"
   currency_snapshot: ./currency-metadata.json

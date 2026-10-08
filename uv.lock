@@ -541,7 +541,7 @@ requires-dist = [
     { name = "torchvision", marker = "(sys_platform == 'linux' and extra == 'ocr') or (sys_platform == 'win32' and extra == 'ocr')", specifier = ">=0.22,<1", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchvision", marker = "sys_platform != 'linux' and sys_platform != 'win32' and extra == 'ocr'", specifier = ">=0.22,<1" },
     { name = "typer", specifier = ">=0.16,<1" },
-    { name = "weasyprint", specifier = ">=65,<71" },
+    { name = "weasyprint", specifier = ">=68,<71" },
 ]
 provides-extras = ["ocr"]
 

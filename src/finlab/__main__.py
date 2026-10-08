@@ -1,4 +1,4 @@
-"""Support ``python -m finlab`` with the same informational CLI entry point."""
+"""Support ``python -m finlab`` with the installed local dataset CLI."""
 
 from finlab.cli import main
 

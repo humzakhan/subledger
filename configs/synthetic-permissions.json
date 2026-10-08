@@ -1,0 +1,15 @@
+{
+  "contract_version": "permission-v1",
+  "permission_id": "finlab-generated-source-v1",
+  "access": "permitted",
+  "training": "unknown",
+  "redistribution": "unknown",
+  "evidence": [
+    "Only locally generated Finance Models Lab synthetic PDFs may use this source.",
+    "Generation records per-document template and font license provenance separately.",
+    "Reimported copies retain unknown training/redistribution until explicitly reviewed."
+  ],
+  "origin": "synthetic",
+  "license": null,
+  "supersedes": null
+}

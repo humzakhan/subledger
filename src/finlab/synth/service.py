@@ -8,10 +8,10 @@ template or promotes a record to reviewed gold. Execution is user-initiated.
 
 from __future__ import annotations
 
-import hashlib
 import importlib.metadata
 import os
 import re
+import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -35,7 +35,7 @@ from finlab.synth.records import (
 )
 from finlab.synth.spec import SynthSpec, spec_identity
 from finlab.synth.truth import derive_seed, generate_truth
-from finlab.util import canonical_json, hash_file, utc_now
+from finlab.util import canonical_json, utc_now
 
 if TYPE_CHECKING:
     from finlab.config import SourceConfig
@@ -96,31 +96,40 @@ def _permission(spec: SynthSpec, original_sha256: str) -> PermissionRecord:
 
 def _guarded_copy(session: StoreSession, source: SourceConfig, document_id: str,
                   sha256: str) -> str:
-    """Copy one original into the configured fictional source; never overwrites."""
+    """Atomically copy an original using a no-symlink directory descriptor."""
+    from finlab.platforms.filesystem import FILE_FLAGS, directory, hash_fd, write_all
+
     if source.kind not in ("fictional", "synthetic"):
         raise _fail("copy_target_refused", "Copies go only to a fictional or synthetic source.")
-    root = Path(source.path)
-    if root.is_symlink() or not root.is_dir() or not _DOC_ID.match(document_id):
-        raise _fail("copy_target_unavailable", "Configured source directory is unavailable.", 3)
+    if not _DOC_ID.fullmatch(document_id):
+        raise _fail("copy_target_unavailable", "Document identity is invalid.", 3)
     name = f"{document_id}.pdf"
-    target = root / name
-    try:
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-    except FileExistsError:
-        if target.is_symlink() or hash_file(target)[0] != sha256:
-            raise _fail("copy_conflict", "A different file already uses this name.", 4) from None
-        return name
-    digest = hashlib.sha256()
-    try:
-        with os.fdopen(fd, "wb") as out, session.object_path(sha256).open("rb") as src:
-            while chunk := src.read(1024 * 1024):
-                digest.update(chunk)
-                out.write(chunk)
-        if digest.hexdigest() != sha256:
-            raise _fail("copy_hash_mismatch", "Copied bytes do not match the original.", 4)
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
+    limit = session.config.limits.max_pdf_bytes
+    payload = session.read_bytes(sha256, max_bytes=limit)
+    with directory(Path(source.path), create=True) as parent:
+        temporary = f".copy-{uuid.uuid4().hex}"
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+        try:
+            write_all(fd, payload)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        try:
+            session.guard()
+            try:
+                os.link(temporary, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+            except FileExistsError:
+                existing = os.open(name, FILE_FLAGS, dir_fd=parent)
+                try:
+                    if hash_fd(existing, limit)[0] != sha256:
+                        raise _fail("copy_conflict", "A different file already uses this name.", 4)
+                finally:
+                    os.close(existing)
+            os.fsync(parent)
+            session.guard()
+        finally:
+            os.unlink(temporary, dir_fd=parent)
+            os.fsync(parent)
     return name
 
 
@@ -136,6 +145,9 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
 
     groups = _declared_groups(session, split_manifest_id, spec)
     source = session.config.source(copy_to_source) if copy_to_source else None
+    generated_source = session.config.source(spec.source_id)
+    if generated_source.kind != "synthetic":
+        raise _fail("synthetic_source_required", "Configure the declared generator source as synthetic.")
     spec_hash = spec_identity(spec)
     verified = assets.verify_assets()
     templates = assets.template_hashes()
@@ -156,8 +168,8 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
         original = session.publish_file(produced["pdf"], "application/pdf",
                                         max_bytes=session.config.limits.max_pdf_bytes)
         document_id = session.register_document(
-            original, spec.source_id, f"{original.sha256[:32]}.pdf",
-            _permission(spec, original.sha256), new_acquisition=True)
+            original, generated_source, f"{original.sha256[:32]}.pdf",
+            _permission(spec, original.sha256), new_acquisition=False)
         if source is not None:
             copies[case.case_id] = _guarded_copy(session, source, document_id, original.sha256)
         traces.append(CaseTrace(
@@ -276,4 +288,3 @@ def approve_template(session: StoreSession, render_manifest_id: str, *, reviewer
     ref = session.publish_bytes(canonical_json(approval), _JSON)
     session.put_named("synth_template_approval", _name(render_manifest_id[:24], ref.sha256[:16]), ref)
     return ref
-

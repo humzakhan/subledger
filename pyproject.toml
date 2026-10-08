@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "finance-models-lab"
 version = "0.1.0"
-description = "Local financial document dataset research and development scaffold"
+description = "Local financial statement evidence and dataset tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -15,7 +15,7 @@ dependencies = [
   "pydantic>=2.10,<3",
   "pyyaml>=6,<7",
   "typer>=0.16,<1",
-  "weasyprint>=65,<71",
+  "weasyprint>=68,<71",
 ]
 
 [project.optional-dependencies]
