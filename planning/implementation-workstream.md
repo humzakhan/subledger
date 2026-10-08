@@ -5,6 +5,14 @@ Hard stop: 2026-10-09 06:00 UTC. Finish sooner when the authored scope and code
 review are complete. The user requires no new tests and no validation runs.
 All code remains execution-unverified until the user runs it locally.
 
+The earlier executable capability-test suite and its verified receipt are not
+being authored in this no-tests workstream. Runtime setup inspection must be
+labeled `inspection_only`, not proof of enforcement. Processing still uses the
+confined executor with actual job limits and no unconfined fallback. Missing
+tools/controllers/platform or unsafe private deployment produces a typed refusal.
+An unimplemented probe suite must not create a permanent fictional-pilot gate.
+The user-operated deployment remains execution-unverified in this handoff.
+
 ## Scope and ownership
 
 The approved pilot plan remains the data/behaviour specification. Its test

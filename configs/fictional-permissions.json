@@ -1,0 +1,14 @@
+{
+  "contract_version": "permission-v1",
+  "permission_id": "finlab-fictional-pilot-v1",
+  "access": "permitted",
+  "training": "permitted",
+  "redistribution": "permitted",
+  "evidence": [
+    "Only Finance Models Lab generated fictional pilot inputs may use this source.",
+    "Per-generated-document template and font asset licenses must also permit the action."
+  ],
+  "origin": "fictional",
+  "license": null,
+  "supersedes": null
+}

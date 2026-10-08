@@ -1,0 +1,16 @@
+{
+  "contract_version": "currency-snapshot-v1",
+  "snapshot_id": "finlab-fictional-pilot-subset-v1",
+  "published_at": "2026-10-08",
+  "source": {
+    "title": "Finance Models Lab locally authored fictional pilot metadata subset",
+    "url": "https://github.com/humzakhan/finance-models-lab",
+    "license": "Project-authored fixture metadata for this pilot; not an authoritative ISO 4217 dataset or historical currency source."
+  },
+  "currencies": [
+    {"code": "CAD", "minor_units": 2, "valid_from": null, "valid_to": null},
+    {"code": "USD", "minor_units": 2, "valid_from": null, "valid_to": null},
+    {"code": "EUR", "minor_units": 2, "valid_from": null, "valid_to": null},
+    {"code": "JPY", "minor_units": 0, "valid_from": null, "valid_to": null}
+  ]
+}

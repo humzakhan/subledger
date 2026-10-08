@@ -27,6 +27,26 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def source_fingerprint() -> str:
+    """Hash installed package sources/assets, including uncommitted code.
+
+    This works from a wheel without Git and records observed content rather
+    than claiming an installed version string identifies a dirty checkout.
+    Dependencies/backend versions remain separate declared stage inputs.
+    """
+    package_root = Path(__file__).parent
+    items: list[tuple[str, str]] = []
+    for path in sorted(package_root.rglob("*")):
+        if "__pycache__" in path.parts or not path.is_file():
+            continue
+        if path.is_symlink():
+            from finlab.errors import FinlabError
+            raise FinlabError("unsafe_runtime", "Runtime package assets must not be symlinks.")
+        digest, _ = hash_file(path, max_bytes=64 * 1024 * 1024)
+        items.append((path.relative_to(package_root).as_posix(), digest))
+    return identity(items)
+
+
 def hash_file(path: Path, *, max_bytes: int | None = None) -> tuple[str, int]:
     """Caller owns symlink and mount guards; byte hashing is always streamed."""
     from finlab.errors import FinlabError

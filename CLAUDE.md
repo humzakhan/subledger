@@ -62,17 +62,19 @@ workers, run project code, or commit. Return severity, path/line, the concrete
 failure, and the smallest proposed fix. If no material findings remain, say so
 and still state unexecuted checks. Reject fabricated evidence or scores.
 
-## Bootstrap review workflow
+## Implementation review workflow
 
-The user explicitly requested Claude review of every bootstrap skill/change/fix.
-For that workflow use Claude Opus 5.5 with medium effort, if available. Persona
-defaults stay inherited so future tasks are not locked to that review model.
+The user requires Claude review of the implementation changes. Use Claude Opus
+5.5 with medium effort, if available. Persona defaults remain inherited.
+The current user instruction explicitly skips writing tests and all validation
+runs. Review concrete code and fix material issues; do not execute project code.
 
-Review actual candidate files before each small commit. Inspect pinned dependency
-metadata, optional CPU OCR sources, placeholder boundaries, skill triggers and
-reference links, native persona formats, and the private/permission/split rules.
-Application checks remain unexecuted under the account restriction. Do not try to
-make a review look stronger by running unauthorized CLI/tests/OCR/rendering.
+Review actual candidate files and bounded diffs. Check shared API compatibility,
+financial semantics, evidence integrity, memory/I/O limits, storage publication,
+recovery and confinement, permissions, and split leakage. Branch commits may be
+provisional handoffs; published main commits need review of the integrated cut.
+Do not make a review look stronger by running CLI/tests/OCR/rendering. Record
+code-review findings separately from user-operated runtime outcomes.
 
 For T3-owned delegation, discover live provider/model IDs, create a distinct child
 task per review round, and preserve the returned task ID. Each follow-up round
