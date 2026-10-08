@@ -23,6 +23,34 @@ def identity(value: Any) -> str:
     return hashlib.sha256(canonical_json(value)).hexdigest()
 
 
+def load_json(path: Path, *, max_bytes: int = 1_048_576) -> dict[str, Any]:
+    """Bounded operator/spec JSON; duplicate keys and nonfinite numbers fail."""
+    from finlab.errors import FinlabError
+
+    def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError("duplicate_key")
+            result[key] = value
+        return result
+
+    def nonfinite(_: str) -> None:
+        raise ValueError("nonfinite_number")
+
+    try:
+        with path.open("rb") as stream:
+            payload = stream.read(max_bytes + 1)
+        if len(payload) > max_bytes:
+            raise ValueError("size_limit")
+        result = json.loads(payload, object_pairs_hook=pairs, parse_constant=nonfinite)
+        if not isinstance(result, dict):
+            raise ValueError("object_required")
+        return result
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise FinlabError("invalid_json", "Cannot read a valid bounded JSON object.", exit_code=2) from exc
+
+
 def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 

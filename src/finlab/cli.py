@@ -164,6 +164,20 @@ def runtime_inspect(ctx: typer.Context) -> None:
     _run(action)
 
 
+@runtime_app.command("configure")
+def runtime_configure(ctx: typer.Context, setup: Path) -> None:
+    """Explicitly record the operator's prefetched local runtime configuration."""
+    from finlab.platforms.runtime import configure_runtime
+    from finlab.store import LocalStore
+    from finlab.util import load_json
+
+    def action() -> Any:
+        prepared = load_json(setup)
+        with LocalStore(_config(ctx)).session() as session:
+            return configure_runtime(session, prepared)
+    _run(action)
+
+
 @app.command("doctor")
 def doctor(ctx: typer.Context) -> None:
     """Read-only setup inspection. An inspection is not a confinement test pass."""
