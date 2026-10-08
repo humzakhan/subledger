@@ -263,6 +263,115 @@ def process(
     _run(action)
 
 
+@review_app.command("prepare")
+def review_prepare(
+    ctx: typer.Context,
+    document_id: Annotated[str, typer.Option("--document")],
+    evidence_artifact: Annotated[str | None, typer.Option("--evidence")] = None,
+) -> None:
+    """Write a new blind editable packet inside the private store's review/work."""
+    from finlab.review import prepare_packet, write_packet
+    from finlab.store import LocalStore
+
+    def action() -> dict[str, Any]:
+        with LocalStore(_config(ctx)).session() as session:
+            packet = prepare_packet(session, document_id,
+                                    evidence_artifact_id=evidence_artifact)
+            target = session.config.storage.root / "review" / "work" / packet.packet_id
+            session.guard(write=True)
+            files = write_packet(packet, target)
+            session.guard(write=True)
+            return {"packet_id": packet.packet_id, "manifest_artifact_id": packet.manifest.sha256,
+                    "files": [path.name for path in files], "blind": True}
+    _run(action)
+
+
+@review_app.command("bind")
+def review_bind(
+    ctx: typer.Context,
+    packet_id: Annotated[str, typer.Option("--packet")],
+    fields: Annotated[Path, typer.Option("--fields")],
+    rows: Annotated[Path, typer.Option("--rows")],
+    against_draft: Annotated[str | None, typer.Option("--against-draft")] = None,
+) -> None:
+    """Bind the user's completed sheets; detailed reports remain private artifacts."""
+    from finlab.platforms.filesystem import read_path
+    from finlab.review import bind_annotation, compare_with_draft
+    from finlab.store import LocalStore
+    from finlab.util import canonical_json
+
+    def action() -> dict[str, Any]:
+        limit = 33_554_432
+        field_bytes, row_bytes = read_path(fields, limit), read_path(rows, limit)
+        with LocalStore(_config(ctx)).session() as session:
+            result = bind_annotation(session, packet_id, fields_csv=field_bytes,
+                                     rows_csv=row_bytes)
+            report_ref = session.publish_bytes(canonical_json(result.report), "application/json")
+            report: dict[str, Any] = {
+                "status": "bound" if result.candidate is not None else "annotation_incomplete",
+                "packet_id": packet_id, "candidate_id": result.candidate_id,
+                "report_artifact_id": report_ref.sha256,
+                "error_count": len(result.report.get("errors", [])),
+            }
+            if against_draft is not None and result.candidate_id is not None:
+                comparison = compare_with_draft(session, result.candidate_id, against_draft)
+                ref = session.publish_bytes(canonical_json(comparison), "application/json")
+                report["comparison_artifact_id"] = ref.sha256
+            return report
+    _run(action)
+
+
+@review_app.command("approve")
+def review_approve(
+    ctx: typer.Context,
+    candidate_id: Annotated[str, typer.Option("--candidate")],
+    review_record: Annotated[Path, typer.Option("--review-record")],
+) -> None:
+    """Record an explicit human attestation and immutable reviewed revision."""
+    from finlab.review import approve_revision
+    from finlab.store import LocalStore
+    from finlab.util import load_json
+
+    def action() -> dict[str, Any]:
+        value = load_json(review_record)
+        required = {"method", "annotator_id", "reviewer_id", "critical_fields_checked", "all_rows_checked"}
+        if (not required <= set(value)
+                or set(value) - required - {"second_pass_completed", "parent_revision_id", "issues"}
+                or any(type(value[key]) is not bool for key in
+                       ("critical_fields_checked", "all_rows_checked"))
+                or ("second_pass_completed" in value and type(value["second_pass_completed"]) is not bool)):
+            raise FinlabError("invalid_review_record", "Human review attestation fields are invalid.", exit_code=2)
+        with LocalStore(_config(ctx)).session() as session:
+            approval = approve_revision(session, candidate_id, **value)
+            return {"revision_id": approval.revision.revision_id,
+                    "revision_artifact_id": approval.revision_ref.sha256,
+                    "record_artifact_id": approval.record_ref.sha256,
+                    "attestation_artifact_id": approval.attestation_ref.sha256}
+    _run(action)
+
+
+@export_app.command("document")
+def export_document(
+    ctx: typer.Context,
+    document_id: Annotated[str, typer.Option("--document")],
+    state: Annotated[str, typer.Option("--state")],
+    draft: Annotated[str | None, typer.Option("--draft")] = None,
+    revision: Annotated[str | None, typer.Option("--revision")] = None,
+    alignment: Annotated[str | None, typer.Option("--alignment")] = None,
+) -> None:
+    """Write exact selected JSON/CSV companions under their declared review state."""
+    from finlab.csv_export import export_document as write_export
+    from finlab.store import LocalStore
+
+    def action() -> dict[str, Any]:
+        with LocalStore(_config(ctx)).session() as session:
+            result = write_export(session, document_id, state=state, draft_artifact_id=draft,
+                                  revision_artifact_id=revision,
+                                  alignment_manifest_artifact_id=alignment)
+            return {"document_id": document_id, "state": state, "manifest": result.manifest}
+    _run(action)
+
+
 @dataset_app.command("freeze")
 def dataset_freeze(
     ctx: typer.Context,
