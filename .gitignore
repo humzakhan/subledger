@@ -1,3 +1,31 @@
-# Local data is stored outside Git on encrypted storage.
-/data
+# Runtime data belongs outside the checkout on encrypted storage.
+# These exclusions are a backstop, not access control or encryption.
+/data/
+/artifacts/
+/models/
+/runs/
+/private/
+/local/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.sqlite*
+*.db
+*.pdf
+*.safetensors
+*.gguf
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
 .DS_Store
