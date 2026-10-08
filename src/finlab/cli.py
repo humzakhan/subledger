@@ -487,6 +487,23 @@ def synth_approve_template(
     _run(action)
 
 
+@pilot_app.command("fictional")
+def pilot_fictional(
+    ctx: typer.Context,
+    spec_path: Annotated[Path, typer.Option("--spec")] = Path("configs/pilot-synth.json"),
+) -> None:
+    """Produce one finite fictional pilot with fixture-only labels and reports."""
+    from finlab.pilot import run_fictional
+    from finlab.store import LocalStore
+    from finlab.synth.spec import load_spec
+
+    def action() -> dict[str, Any]:
+        spec = load_spec(spec_path)
+        with LocalStore(_config(ctx)).session() as session:
+            return run_fictional(session, spec)
+    _run(action)
+
+
 def main() -> None:
     """Installed console entry point; user execution is separate from code review."""
     app()
