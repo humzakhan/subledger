@@ -3,8 +3,9 @@
 This page describes blind local annotation, evidence binding, approval, and
 per-document JSON/CSV companions. It covers `finlab.review` and `finlab.csv_export`.
 
-None of this code has been executed. No tests exist for it, and nothing here
-claims a runtime pass. The CLI wiring belongs to the root workstream.
+No application code or tests were executed. The worker disclosed one incidental
+syntax-only `py_compile` invocation and removed its cache files; see
+[the build record](pilot-build-record.md). Nothing here claims a runtime pass.
 
 ## Flow at a glance
 
@@ -140,6 +141,13 @@ as text, or make sure every column is set to text before typing.
 - A value binds only to **whole words** on the stated page and lines, in the
   stated line order. Comparison ignores whitespace and uses Unicode NFC.
   Such matches are reported under `transforms`.
+- A unique exact value inside one word may bind at whitespace/colon boundaries,
+  for inline labels such as `Opening balance: 1,234.56`. The actual substring is
+  preserved; evidence cites the whole word and its real box, with transform
+  `inline_value_whole_word_box`. This is coarse geometry, not a fabricated
+  character box. Multiple occurrences remain a binding error; partial numeric
+  prefixes do not match. Several non-shareable values inside one word may still
+  require a finer future evidence adapter.
 - The stored `raw` is the evidence text: words joined by a space within a line
   and by a newline between lines. Token IDs and the union box are preserved.
 - Zero matches give `value_not_found_on_lines`. Several matches give
@@ -150,7 +158,8 @@ as text, or make sure every column is set to text before typing.
 - Errors block publication of a candidate. Uncertain declared fields that fail
   to bind produce warnings and stay unresolved.
 - Candidates use `state=draft`, `adapter=human-annotation-v1`, and are normalized
-  by `finlab.normalize.normalize_record` with the configured currency snapshot.
+  by `finlab.normalize.normalize_record` with an immutable copy of the configured
+  currency snapshot. Its artifact hash is recorded in the candidate envelope.
   Code owns dates, signs and arithmetic; the annotator records visible text.
 - Record status is `complete` only when the evidence is complete, the annotator
   declared `record_completeness=complete`, no row is partial, and normalization

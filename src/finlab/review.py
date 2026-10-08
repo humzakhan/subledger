@@ -51,7 +51,7 @@ from finlab.contracts import (
     Transaction,
 )
 from finlab.errors import FinlabError
-from finlab.util import canonical_json, identity, utc_now
+from finlab.util import canonical_json, identity, inline_value_spans, utc_now
 
 PACKET_VERSION = "review-packet-v1"
 CANDIDATE_VERSION = "review-candidate-v1"
@@ -496,13 +496,19 @@ def _bind_value(index: _Index, raw: str, page_index: int | None, line_ids: list[
                 explicit: list[str] | None, path: str) -> _Bound:
     """Bind one printed value to unique evidence in its stated context."""
     target = _squash(raw)
+    inline_match = False
     if explicit is not None:
         resolved = _resolve_refs(index, explicit)
         if isinstance(resolved, str):
             return _Bound(raw, [], set(), resolved)
         printed = _printed(resolved)
         if target and _squash(printed) != target:
-            return _Bound(raw, [], set(), "word_refs_text_mismatch")
+            spans = inline_value_spans(resolved[0][4], raw) if len(resolved) == 1 else []
+            if len(spans) != 1:
+                return _Bound(raw, [], set(), "word_refs_text_mismatch")
+            start, end = spans[0]
+            resolved = [(*resolved[0][:4], resolved[0][4][start:end])]
+            inline_match = True
         candidates = [resolved]
     else:
         if not target:
@@ -516,6 +522,11 @@ def _bind_value(index: _Index, raw: str, page_index: int | None, line_ids: list[
                 return _Bound(raw, [], set(), "unknown_line")
             sequence.extend((page_index, w.word_id, w.bbox, w.line_id, w.text) for w in words)
         candidates = []
+        inline_candidates = []
+        for item in sequence:
+            if _squash(item[4]) != target:
+                for start, end in inline_value_spans(item[4], raw):
+                    inline_candidates.append([(*item[:4], item[4][start:end])])
         for start in range(len(sequence)):
             accumulated = ""
             for end in range(start, len(sequence)):
@@ -525,16 +536,19 @@ def _bind_value(index: _Index, raw: str, page_index: int | None, line_ids: list[
                     break
                 if not target.startswith(accumulated):
                     break
+        candidates.extend(inline_candidates)
         if not candidates:
             return _Bound(raw, [], set(), "value_not_found_on_lines")
         if len(candidates) > 1:
             return _Bound(raw, [], set(), "value_matches_several_places")
+        inline_match = bool(inline_candidates)
     chosen = candidates[0]
     for page, _, bbox, _, _ in chosen:
         if not index.bbox_ok(page, bbox):
             return _Bound(raw, [], set(), "evidence_geometry_invalid")
     printed = _printed(chosen)
-    transform = None if printed == raw or not raw else "nfc_whitespace_insensitive_match"
+    transform = ("inline_value_whole_word_box" if inline_match else
+                 None if printed == raw or not raw else "nfc_whitespace_insensitive_match")
     return _Bound(printed, _refs(index, [item[:4] for item in chosen], path),
                   {(item[0], item[1]) for item in chosen}, None, transform)
 

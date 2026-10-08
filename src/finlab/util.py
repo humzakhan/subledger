@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,20 @@ def canonical_json(value: Any) -> bytes:
 
 def identity(value: Any) -> str:
     return hashlib.sha256(canonical_json(value)).hexdigest()
+
+
+def inline_value_spans(text: str, raw: str) -> list[tuple[int, int]]:
+    """Exact visible substrings bounded by whitespace/colon inside one token.
+
+    Whitespace equivalence permits PDF spacing variants; punctuation/digits are
+    exact. Offsets address the original text. Callers require a unique span and
+    cite the whole actual word box, never an invented character-level box.
+    """
+    parts = raw.split()
+    if not parts:
+        return []
+    pattern = r"(?<![^\s:])" + r"\s+".join(re.escape(part) for part in parts) + r"(?=$|[\s:])"
+    return [(match.start(), match.end()) for match in re.finditer(pattern, text)]
 
 
 def load_json(path: Path, *, max_bytes: int = 1_048_576) -> dict[str, Any]:
