@@ -5,25 +5,42 @@ target is North American banks, statement formats, and currencies. The first
 evidence-backed benchmark starts with Canada/Quebec statements in English and
 French; the user's permitted documents have not yet been inspected.
 
-**Status: development scaffold.** Dependencies are locked; module boundaries,
-dataset design, seven skills, and development personas are prepared. The CLI
-provides help and version only. Collection, parsing, normalization, annotation,
-generation, evaluation, training, and release pipelines are not implemented.
+**Status: local pilot code authored; execution unverified.** The package contains
+guarded local storage, native PDF evidence, conservative normalization, blind
+annotation, selected JSON/CSV companions, fictional PDF generation, frozen grouped
+JSONL releases, and row/field evaluation. Code review is separate from execution.
+No private PDFs have been processed, no tests were authored or run, and no trained
+model is included.
 
 ```sh
 uv python install 3.12.14
-uv sync --frozen --all-extras --group dev
+uv sync --frozen --no-dev
 ```
 
-Use uv **0.12.11**. The full OCR lock supports Linux x86_64/aarch64, Windows
-amd64, and macOS 14+ Apple Silicon. Other platforms can start with
-`uv sync --frozen --group dev` (core/dev only). Runtime support has not been
-tested across platforms. OCR packages are included above; pretrained weights are not.
-See [development setup](docs/development.md) for native prerequisites and the
-current OVH restriction on application validation. No application checks are
-claimed as passed.
+Use uv **0.12.11** and Python **3.12.14**. Execution currently requires Linux,
+direct ext4 storage, systemd user services/cgroups v2, bubblewrap, and a prefetched
+packaged runtime with renderer libraries/fonts. It refuses missing prerequisites.
+OCR is disabled; LLM extraction, crawlers and training are deferred.
+
+Start with [the local pilot runbook](docs/local-pilot.md), including the required
+[runtime preparation recipe](docs/storage-runtime.md). After local setup:
+
+```sh
+/opt/finlab-r1/bin/python3.12 -m finlab --config configs/pilot.yaml \
+  pilot fictional --spec configs/pilot-synth.json
+```
+
+The pilot declares 24 fictional cases across three related layouts, English and
+French, and CAD/USD/EUR/JPY. Fixture labels remain
+`FIXTURE_ONLY_NOT_TRAINING_READY`; real human label/template review and applicable
+permissions are required for other releases. Synthetic output is not bank coverage.
 
 - [Architecture and module boundaries](docs/architecture.md)
+- [Exact CLI commands](docs/cli.md)
+- [Native extraction and unresolved cases](docs/native-extraction.md)
+- [Blind review and CSV companions](docs/review-workflow.md)
+- [Synthetic generation](docs/synthetic-generation.md)
+- [Grouped releases and evaluation](docs/dataset-release.md)
 - [Dataset and evaluation plan](docs/dataset-plan.md)
 - [Technology decisions and sources](docs/technology.md)
 - [Bootstrap verification](docs/bootstrap-verification.md)
@@ -35,6 +52,7 @@ claimed as passed.
 
 Private statements and derived text belong outside this checkout on encrypted
 local storage, under a runtime identity inaccessible to hosted coding agents.
-Git ignore rules do not provide encryption or access control. The future
-application runs locally after separately approved installation and model
-prefetching. Public source discovery and package installation use the network.
+Git ignore rules do not provide encryption or access control. Processing runs
+locally after operator setup; private coordinator storage/network boundaries
+remain operator responsibilities. Package prefetching and public discovery use
+the network; this pilot has no network collector or cloud fallback.

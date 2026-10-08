@@ -31,8 +31,9 @@ WeasyPrint requires native Pango/font libraries; see its
 [platform installation instructions](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation).
 Python package installation alone does not verify those libraries or document
 rendering. Lockfile resolution across platforms is not evidence of runtime
-validation on each platform. No system service, container, or database daemon is
-needed by this scaffold.
+validation on each platform. No database daemon or container service is needed.
+The confined worker adapter requires systemd user services and delegated cgroups
+v2; see [runtime preparation](storage-runtime.md).
 
 On this host, missing native libraries were extracted without root from Ubuntu
 packages under `.venv/native/`. From the repository root, source

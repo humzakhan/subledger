@@ -72,6 +72,10 @@ def _run(action: Callable[[], Any]) -> None:
         result = action()
         if result is not None:
             _report(result)
+            status = result.get("status") if isinstance(result, dict) else getattr(result, "status", None)
+            exit_code = {"unavailable": 3, "partial": 5, "annotation_incomplete": 6}.get(status)
+            if exit_code is not None:
+                raise typer.Exit(exit_code)
     except FinlabError as exc:
         _report({"status": "failed", "code": exc.code, "message": exc.message})
         raise typer.Exit(exc.exit_code) from None
@@ -259,7 +263,8 @@ def process(
             for document in documents:
                 result = process_document(session, document["document_id"], adapter=adapter)
                 summaries.append({"document_id": document["document_id"], **result.model_dump(mode="json")})
-        return {"documents": summaries, "execution_verified_by_build": False}
+        return {"status": "partial" if any(item["status"] != "succeeded" for item in summaries)
+                else "completed", "documents": summaries, "execution_verified_by_build": False}
     _run(action)
 
 
@@ -375,18 +380,34 @@ def export_document(
 @dataset_app.command("freeze")
 def dataset_freeze(
     ctx: typer.Context,
-    spec_path: Annotated[Path, typer.Option("--spec")],
+    spec_path: Annotated[Path | None, typer.Option("--spec")] = None,
+    groups_path: Annotated[Path | None, typer.Option("--groups")] = None,
     manifest_id: Annotated[str | None, typer.Option("--manifest-id")] = None,
 ) -> None:
-    """Freeze the declared synthetic families before generation/augmentation."""
-    from finlab.release import freeze_synthetic_splits
+    """Freeze synthetic declarations or explicit locally curated correlation groups."""
+    from finlab.contracts import SplitGroup
+    from finlab.release import freeze_splits, freeze_synthetic_splits
     from finlab.store import LocalStore
     from finlab.synth.spec import load_spec
+    from finlab.util import identity, load_json, source_fingerprint
 
     def action() -> Any:
-        spec = load_spec(spec_path)
+        if (spec_path is None) == (groups_path is None):
+            raise FinlabError("invalid_split_selection", "Choose exactly one of --spec or --groups.", exit_code=2)
         with LocalStore(_config(ctx)).session() as session:
-            return freeze_synthetic_splits(session, spec, manifest_id=manifest_id)
+            if spec_path is not None:
+                return freeze_synthetic_splits(session, load_spec(spec_path), manifest_id=manifest_id)
+            assert groups_path is not None
+            value = load_json(groups_path)
+            if (set(value) != {"split_spec_version", "groups"}
+                    or value["split_spec_version"] != "group-split-v1"
+                    or not isinstance(value["groups"], list)
+                    or not 1 <= len(value["groups"]) <= 1000):
+                raise FinlabError("invalid_split_selection", "Use a bounded group-split-v1 envelope.", exit_code=2)
+            groups = [SplitGroup.model_validate(group) for group in value["groups"]]
+            spec_sha = identity(value)
+            selected_id = manifest_id or "groups-" + identity([spec_sha, source_fingerprint()])[:24]
+            return freeze_splits(session, manifest_id=selected_id, groups=groups, spec_sha256=spec_sha)
     _run(action)
 
 
