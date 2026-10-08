@@ -7,13 +7,21 @@ banks, currencies, and formats. The first evidence-backed benchmark is
 Canada/Quebec, English and French. Broader support is an objective, not a claim.
 The user's permitted multi-bank PDFs have not been inspected.
 
-This milestone is **scaffolding only**. `src/finlab` is an installed package;
-only the informational CLI has executable behavior. Stage modules are docstring
-placeholders. Do not add collectors, ETL execution, schemas masquerading as
-universal support, synthetic generation, model inference/training, daemon workers,
-or orchestration as part of the bootstrap. A later explicit task can implement
-these stages. See [architecture](docs/architecture.md) and
-[dataset plan](docs/dataset-plan.md) for the intended boundaries.
+The current task implements the local dataset pilot described in
+[the approved build plan](planning/local-dataset-pilot-build-plan.md). The user
+authorized parallel T3 threads, each in its own worktree, with this thread owning
+shared interfaces and integration. See [the implementation workstream](planning/implementation-workstream.md)
+for path ownership and the interface baseline. No internet collector, extraction
+LLM, training stack, background scout, or runtime service fleet is in scope.
+
+The user explicitly requires **no new tests and no validation runs** for this
+implementation. Author documented, bounded code; review concrete diffs and fix
+material issues. Do not write tests, run the application, render PDFs, execute
+Ruff/mypy/pytest, or create validation jobs. Necessary runtime input, storage,
+permission, and evidence guards remain part of the application. Execution will
+be performed by the user on their own authorised machine. Never report this
+code as runtime-validated. This instruction supersedes test-authoring milestones
+in the earlier plan; it does not waive privacy or data-integrity invariants.
 
 ## Start every session
 
@@ -48,11 +56,9 @@ workloads, PDF rendering/OCR, benchmarks, and model execution remain unrun while
 the account restriction is active. Follow any later explicit account change;
 do not treat elapsed time or repository documentation as lifting the restriction.
 
-After execution is authorized, use the prepared commands in `docs/development.md`
-through the approved isolated executor. Record the exact source, toolchain,
-command, exit code, and result. Empty tests, skipped checks, unresolved native
-libraries, and missing artifacts are not passes. Do not add tests merely proving
-a placeholder file exists. Use fictional boundary cases for actual behavior.
+The current implementation task skips tests and validation entirely at the
+user's request. Retain the account execution restriction. Code review is not an
+application pass, and skipped checks or missing artifacts are not successes.
 
 ## Private-data and network boundary
 
