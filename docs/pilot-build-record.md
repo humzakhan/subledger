@@ -31,7 +31,7 @@ this authoring checkout.
 | Native intake/normalization | Codex gpt-6.1-sol, high | `958814c`, `9593c3a` |
 | Fictional generation/alignment | Claude Sonnet 5.5, medium | `ce2ad20` |
 | Blind review/CSV | Claude Opus 5.5, medium | `a4e95f8` |
-| Grouped release/evaluation | Codex gpt-6.1-sol, high | `2a74ab6`, review corrections in progress |
+| Grouped release/evaluation | Codex gpt-6.1-sol, high | `2a74ab6`, follow-up fixes `4d5bcfa` |
 
 The orchestrator owns shared contracts/configuration/CLI/pilot/runbooks and
 integration corrections. Each implementation uses a separate T3-bound worktree;
@@ -60,12 +60,22 @@ Review is read-only and executes no application workloads.
    copied runtime and restore-preflight fixes were accepted. Account anchors
    differed between whole-line drafts and value-only gold, blocking correct row
    matching. A second finding separated visible printed labels from semantic
-   normalization abstention. Both corrections are in progress. Multiple
+   normalization abstention. Both corrections are integrated in `c930e91`, with
+   shared word indexes in `5ff99de` to avoid rebuilding documents per account
+   pair; approval of those corrections is pending. Multiple
    non-shareable fields inside one evidence word remain a documented binder
    limitation. The current synthetic spec intentionally requires unique parents.
-4. **Bounded runtime round:** `ce8aad4..299b18d`, pending read-only review of
+4. **Bounded runtime round:** `ce8aad4..299b18d`, read-only review accepted
    fixed writable inodes, bounded private tmpfs, fixed-inode lifecycle signals
-   and the inherited allocation syscall guard.
+   and the inherited allocation syscall guard. The initial version finding
+   incorrectly placed bubblewrap's `--size` introduction at 0.10.0.
+5. **Version correction:** the reviewer withdrew that compatibility claim after
+   checking [the upstream 0.7.0 release](https://github.com/containers/bubblewrap/releases/tag/v0.7.0).
+   The runtime cut has no material findings remaining. A clear 0.7.0 minimum
+   prerequisite is being added; optional syscall errno changes are deferred.
+6. **Final integration:** pending review of the account/visible-task corrections,
+   minimum-version metadata, source-copy cleanup, private CLI summaries and this
+   record. No scope expansion or executable validation accompanies this review.
 
 Responses so far: all ambiguous/unreadable/unsupported values stay unresolved;
 missing visible fixture fields retain issues; normalization snapshots are exact
