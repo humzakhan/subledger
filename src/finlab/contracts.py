@@ -102,6 +102,7 @@ class EvidenceDocument(ContractModel):
     original_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     backend: str
     backend_version: str
+    backend_options: dict[str, str | int | bool] = Field(default_factory=dict)
     status: DocumentStatus
     pages: list[EvidencePage] = Field(default_factory=list)
     issues: list[str] = Field(default_factory=list)

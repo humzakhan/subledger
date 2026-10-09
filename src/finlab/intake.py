@@ -29,6 +29,65 @@ LINE_TOLERANCE = 3.0
 MAX_TABLE_EDGES = 1000
 
 
+def inspect_pdf_bounds(stream: Any, *, limits: Limits, raster_scale: float) -> list[int]:
+    """Bound page/image dimensions before OCR; caller owns the verified stream.
+
+    This decoder runs only in the confined worker. It does not produce evidence
+    or rasterize pages. Returned rotations are indexed by zero-based PDF page.
+    Native allocations and malicious decoder work still require OS limits.
+    """
+    import pdfplumber
+    from pdfminer.pdfpage import PDFPage
+    from pdfplumber.page import Page
+
+    pdf: Any = None
+    rotations = []
+    try:
+        stream.seek(0)
+        pdf = pdfplumber.PDF(stream, stream_is_external=True, strict_metadata=True)
+        if pdf.doc.encryption is not None:
+            raise FinlabError("ocr_encrypted_pdf", "Encrypted PDF OCR is unsupported.")
+        for index, page_object in enumerate(PDFPage.create_pages(pdf.doc)):
+            if index >= limits.max_pages:
+                raise FinlabError("page_limit", "PDF exceeds page limit.")
+            page = Page(pdf, page_object, page_number=index + 1)
+            try:
+                width, height = float(page.width), float(page.height)
+                if not all(math.isfinite(v) and v > 0 for v in (width, height)):
+                    raise FinlabError("invalid_geometry", "PDF page dimensions are invalid.")
+                offset = float(page.bbox[0]), float(page.bbox[1])
+                crop = _box(page.cropbox or page.mediabox, offset)
+                if offset != (0.0, 0.0) or crop != (0.0, 0.0, width, height):
+                    raise FinlabError("ocr_crop_geometry_unsupported", "OCR requires a default page crop and origin.")
+                if math.ceil(width * raster_scale) * math.ceil(height * raster_scale) > limits.max_page_pixels:
+                    raise FinlabError("pixel_limit", "OCR raster exceeds the page pixel limit.")
+                embedded_pixels = 0
+                for image in page.images:
+                    size = image.get("srcsize")
+                    if not size or len(size) != 2:
+                        raise FinlabError("ocr_image_dimensions_unknown", "Cannot bound an embedded PDF image.")
+                    iw, ih = (int(v) for v in size)
+                    if iw <= 0 or ih <= 0:
+                        raise FinlabError("invalid_geometry", "Embedded image dimensions are invalid.")
+                    embedded_pixels += iw * ih
+                    if embedded_pixels > limits.max_page_pixels:
+                        raise FinlabError("pixel_limit", "PDF embedded images exceed the page pixel limit.")
+                rotations.append(int(page.rotation))
+            finally:
+                page.close()
+        if not rotations:
+            raise FinlabError("ocr_no_pages", "OCR requires at least one PDF page.")
+        return rotations
+    except FinlabError:
+        raise
+    except Exception:
+        raise FinlabError("ocr_preflight_failed", "PDF geometry preflight failed.") from None
+    finally:
+        if pdf is not None:
+            pdf.flush_cache()
+        stream.seek(0)
+
+
 def _box(raw: Any, offset: tuple[float, float]) -> BBox:
     values = tuple(float(value) for value in raw)
     if len(values) != 4 or not all(math.isfinite(value) for value in values):
