@@ -7,21 +7,23 @@ banks, currencies, and formats. The first evidence-backed benchmark is
 Canada/Quebec, English and French. Broader support is an objective, not a claim.
 The user's permitted multi-bank PDFs have not been inspected.
 
-The current task implements the local dataset pilot described in
-[the approved build plan](planning/local-dataset-pilot-build-plan.md). The user
-authorized parallel T3 threads, each in its own worktree, with this thread owning
-shared interfaces and integration. See [the implementation workstream](planning/implementation-workstream.md)
-for path ownership and the interface baseline. No internet collector, extraction
-LLM, training stack, background scout, or runtime service fleet is in scope.
+The current task extends the local pilot with self-hosted Temporal orchestration,
+compact synthetic dataset recipes, reference-format profiles, bounded variants,
+optional prefetched local OCR, and sharded releases. Read
+[the current build contract](planning/temporal-synthetic-dataset-build-plan.md)
+and [the build ledger](planning/temporal-build-ledger.md). The user authorized
+parallel T3 threads in independent worktrees, with root owning shared interfaces,
+integration and publication. No internet collector, hosted inference, training
+stack, authenticated banking or private data in this coding checkout is in scope.
 
-The user explicitly requires **no new tests and no validation runs** for this
-implementation. Author documented, bounded code; review concrete diffs and fix
-material issues. Do not write tests, run the application, render PDFs, execute
-Ruff/mypy/pytest, or create validation jobs. Necessary runtime input, storage,
-permission, and evidence guards remain part of the application. Execution will
-be performed by the user on their own authorised machine. Never report this
-code as runtime-validated. This instruction supersedes test-authoring milestones
-in the earlier plan; it does not waive privacy or data-integrity invariants.
+The user requires **no new tests and no full validation effort**. Author
+documented, bounded code; review concrete diffs and fix material issues. Minimal
+syntax authoring checks and dependency resolution/installation are allowed.
+The account isolation restriction still blocks application, PDF/OCR/model,
+container/service, Ruff/mypy/pytest and validation-job workloads here. Necessary
+runtime input, storage, permission and evidence guards remain application code.
+The user runs the local pilot. Never report source review or syntax parsing as
+runtime validation. These instructions supersede earlier test milestones.
 
 ## Start every session
 
