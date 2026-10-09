@@ -151,13 +151,24 @@ The example is Debian/Ubuntu x86_64; aarch64 needs its corresponding native-libr
 directory and linker target. Other distributions must supply their actual linker
 layout; an incompatible layout is a real prerequisite failure.
 
-1. Provision bubblewrap, a functioning systemd user manager, cgroup v2 with
+1. Provision **bubblewrap >=0.7.0**, a functioning systemd user manager, cgroup v2 with
    delegated memory/cpu/pids controllers, Python 3.12.14 and uv 0.12.11. A local
    administrator installs Pango, HarfBuzz, Fontconfig, FreeType and licensed fonts
    (Debian/Ubuntu packages `bubblewrap`, `libpango-1.0-0`, `libpangoft2-1.0-0`,
    `libharfbuzz0b`, `libfontconfig1`, `libfreetype6`, `fonts-dejavu-core`). Kernel and
    AppArmor policy must permit unprivileged user/mount/PID/network namespaces.
    This project does not install or change those host policies.
+
+   Bubblewrap [0.7.0 introduced `--size` for a subsequent `--tmpfs`](https://github.com/containers/bubblewrap/releases/tag/v0.7.0).
+   Releases 0.8/0.9 meet this version minimum. User-invoked readiness reads actual
+   `/usr/bin/bwrap --version` metadata with a two-second timeout (plus at most
+   two seconds to reap a killed metadata process) and a 256-byte
+   output bound, accepting only `bubblewrap MAJOR.MINOR.PATCH`. Missing,
+   unreadable/malformed metadata refuses with `runtime_bwrap_version_unavailable`;
+   versions below 0.7.0 refuse with `runtime_bwrap_version_unsupported`. The observed
+   version is cached against the existing tool inode/timestamp anchor once per
+   session and included in inspection output and policy fingerprints. Version
+   metadata does not establish kernel/namespace capability or certify isolation.
 
 2. Build a noneditable wheel and create a self-contained base-Python bundle.
    Run these in the integrated checkout, using fresh operator-owned opaque roots

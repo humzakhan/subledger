@@ -19,7 +19,7 @@ from finlab.contracts import ArtifactRef
 from finlab.errors import FinlabError
 from finlab.platforms.allocation import allocation_policy
 from finlab.platforms.filesystem import (
-    FILE_FLAGS, child_directory, component, directory, hash_fd, regular, write_all,
+    FILE_FLAGS, child_directory, component, directory, hash_fd, regular, unchanged, write_all,
 )
 from finlab.platforms.signals import read_control, write_control
 from finlab.util import canonical_json, identity
@@ -30,6 +30,41 @@ if TYPE_CHECKING:
 POLICY_VERSION = "bubblewrap-systemd-v2"
 UNIT = re.compile(r"finlab-[0-9a-f]{32}\.service\Z")
 OUTPUTS = {"intake": {"evidence": "evidence.json"}, "render": {"pdf": "statement.pdf"}}
+BWRAP_VERSION = re.compile(rb"bubblewrap ((?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5}))\n?\Z")
+
+
+def _bubblewrap_version() -> str:
+    """Read bounded version metadata only; do not launch a sandbox/probe job."""
+    process = None
+    try:
+        process = subprocess.Popen(["/usr/bin/bwrap", "--version"], env=_manager_env(),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, close_fds=True)
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=2)
+            raise FinlabError("runtime_bwrap_version_unavailable", "Bubblewrap version metadata timed out.") from None
+        if process.stdout is None:
+            raise FinlabError("runtime_bwrap_version_unavailable", "Bubblewrap version metadata pipe is unavailable.")
+        # Wait before reading: oversized output fills a finite kernel pipe and
+        # times out. Nonblocking raw read bounds memory and avoids waiting on
+        # an unexpected inherited pipe writer after the version process exits.
+        os.set_blocking(process.stdout.fileno(), False)
+        payload = os.read(process.stdout.fileno(), 257)
+        match = BWRAP_VERSION.fullmatch(payload) if len(payload) <= 256 else None
+        if process.returncode != 0 or match is None:
+            raise FinlabError("runtime_bwrap_version_unavailable", "Cannot read strict numeric bubblewrap version metadata.")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise FinlabError("runtime_bwrap_version_unavailable", "Cannot inspect /usr/bin/bwrap version; provision bubblewrap >=0.7.0.") from exc
+    finally:
+        if process is not None and process.stdout is not None:
+            process.stdout.close()
+    version = match[1].decode("ascii")
+    if tuple(int(part) for part in version.split(".")) < (0, 7, 0):
+        raise FinlabError("runtime_bwrap_version_unsupported", "Bubblewrap >=0.7.0 is required for bounded --size/--tmpfs scratch.")
+    return version
 
 
 def _scratch_bytes(output_limit: int) -> int:
@@ -241,11 +276,19 @@ def readiness(session: StoreSession) -> dict:
     for name in ("bwrap", "systemd-run", "systemctl"):
         resolved = shutil.which(name, path="/usr/bin:/bin")
         if resolved is None:
+            if name == "bwrap":
+                raise FinlabError("runtime_bwrap_version_unavailable", "Provision bubblewrap >=0.7.0 at /usr/bin/bwrap.")
             raise FinlabError("runtime_tool_missing", "A required confinement tool is not installed.")
     tool_hashes = {}
+    bwrap_version = ""
     with directory(Path("/usr/bin")) as bin_fd:
         for name in ("bwrap", "systemd-run", "systemctl"):
-            fd = os.open(name, FILE_FLAGS, dir_fd=bin_fd)
+            try:
+                fd = os.open(name, FILE_FLAGS, dir_fd=bin_fd)
+            except OSError as exc:
+                if name == "bwrap":
+                    raise FinlabError("runtime_bwrap_version_unavailable", "Cannot read the required /usr/bin/bwrap tool.") from exc
+                raise
             try:
                 info = regular(fd)
                 anchor = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
@@ -258,6 +301,21 @@ def readiness(session: StoreSession) -> dict:
                     digest, _ = hash_fd(fd, 16_777_216)
                     session._runtime_tools[name] = (anchor, digest)
                     tool_hashes[name] = digest
+                if name == "bwrap":
+                    cached_version = session._runtime_tools.get("bwrap-version")
+                    if cached_version is not None:
+                        if cached_version[0] != anchor:
+                            raise FinlabError("runtime_changed", "Bubblewrap changed during the session.")
+                        bwrap_version = cached_version[1]
+                    else:
+                        bwrap_version = _bubblewrap_version()
+                        unchanged(info, os.fstat(fd))
+                        unchanged(info, os.stat(name, dir_fd=bin_fd, follow_symlinks=False))
+                        session._runtime_tools["bwrap-version"] = (anchor, bwrap_version)
+            except OSError as exc:
+                if name == "bwrap":
+                    raise FinlabError("runtime_bwrap_version_unavailable", "Cannot read the required /usr/bin/bwrap tool metadata.") from exc
+                raise
             finally:
                 os.close(fd)
     namespace_limit = _text(Path("/proc/sys/user/max_user_namespaces"))
@@ -274,7 +332,8 @@ def readiness(session: StoreSession) -> dict:
     if not {"memory", "cpu", "pids"} <= controllers:
         raise FinlabError("runtime_controller_missing", "User manager lacks delegated memory/cpu/pids controllers.")
     policy = {"policy_version": POLICY_VERSION, "setup": setup, "runtime_identity": runtime_identity(session),
-              "tool_hashes": tool_hashes, "allocation_policy": allocation_policy(),
+              "tool_hashes": tool_hashes, "bubblewrap_version": bwrap_version,
+              "allocation_policy": allocation_policy(),
               "limits": session.config.limits.model_dump(mode="json"),
               "kernel": os.uname().release, "uid": os.getuid(),
               "user_namespace_limit": namespace_limit,
@@ -282,6 +341,7 @@ def readiness(session: StoreSession) -> dict:
     return {"status": "INSPECTION_ONLY", "configured": True, "verified": False,
             "policy_fingerprint": identity(policy), "controllers": sorted(controllers),
             "runtime_identity": policy["runtime_identity"],
+            "bubblewrap_version": bwrap_version,
             "job_inspection_required": True}
 
 
