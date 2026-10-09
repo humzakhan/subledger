@@ -1,0 +1,73 @@
+# Operator-only local development deployment. Never start this stack on OVH.
+name: finlab-temporal
+services:
+  postgresql:
+    image: postgres:16.10-bookworm@sha256:38471f330eb885e04de130b768d6db4e10469e2311879c7e5c699f6d2d8a1c74
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [temporal-local]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U temporal -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: '3'}
+  temporal:
+    image: temporalio/auto-setup:1.29.1@sha256:5b3502a3b685f9eff1b925af90c57c9e3dbeccbef367cc28a2a9712c63379312
+    restart: unless-stopped
+    depends_on:
+      postgresql: {condition: service_healthy}
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+      POSTGRES_SEEDS: postgresql
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/finlab.yaml
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CLI_ADDRESS: temporal:7233
+      SKIP_DEFAULT_NAMESPACE_CREATION: 'true'
+    ports:
+      - '127.0.0.1:7233:7233'
+    volumes:
+      - ./dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/finlab.yaml:ro
+    networks: [temporal-local, temporal-host]
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: '3'}
+  ui:
+    image: temporalio/ui:2.34.0@sha256:cb17ea423d76a8a19a269d0bcd81fc12eee1f6365acd2a56b590dafb35696a95
+    profiles: [ui]
+    restart: unless-stopped
+    depends_on: [temporal]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:8080
+    ports:
+      - '127.0.0.1:8080:8080'
+    networks: [temporal-local, temporal-host]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: '3'}
+networks:
+  temporal-local:
+    internal: true
+  temporal-host:
+    driver: bridge
+volumes:
+  postgres-data:
