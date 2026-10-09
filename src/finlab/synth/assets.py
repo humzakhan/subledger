@@ -20,7 +20,7 @@ from finlab.util import hash_file, identity
 SCHEME = "finlab-asset"
 ASSET_ROOT = Path(__file__).resolve().parent / "assets"
 TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
-TEMPLATE_VERSION = "synth-templates-1"
+TEMPLATE_VERSION = "synth-templates-2"
 MAX_ASSET_BYTES = 4_194_304
 
 
