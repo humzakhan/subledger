@@ -3,8 +3,9 @@
 ## Scope and deployment
 
 One installable Python package, a command-line interface, SQLite, and immutable
-filesystem artifacts form the starting architecture. There is no service fleet
-or agent framework. Coding personas help developers work on modules; they are
+filesystem artifacts form the domain architecture. Optional local Temporal and
+PostgreSQL provide durable orchestration; domain artifacts remain in SQLite/store.
+Coding personas help developers work on modules; they are
 not unattended data-processing workers.
 
 The product target covers North American institutions, products, currencies,
@@ -37,7 +38,9 @@ permissioned originals
     -> human review / adjudication
     -> frozen evaluation and permission-checked releases
 
-fictional numeric truth -> HTML/CSS -> actual PDF -> the same intake path
+frozen recipe -> fictional numeric truth -> trusted HTML/CSS -> actual PDF
+    -> optional raster variant -> actual native/OCR intake -> fixture alignment
+    -> reviewed template receipt -> permission/task gates -> streamed shards
 ```
 
 Each stage has its own versioned input/output contract.
@@ -61,7 +64,9 @@ source snapshot appropriate to the statement date.
 
 ## Execution model
 
-Start with one coordinator holding an OS lock for a data root. Workers receive
+One Temporal coordinator holds a distinct lifetime lease for a data root. Store
+sessions and their writer lock open per request, freeing operator review between
+jobs. Domain access stays on the dedicated owner thread. Workers receive
 bounded tasks and write only to their own staging directories. The coordinator
 checks object hashes and contracts, promotes complete immutable artifacts, then
 commits their references to SQLite. No worker writes the manifest or final store.
@@ -97,11 +102,12 @@ processing are separate. See [the current workstream](../planning/implementation
 | `contracts.py`, `config.py` | Versioned contracts and bounded config loading | Shared typed boundaries |
 | `store.py`, `batch.py`, `platforms/`, `worker.py` | Manifest, immutable objects, bounded confined coordinator/worker | Linux/ext4 reference |
 | `sources.py` | Permission-aware manual local source import | No internet collector |
-| `intake.py`, `extract.py` | Actual native evidence and conservative table candidates | OCR disabled |
+| `intake.py`, `ocr.py`, `extract.py` | Actual native/OCR evidence and conservative table candidates | OCR explicit and prefetched |
 | `normalize.py` | Exact financial/date/currency rules | Explicit unresolved states |
 | `review.py`, `csv_export.py` | Blank annotation packets, revisions, exact CSV | Human approval separate |
-| `synth/` | Fictional truth, templates, actual-PDF alignment | Three fictional families |
-| `evaluate.py`, `release.py` | Frozen selections, row metrics, gated JSONL | Fixture-only until review gates |
+| `synth/`, `scale.py` | Frozen recipes, fictional truth, trusted templates, actual-PDF alignment | Three packaged layouts; reference presets |
+| `orchestration/`, `infra/temporal/` | Opaque workflow envelopes, local service deployment | One domain activity; bounded history/retries |
+| `evaluate.py`, `release.py`, `shards.py` | Frozen selections, row metrics, gated streamed JSONL | Fixture-only until human/permission gates |
 | `configs/` | Fictional pilot and external-drive examples | Nonsensitive metadata only |
 | `schemas/archive/` | Historical CAD-only design fixtures | Excluded from training |
 | `tests/fixtures/` | Fictional fixtures only | Policy only |

@@ -12,6 +12,12 @@ No command publishes a dataset to the network or downloads model weights.
 
 ## Setup and finite processing
 
+Temporal/scale commands are described in [the first-run guide](temporal-local-runbook.md)
+and [the workflow API](temporal.md). New command groups are `format` and `temporal`;
+`synth` adds recipe registration/freezing, reference presets, accepted wording,
+one-case generation and recipe template approval. `dataset release-register`
+binds an exact scale release spec before Temporal shard/finalize dispatch.
+
 | Command after `finlab --config <yaml>` | Meaning |
 | --- | --- |
 | `storage probe` | Inspect the current mounted filesystem; create nothing |

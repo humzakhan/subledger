@@ -5,10 +5,12 @@ target is North American banks, statement formats, and currencies. The first
 evidence-backed benchmark starts with Canada/Quebec statements in English and
 French; the user's permitted documents have not yet been inspected.
 
-**Status: local pilot code authored; execution unverified.** The package contains
+**Status: local pilot and Temporal dataset code authored; execution unverified.** The package contains
 guarded local storage, native PDF evidence, conservative normalization, blind
 annotation, selected JSON/CSV companions, fictional PDF generation, frozen grouped
-JSONL releases, and row/field evaluation. Code review is separate from execution.
+JSONL releases, and row/field evaluation. The new path adds compact scenario
+recipes, approved reference-layout presets, optional prefetched OCR/scan variants,
+local Temporal workflows and bounded streamed release shards. Code review is separate from execution.
 No private PDFs have been processed, no tests were authored or run, and no trained
 model is included.
 
@@ -20,7 +22,11 @@ uv sync --frozen --no-dev
 Use uv **0.12.11** and Python **3.12.14**. Execution currently requires Linux,
 direct ext4 storage, systemd user services/cgroups v2, bubblewrap, and a prefetched
 packaged runtime with renderer libraries/fonts. It refuses missing prerequisites.
-OCR is disabled; LLM extraction, crawlers and training are deferred.
+OCR defaults to disabled and can be explicitly provisioned; LLM extraction,
+crawlers and training are deferred.
+
+For the new build, start with [the six-case Temporal runbook](docs/temporal-local-runbook.md).
+The original direct pilot below remains available without Temporal.
 
 Start with [the local pilot runbook](docs/local-pilot.md), including the required
 [runtime preparation recipe](docs/storage-runtime.md). After local setup:

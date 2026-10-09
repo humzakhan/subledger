@@ -1,9 +1,10 @@
 # Development setup
 
-This checkout is implementing the local native-PDF dataset pilot. Code is reviewed
-but execution is unverified until the user runs it locally. The current user
-instruction is to write no tests and run no validation jobs. See
-[the workstream](../planning/implementation-workstream.md) for the exact scope.
+This checkout implements the local native-PDF pilot plus Temporal orchestration,
+scale recipes, optional local OCR/scan variants and streamed releases. Execution
+is unverified until the operator runs it locally. No tests are authored; account
+rules still block project workloads here. See the
+[current build contract](../planning/temporal-synthetic-dataset-build-plan.md).
 
 ## Toolchain and installation
 
@@ -31,7 +32,8 @@ WeasyPrint requires native Pango/font libraries; see its
 [platform installation instructions](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation).
 Python package installation alone does not verify those libraries or document
 rendering. Lockfile resolution across platforms is not evidence of runtime
-validation on each platform. No database daemon or container service is needed.
+validation on each platform. The original direct pilot needs no daemon;
+the optional Temporal path uses a separate local PostgreSQL/Temporal stack.
 The confined worker adapter requires systemd user services and delegated cgroups
 v2; see [runtime preparation](storage-runtime.md).
 
@@ -68,6 +70,7 @@ material issues, and report limitations honestly. Installed development packages
 from the scaffold do not imply that their tools were used.
 
 The user-operated commands are in [the local pilot runbook](local-pilot.md).
+For the new workflow use [the six-case Temporal runbook](temporal-local-runbook.md).
 Running the application on the user's authorised local machine is separate from
 this OVH authoring task. No test pass, runtime benchmark, measured resource use,
 real-bank coverage or private isolation is claimed by the implementation.

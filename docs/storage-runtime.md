@@ -233,7 +233,9 @@ layout; an incompatible layout is a real prerequisite failure.
 
 ## Worker lifecycle and outputs
 
-`run_worker(session, *, task, inputs, options)` accepts only intake and render.
+`run_worker(session, *, task, inputs, options)` accepts the finite `intake`,
+`render`, `ocr` and `variant` tasks. OCR and variants are explicit optional paths;
+the native pilot needs neither. All use the same inspected mount/cgroup policy.
 It durably records `finlab-<attempt-id>.service` before launch. The task spec,
 startup handshake, gate and fixed task output inodes reside under
 `staging/<attempt-id>/job`. Scratch and caches reside only in private tmpfs.
