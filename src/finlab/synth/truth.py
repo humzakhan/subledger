@@ -17,13 +17,14 @@ from pydantic import Field
 
 from finlab.contracts import ContractModel
 from finlab.errors import FinlabError
-from finlab.synth.spec import Currency, Language, Product
+from finlab.synth.spec import Language, Product
 
 TRUTH_VERSION = "synth-truth-1"
 MINOR_UNITS: dict[str, int] = {"CAD": 2, "USD": 2, "EUR": 2, "JPY": 0}
-MAX_ROWS = 120
-_AMOUNT = r"^[0-9]{1,15}(\.[0-9]{1,3})?$"
-_SIGNED = r"^-?[0-9]{1,15}(\.[0-9]{1,3})?$"
+SCENARIO_TRUTH_VERSION = "synth-truth-2"
+MAX_ROWS = 400
+_AMOUNT = r"^[0-9]{1,15}(\.[0-9]{1,6})?$"
+_SIGNED = r"^-?[0-9]{1,15}(\.[0-9]{1,6})?$"
 _ISO = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 
 _INSTITUTIONS = {
@@ -79,14 +80,16 @@ class TruthRow(ContractModel):
 
 class SyntheticTruth(ContractModel):
     """Generator-only record; never part of model input or visible documents."""
-    truth_version: Literal["synth-truth-1"] = TRUTH_VERSION
+    # v1: pilot (four-currency table, <=3 decimals). v2: scenario truth whose currency
+    # scale came from a currency snapshot; verify_truth then checks self-consistency only.
+    truth_version: Literal["synth-truth-1", "synth-truth-2"] = TRUTH_VERSION
     family_id: str
     parent_id: str
     seed: int = Field(ge=0)
     product: Product
     language: Language
-    currency: Currency
-    minor_units: int = Field(ge=0, le=3)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    minor_units: int = Field(ge=0, le=6)
     institution: str
     account_title: str
     account_number: str = Field(pattern=r"^[0-9]{8}$")
@@ -96,6 +99,12 @@ class SyntheticTruth(ContractModel):
     closing_balance: str = Field(pattern=_SIGNED)
     rows: list[TruthRow] = Field(min_length=1, max_length=MAX_ROWS)
     difficulty: list[str] = Field(default_factory=list)
+
+
+def institution_for(family_id: str) -> str:
+    """Fictional institution name; stable per family."""
+    return _INSTITUTIONS.get(family_id) or _FALLBACK_INSTITUTIONS[
+        int(hashlib.sha256(family_id.encode()).hexdigest()[:8], 16) % len(_FALLBACK_INSTITUTIONS)]
 
 
 def derive_seed(namespace: str, case_id: str) -> int:
@@ -119,7 +128,7 @@ def _title(product: str, language: str, currency: str, rng: random.Random) -> st
 
 
 def generate_truth(*, family_id: str, parent_id: str, product: Product, language: Language,
-                   currency: Currency, seed: int) -> SyntheticTruth:
+                   currency: str, seed: int) -> SyntheticTruth:
     """Seeded local generation; the same arguments always give the same JSON."""
     if currency not in MINOR_UNITS:
         raise FinlabError("invalid_synth_truth", "Unsupported pilot currency.", exit_code=2)
@@ -189,8 +198,7 @@ def generate_truth(*, family_id: str, parent_id: str, product: Product, language
     if language == "fr":
         difficulty.append("fr_number_grouping")
 
-    names = _INSTITUTIONS.get(family_id) or _FALLBACK_INSTITUTIONS[
-        int(hashlib.sha256(family_id.encode()).hexdigest()[:8], 16) % len(_FALLBACK_INSTITUTIONS)]
+    names = institution_for(family_id)
     truth = SyntheticTruth(
         family_id=family_id, parent_id=parent_id, seed=seed, product=product, language=language,
         currency=currency, minor_units=places, institution=names,
@@ -211,7 +219,7 @@ def _fail(reason: str) -> FinlabError:
 def verify_truth(truth: SyntheticTruth) -> None:
     """Independent recomputation from the serialized strings only."""
     places = truth.minor_units
-    if MINOR_UNITS.get(truth.currency) != places:
+    if truth.truth_version == TRUTH_VERSION and MINOR_UNITS.get(truth.currency) != places:
         raise _fail("currency scale")
     try:
         start, end = date.fromisoformat(truth.period_start), date.fromisoformat(truth.period_end)

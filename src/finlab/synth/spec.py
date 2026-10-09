@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
@@ -19,7 +19,7 @@ from finlab.util import identity
 _ID = r"^[a-z0-9][a-z0-9-]{0,63}$"
 Product = Literal["deposit", "credit_card"]
 Language = Literal["en", "fr"]
-Currency = Literal["CAD", "USD", "EUR", "JPY"]
+Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 Layout = Literal["ledger", "banded", "compact"]
 MAX_SPEC_BYTES = 262_144
 
