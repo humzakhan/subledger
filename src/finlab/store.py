@@ -10,6 +10,7 @@ import fcntl
 import hashlib
 import os
 import sqlite3
+import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
@@ -339,8 +340,68 @@ class StoreSession:
         self._manifest_anchor = _safe_manifest_paths(root_fd)
         self._runtime_inventory: dict | None = None
         self._runtime_tools: dict[str, tuple[tuple[int, ...], str]] = {}
+        self.cancellation_event: threading.Event | None = None
+        self._owner_thread = threading.get_ident()
+        self._receipt_dependencies: set[str] | None = None
+
+    def track_receipt_dependencies(self) -> None:
+        """Begin bounded command-local tracking; legacy sessions do not track."""
+        self.guard()
+        self._receipt_dependencies = set()
+
+    def receipt_dependencies(self) -> list[str]:
+        """Objects actually read, verified or durably published by this command."""
+        self.guard()
+        return sorted(self._receipt_dependencies or ())
+
+    def _track_receipt_object(self, sha256: str) -> None:
+        if self._receipt_dependencies is not None:
+            if sha256 not in self._receipt_dependencies and len(self._receipt_dependencies) >= 4096:
+                raise FinlabError("command_size_limit", "Command object dependencies exceed their bound.", exit_code=5)
+            self._receipt_dependencies.add(sha256)
+
+    def check_cancelled(self) -> None:
+        """Cooperative request gate; cleanup/recovery writes remain permitted."""
+        if self.cancellation_event is not None and self.cancellation_event.is_set():
+            raise FinlabError("command_cancelled", "The command was cancelled.", exit_code=5)
+
+    def require_worker_capacity(self) -> None:
+        """Check available blocks on the anchored store, without reserving quota."""
+        self.guard(write=True)
+        self.check_cancelled()
+        try:
+            stats = os.fstatvfs(self._root_fd)
+        except OSError:
+            raise StorageUnavailable("Cannot inspect storage capacity.") from None
+        reserve = self.config.limits.max_pdf_bytes + 4 * self.config.limits.max_worker_output_bytes
+        if stats.f_bavail * stats.f_frsize < reserve:
+            raise FinlabError("storage_capacity_low", "Storage lacks the worker safety reserve.", exit_code=3)
+
+    def acquire_coordinator_lease(self) -> int:
+        """Acquire a distinct lifetime lease; caller closes the returned fd.
+
+        The short catalog/session lock remains separate. Operator review commands
+        can write between requests while a second Temporal coordinator is refused.
+        """
+        self.guard(write=True)
+        fd = os.open("temporal-worker.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW,
+                     0o600, dir_fd=self._root_fd)
+        try:
+            regular(fd, single_link=True)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise FinlabError("coordinator_busy", "A dataset coordinator is already active.") from None
+            os.fsync(fd)
+            os.fsync(self._root_fd)
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
 
     def guard(self, *, write: bool = False) -> None:
+        if threading.get_ident() != self._owner_thread:
+            raise FinlabError("session_thread_mismatch", "Store access requires its owning thread.")
         if write and not self._write:
             raise FinlabError("readonly_session", "This session does not permit writes.")
         self._volume.inspect(write=write, expected=self._marker["volume_id"])
@@ -394,6 +455,7 @@ class StoreSession:
             actual, size = hash_fd(fd, ref.size_bytes)
         if actual != ref.sha256 or size != ref.size_bytes:
             raise FinlabError("integrity_failure", "A referenced object failed byte verification.")
+        self._track_receipt_object(sha256)
         return ref
 
     def object_path(self, sha256: str) -> Path:
@@ -407,6 +469,7 @@ class StoreSession:
             payload = read_fd(fd, limit)
         if len(payload) != ref.size_bytes or hashlib.sha256(payload).hexdigest() != sha256:
             raise FinlabError("integrity_failure", "An object failed byte verification.")
+        self._track_receipt_object(sha256)
         return payload
 
     def read_json(self, sha256: str) -> dict:
@@ -427,9 +490,11 @@ class StoreSession:
                 existing = ArtifactRef(**dict(row))
                 if existing.size_bytes != ref.size_bytes:
                     raise FinlabError("integrity_failure", "Object catalog metadata conflicts.")
+                self._track_receipt_object(ref.sha256)
                 return existing
             else:
                 db.execute("INSERT INTO objects VALUES (?,?,?)", (ref.sha256, ref.size_bytes, ref.media_type))
+        self._track_receipt_object(ref.sha256)
         return ref
 
     def _publish_fd(self, source: int, media_type: str, limit: int) -> ArtifactRef:
@@ -693,8 +758,10 @@ class StoreSession:
 
     def start_attempt(self, task: str) -> tuple[str, str, Path]:
         self.guard(write=True)
-        if task not in {"intake", "render"}:
+        from finlab.platforms.runtime import INPUTS, OUTPUTS
+        if task not in OUTPUTS or task not in INPUTS:
             raise FinlabError("invalid_task", "Worker task is not allowlisted.", exit_code=2)
+        self.require_worker_capacity()
         if self._db.execute("SELECT 1 FROM attempts WHERE status IN ('prepared','running') LIMIT 1").fetchone():
             raise FinlabError("recovery_required", "An unfinished attempt requires recovery before launching.")
         attempt_id = uuid.uuid4().hex

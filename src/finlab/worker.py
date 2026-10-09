@@ -83,16 +83,47 @@ def dispatch(spec: dict) -> None:
         if len(payload) > limits.max_worker_output_bytes:
             raise FinlabError("size_limit", "Evidence exceeds output byte limit.")
         Path("/work/evidence.json").write_bytes(payload)
+    elif task == "ocr":
+        from finlab.ocr import extract_ocr, inspect_model_bundle
+        if (spec["inputs"] != {"original": "/input/original"}
+                or spec["outputs"] != {"evidence": "evidence.json"}
+                or set(options) != {"document_id", "original_sha256", "limits", "artifacts_subdir", "manifest_sha256"}
+                or options["limits"] != spec["limits"]):
+            raise FinlabError("invalid_worker_spec", "OCR declarations are invalid.")
+        import re
+        if not isinstance(options["artifacts_subdir"], str) or not re.fullmatch(
+                r"models/[A-Za-z0-9][A-Za-z0-9_-]{0,63}", options["artifacts_subdir"]):
+            raise FinlabError("invalid_worker_spec", "OCR model directory is invalid.")
+        artifact_path = Path("/runtime") / options["artifacts_subdir"]
+        inspect_model_bundle(artifact_path, expected_manifest_sha256=options["manifest_sha256"], check_owner=False)
+        evidence = extract_ocr(Path("/input/original"), document_id=options["document_id"],
+            original_sha256=options["original_sha256"], limits=limits, artifacts_path=artifact_path, check_model_owner=False)
+        payload = canonical_json(evidence)
+        if len(payload) > limits.max_worker_output_bytes:
+            raise FinlabError("size_limit", "OCR evidence exceeds its output limit.")
+        Path("/work/evidence.json").write_bytes(payload)
     elif task == "render":
         from finlab.synth.render import render_pdf
-        if spec["inputs"] != {"truth": "/input/truth"} or spec["outputs"] != {"pdf": "statement.pdf"} or set(options) != {"family_id"}:
+        if (spec["inputs"] != {"truth": "/input/truth"} or spec["outputs"] != {"pdf": "statement.pdf"}
+                or "family_id" not in options or set(options) - {"family_id", "layout_name", "template_options"}):
             raise FinlabError("invalid_worker_spec", "Render declarations are invalid.")
         truth = read_json_path(Path("/input/truth"), limits.max_worker_output_bytes)
         try:
-            render_pdf(truth, Path("/tmp/statement.pdf"), family_id=options["family_id"])
+            render_pdf(truth, Path("/tmp/statement.pdf"), family_id=options["family_id"],
+                       layout_name=options.get("layout_name"),
+                       template_options=options.get("template_options"))
             _copy_rendered(Path("/tmp/statement.pdf"), limits.max_worker_output_bytes)
         except OSError as exc:
             raise FinlabError("worker_scratch_failed", "Bounded rendering scratch or output could not be written.") from exc
+    elif task == "variant":
+        from finlab.synth.variants import scan_pdf
+        if (spec["inputs"] != {"original": "/input/original"}
+                or spec["outputs"] != {"pdf": "statement.pdf"}
+                or set(options) != {"original_sha256", "preset", "seed"}):
+            raise FinlabError("invalid_worker_spec", "Variant declarations are invalid.")
+        scan_pdf(Path("/input/original"), Path("/tmp/statement.pdf"),
+                 preset=options["preset"], seed=options["seed"], limits=limits)
+        _copy_rendered(Path("/tmp/statement.pdf"), limits.max_worker_output_bytes)
     else:
         raise FinlabError("invalid_task", "Worker task is not allowlisted.")
     with directory(Path("/work")) as parent:

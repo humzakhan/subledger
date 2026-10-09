@@ -53,7 +53,10 @@ class Limits(ContractModel):
 
 class IntakeConfig(ContractModel):
     native_backend: Literal["pdfplumber"] = "pdfplumber"
-    ocr_backend: Literal["disabled"] = "disabled"
+    ocr_backend: Literal["disabled", "docling"] = "disabled"
+    ocr_artifacts_subdir: str = Field(default="models/docling",
+        pattern=r"^models/[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+    ocr_manifest_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class NormalizationConfig(ContractModel):

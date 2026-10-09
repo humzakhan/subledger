@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
@@ -29,7 +30,10 @@ if TYPE_CHECKING:
 
 POLICY_VERSION = "bubblewrap-systemd-v2"
 UNIT = re.compile(r"finlab-[0-9a-f]{32}\.service\Z")
-OUTPUTS = {"intake": {"evidence": "evidence.json"}, "render": {"pdf": "statement.pdf"}}
+OUTPUTS = {"intake": {"evidence": "evidence.json"}, "ocr": {"evidence": "evidence.json"},
+           "render": {"pdf": "statement.pdf"}, "variant": {"pdf": "statement.pdf"}}
+INPUTS = {"intake": {"original": "application/pdf"}, "ocr": {"original": "application/pdf"},
+          "render": {"truth": "application/json"}, "variant": {"original": "application/pdf"}}
 BWRAP_VERSION = re.compile(rb"bubblewrap ((?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5}))\n?\Z")
 
 
@@ -487,10 +491,9 @@ def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str,
     for namespace in ("user", "mnt", "pid", "net"):
         if os.readlink(f"/proc/{host_pid}/ns/{namespace}") == os.readlink(f"/proc/self/ns/{namespace}"):
             raise FinlabError("runtime_confinement_failure", "Worker shares a forbidden coordinator namespace.")
-    expected_mounts = {"/runtime", "/work", "/tmp", "/proc", "/dev",
-                       "/input/original" if task == "intake" else "/input/truth"}
-    readonly = {"/runtime", "/work", "/work/spec.json", "/work/go.json",
-                "/input/original" if task == "intake" else "/input/truth"}
+    input_mounts = {f"/input/{name}" for name in INPUTS[task]}
+    expected_mounts = {"/runtime", "/work", "/tmp", "/proc", "/dev"} | input_mounts
+    readonly = {"/runtime", "/work", "/work/spec.json", "/work/go.json"} | input_mounts
     writable = {f"/work/{filename}" for filename in (*OUTPUTS[task].values(), "ready.json", "done.json")}
     readonly.update(bind["target"] for bind in setup["library_binds"])
     expected_mounts.update(readonly)
@@ -541,20 +544,37 @@ def _inspect_job(unit: str, ready: dict, limits: object, setup: dict, task: str,
     return cgroup
 
 
-def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], options: dict) -> dict[str, Path]:
+def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], options: dict,
+               cancellation_event: threading.Event | None = None) -> dict[str, Path]:
+    """Return output only after owned-cgroup death; cancellation follows that gate.
+
+    The optional event overrides the session request event. Existing callers
+    retain their API and automatically inherit RuntimeCoordinator cancellation.
+    """
     from finlab.store import _immutable_metadata
-    if task not in OUTPUTS or set(inputs) != ({"original"} if task == "intake" else {"truth"}):
+    event = cancellation_event if cancellation_event is not None else session.cancellation_event
+
+    def check_cancelled() -> None:
+        if event is not None and event.is_set():
+            raise FinlabError("command_cancelled", "The command was cancelled.", exit_code=5)
+
+    check_cancelled()
+    if task not in OUTPUTS or task not in INPUTS or set(inputs) != set(INPUTS[task]):
         raise FinlabError("invalid_task", "Worker task or input declaration is invalid.", exit_code=2)
+    session.require_worker_capacity()
     inspection = readiness(session)
+    check_cancelled()
     setup = _setup(session)
     limits = session.config.limits
     # Re-import supplied objects into the guarded store and bind only hash paths.
     verified_inputs = {}
     for name, path in inputs.items():
-        ref = session.publish_file(path, "application/pdf" if task == "intake" else "application/json",
-                                   max_bytes=limits.max_pdf_bytes if task == "intake" else limits.max_worker_output_bytes)
+        check_cancelled()
+        media_type = INPUTS[task][name]
+        ref = session.publish_file(path, media_type,
+                                   max_bytes=limits.max_pdf_bytes if media_type == "application/pdf" else limits.max_worker_output_bytes)
         verified_inputs[name] = session.object_path(ref.sha256)
-        if task == "intake" and options.get("original_sha256") != ref.sha256:
+        if task in {"intake", "ocr", "variant"} and options.get("original_sha256") != ref.sha256:
             raise FinlabError("worker_input_mismatch", "Intake input differs from the declared original hash.")
     spec = {"worker_protocol": "2", "task": task, "options": options,
             "limits": limits.model_dump(mode="json"),
@@ -596,6 +616,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         bwrap += ["--ro-bind", str(path), f"/input/{name}"]
     for key, value in {"HOME": "/tmp", "TMPDIR": "/tmp", "XDG_CACHE_HOME": "/tmp/cache",
                        "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "LANG": "C.UTF-8",
+                       "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                        "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}.items():
         bwrap += ["--setenv", key, value]
     bwrap += ["--cap-drop", "ALL", "--remount-ro", "/", setup["interpreter"], "-I", "-B", "-m", "finlab.worker", "/work/spec.json"]
@@ -612,6 +633,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
     cgroup = None
     terminated = False
     try:
+        check_cancelled()
         session.guard(write=True)
         session.activate_attempt(attempt_id)
         process = subprocess.Popen(command, env=_manager_env(), stdin=subprocess.DEVNULL,
@@ -620,6 +642,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         ready_path = attempt / "job" / "ready.json"
         startup = min(deadline, time.monotonic() + 10)
         while time.monotonic() < startup:
+            check_cancelled()
             if process.poll() is not None:
                 raise FinlabError("worker_start_failed", "Confined worker failed before startup inspection.", exit_code=5)
             ready = read_control(ready_path)
@@ -629,10 +652,12 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         else:
             raise FinlabError("worker_start_timeout", "Confined worker did not reach its startup gate.", exit_code=5)
         cgroup = _inspect_job(unit, ready, limits, setup, task, attempt / "job")
+        check_cancelled()
         session.guard(write=True)
         write_control(attempt / "job" / "go.json", {"policy_fingerprint": inspection["policy_fingerprint"]})
         done_path = attempt / "job" / "done.json"
         while time.monotonic() < deadline:
+            check_cancelled()
             done = read_control(done_path)
             if done is not None:
                 if done != {"task_completed": True}:
@@ -646,6 +671,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
         terminate_unit(unit, recorded_cgroup=cgroup)
         terminated = True
         process.wait(timeout=6)
+        check_cancelled()
         # The intentional SIGKILL marks the service failed, separately from the
         # successfully completed task declared by the bounded done handshake.
         session.guard(write=True)
@@ -657,6 +683,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
                 raise FinlabError("worker_output_invalid", "Worker returned missing or undeclared outputs.", exit_code=5)
             accepted = {}
             for name, filename in OUTPUTS[task].items():
+                check_cancelled()
                 source = os.open(filename, FILE_FLAGS, dir_fd=job)
                 try:
                     regular(source, single_link=True)
@@ -669,6 +696,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
                             before = regular(source)
                             total = 0
                             while chunk := os.read(source, 1_048_576):
+                                check_cancelled()
                                 total += len(chunk)
                                 if total > limits.max_worker_output_bytes:
                                     raise FinlabError("size_limit", "Worker output exceeds byte limit.", exit_code=5)
@@ -681,6 +709,7 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
                     accepted[name] = attempt / "accepted" / filename
                 finally:
                     os.close(source)
+        check_cancelled()
         session.finish_attempt(attempt_id, "succeeded", "intentional_cgroup_shutdown")
         try:
             release_unit(unit)
@@ -690,7 +719,10 @@ def run_worker(session: StoreSession, *, task: str, inputs: dict[str, Path], opt
     except BaseException as exc:
         if process is not None and not terminated:
             # Failure to establish death leaves the durable attempt running for recovery.
-            terminate_unit(unit, recorded_cgroup=cgroup)
+            try:
+                terminate_unit(unit, recorded_cgroup=cgroup)
+            except (FinlabError, OSError, subprocess.SubprocessError):
+                raise FinlabError("recovery_blocked", "Worker death requires explicit recovery.") from None
             terminated = True
         if process is not None:
             try:
