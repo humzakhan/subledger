@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import Field
 
 from finlab.contracts import (
-    ArtifactRef, ContractModel, EvidenceDocument, FieldValue, StatementRecord, Transaction,
+    ArtifactRef, ContractModel, EvidenceDocument, EvidenceWord, FieldValue, StatementRecord, Transaction,
 )
 from finlab.errors import FinlabError
 from finlab.release import (
@@ -144,12 +144,12 @@ def _claim_supported(field: FieldValue, evidence: EvidenceDocument, sha: str,
 def _contained_account_words(
     left: FieldValue, right: FieldValue, left_evidence: EvidenceDocument,
     right_evidence: EvidenceDocument,
+    left_words: dict[tuple[int, str], EvidenceWord],
+    right_words: dict[tuple[int, str], EvidenceWord],
 ) -> bool:
     """Containment uses actual words on the same original/page, never opaque IDs."""
     if left_evidence.original_sha256 != right_evidence.original_sha256:
         return False
-    left_words = {(p.page_index, w.word_id): w for p in left_evidence.pages for w in p.words}
-    right_words = {(p.page_index, w.word_id): w for p in right_evidence.pages for w in p.words}
     left_ids = {(r.page_index, token) for r in left.evidence for token in r.token_ids}
     right_ids = {(r.page_index, token) for r in right.evidence for token in r.token_ids}
     if not left_ids or not right_ids or not left_ids.issubset(left_words) or not right_ids.issubset(right_words):
@@ -171,6 +171,10 @@ def _account_mapping(
 ) -> tuple[dict[int, int], int]:
     """Mutually unique strict anchors or supported equal labels with word containment."""
     candidates: dict[int, list[int]] = {}
+    # Build each word index once, rather than rebuilding the entire document
+    # for every candidate account pair in the nested matching loop.
+    gold_words = {(p.page_index, w.word_id): w for p in gold_evidence.pages for w in p.words}
+    prediction_words = {(p.page_index, w.word_id): w for p in prediction_evidence.pages for w in p.words}
     gold_anchors = [evidence_components(gold_evidence, gold.evidence_artifact_id, a.account_label.evidence)
                     for a in gold.accounts]
     prediction_anchors = [evidence_components(prediction_evidence, prediction.evidence_artifact_id,
@@ -188,7 +192,9 @@ def _account_mapping(
                 and whitespace(account.account_label.raw) == whitespace(other.account_label.raw)
                 and visible_field_supported(account.account_label, gold_evidence, gold.evidence_artifact_id)
                 and visible_field_supported(other.account_label, prediction_evidence, prediction.evidence_artifact_id)
-                and _contained_account_words(account.account_label, other.account_label, gold_evidence, prediction_evidence)
+                and _contained_account_words(account.account_label, other.account_label,
+                                             gold_evidence, prediction_evidence,
+                                             gold_words, prediction_words)
             )
             if strict_anchor or contained_label:
                 possible.append(j)
