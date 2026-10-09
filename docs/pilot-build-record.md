@@ -27,7 +27,7 @@ this authoring checkout.
 
 | Workstream | Model | Provisional owned implementation |
 | --- | --- | --- |
-| Storage/runtime | Codex gpt-6.1-sol, high | `f41b13f`, follow-up fixes `a9b0673`, `28ddba1` |
+| Storage/runtime | Codex gpt-6.1-sol, high | `f41b13f`, follow-up fixes `a9b0673`, `28ddba1`, `5390b8d` |
 | Native intake/normalization | Codex gpt-6.1-sol, high | `958814c`, `9593c3a` |
 | Fictional generation/alignment | Claude Sonnet 5.5, medium | `ce2ad20` |
 | Blind review/CSV | Claude Opus 5.5, medium | `a4e95f8` |
@@ -37,6 +37,8 @@ The orchestrator owns shared contracts/configuration/CLI/pilot/runbooks and
 integration corrections. Each implementation uses a separate T3-bound worktree;
 workers do not push or merge. At most three workers/reviewers run alongside root.
 The user authorized settling a thread after its work is approved and merged.
+Worker hashes identify local worktree handoffs; `main` contains their corresponding
+integration commits and the orchestrator's reviewed corrections.
 
 ## Independent Claude review
 
@@ -62,7 +64,7 @@ Review is read-only and executes no application workloads.
    matching. A second finding separated visible printed labels from semantic
    normalization abstention. Both corrections are integrated in `c930e91`, with
    shared word indexes in `5ff99de` to avoid rebuilding documents per account
-   pair; approval of those corrections is pending. Multiple
+   pair; those corrections were approved in the final integration review. Multiple
    non-shareable fields inside one evidence word remain a documented binder
    limitation. The current synthetic spec intentionally requires unique parents.
 4. **Bounded runtime round:** `ce8aad4..299b18d`, read-only review accepted
@@ -70,12 +72,18 @@ Review is read-only and executes no application workloads.
    and the inherited allocation syscall guard. The initial version finding
    incorrectly placed bubblewrap's `--size` introduction at 0.10.0.
 5. **Version correction:** the reviewer withdrew that compatibility claim after
-   checking [the upstream 0.7.0 release](https://github.com/containers/bubblewrap/releases/tag/v0.7.0).
-   The runtime cut has no material findings remaining. A clear 0.7.0 minimum
-   prerequisite is being added; optional syscall errno changes are deferred.
-6. **Final integration:** pending review of the account/visible-task corrections,
-   minimum-version metadata, source-copy cleanup, private CLI summaries and this
-   record. No scope expansion or executable validation accompanies this review.
+   root supplied [the upstream 0.7.0 release](https://github.com/containers/bubblewrap/releases/tag/v0.7.0).
+   The runtime cut has no material findings remaining. The clear 0.7.0 minimum
+   prerequisite is implemented in `85a7e7e`; optional syscall errno changes are
+   deferred.
+6. **Final integration:** **APPROVED**, exact source
+   `85a7e7e713bdaeceb0dda11d08abdfed21d519d3`, range `299b18d..85a7e7e`, on
+   **2026-10-09 00:02:25 UTC**. Claude Opus 5.5, medium, found no remaining
+   material defect in the account/visible-task corrections, minimum-version
+   metadata, source-copy cleanup, private CLI summaries and reviewed record.
+   This is source/diff review, not runtime validation. Table-cell-only account
+   anchors retain strict matching; the new contained-word shortcut fails safe
+   when no actual word evidence exists.
 
 Responses so far: all ambiguous/unreadable/unsupported values stay unresolved;
 missing visible fixture fields retain issues; normalization snapshots are exact
@@ -85,14 +93,18 @@ quiescence assertion, with no automatic claim of death. Unique inline values
 can bind to actual whole-word boxes with explicit coarse-geometry provenance;
 multiple matches remain errors. Native libraries/fonts
 must be copied under the runtime root without symlinks. Restore binding is
-preflighted. The writable-space correction is integrated for review: only three
+preflighted. The writable-space correction is reviewed and integrated: only three
 fixed host files are writable per job, each size-limited; private scratch is a
 sized tmpfs. An inherited syscall guard blocks physical-allocation paths that
 bypass file-size limits. These authored mechanisms have not been exercised.
 
-Publication and final approval are not yet recorded here. Historical provisional
-commits are implementation checkpoints, not statements that those intermediate
-trees were usable or runtime validated.
+The approved source was published to `main` and `origin/main` on
+**2026-10-09 00:03 UTC**. The orchestrator advanced all **37** implementation
+checkpoints in order, pushing after each; read-only remote-head inspection
+confirmed `85a7e7e713bdaeceb0dda11d08abdfed21d519d3`. This final documentation
+handoff follows that source cut without changing package code. Historical
+provisional commits are implementation checkpoints, not statements that those
+intermediate trees were usable or runtime validated.
 
 ## Practical limits
 
