@@ -668,3 +668,35 @@ def save_evaluation(
     session.export_bundle((namespace, "evaluations", report_id), {"report.json": payload})
     session.put_named("evaluation", report_id, ref)
     return ref
+
+
+def release_record_coverage(
+    record: StatementRecord, evidence: EvidenceDocument, *, task: ReleaseTask,
+) -> dict[str, int]:
+    """Count source row/field loss without claiming extraction accuracy or gold.
+
+    Alignment records retain truth rows missing from visible evidence. These
+    counts are recorded even when release eligibility excludes the whole case.
+    Blank-by-design fields and fields unprinted by the layout are not misses.
+    """
+    sha = record.evidence_artifact_id
+    support = visible_field_supported if task == "visible_extraction" else normalized_field_supported
+    rows = [row for account in record.accounts for row in account.rows]
+    result = Counter({"rows": len(rows), "rows_resolved": sum(r.row_status == "resolved" for r in rows),
+                      "rows_with_unresolved_fields": sum(r.row_status != "resolved" for r in rows)})
+    for value in _record_fields(record):
+        if value.reason in ("blank in the printed cell", "not printed by this layout"):
+            continue
+        result["fields:" + value.status] += 1
+        if value.status == "resolved" and not support(value, evidence, sha):
+            result["fields:unsupported_claim"] += 1
+    for row in rows:
+        if task == "normalization":
+            critical = (row.transaction_date, row.signed_amount, row.posted_currency)
+            complete = all(support(f, evidence, sha) for f in critical)
+        else:
+            complete = (support(row.transaction_date, evidence, sha)
+                        and support(row.description, evidence, sha)
+                        and any(support(f, evidence, sha) for f in (row.amount, row.debit, row.credit)))
+        result["critical_rows_supported" if complete else "critical_rows_unresolved"] += 1
+    return dict(result)

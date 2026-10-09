@@ -594,6 +594,7 @@ def _human_review(
 def selected_gold(
     session: StoreSession, selection: ReleaseSelection, frozen: FrozenSplitManifest,
     *, purpose: ReleasePurpose,
+    global_template_approval: tuple[str, int, str, str | None] | None = None,
 ) -> tuple[StatementRecord, EvidenceDocument, dict[str, Any]]:
     """Check exact provenance; task completeness is a separate release gate."""
     selection = _validate(ReleaseSelection, selection)
@@ -665,11 +666,20 @@ def selected_gold(
                            "review": revision.model_dump(mode="json")})
         if not fixture:
             provenance.update(_human_review(session, revision, selection.review_revision_artifact_id))
+    global_provenance = None
+    if global_template_approval is not None:
+        recipe_id, case_index, approval_sha, preset = global_template_approval
+        global_provenance = verify_recipe_template_selection(
+            session, recipe_id, case_index, approval_sha, selection, frozen, preset=preset)
+        if provenance.get("currency_snapshot_artifact_id") != global_provenance["currency_snapshot_artifact_id"]:
+            _fail("integrity_failure", "Selected labels differ from the frozen recipe currency snapshot.")
+        provenance.update(global_provenance)
     synthetic = "synthetic" in audit["origins"]
     if alignment is None and selection.document_id not in group.document_ids:
-        if not synthetic or selection.template_approval_artifact_id is None:
+        if not synthetic or (selection.template_approval_artifact_id is None and global_provenance is None):
             _fail("split_conflict", "The document is not assigned to this frozen group.")
-    if synthetic and alignment is None and selection.template_approval_artifact_id is None:
+    if (synthetic and alignment is None and selection.template_approval_artifact_id is None
+            and global_provenance is None):
         _fail("template_review_required", "Human-reviewed synthetic labels need an exact template approval.")
     if selection.template_approval_artifact_id:
         approval = _load_model(session, selection.template_approval_artifact_id, TemplateApproval)
@@ -845,3 +855,197 @@ def export_dataset(
     session.put_named("release", release_id, ref)
     return ReleaseResult(release_id=release_id, manifest=ref, bundle_path=path,
                          eligible_count=len(included), excluded_count=len(excluded), label=label)
+
+
+class RecipeTemplateApproval(ContractModel):
+    approval_version: Literal["scale-template-approval-v1"] = "scale-template-approval-v1"
+    recipe_id: str = Field(min_length=1, max_length=80)
+    frozen_recipe_artifact_id: str = Field(pattern=SHA)
+    template_set_sha256: str = Field(pattern=SHA)
+    asset_set_sha256: str = Field(pattern=SHA)
+    family_mapping_sha256: str = Field(pattern=SHA)
+    variants: tuple[str, ...] = Field(default=(), max_length=4)
+    transforms_version: str | None = None
+    reviewer_id: str = Field(min_length=1, max_length=80)
+    method: Literal["independent_review", "single_annotator_two_pass"]
+    human_reviewed: Literal[True]
+    visible_fields_checked: Literal[True]
+    rows_checked: Literal[True]
+    representative: list[dict[str, Any]] = Field(min_length=1, max_length=128)
+    findings: list[str] = Field(default_factory=list, max_length=128)
+    unresolved_findings: list[str] = Field(default_factory=list, max_length=128)
+    claim_source: Literal["operator_declared"] = "operator_declared"
+    tool_verified_human_attention: Literal[False] = False
+    reviewed_at: str
+
+
+def recipe_family_mapping(recipe: Any) -> list[dict[str, Any]]:
+    """Compact global grouping, frozen before cases or variants are generated."""
+    return [{"family_id": f.family_id, "layout": f.layout,
+             "group_id": f.group_id, "split": f.split,
+             "template_options": getattr(f, "template_options", {}),
+             "profile_approval_artifact_id": getattr(f, "profile_approval_artifact_id", None)}
+            for f in recipe.families]
+
+
+
+def _transforms_version(variants: tuple[str, ...]) -> str | None:
+    if not variants:
+        return None
+    from finlab.synth.variants import TRANSFORMS_VERSION
+    return TRANSFORMS_VERSION
+
+
+def _variant_representative(result: Any) -> dict[str, str | None]:
+    return {"case_id": result.case_id, "original_sha256": result.original_sha256,
+            "document_id": result.document_id, "render_manifest_id": result.render_manifest_id,
+            "evidence_artifact_id": result.evidence_artifact_id,
+            "alignment_manifest_id": result.alignment_manifest_id,
+            "alignment_record_id": result.alignment_record_id}
+
+def approve_recipe_templates(
+    session: StoreSession, recipe_id: str, *, reviewer_id: str,
+    method: Literal["independent_review", "single_annotator_two_pass"],
+    human_reviewed: bool, representative_case_indices: list[int],
+    visible_fields_checked: bool, rows_checked: bool,
+    findings: list[str], unresolved_findings: list[str],
+) -> ArtifactRef:
+    """Register an operator attestation; never infer human attention or approval."""
+    from finlab.scale import frozen_recipe
+    from finlab.shards import load_scale_case, load_scale_variant
+
+    if (human_reviewed is not True or visible_fields_checked is not True
+            or rows_checked is not True or unresolved_findings or not reviewer_id.strip()):
+        _fail("template_review_required", "Complete explicit human template review is required.")
+    if (not 1 <= len(representative_case_indices) <= 128
+            or len(set(representative_case_indices)) != len(representative_case_indices)):
+        _fail("invalid_selection", "Representative case indices are empty, repeated or oversized.")
+    freeze_ref, frozen, recipe = frozen_recipe(session, recipe_id)
+    verify_recipe_references(session, recipe, purpose="fixture_test")
+    representatives = []
+    for index in representative_case_indices:
+        ref, case, result, _ = load_scale_case(session, recipe_id, index)
+        representative = {"case_index": index, "case_record_artifact_id": ref.sha256,
+            "family_id": case.family_id, "document_id": result.document_id,
+            "original_sha256": result.original_sha256,
+            "render_manifest_id": result.render_manifest_id,
+            "evidence_artifact_id": result.evidence_artifact_id, "variants": {}}
+        for preset in recipe.variants:
+            _, _, variant, _ = load_scale_variant(session, recipe_id, index, preset)
+            representative["variants"][preset] = _variant_representative(variant)
+        representatives.append(representative)
+    if {r["family_id"] for r in representatives} != {f.family_id for f in recipe.families}:
+        _fail("template_review_required", "Representatives must cover every declared family.")
+    approval = _validate(RecipeTemplateApproval, {
+        "recipe_id": recipe_id, "frozen_recipe_artifact_id": freeze_ref.sha256,
+        "template_set_sha256": frozen.template_set_sha256,
+        "asset_set_sha256": frozen.asset_set_sha256,
+        "family_mapping_sha256": identity(recipe_family_mapping(recipe)),
+        "variants": recipe.variants, "transforms_version": _transforms_version(recipe.variants),
+        "reviewer_id": reviewer_id, "method": method, "human_reviewed": human_reviewed,
+        "visible_fields_checked": visible_fields_checked, "rows_checked": rows_checked,
+        "representative": representatives, "findings": findings,
+        "unresolved_findings": unresolved_findings, "reviewed_at": utc_now()})
+    if any(not isinstance(f, str) or len(f) > 2000 for f in findings):
+        _fail("invalid_selection", "Template findings exceed the text bound.")
+    payload = canonical_json(approval)
+    if len(payload) > MAX_SELECTION_BYTES:
+        _fail("invalid_selection", "Template review exceeds its byte bound.")
+    ref = session.publish_bytes(payload, "application/json")
+    session.put_named("scale_template_approval", ref.sha256, ref)
+    return ref
+
+
+def verify_recipe_approval(
+    session: StoreSession, recipe_id: str, sha: str, *, verify_representatives: bool = True,
+) -> RecipeTemplateApproval:
+    from finlab.scale import frozen_recipe
+    from finlab.shards import load_scale_case, load_scale_variant
+
+    approval = _load_model(session, sha, RecipeTemplateApproval)
+    registered = session.get_named("scale_template_approval", sha)
+    freeze_ref, frozen, recipe = frozen_recipe(session, recipe_id)
+    if (registered is None or registered.sha256 != sha or approval.recipe_id != recipe_id
+            or approval.frozen_recipe_artifact_id != freeze_ref.sha256
+            or approval.template_set_sha256 != frozen.template_set_sha256
+            or approval.asset_set_sha256 != frozen.asset_set_sha256
+            or approval.family_mapping_sha256 != identity(recipe_family_mapping(recipe))
+            or approval.variants != recipe.variants
+            or approval.transforms_version != _transforms_version(recipe.variants)
+            or approval.unresolved_findings or not approval.reviewer_id.strip()):
+        _fail("template_review_required", "Exact registered recipe approval is incompatible.")
+    if not verify_representatives:
+        if {r.get("family_id") for r in approval.representative} != {f.family_id for f in recipe.families}:
+            _fail("template_review_required", "Recipe approval omits a declared family.")
+        return approval
+    verify_recipe_references(session, recipe, purpose="fixture_test")
+    covered = set()
+    for representative in approval.representative:
+        index = representative.get("case_index")
+        ref, case, result, _ = load_scale_case(session, recipe_id, index)
+        expected = {"case_index": index, "case_record_artifact_id": ref.sha256,
+            "family_id": case.family_id, "document_id": result.document_id,
+            "original_sha256": result.original_sha256,
+            "render_manifest_id": result.render_manifest_id,
+            "evidence_artifact_id": result.evidence_artifact_id, "variants": {}}
+        for preset in recipe.variants:
+            _, _, variant, _ = load_scale_variant(session, recipe_id, index, preset)
+            expected["variants"][preset] = _variant_representative(variant)
+        if representative != expected:
+            _fail("integrity_failure", "Recipe approval representative provenance differs.")
+        covered.add(case.family_id)
+    if covered != {f.family_id for f in recipe.families}:
+        _fail("template_review_required", "Recipe approval omits a declared family.")
+    return approval
+
+
+def verify_recipe_template_selection(
+    session: StoreSession, recipe_id: str, case_index: int, approval_sha: str,
+    selection: ReleaseSelection, frozen: FrozenSplitManifest, *, preset: str | None = None,
+) -> dict[str, Any]:
+    """Explicit global path retains the per-case legacy split and render checks."""
+    from finlab.scale import frozen_recipe
+    from finlab.shards import load_scale_case, load_scale_variant
+
+    approval = verify_recipe_approval(session, recipe_id, approval_sha, verify_representatives=False)
+    _, case, result, legacy = (load_scale_case(session, recipe_id, case_index) if preset is None
+                               else load_scale_variant(session, recipe_id, case_index, preset))
+    _, freeze, _ = frozen_recipe(session, recipe_id)
+    if (frozen != legacy or selection.document_id != result.document_id
+            or selection.evidence_artifact_id != result.evidence_artifact_id
+            or selection.group_id != case.group_id):
+        _fail("split_conflict", "Global approval case differs from selected evidence or split.")
+    if (selection.alignment_manifest_artifact_id is not None
+            and (selection.alignment_manifest_artifact_id != result.alignment_manifest_id
+                 or selection.record_artifact_id != result.alignment_record_id)):
+        _fail("integrity_failure", "Global fixture selection differs from its registered alignment.")
+    return {"global_template_approval_artifact_id": approval_sha,
+            "template_review_claim_source": approval.claim_source,
+            "template_review_attention_verified": approval.tool_verified_human_attention,
+            "frozen_recipe_artifact_id": approval.frozen_recipe_artifact_id,
+            "render_manifest_id": result.render_manifest_id,
+            "template_set_sha256": freeze.template_set_sha256,
+            "asset_set_sha256": freeze.asset_set_sha256,
+            "currency_snapshot_artifact_id": freeze.currency_snapshot_artifact_id}
+
+
+def verify_recipe_references(
+    session: StoreSession, recipe: Any, *, purpose: ReleasePurpose,
+) -> None:
+    """Reference layout approval does not grant training or publication rights."""
+    for family in recipe.families:
+        approval_sha = getattr(family, "profile_approval_artifact_id", None)
+        if approval_sha is None:
+            continue
+        from finlab.formats.models import FormatApproval
+        from finlab.formats.registry import validate_approval
+
+        approval = _load_model(session, approval_sha, FormatApproval)
+        validate_approval(session, approval_sha, document_id=approval.document_id,
+            profile_artifact_id=approval.profile_artifact_id, template_layout=family.layout,
+            template_family_id=family.family_id, group_id=family.group_id)
+        # The generated fixture original is fictional. Its reference geometry may
+        # come from a real locally permitted document, so reference access is the
+        # relevant fixture gate; fixture-origin restrictions apply to output PDFs.
+        reference_purpose = "private_benchmark" if purpose == "fixture_test" else purpose
+        _permission_audit(session, approval.document_id, reference_purpose)

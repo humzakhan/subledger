@@ -285,9 +285,10 @@ def alignment_summary(record: StatementRecord) -> dict[str, Any]:
 
 
 def align_truth(truth: dict[str, Any] | SyntheticTruth, evidence: EvidenceDocument,
-                evidence_artifact_id: str) -> StatementRecord:
+                evidence_artifact_id: str, *, layout_name: str | None = None) -> StatementRecord:
     model = truth if isinstance(truth, SyntheticTruth) else SyntheticTruth.model_validate(truth)
-    printed = layouts.print_statement(model)
+    printed = (layouts.print_statement(model) if layout_name is None
+               else layouts.print_statement(model, layout_name=layout_name))
     issues: list[str] = []
     if evidence.status in ("failed", "needs_ocr"):
         return StatementRecord(
