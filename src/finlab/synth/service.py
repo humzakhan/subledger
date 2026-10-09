@@ -12,6 +12,7 @@ import importlib.metadata
 import os
 import re
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,8 +35,8 @@ from finlab.synth.records import (
     TemplateApproval,
 )
 from finlab.synth.spec import SynthSpec, spec_identity
-from finlab.synth.truth import derive_seed, generate_truth
-from finlab.util import canonical_json, utc_now
+from finlab.synth.truth import SyntheticTruth, derive_seed, generate_truth, verify_truth
+from finlab.util import canonical_json, identity, source_fingerprint, utc_now
 
 if TYPE_CHECKING:
     from finlab.config import SourceConfig
@@ -61,7 +62,7 @@ def _declared_groups(session: StoreSession, manifest_id: str, spec: SynthSpec) -
     out = {}
     for case in spec.cases:
         family = spec.family(case.family_id)
-        if layouts.LAYOUT_BY_FAMILY.get(family.family_id) != family.layout:
+        if layouts.layout_for(family.family_id, layout_name=family.layout).name != family.layout:
             raise _fail("layout_mismatch", "Spec layout differs from the reviewed family layout.")
         groups = [g for g in manifest.groups
                   if case.family_id in g.family_ids and case.parent_id in g.parent_ids]
@@ -138,10 +139,13 @@ def _name(*parts: str) -> str:
 
 
 def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: SynthSpec,
-                       copy_to_source: str | None = None) -> SyntheticRun:
+                       copy_to_source: str | None = None,
+                       truth_overrides: Mapping[str, SyntheticTruth] | None = None,
+                       family_options: Mapping[str, dict[str, str | bool]] | None = None,
+                       permission_override: PermissionRecord | None = None) -> SyntheticRun:
     """Truth -> confined render -> original -> intake -> alignment, for every declared case."""
     from finlab import batch
-    from finlab.platforms.runtime import run_worker
+    from finlab.platforms.runtime import readiness, run_worker
 
     groups = _declared_groups(session, split_manifest_id, spec)
     source = session.config.source(copy_to_source) if copy_to_source else None
@@ -151,25 +155,57 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
     spec_hash = spec_identity(spec)
     verified = assets.verify_assets()
     templates = assets.template_hashes()
+    runtime = readiness(session)
+    if family_options is not None and set(family_options) - {f.family_id for f in spec.families}:
+        raise _fail("unknown_layout", "Template options name an undeclared family.")
+    if truth_overrides is not None and set(truth_overrides) != {c.case_id for c in spec.cases}:
+        raise _fail("invalid_synth_truth", "Truth overrides must match the declared cases exactly.")
 
     # Phase 1: truth, render, publish originals. Fail fast; a render error is systematic.
     traces: list[CaseTrace] = []
     copies: dict[str, str] = {}
     for case in spec.cases:
+        session.check_cancelled()
         seed = derive_seed(spec.seed_namespace, case.case_id)
-        truth = generate_truth(family_id=case.family_id, parent_id=case.parent_id,
+        truth = truth_overrides[case.case_id] if truth_overrides is not None else generate_truth(family_id=case.family_id, parent_id=case.parent_id,
                                product=case.product, language=case.language,
                                currency=case.currency, seed=seed)
+        verify_truth(truth)
+        if any(getattr(truth, key) != getattr(case, key)
+               for key in ("family_id", "parent_id", "product", "language", "currency")):
+            raise _fail("invalid_synth_truth", "Scenario truth differs from its frozen case.")
+        seed = truth.seed
+        layout_name = spec.family(case.family_id).layout
+        template_options = (family_options or {}).get(case.family_id, {})
+        from finlab.synth.layouts import template_options_from
+        template_options_from(template_options)
         truth_ref = session.publish_bytes(canonical_json(truth), _JSON)
         session.put_named("synth_truth", _name(spec_hash[:24], case.case_id), truth_ref)
-        produced = run_worker(session, task="render",
-                              inputs={"truth": session.object_path(truth_ref.sha256)},
-                              options={"family_id": case.family_id})
-        original = session.publish_file(produced["pdf"], "application/pdf",
-                                        max_bytes=session.config.limits.max_pdf_bytes)
+        render_key = identity({"stage": "render-case-v2", "spec": spec_hash,
+            "truth": truth_ref.sha256, "layout": layout_name, "template_options": template_options, "templates": templates,
+            "assets": assets.asset_set_sha256(), "source": source_fingerprint(),
+            "renderer": importlib.metadata.version("weasyprint"),
+            "runtime_identity": runtime["runtime_identity"], "executor_policy": runtime["policy_fingerprint"],
+            "limits": session.config.limits.model_dump(mode="json")})
+        cached = session.get_named("synth_render_case", render_key)
+        if cached is not None:
+            cached_body = session.read_json(cached.sha256)
+            if cached_body.get("render_key") != render_key:
+                raise _fail("integrity_failure", "Cached render identity differs.")
+            original = session.verify_object(cached_body["original_sha256"])
+        else:
+            produced = run_worker(session, task="render",
+                                  inputs={"truth": session.object_path(truth_ref.sha256)},
+                                  options={"family_id": case.family_id, "layout_name": layout_name,
+                                           "template_options": template_options})
+            original = session.publish_file(produced["pdf"], "application/pdf",
+                                            max_bytes=session.config.limits.max_pdf_bytes)
+            cached = session.publish_bytes(canonical_json({"render_key": render_key,
+                "original_sha256": original.sha256, "truth_artifact_id": truth_ref.sha256}), _JSON)
+            session.put_named("synth_render_case", render_key, cached)
         document_id = session.register_document(
             original, generated_source, f"{original.sha256[:32]}.pdf",
-            _permission(spec, original.sha256), new_acquisition=False)
+            permission_override or _permission(spec, original.sha256), new_acquisition=False)
         if source is not None:
             copies[case.case_id] = _guarded_copy(session, source, document_id, original.sha256)
         traces.append(CaseTrace(
@@ -189,7 +225,8 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
         permission_basis={"origin": "synthetic", "verified_asset_hashes": verified,
                           "license_review": "author reading of packaged license files; "
                                             "not a legal determination"},
-        cases=traces,
+        cases=traces, family_layouts={f.family_id: f.layout for f in spec.families},
+        family_options={f.family_id: (family_options or {}).get(f.family_id, {}) for f in spec.families},
         notes=["PDF byte hashes are observations, not reproducible across environments",
                "template approval is recorded separately and is not implied"])
     render_ref = session.publish_bytes(canonical_json(render_manifest), _JSON)
@@ -197,7 +234,8 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
                       render_ref)
 
     # Phase 2: the same intake path as real statements, then contextual alignment.
-    results = [_align_case(session, trace, render_ref, copies.get(trace.case_id), batch)
+    results = [_align_case(session, trace, render_ref, copies.get(trace.case_id), batch,
+                          layout_name=spec.family(trace.family_id).layout)
                for trace in traces]
     run = SyntheticRun(
         spec_sha256=spec_hash, split_manifest_id=split_manifest_id,
@@ -209,7 +247,7 @@ def generate_synthetic(session: StoreSession, split_manifest_id: str, *, spec: S
 
 
 def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef,
-                copy_name: str | None, batch: Any) -> CaseResult:
+                copy_name: str | None, batch: Any, *, layout_name: str | None = None) -> CaseResult:
     base: dict[str, Any] = {
         k: getattr(trace, k) for k in ("case_id", "family_id", "parent_id", "group_id", "split",
                                        "product", "language", "currency", "document_id")
@@ -225,13 +263,19 @@ def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef
                                                               *stage.issues], **base)
         evidence = EvidenceDocument.model_validate(session.read_json(evidence_ref.sha256))
         truth = session.read_json(trace.truth_artifact_id)
-        record = align_truth(truth, evidence, evidence_ref.sha256)
+        record = align_truth(truth, evidence, evidence_ref.sha256, layout_name=layout_name)
         # Alignment verifies visible lexemes; code owns signed amounts, currency
         # context and reconciliation. Keep fixture_reference provenance intact.
         from finlab.normalize import load_currency_snapshot, normalize_record
 
-        snapshot_ref = session.publish_file(session.config.normalization.currency_snapshot,
-                                            _JSON, max_bytes=1_048_576)
+        dependencies = stage.artifacts.get("dependencies")
+        if dependencies is None:
+            raise _fail("integrity_failure", "Intake snapshot dependency is missing.")
+        dependency_inputs = session.read_json(dependencies.sha256).get("inputs")
+        if not isinstance(dependency_inputs, list) or len(dependency_inputs) != 2:
+            raise _fail("integrity_failure", "Intake dependency identities are invalid.")
+        snapshot_id = dependency_inputs[1]
+        snapshot_ref = session.verify_object(snapshot_id)
         record = normalize_record(record, currency_snapshot=load_currency_snapshot(
             session.object_path(snapshot_ref.sha256)))
         summary = alignment_summary(record)
@@ -256,6 +300,9 @@ def _align_case(session: StoreSession, trace: CaseTrace, render_ref: ArtifactRef
             alignment_manifest_id=manifest_ref.sha256, alignment_record_id=record_ref.sha256,
             alignment=summary, issues=record.issues[:20], **base)
     except FinlabError as exc:
+        if exc.code in {"storage_unavailable", "integrity_failure", "volume_mismatch",
+                        "dataset_mismatch", "recovery_blocked", "command_cancelled"}:
+            raise
         # Payload-free: only the stable code is kept.
         return CaseResult(status="alignment_failed", issues=[exc.code], **base)
 

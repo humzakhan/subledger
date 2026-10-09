@@ -45,6 +45,9 @@ class RenderManifest(ContractModel):
     renderer: dict[str, str]
     permission_basis: dict[str, Any]
     cases: list[CaseTrace]
+    family_layouts: dict[str, str] = Field(default_factory=dict)
+    family_options: dict[str, dict[str, str | bool]] = Field(default_factory=dict)
+    variant_provenance: dict[str, str | int] = Field(default_factory=dict)
     notes: list[str] = Field(default_factory=list)
 
 

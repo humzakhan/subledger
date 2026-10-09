@@ -29,6 +29,8 @@ export_app = typer.Typer(help="Selected document JSON/CSV companions.")
 dataset_app = typer.Typer(help="Frozen grouped splits and gated JSONL exports.")
 synth_app = typer.Typer(help="Code-owned fictional truth and statement generation.")
 pilot_app = typer.Typer(help="Finite fictional pilot; never a runtime test pass claim.")
+temporal_app = typer.Typer(help="Local durable orchestration; IDs only in workflow history.")
+format_app = typer.Typer(help="Local reference profiles and operator template grouping.")
 app.add_typer(storage_app, name="storage")
 app.add_typer(source_app, name="source")
 app.add_typer(runtime_app, name="runtime")
@@ -37,6 +39,8 @@ app.add_typer(export_app, name="export")
 app.add_typer(dataset_app, name="dataset")
 app.add_typer(synth_app, name="synth")
 app.add_typer(pilot_app, name="pilot")
+app.add_typer(temporal_app, name="temporal")
+app.add_typer(format_app, name="format")
 
 
 @dataclass(frozen=True)
@@ -522,6 +526,226 @@ def pilot_fictional(
         with LocalStore(_config(ctx)).session() as session:
             return run_fictional(session, spec)
     _run(action)
+
+
+@synth_app.command("recipe-register")
+def recipe_register(ctx: typer.Context, recipe: Path, recipe_id: str | None = None) -> None:
+    from finlab.scale import register_recipe
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            return register_recipe(session, recipe, recipe_id=recipe_id)
+    _run(action)
+
+
+@synth_app.command("recipe-freeze")
+def recipe_freeze(ctx: typer.Context, recipe_id: str) -> None:
+    from finlab.scale import freeze_recipe
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            return freeze_recipe(session, recipe_id)
+    _run(action)
+
+
+@synth_app.command("recipe-from-profile")
+def recipe_from_profile(ctx: typer.Context, recipe: Path, approval_artifact_id: str,
+                        recipe_id: str | None = None) -> None:
+    """Register a recipe with one approved geometry reference and trusted presets."""
+    from finlab.scale import register_profile_recipe
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            return register_profile_recipe(session, recipe, approval_artifact_id, recipe_id=recipe_id)
+    _run(action)
+
+
+@synth_app.command("case")
+def scale_case(ctx: typer.Context, recipe_id: str, case_index: int = 0) -> None:
+    from finlab.scale import generate_case
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            return generate_case(session, recipe_id, case_index)
+    _run(action)
+
+
+@synth_app.command("wording-register")
+def wording_register(ctx: typer.Context, wording: Path) -> None:
+    from finlab.synth.wording import load_wording_pool, MAX_ARTIFACT_BYTES
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        pool = load_wording_pool(wording)
+        with LocalStore(_config(ctx)).session() as session:
+            ref = session.publish_file(wording, "application/json", max_bytes=MAX_ARTIFACT_BYTES)
+            if ref.sha256 != pool.wording_id:
+                raise FinlabError("input_changed", "Accepted wording changed during registration.")
+            session.put_named("wording", ref.sha256, ref)
+            return {"artifact_sha256": ref.sha256, "status": "ready"}
+    _run(action)
+
+
+@format_app.command("prepare")
+def format_prepare(ctx: typer.Context, document_id: str) -> None:
+    from finlab.formats import propose_profile
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            ref = propose_profile(session, document_id)
+            return {"document_id": document_id, "profile_artifact_id": ref.sha256,
+                    "status": "proposed"}
+    _run(action)
+
+
+@format_app.command("approve")
+def format_approve(ctx: typer.Context, profile_artifact_id: str, reviewer_id: str,
+                   template_layout: str, group_id: str, template_family_id: str | None = None,
+                   visible_layout_checked: bool = False, permission_checked: bool = False) -> None:
+    from finlab.formats import approve_profile
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            ref = approve_profile(session, profile_artifact_id, reviewer_id=reviewer_id,
+                template_layout=template_layout, group_id=group_id,
+                template_family_id=template_family_id,
+                visible_layout_checked=visible_layout_checked, permission_checked=permission_checked)
+            return {"artifact_sha256": ref.sha256, "status": "approved"}
+    _run(action)
+
+
+@synth_app.command("approve-recipe")
+def recipe_approve(ctx: typer.Context, recipe_id: str, reviewer_id: str,
+    representative_case_indices: Annotated[list[int], typer.Option("--representative")],
+    method: str = "single_annotator_two_pass", human_reviewed: bool = False,
+    visible_fields_checked: bool = False, rows_checked: bool = False) -> None:
+    from finlab.release import approve_recipe_templates
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            ref = approve_recipe_templates(session, recipe_id, reviewer_id=reviewer_id,
+                method=method, human_reviewed=human_reviewed,
+                representative_case_indices=representative_case_indices,
+                visible_fields_checked=visible_fields_checked, rows_checked=rows_checked,
+                findings=[], unresolved_findings=[])
+            return {"artifact_sha256": ref.sha256, "status": "approved"}
+    _run(action)
+
+
+@dataset_app.command("release-register")
+def release_register(ctx: typer.Context, spec: Path, release_id: str | None = None) -> None:
+    from finlab.shards import register_release
+    from finlab.store import LocalStore
+
+    def action() -> dict:
+        with LocalStore(_config(ctx)).session() as session:
+            return register_release(session, spec, release_id=release_id)
+    _run(action)
+
+
+def _temporal_action(operation: Callable[[], Any]) -> Any:
+    """Keep SDK errors, addresses and stack locals out of terminal summaries."""
+    try:
+        return operation()
+    except FinlabError:
+        raise
+    except ImportError:
+        raise FinlabError("orchestration_missing", "Install the orchestration extra.", exit_code=2) from None
+    except Exception:
+        raise FinlabError("temporal_operation_failed", "Local Temporal operation could not complete.", exit_code=5) from None
+
+
+@temporal_app.command("namespace-init")
+def temporal_namespace(address: str = "127.0.0.1:7233", namespace: str = "finlab") -> None:
+    def action() -> dict:
+        import asyncio
+        from finlab.orchestration.client import bootstrap_namespace
+        from finlab.orchestration.settings import TemporalSettings
+        asyncio.run(bootstrap_namespace(TemporalSettings(address=address, namespace=namespace)))
+        return {"status": "ready"}
+    _run(lambda: _temporal_action(action))
+
+
+@temporal_app.command("worker")
+def temporal_worker(ctx: typer.Context, address: str = "127.0.0.1:7233", namespace: str = "finlab",
+                    task_queue: str = "finlab-domain-v1", max_pending: int = 8) -> None:
+    def action() -> None:
+        import asyncio
+        from finlab.coordinator import RuntimeCoordinator
+        from finlab.orchestration.settings import TemporalSettings
+        from finlab.orchestration.worker import run_worker
+        from finlab.scale import command_handlers
+        config = _config(ctx)
+        settings = TemporalSettings(address=address, namespace=namespace, task_queue=task_queue)
+
+        async def serve() -> None:
+            async with RuntimeCoordinator(config, command_handlers(), max_pending=max_pending) as coordinator:
+                await run_worker(settings, coordinator)
+        asyncio.run(serve())
+    _run(lambda: _temporal_action(action))
+
+
+@temporal_app.command("start")
+def temporal_start(kind: str, workflow_id: str, document_id: str = "", recipe_id: str = "",
+    release_id: str = "", artifact_sha256: str = "", approval_artifact_sha256: str = "",
+    shard_count: int = 0, start: int = 0, window_size: int = 32,
+    address: str = "127.0.0.1:7233", namespace: str = "finlab", task_queue: str = "finlab-domain-v1") -> None:
+    def action() -> dict:
+        import asyncio
+        from finlab.orchestration.client import connect, start_workflow
+        from finlab.orchestration.models import WorkflowRequest
+        from finlab.orchestration.settings import TemporalSettings
+        settings = TemporalSettings(address=address, namespace=namespace, task_queue=task_queue)
+        request = WorkflowRequest(document_id=document_id, recipe_id=recipe_id, release_id=release_id,
+            artifact_sha256=artifact_sha256, approval_artifact_sha256=approval_artifact_sha256,
+            shard_count=shard_count, start=start, window_size=window_size)
+
+        async def submit() -> None:
+            client = await connect(settings)
+            await start_workflow(client, kind, request, workflow_id, settings)
+        asyncio.run(submit())
+        return {"workflow_id": workflow_id, "status": "running"}
+    _run(lambda: _temporal_action(action))
+
+
+@temporal_app.command("signal")
+def temporal_signal(workflow_id: str, signal: str, approval_artifact_sha256: str = "",
+    address: str = "127.0.0.1:7233", namespace: str = "finlab") -> None:
+    def action() -> dict:
+        import asyncio
+        from finlab.orchestration.client import connect, signal_workflow, cancel_workflow
+        from finlab.orchestration.settings import TemporalSettings
+
+        async def send() -> None:
+            client = await connect(TemporalSettings(address=address, namespace=namespace))
+            if signal == "cancel-active":
+                await cancel_workflow(client, workflow_id)
+            else:
+                await signal_workflow(client, workflow_id, signal,
+                                       approval_artifact_sha256=approval_artifact_sha256)
+        asyncio.run(send())
+        return {"workflow_id": workflow_id, "status": "ready"}
+    _run(lambda: _temporal_action(action))
+
+
+@temporal_app.command("status")
+def temporal_status(workflow_id: str, address: str = "127.0.0.1:7233", namespace: str = "finlab") -> None:
+    def action() -> dict:
+        import asyncio
+        from finlab.orchestration.client import connect, query_workflow
+        from finlab.orchestration.settings import TemporalSettings
+
+        async def query() -> dict:
+            return await query_workflow(await connect(TemporalSettings(address=address, namespace=namespace)), workflow_id)
+        return asyncio.run(query())
+    _run(lambda: _temporal_action(action))
 
 
 def main() -> None:
