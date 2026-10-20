@@ -27,7 +27,7 @@ def _count(text: str, lex: str) -> int:
     Known limit: the text layer renders French NBSP grouping as a plain space, so a
     sub-1000 French lexeme like "234,56" can still match inside "1 234,56".
     """
-    pat = r"(?<![\w.,\-(\$])" + re.escape(_norm(lex)) + r"(?![\w\-)])(?! CR\b)"
+    pat = r"(?<![\w.,\-(\$])" + re.escape(_norm(lex)) + r"(?![\w\-)])(?! (?:CR|DR|DT|CT)\b)"
     return len(re.findall(pat, text))
 
 
@@ -77,13 +77,14 @@ def check(pdf_path, view: dict) -> dict:
         for k in ("amount", "balance"):
             if p.get(k):
                 need_amt[p[k]] += 1
-        for k in ("date_date", "trans_date", "post_date"):
+        for k in ("date_date", "trans_date", "post_date", "group_date"):
             if p.get(k):
                 need_date[p[k]] += 1
-        descs.append(" ".join(_norm(p["description"]).split()[:3]))
+        if p.get("description"):
+            descs.append(" ".join(_norm(p["description"]).split()[:3]))
     need_other: Counter[str] = Counter()
     for key, val in view["fields"].items():
-        if key in NON_AMOUNT:
+        if key.split(".")[-1] in NON_AMOUNT:
             need_other[val] += 1
         else:
             need_amt[val] += 1

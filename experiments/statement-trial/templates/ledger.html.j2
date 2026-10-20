@@ -1,0 +1,18 @@
+<!doctype html><html lang="{{ v.lang }}"><head><meta charset="utf-8">
+{% include "_fonts.html.j2" %}
+{% set S = st %}
+<style>
+{{ font_css|safe }}
+@page { size: {{ S.page_w }}pt {{ S.page_h }}pt; margin: {{ S.margin_top }}pt {{ S.margin_x }}pt {{ S.margin_bottom }}pt {{ S.margin_x }}pt;
+  @bottom-right { content: {{ page_label|safe }}; font: {{ v.ledger_size }}pt "{{ v.ledger_font }}"; }
+  @bottom-center { content: "SYNTHETIC SPECIMEN - FICTIONAL DATA"; font: 4.5pt "T Mono"; color: #bbb; }
+}
+body { margin: 0; }
+pre { font: {{ v.ledger_size }}pt/{{ v.ledger_lh }}pt "{{ v.ledger_font }}"; margin: 0; white-space: pre; color: #111; }
+.pg { page-break-after: always; }
+.pg:last-child { page-break-after: auto; }
+{% if ledger_paper %}.pg pre { background: linear-gradient(to bottom, #fff 50%, #E9F3E4 50%); background-size: 100% {{ v.ledger_lh * 6 }}pt; }{% endif %}
+</style></head><body>
+{% for page in v.ledger_pages %}<div class="pg"><pre>{% for line in page %}{{ line }}
+{% endfor %}</pre></div>{% endfor %}
+</body></html>
