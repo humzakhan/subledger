@@ -12,8 +12,11 @@ from __future__ import annotations
 import calendar
 import colorsys
 import random
+from collections import Counter
 from datetime import date
 from decimal import Decimal
+
+import fonts as FN
 
 FONTS = ["T Open", "T Noto", "T Helv", "T Serif", "T Lib", "T Pal", "DejaVu Sans", "Ubuntu", "T Heros"]
 MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -27,27 +30,59 @@ def _hex(h: float, l: float, s: float) -> str:
     return f"#{int(r * 255):02X}{int(g * 255):02X}{int(b * 255):02X}"
 
 
-def institution_style(seed: int) -> dict:
+class Balancer:
+    """Coverage-balanced choice: option weight = base / (1 + times already chosen)."""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, Counter] = {}
+
+    def pick(self, rng: random.Random, key: str, options: list, weights: list | None = None):
+        c = self.counts.setdefault(key, Counter())
+        base = weights or [1] * len(options)
+        w = [b / (1 + c[repr(o)]) for o, b in zip(options, base)]
+        choice = rng.choices(options, w)[0]
+        c[repr(choice)] += 1
+        return choice
+
+
+def _chooser(rng: random.Random, bal: "Balancer | None"):
+    def C(key, options, weights=None):
+        if bal:
+            return bal.pick(rng, key, options, weights)
+        return rng.choices(options, weights)[0] if weights else rng.choice(options)
+    return C
+
+
+def institution_style(seed: int, bal: "Balancer | None" = None, ood: bool = False) -> dict:
     rng = random.Random(seed)
+    C = _chooser(rng, bal)
     hue = rng.choice([rng.uniform(.55, .68), rng.uniform(.55, .68), rng.uniform(0, .03), rng.uniform(.3, .45),
                       rng.uniform(.08, .14), rng.uniform(.75, .85), rng.random()])
     sat = rng.uniform(.45, .95)
     mono = rng.random() < .12
     accent = "#1A1A1A" if mono else _hex(hue, rng.uniform(.22, .42), sat)
-    page = rng.choices([("letter", 612, 792), ("legal", 612, 1008), ("a4", 595, 842)], [85, 7, 8])[0]
-    head = rng.choice(FONTS)
+    page = C("page", [("letter", 612, 792), ("legal", 612, 1008), ("a4", 595, 842)], [80, 9, 11])
+    landscape = rng.random() < .04
+    pool = FN.families(ood=ood)
+    head = C("font_head", pool)
+    body = C("font_body", pool)
     return {
-        "seed": seed, "page": page[0], "page_w": page[1], "page_h": page[2],
+        "seed": seed, "page": page[0] + ("-landscape" if landscape else ""),
+        "page_w": page[2] if landscape else page[1], "page_h": page[1] if landscape else page[2],
+        "watermark": rng.random() < .12, "ood": ood,
         "margin_x": rng.choice([26, 30, 36, 40, 46, 54]), "margin_top": rng.choice([24, 30, 36, 44]),
         "margin_bottom": rng.choice([36, 44, 54, 64]),
-        "font_body": rng.choice(FONTS), "font_head": head, "font_num": rng.choice([None, None, None, "DejaVu Sans Mono", "T Lib"]),
+        "font_body": body, "font_head": head,
+        "font_num": C("font_num", [None] + FN.families("mono", ood=ood) + ([] if ood else ["T Lib"]),
+                      [6] + [1] * (len(FN.families("mono", ood=ood)) + (0 if ood else 1))),
+        "font_mono": C("font_mono", FN.families("mono", ood=ood) or ["DejaVu Sans Mono"]),
         "base_size": round(rng.uniform(7.0, 9.6), 1), "head_scale": round(rng.uniform(1.5, 2.6), 2),
         "accent": accent, "tint": "#F2F2F2" if mono else _hex(hue, rng.uniform(.90, .96), sat * .6),
         "accent2": _hex((hue + rng.choice([.08, .5, -.08])) % 1, rng.uniform(.4, .55), sat),
-        "header": rng.choice(["classic", "band", "centered", "rule", "minimal", "stacked"]),
-        "logo": rng.choice(["square", "circle", "shield", "octagon", "diamond", "bars", "wordmark"]),
-        "title_case": rng.choice(["title", "upper", "sentence"]),
-        "heading_style": rng.choice(["plain", "rule_below", "rule_above", "band", "accent_text", "caps_small"]),
+        "header": C("header", ["classic", "band", "centered", "rule", "minimal", "stacked"]),
+        "logo": C("logo", ["square", "circle", "shield", "octagon", "diamond", "bars", "wordmark"]),
+        "title_case": C("title_case", ["title", "upper", "sentence"]),
+        "heading_style": C("heading_style", ["plain", "rule_below", "rule_above", "band", "accent_text", "caps_small"]),
     }
 
 
@@ -57,7 +92,11 @@ LABELS = {
               "savings": [("Savings account statement", "Relevé de compte d'épargne"), ("Your savings statement", "Votre relevé d'épargne")],
               "credit_card": [("Credit card statement", "Relevé de carte de crédit"), ("Your monthly statement", "Votre relevé mensuel"),
                               ("Statement", "Relevé")],
-              "line_of_credit": [("Line of credit statement", "Relevé de marge de crédit"), ("Personal line of credit", "Marge de crédit personnelle")]},
+              "line_of_credit": [("Line of credit statement", "Relevé de marge de crédit"), ("Personal line of credit", "Marge de crédit personnelle")],
+              "business_chequing": [("Business account statement", "Relevé de compte d'entreprise"), ("Business banking statement", "Relevé bancaire entreprise"),
+                                    ("Commercial account statement", "Relevé de compte commercial")],
+              "combined": [("Combined statement", "Relevé consolidé"), ("Your banking statement", "Votre relevé bancaire"),
+                           ("Consolidated account statement", "Relevé de comptes consolidé")]},
     "period": [("Statement period", "Période du relevé"), ("For the period", "Pour la période"), ("Statement from", "Relevé du")],
     "account": [("Account number", "Numéro de compte"), ("Account", "Compte"), ("Account no.", "Nº de compte")],
     "opening": [("Opening balance", "Solde d'ouverture"), ("Balance forward", "Solde reporté"), ("Previous balance", "Solde précédent"),
@@ -102,6 +141,11 @@ LABELS = {
     "points": [("Rewards points", "Points de récompense")],
     "coupon": [("Detach and return this portion with your payment", "Détachez et retournez cette partie avec votre paiement")],
     "amount_paid": [("Amount paid", "Montant payé")],
+    "card_total": [("Total for card ending", "Total pour la carte se terminant par")],
+    "card_sec": [("Card ending", "Carte se terminant par")],
+    "accounts": [("Your accounts", "Vos comptes"), ("Account overview", "Aperçu des comptes")],
+    "carried": [("CARRIED FORWARD", "REPORT À NOUVEAU")],
+    "brought": [("BROUGHT FORWARD", "SOLDE REPORTÉ")],
 }
 
 
@@ -112,20 +156,30 @@ def label(fam: dict, key: str) -> str:
     return s
 
 
-def family_layout(seed: int, product: str, language: str, style: dict) -> dict:
+DEP_COLS = [["date", "desc", "debit", "credit", "balance"], ["date", "desc", "credit", "debit", "balance"],
+            ["date", "desc", "signed", "balance"], ["date", "desc", "debit", "credit"], ["date", "desc", "signed"],
+            ["date", "desc", "amount_drcr", "drcr", "balance"]]
+CARD_COLS = [["trans", "post", "desc", "amount"], ["post", "desc", "amount"], ["trans", "desc", "amount"],
+             ["trans", "post", "ref", "desc", "amount"], ["trans", "post", "desc", "debit", "credit"],
+             ["trans", "desc", "fxcol", "amount"], ["trans", "post", "desc", "amount_drcr", "drcr"]]
+LOC_COLS = [["date", "desc", "debit", "credit", "balance"], ["date", "desc", "signed", "balance"], ["date", "desc", "amount"],
+            ["date", "desc", "amount_drcr", "drcr", "balance"]]
+
+
+def family_layout(seed: int, product: str, language: str, style: dict, bal: "Balancer | None" = None,
+                  region: str = "ca") -> dict:
     rng = random.Random(seed)
-    deposit = product in ("chequing", "savings")
+    C = _chooser(rng, bal)
+    deposit = product in ("chequing", "savings", "business_chequing", "combined")
     if deposit:
-        cols = rng.choice([["date", "desc", "debit", "credit", "balance"], ["date", "desc", "debit", "credit", "balance"],
-                           ["date", "desc", "credit", "debit", "balance"], ["date", "desc", "signed", "balance"],
-                           ["date", "desc", "debit", "credit"], ["date", "desc", "signed"]])
+        cols = C("cols_deposit", DEP_COLS)
     elif product == "credit_card":
-        cols = rng.choice([["trans", "post", "desc", "amount"], ["trans", "post", "desc", "amount"], ["post", "desc", "amount"],
-                           ["trans", "desc", "amount"], ["trans", "post", "ref", "desc", "amount"],
-                           ["trans", "post", "desc", "debit", "credit"], ["trans", "desc", "fxcol", "amount"]])
+        cols = C("cols_card", CARD_COLS)
     else:
-        cols = rng.choice([["date", "desc", "debit", "credit", "balance"], ["date", "desc", "signed", "balance"],
-                           ["date", "desc", "amount"]])
+        cols = C("cols_loc", LOC_COLS)
+    renderer = "flow" if product == "combined" else C("renderer", ["flow", "ledger"], [78, 22])
+    import gen2
+    dial_key = "us" if region == "us" else ("fr" if language == "fr" else "en")
     fr_like = language == "fr"
     amount_style = rng.choice(["fr", "fr", "fr_ng", "fr_dollar"] if fr_like else
                               (["en", "en", "en", "en_dollar", "en_ng"] if language == "en" else ["en", "fr", "en_dollar"]))
@@ -157,9 +211,29 @@ def family_layout(seed: int, product: str, language: str, style: dict) -> dict:
         "label_pick": {k: rng.randrange(8) for k in LABELS},
         "activity": round(rng.uniform(.6, 2.2), 2), "fx_fee_separate": rng.random() < .6,
         "show_transit": rng.random() < .5,
-        "currency_display": rng.choice(["none", "header", "heads", "symbol"]),
+        "currency_display": C("currency_display", ["none", "header", "heads", "symbol"]),
         "date_hint": rng.random() < .7,
+        "renderer": renderer,
+        "date_group": renderer == "flow" and "date" in cols and C("date_group", [False, True], [80, 20]),
+        "amount_align": C("amount_align", ["right", "left"], [88, 12]),
+        "summary_pos": C("summary_pos", ["top", "bottom"], [80, 20]),
+        "by_card": rng.random() < .75,
+        "dialect": C("dialect_" + dial_key, gen2.DIALECTS_FOR[dial_key]),
+        "max_len": C("max_len", [None, 24, 30, 38], [55, 15, 15, 15]),
+        "ledger_font_size": round(rng.uniform(7.2, 9.2), 1),
     }
+    for k in ("amount_style", "neg_style", "date_style", "long_date", "summary", "info", "table_style", "thead",
+              "desc_case", "fx_display"):
+        if bal:  # re-pick through the balancer so rare values get covered
+            opts = {"amount_style": ["fr", "fr_ng", "fr_dollar"] if fr_like else (["en", "en_dollar", "en_ng"] if language == "en" else ["en", "fr", "en_dollar"]),
+                    "neg_style": ["minus", "paren", "cr", "trailing"] if not deposit else ["minus", "paren", "trailing"],
+                    "date_style": date_choices, "long_date": long_choices,
+                    "summary": ["list", "boxed", "grid", "sidebar"] + (["formula"] if product == "credit_card" else []),
+                    "info": ["kv_right", "kv_box", "inline", "kv_left"],
+                    "table_style": ["ruled", "zebra", "plain", "boxed", "dotted", "ruled_light"],
+                    "thead": ["filled", "underline", "caps", "accent_text", "boxed"],
+                    "desc_case": ["as_is", "upper", "title"], "fx_display": ["second_line", "inline"]}[k]
+            fam[k] = C(k + ("_fr" if fr_like and k in ("amount_style", "date_style", "long_date") else ""), opts)
     return fam
 
 
@@ -264,7 +338,7 @@ def present(t: dict, fam: dict, style: dict) -> dict:
         fam["currency_on_totals"] = True
     D = lambda iso: fmt_date(iso, fam["date_style"], lang)  # noqa: E731
     LD = lambda iso: fmt_date(iso, fam["long_date"], lang)  # noqa: E731
-    deposit = t["product"] in ("chequing", "savings")
+    deposit = t["product"] in ("chequing", "savings", "business_chequing")
     fields: dict[str, str] = {}
 
     def F(key: str, printed: str) -> str:
@@ -338,35 +412,67 @@ def present(t: dict, fam: dict, style: dict) -> dict:
             "debit": label(fam, "debits"), "credit": label(fam, "credits"), "signed": label(fam, "amount_col"),
             "amount": label(fam, "amount_col"), "balance": label(fam, "balance_col"),
             "fxcol": "Montant en devise" if lang == "fr" else "Foreign currency"}
+    head["amount_drcr"] = label(fam, "amount_col")
+    head["drcr"] = "DT/CT" if lang == "fr" else "DR/CR"
+    if fam.get("date_group"):
+        cols = [c for c in cols if c != "date"]
     if t["product"] == "credit_card" and "debit" in cols:
         head["debit"], head["credit"] = label(fam, "purchases"), label(fam, "payments")
     elif t["product"] == "line_of_credit" and "debit" in cols:
         head["debit"], head["credit"] = label(fam, "advances"), label(fam, "payments")
     if cdisp == "heads":
         code = t["currency"]
-        for c in ("debit", "credit", "signed", "amount", "balance"):
+        for c in ("debit", "credit", "signed", "amount", "balance", "amount_drcr"):
             head[c] = f"{head[c].replace(' ($)', '')} ({code})"
         F("currency_evidence", f"({code})")
-    if fam["date_hint"] and fam["date_style"] in ("dd/mm", "mm/dd", "mm/dd/yy"):
+    hint_note = None
+    if fam["date_hint"] and fam["date_style"] in ("dd/mm", "mm/dd", "mm/dd/yy") and any(c in fam["columns"] for c in ("date", "trans", "post")):
         hint = {"dd/mm": "JJ/MM" if lang == "fr" else "DD/MM", "mm/dd": "MM/DD", "mm/dd/yy": "MM/DD/YY"}[fam["date_style"]]
         for c in ("date", "trans", "post"):
             head[c] = f"{head[c]} ({hint})"
         F("date_format_hint", f"({hint})")
+        if fam.get("date_group"):
+            hint_note = f"{'Dates' if lang != 'fr' else 'Dates'} ({hint})"
     printed_rows = []
     rows = t["rows"]
-    if fam["sections"]:
-        order = {"payment": 0, "refund": 0}
-        rows = sorted(rows, key=lambda r: (order.get(r["kind"], 2 if r["kind"].startswith(("fee", "interest")) else 1), r["id"]))
+    cards = t.get("cards") or []
+    by_card = t["product"] == "credit_card" and len(cards) > 1 and fam.get("by_card")
+
+    def section_of(r: dict):
+        if by_card:
+            if r.get("card") is None:
+                return ("payments", 0, None) if r["direction"] == "credit" else ("fees", 99, None)
+            k = r["card"]
+            return (f"card{k}", 1 + k, f"{label(fam, 'card_sec')} {cards[k]['last4']} – {cards[k]['holder']}")
+        if fam["sections"]:
+            if r["kind"] in ("payment", "refund"):
+                return ("payments", 0, None)
+            return ("fees", 2, None) if r["kind"].startswith(("fee", "interest")) else ("purchases", 1, None)
+        return (None, 0, None)
+
+    if by_card or fam["sections"]:
+        rows = sorted(rows, key=lambda r: (section_of(r)[1], r["id"]))
     last_date, last_sec = None, None
     date_key = "trans_date" if ("trans" in cols and "post" not in cols) else "post_date"
+
+    def close_section(sec_name):
+        if by_card and sec_name and sec_name.startswith("card"):
+            k = int(sec_name[4:])
+            tot = Decimal(t["card_totals"][k])
+            lex = F(f"card_total_{k}", fmt_amount(str(tot), fam, negative=tot < 0, total=True))
+            printed_rows.append({"kind": "subtotal", "label": f"{label(fam, 'card_total')} {cards[k]['last4']}", "value": lex,
+                                 "printed": {}, "cells": {}, "section": sec_name})
+
     for i, r in enumerate(rows):
         cells: dict[str, str] = {}
         p: dict[str, str] = {}
-        sec = None
-        if fam["sections"]:
-            sec = "payments" if r["kind"] in ("payment", "refund") else ("fees" if r["kind"].startswith(("fee", "interest")) else "purchases")
+        sec, _, sec_title = section_of(r)
         if sec != last_sec:
+            close_section(last_sec)
             last_date, last_sec = None, sec
+        if fam.get("date_group") and r[date_key] != last_date:
+            printed_rows.append({"kind": "dategroup", "label": D(r[date_key]), "printed": {}, "cells": {}, "section": sec})
+            p["group_date"] = D(r[date_key])
         show_date = fam["date_every_row"] or r[date_key] != last_date
         last_date = r[date_key]
         desc = _case(r["description"], fam["desc_case"]) if fam["desc_case"] != "title" else r["description"].title()
@@ -405,6 +511,14 @@ def present(t: dict, fam: dict, style: dict) -> dict:
                 cells[c] = fmt_amount(r["amount"], fam) if r["direction"] == "debit" else ""
             elif c == "credit":
                 cells[c] = fmt_amount(r["amount"], fam) if r["direction"] == "credit" else ""
+            elif c == "amount_drcr":
+                cells[c] = fmt_amount(r["amount"], fam)
+            elif c == "drcr":
+                if t["product"] == "credit_card":
+                    cells[c] = "CR" if r["direction"] == "credit" else ""
+                else:
+                    owed_up = r["direction"] == "debit"
+                    cells[c] = ("DT" if lang == "fr" else "DR") if owed_up else ("CT" if lang == "fr" else "CR")
             elif c in ("signed", "amount"):
                 neg = (r["direction"] == "debit") if deposit else (r["direction"] == "credit")
                 if t["product"] == "line_of_credit":
@@ -420,12 +534,17 @@ def present(t: dict, fam: dict, style: dict) -> dict:
         for c in ("date", "trans", "post"):
             if cells.get(c):
                 p[f"{c}_date"] = cells[c]
-        amount_cell = next((cells[c] for c in ("debit", "credit", "signed", "amount") if cells.get(c)), "")
+        amount_cell = next((cells[c] for c in ("debit", "credit", "signed", "amount", "amount_drcr") if cells.get(c)), "")
+        if cells.get("drcr"):
+            amount_cell = f"{amount_cell} {cells['drcr']}"  # adjacent columns read as one lexeme
+            p["drcr"] = cells["drcr"]
         p["amount"] = amount_cell
         if cells.get("balance"):
             p["balance"] = cells["balance"]
         p["description"] = desc_lines[0]
-        printed_rows.append({"row_id": r["id"], "cells": cells, "printed": p, "section": sec})
+        printed_rows.append({"row_id": r["id"], "cells": cells, "printed": p, "section": sec,
+                             "section_title": sec_title})
+    close_section(last_sec)
     opening_row = closing_row = None
     if deposit or t["product"] == "line_of_credit":
         ok = "opening" if deposit else "previous"
@@ -435,7 +554,7 @@ def present(t: dict, fam: dict, style: dict) -> dict:
         if fam["closing_row"] and "balance" in cols:
             closing_row = (dated(label(fam, "closing"), t["period_end"]), F("closing_row", fmt_amount(t[ck], fam, negative=Decimal(t[ck]) < 0, deposit_balance=deposit)))
     totals = None
-    if fam["totals_row"] and ("debit" in cols):
+    if fam["totals_row"] and ("debit" in cols) and "credit" in cols:
         if deposit:
             totals = (fields["total_debits"], fields["total_credits"])
     holder_line = " & ".join(t["holders"]) if len(t["holders"]) > 1 else t["holders"][0]
@@ -445,7 +564,10 @@ def present(t: dict, fam: dict, style: dict) -> dict:
         "head": head, "columns": cols, "rows": printed_rows, "opening_row": opening_row, "closing_row": closing_row,
         "totals": totals, "holder_line": holder_line, "fields": fields,
         "statement_date": LD(t["statement_date"]), "lang": lang, "currency_note": currency_note,
-        "product_name": _product_name(t, fam, rng),
+        "product_name": _product_name(t, fam, rng), "align": fam.get("amount_align", "right"),
+        "total_col": next((c for c in ("amount", "amount_drcr", "signed", "debit") if c in cols), "desc"),
+        "hint_note": hint_note,
+        "summary_pos": fam.get("summary_pos", "top"),
     }
 
 
@@ -463,9 +585,176 @@ def _product_name(t: dict, fam: dict, rng: random.Random) -> str:
         return f"{net} {tier}" if not fr else f"{net} {tier} – carte de crédit"
     if t["product"] == "line_of_credit":
         return "Marge de crédit personnelle" if fr else "Personal Line of Credit"
+    if t["product"] == "business_chequing":
+        return random.Random(fam["seed"] + 3).choice(["Compte d'entreprise", "Forfait PME"] if fr else
+                                                     ["Business Chequing", "Small Business Plan", "Commercial Operating Account"])
+    if t["product"] == "combined":
+        return "Relevé de comptes" if fr else "All accounts"
     names = {"chequing": (["Everyday Chequing", "Value Plus", "Unlimited Chequing", "Basic Banking", "Student Chequing"],
                           ["Compte chèques courant", "Forfait Valeur", "Compte illimité", "Compte de base"]),
              "savings": (["High Interest Savings", "Tax-Free Savings", "Everyday Savings", "Goal Saver"],
                          ["Épargne à intérêt élevé", "Compte d'épargne libre d'impôt", "Épargne quotidienne"])}
     en_l, fr_l = names[t["product"]]
     return random.Random(fam["seed"] + 2).choice(fr_l if fr else en_l)
+
+
+# ---------------------------------------------------------------- combined statements
+HEADER_ONLY = ("statement_date", "period_start", "period_end", "transit", "currency_evidence", "date_format_hint")
+
+
+def present_combined(t: dict, fam: dict, style: dict) -> dict:
+    top = present(dict(t, product="chequing", account_number=t["accounts"][0]["account_number"], opening="0.00",
+                       closing="0.00", total_credits="0.00", total_debits="0.00", rows=[], transit=t["accounts"][0].get("transit")),
+                  dict(fam, opening_row=False, closing_row=False, totals_row=False), style)
+    lang = top["lang"]
+    fields = {k: v for k, v in top["fields"].items() if k in ("account_number",) + HEADER_ONLY}
+    overview, subs, rows = [], [], []
+    for k, a in enumerate(t["accounts"]):
+        sf = dict(fam, seed=fam["seed"] + 101 * (k + 1))
+        if a["product"] == "line_of_credit":
+            sf["columns"] = [c for c in fam["columns"]] if "balance" in fam["columns"] else ["date", "desc", "debit", "credit", "balance"]
+        sv = present(a, sf, style)
+        name = _product_name(a, sf, random.Random(k))
+        key_bal = "closing" if a["product"] != "line_of_credit" else "new_balance"
+        overview.append((f"{name} {sv['account_print']}", sv["fields"][key_bal]))
+        for fk, fv in sv["fields"].items():
+            if fk not in HEADER_ONLY:
+                fields[f"a{k}.{fk}"] = fv
+        for r in sv["rows"]:
+            r["account"] = k
+        rows.extend(sv["rows"])
+        subs.append({"name": name, "view": sv})
+    top.update({"combined": True, "accounts_overview": overview, "subs": subs, "rows": rows, "fields": fields,
+                "columns": {f"a{k}": s["view"]["columns"] for k, s in enumerate(subs)},
+                "title": _case(_title(fam, t), style["title_case"], "fr" if fam["language"] != "en" else "en"),
+                "product_name": _product_name(t, fam, random.Random(0)), "lang": lang})
+    return top
+
+
+# ---------------------------------------------------------------- ledger (monospace print-out) renderer
+def _fit(label_text: str, w: int) -> str:
+    """Fit a header into w chars, keeping a trailing '(...)' hint such as (CAD) or (MM/DD)."""
+    if len(label_text) <= w:
+        return label_text
+    if label_text.endswith(")") and "(" in label_text:
+        hint = label_text[label_text.rindex("("):]
+        if len(hint) < w:
+            return (label_text[:w - len(hint) - 1].rstrip() + " " + hint)[:w]
+    return label_text[:w]
+
+
+def present_ledger(t: dict, fam: dict, style: dict) -> dict:
+    """Fixed-width lines with explicit pagination and carried/brought-forward balances.
+
+    Every line is kept within the printable width (font size is reduced if needed), so
+    nothing is clipped at the page edge; header fields recorded in `fields` are printed.
+    """
+    import textwrap
+    lf = dict(fam, date_every_row=True, sections=False, date_group=False, fx_display="inline", by_card=False,
+              balance_every_row=True)
+    v = present(t, lf, style)
+    cols = [c for c in v["columns"] if c not in ("ref", "fxcol")]
+    hint = v["fields"].get("date_format_hint")
+    dw = 11 + (len(hint) + 1 if hint else 0)
+    widths = {"date": dw, "trans": dw, "post": dw, "drcr": 5}
+    num_cols = [c for c in cols if c in ("debit", "credit", "signed", "amount", "amount_drcr", "balance")]
+    for c in num_cols:
+        widths[c] = 17
+    fixed = sum(widths.get(c, 0) for c in cols if c != "desc") + len(cols)
+    fs = fam["ledger_font_size"]
+    avail = style["page_w"] - 2 * style["margin_x"]
+    while fs > 6.0 and int(avail / (fs * 0.602)) - 1 < fixed + 22:
+        fs = round(fs - 0.2, 1)
+    W = int(avail / (fs * 0.602)) - 1
+    widths["desc"] = max(12, W - fixed)
+    lh = fs * 1.22
+    usable = style["page_h"] - style["margin_top"] - style["margin_bottom"] - 14
+    per_page = int(usable / lh)
+
+    def line(cells: dict) -> str:
+        out = []
+        for c in cols:
+            val = cells.get(c, "")
+            w = widths[c]
+            out.append(val[:w].rjust(w) if c in num_cols else val[:w].ljust(w))
+        return " ".join(out).rstrip()[:W]
+
+    def wrap(text: str) -> list[str]:
+        return textwrap.wrap(text, W) or [""]
+
+    def head_text(c: str) -> str:
+        full = v["head"][c]
+        first = full.split(" / ")[0]
+        if full.endswith(")") and "(" in full and not first.endswith(")"):
+            first = f"{first} {full[full.rindex('('):]}"  # keep (CAD) / (DD/MM) hints from bilingual heads
+        return _fit(first.upper(), widths[c])
+
+    header = line({c: head_text(c) for c in cols})
+    rule = "-" * min(W, len(header) + 4)
+    body = []
+    for r in v["rows"]:
+        cells = dict(r["cells"])
+        desc0 = cells.get("desc", "").split("\n")[0]
+        if cells.get("fxcol"):  # no foreign-currency column in the print-out: keep FX evidence inline
+            desc0 = f"{desc0} {cells['fxcol']}"
+        cells["desc"] = desc0[:widths["desc"]].upper().rstrip()
+        cells = {c: cells.get(c, "") for c in cols}
+        r["cells"] = cells  # labels describe exactly what the print-out shows
+        r["printed"]["description"] = cells["desc"]
+        for fk in ("fx_amount", "fx_currency", "fx_rate"):  # keep labels only for what survived truncation
+            if fk in r["printed"] and r["printed"][fk].upper() not in cells["desc"]:
+                del r["printed"][fk]
+        body.append((line(cells), r))
+    if v.get("opening_row") and "balance" in cols:
+        body.insert(0, (line({"desc": v["opening_row"][0].upper()[:widths["desc"]], "balance": v["opening_row"][1]}),
+                        {"cells": {"balance": v["opening_row"][1]}}))
+    if v.get("closing_row") and "balance" in cols:
+        body.append((line({"desc": v["closing_row"][0].upper()[:widths["desc"]], "balance": v["closing_row"][1]}),
+                     {"cells": {"balance": v["closing_row"][1]}}))
+    inst = t["institution"]
+    first = wrap(inst["name"].upper()) + wrap(f"P.O. BOX {inst['po_box']}  {inst['city'].upper()} {inst['region_code']}")
+    first += [""] + [ln.center(W).rstrip() for ln in wrap(v["title"].upper())] + [""]
+    for h in [v["holder_line"]] + t["address"]:
+        first += wrap(h.upper())
+    fr = v["lang"] == "fr"
+    f = v["fields"]
+    first += [""] + wrap(f"{'COMPTE' if fr else 'ACCOUNT'}: {v['account_print']}")
+    if f.get("transit"):
+        first += wrap(f"TRANSIT: {f['transit']}")
+    first += wrap(f"{'PÉRIODE' if fr else 'PERIOD'}: {f['period_start']} - {f['period_end']}")
+    first += wrap(f"{'DATE DU RELEVÉ' if fr else 'STATEMENT DATE'}: {f['statement_date']}")
+    if v.get("currency_note"):
+        first += wrap(v["currency_note"])
+    first.append("")
+    for lab, val, _ in v["summary"] + v["extra"]:
+        room = W - len(val) - 4
+        lab = lab.upper()[:max(8, room)]
+        first.append(f"{lab} {'.' * max(2, W - len(lab) - len(val) - 2)} {val}"[:W] if len(lab) + len(val) + 4 <= W
+                     else f"{lab}"[:W])
+        if len(lab) + len(val) + 4 > W:
+            first.append(val.rjust(W))
+    first += ["", header, rule]
+    cont = [f"{inst['name'].upper()}  {v['account_print']}"[:W], header, rule]
+    pages, cur, page_no = [], list(first), 1
+    has_bal = "balance" in cols
+    carry_lab, brought_lab = label(lf, "carried"), label(lf, "brought")
+    fields = dict(v["fields"])
+    for i, (ln, r) in enumerate(body):
+        if len(cur) >= per_page - 2 and i > 0:
+            if has_bal:
+                prev = body[i - 1][1]["cells"].get("balance", "")
+                cur.append(line({"desc": carry_lab, "balance": prev}))
+                fields[f"carried_{page_no}"] = prev
+            pages.append(cur)
+            page_no += 1
+            cur = list(cont)
+            if has_bal:
+                cur.append(line({"desc": brought_lab, "balance": prev}))
+                fields[f"brought_{page_no}"] = prev
+        cur.append(ln)
+    if not body:
+        cur.append("AUCUNE OPÉRATION" if fr else "NO ACTIVITY")
+    pages.append(cur)
+    v.update({"ledger_pages": pages, "fields": fields, "columns": cols, "ledger_font": style["font_mono"], "ledger_size": fs,
+              "ledger_lh": round(lh, 2)})
+    return v

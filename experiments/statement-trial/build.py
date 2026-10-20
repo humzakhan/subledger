@@ -3,7 +3,7 @@
   .venv/bin/python -I build.py OUT_DIR --n 2000 [--institutions 120] [--seed S] [--scan-frac .3]
                                [--workers 1] [--sheets 6]
 
-Layout: OUT_DIR/{train,val,test}/<id>.pdf + <id>.json (+ <id>-scan.pdf), manifest.jsonl,
+Layout: OUT_DIR/{train,val,test,ood_test}/<id>.pdf + <id>.json (+ <id>-scan.pdf), manifest.jsonl,
 splits.json (frozen before any generation), qa_summary.json, sheets/*.jpg (contact sheets).
 Splits are by institution: every product family, statement and scan variant of an
 institution lands in the same split, so test layouts are never seen in training.
@@ -24,9 +24,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen2  # noqa: E402
 import layout  # noqa: E402
 import qa  # noqa: E402
+import fonts as FN  # noqa: E402
 import render  # noqa: E402
 
-VERSION = "synthetic-statements-v1"
+VERSION = "synthetic-statements-v2"
 
 MSGS = {"en": [("Go paperless", "Switch to eStatements in online banking and get up to seven years of statements at no cost."),
                ("Protect yourself from fraud", "We will never ask for your password or one-time code by email or text message."),
@@ -52,11 +53,18 @@ TPL_LABELS = {"account": ("Account", "Compte"), "period": ("Statement period", "
               "total": ("Total", "Total")}
 
 
+TEMPLATES: dict = {}
+
+
 def h(*parts) -> int:
     return int.from_bytes(hashlib.sha256(":".join(map(str, parts)).encode()).digest()[:8], "big")
 
 
-def plan(n_inst: int, seed: int) -> dict:
+PRODUCT_WEIGHTS = {"chequing": 3, "credit_card": 3, "savings": 1, "line_of_credit": 1, "business_chequing": 1.5,
+                   "combined": 1.5}
+
+
+def plan(n_inst: int, seed: int, prefix: str = "j", ood_frac: float = 0.08) -> dict:
     """Institutions, product families and the frozen split, all from the seed.
 
     Institution names are drawn without replacement (no shared branding text across
@@ -72,7 +80,7 @@ def plan(n_inst: int, seed: int) -> dict:
         rng = random.Random(h(seed, "inst", i))
         region = "us" if rng.random() < .3 else "ca"
         language = "en" if region == "us" else rng.choices(["en", "fr", "bi"], [60, 25, 15])[0]
-        iid = f"i{i:04d}"
+        iid = f"{prefix}{i:04d}"
         pool = pools["fr" if language == "fr" else "en"]
         while pool[-1][0] in used:  # also keep the distinctive first word unique
             pool.pop()
@@ -80,28 +88,39 @@ def plan(n_inst: int, seed: int) -> dict:
         used.add(parts[0])
         info = gen2.institution(random.Random(h(seed, "info", iid)), region, language, parts)
         insts.append({"id": iid, "region": region, "language": language, "split": None,
-                      "style_seed": h(seed, "style", iid), "info": info})
+                      "style_seed": h(seed, "style", iid), "info": info,
+                      "ood": random.Random(h(seed, "ood", iid)).random() < ood_frac})
     strata: dict[tuple, list[dict]] = {}
     for inst in insts:
         strata.setdefault((inst["region"], inst["language"]), []).append(inst)
     for key, group in sorted(strata.items()):
-        group.sort(key=lambda x: h(seed, "split", x["id"]))
-        n_hold = max(1, round(len(group) * .1)) if len(group) >= 5 else 0
-        for k, inst in enumerate(group):
+        normal = [g for g in group if not g["ood"]]
+        for g in group:
+            if g["ood"]:
+                g["split"] = "ood_test"  # held-out fonts: never seen in train/val/test
+        normal.sort(key=lambda x: h(seed, "split", x["id"]))
+        n_hold = max(1, round(len(normal) * .1)) if len(normal) >= 5 else 0
+        for k, inst in enumerate(normal):
             inst["split"] = "test" if k < n_hold else ("val" if k < 2 * n_hold else "train")
+    bal = layout.Balancer()
+    for inst in insts:
+        inst["style"] = layout.institution_style(inst["style_seed"], bal, ood=inst["ood"])
     for inst in insts:
         iid, region, language = inst["id"], inst["region"], inst["language"]
         rng = random.Random(h(seed, "products", iid))
-        products = rng.sample(["chequing", "savings", "credit_card", "line_of_credit"], rng.choice([1, 2, 2, 3, 4]))
+        products = rng.sample(list(PRODUCT_WEIGHTS), rng.choice([1, 2, 2, 3, 4, 5]))
         for p in products:
             fam_lang = language if language != "bi" or rng.random() < .7 else rng.choice(["en", "fr"])
             currency = "USD" if region == "us" else "CAD"
-            if region == "ca" and p in ("chequing", "savings", "credit_card") and rng.random() < .08:
+            if region == "ca" and p in ("chequing", "savings", "credit_card", "business_chequing") and rng.random() < .08:
                 currency = "USD"  # US-dollar account at a Canadian institution
             families.append({"id": f"{iid}-{p}", "institution": iid, "product": p, "language": fam_lang,
                              "currency": currency, "split": inst["split"], "family_seed": h(seed, "family", iid, p),
-                             "weight": {"chequing": 3, "credit_card": 3, "savings": 1, "line_of_credit": 1}[p]})
-    return {"version": VERSION, "seed": seed, "institutions": insts, "families": families}
+                             "weight": PRODUCT_WEIGHTS[p],
+                             "layout": layout.family_layout(h(seed, "family", iid, p), p, fam_lang, inst["style"], bal,
+                                                            region)})
+    P_cov = {k: dict(v) for k, v in bal.counts.items()}
+    return {"version": VERSION, "seed": seed, "institutions": insts, "families": families, "coverage": P_cov}
 
 
 def provenance() -> dict:
@@ -139,7 +158,8 @@ def page_label_css(fam: dict) -> str:
 
 def tpl_labels(fam: dict) -> dict:
     L = {k: layout.label(fam, k) for k in ("summary", "activity", "coupon", "new_balance", "minimum", "due",
-                                            "amount_paid", "payments_sec", "purchases_sec", "fees_sec", "account", "period")}
+                                            "amount_paid", "payments_sec", "purchases_sec", "fees_sec", "account", "period",
+                                            "accounts")}
     lang = fam["language"]
     for k, (en, fr) in TPL_LABELS.items():
         if k in ("account", "period"):
@@ -150,20 +170,26 @@ def tpl_labels(fam: dict) -> dict:
 
 
 def make_one(sid: str, fam_rec: dict, inst: dict, seed: int, out: Path, scan_frac: float, prov_hash: str) -> dict:
-    style = layout.institution_style(inst["style_seed"])
-    fam = layout.family_layout(fam_rec["family_seed"], fam_rec["product"], fam_rec["language"], style)
+    style, fam = inst["style"], fam_rec["layout"]
     truth = gen2.generate(seed, product=fam_rec["product"], language=fam_rec["language"], region=inst["region"],
                           inst=inst["info"], activity=fam["activity"], fx_fee_separate=fam["fx_fee_separate"],
-                          currency=fam_rec["currency"])
-    view = layout.present(truth, fam, style)
+                          currency=fam_rec["currency"], dialect=fam["dialect"], max_len=fam["max_len"])
+    if truth["product"] == "combined":
+        view = layout.present_combined(truth, fam, style)
+    elif fam["renderer"] == "ledger":
+        view = layout.present_ledger(truth, fam, style)
+    else:
+        view = layout.present(truth, fam, style)
     rng = random.Random(seed)
     lang = view["lang"]
     msg_title, msg_body = rng.choice(MSGS[lang])
     legal = rng.sample(LEGAL[lang][:4], min(fam["legal_paras"], 4)) + [LEGAL[lang][4]]
     digits = "".join(ch for ch in truth["account_number"] if ch.isdigit())
     ocr = f"{digits} {rng.randint(10**5, 10**6 - 1)} {''.join(ch for ch in truth.get('new_balance', truth.get('closing', '0')) if ch.isdigit()):0>10}"
+    used = {style["font_body"], style["font_head"], style.get("font_num") or "T Lib", style["font_mono"]}
     ctx = {"t": truth, "v": view, "f": fam, "st": style, "inst": truth["institution"], "L": tpl_labels(fam),
-           "msg_title": msg_title, "msg_body": msg_body, "legal": legal, "ocr": ocr, "page_label": page_label_css(fam)}
+           "msg_title": msg_title, "msg_body": msg_body, "legal": legal, "ocr": ocr, "page_label": page_label_css(fam),
+           "font_css": FN.font_css(used), "ledger_paper": rng.random() < .3}
     split_dir = out / fam_rec["split"]
     pdf = split_dir / f"{sid}.pdf"
     written = [pdf, split_dir / f"{sid}-scan.pdf", split_dir / f"{sid}.json"]
@@ -181,14 +207,20 @@ def _sha(p: Path) -> str:
 
 def _write(sid, fam_rec, inst, seed, out, scan_frac, prov_hash, truth, view, fam, style, ctx, split_dir, pdf) -> dict:
     rng = random.Random(h(seed, "write"))
-    html = render._env().get_template("family.html.j2").render(**ctx)
+    tpl = "ledger.html.j2" if view.get("ledger_pages") else "family.html.j2"
+    html = TEMPLATES[tpl].render(**ctx)
     split_dir.mkdir(parents=True, exist_ok=True)
     render.HTML(string=html, base_url=(render.HERE / "templates").as_uri() + "/", url_fetcher=render.fetcher).write_pdf(pdf)
     check = qa.check(pdf, view)
+    if view.get("ledger_pages") and check["pages"] != len(view["ledger_pages"]):
+        check["ok"] = False
+        check["problems"].append(f"ledger pagination {len(view['ledger_pages'])} != pdf pages {check['pages']}")
     rec = {"id": sid, "split": fam_rec["split"], "institution": inst["id"], "family": fam_rec["id"],
            "product": truth["product"], "language": fam_rec["language"], "region": inst["region"],
            "currency": truth["currency"], "seed": seed, "pdf": f"{fam_rec['split']}/{sid}.pdf",
-           "pdf_sha256": _sha(pdf), "pages": check["pages"], "rows": len(truth["rows"]),
+           "pdf_sha256": _sha(pdf), "pages": check["pages"],
+           "rows": len(truth["rows"]) if truth["product"] != "combined" else sum(len(a["rows"]) for a in truth["accounts"]),
+           "renderer": "ledger" if view.get("ledger_pages") else "flow",
            "qa_ok": check["ok"], "scan": None, "provenance_sha256": prov_hash}
     if check["ok"] and rng.random() < scan_frac:
         import scan
@@ -200,10 +232,10 @@ def _write(sid, fam_rec, inst, seed, out, scan_frac, prov_hash, truth, view, fam
                "currency_evidence": view["fields"].get("currency_evidence") and "printed" or "implicit",
                "label_note": "Training targets must come from printed.fields/printed.rows; truth also holds "
                              "unprinted values (points, cash_limit, overdraft_limit, rates).",
-               "printed": {"fields": view["fields"], "rows": view["rows"], "columns": view["columns"],
+               "printed": {"fields": view["fields"], "rows": view["rows"], "columns": view.get("columns"),
                            "date_style": fam["date_style"], "long_date": fam["long_date"],
                            "amount_style": fam["amount_style"], "neg_style": fam["neg_style"]},
-               "layout": {"institution_style": style, "family": {k: v for k, v in fam.items() if k != "label_pick"}},
+               "layout": {"institution_style": style, "family": fam},
                "qa": check}
     (split_dir / f"{sid}.json").write_text(json.dumps(sidecar, ensure_ascii=False, indent=1), encoding="utf-8")
     return rec
@@ -243,14 +275,18 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261020)
     ap.add_argument("--scan-frac", type=float, default=0.3)
     ap.add_argument("--sheets", type=int, default=6)
+    ap.add_argument("--prefix", default="j")
+    ap.add_argument("--ood-frac", type=float, default=0.08)
     a = ap.parse_args()
     import logging
     logging.getLogger("weasyprint").setLevel(logging.ERROR)
     logging.getLogger("fontTools").setLevel(logging.ERROR)
     a.out.mkdir(parents=True, exist_ok=True)
+    for name in ("family.html.j2", "ledger.html.j2"):
+        TEMPLATES[name] = render._env().get_template(name)  # loaded once; provenance hashes these files
     prov = provenance()
     (a.out / "provenance.json").write_text(json.dumps(prov, indent=1), encoding="utf-8")
-    P = plan(a.institutions, a.seed)
+    P = plan(a.institutions, a.seed, a.prefix, a.ood_frac)
     P["provenance_sha256"] = prov["provenance_sha256"]
     (a.out / "splits.json").write_text(json.dumps(P, ensure_ascii=False, indent=1), encoding="utf-8")
     insts = {i["id"]: i for i in P["institutions"]}
@@ -287,6 +323,8 @@ def main() -> None:
                "by_split": Counter(r["split"] for r in recs), "by_product": Counter(r["product"] for r in recs),
                "by_language": Counter(r["language"] for r in recs), "by_region": Counter(r["region"] for r in recs),
                "pages": Counter(r["pages"] for r in recs), "families_used": len({r["family"] for r in recs}),
+               "by_renderer": Counter(r["renderer"] for r in recs),
+               "by_scan_kind": Counter(r["scan"]["params"]["kind"] for r in recs if r["scan"]),
                "institutions_used": len({r["institution"] for r in recs}), "seconds": round(time.time() - t0),
                "sheets": sheets}
     (a.out / "qa_summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
