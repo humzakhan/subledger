@@ -58,3 +58,14 @@ numbers here are synthetic, not real-statement performance.
 | Pre-registered plans with frozen targets and an expected-vs-actual table | Five plans; all marked failed, and every miss is traceable | works | `planning/plans/README.md` |
 | Single validation-only fix round per plan; no tuning on final errors | Used in catpatch2 (mojibake false positive, alias collisions), catpatch3 (C=0.001 chosen on validation), places (storage fix) | works | plan files |
 | Independent read-only verification of a plan's claims | Confirmed catpatch1 numbers and exposed the E10 decomposition | works | `verification.md` |
+
+## 2026-10-27: v4 dataset and report-only sanity fits
+
+| Technique | Result | Verdict | Evidence |
+|---|---|---|---|
+| Frozen geographic/identity sampling and EN/FR augmentation | 1,677,436 rows; Q1 275/285; 70 identical subset hashes | works (registered conjunction) | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+| Train-only char TF-IDF/logistic; not_in_db_control, n=10000 | L1 0.607400; L2 0.485600; L3 0.410800 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+| Train-only char TF-IDF/logistic; test_fr_qc, n=10000 | L1 0.513900; L2 0.370900; L3 0.298400 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+| Train-only char TF-IDF/logistic; test_unseen_chain, n=5250 | L1 0.204571; L2 0.185333; L3 0.132571 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+| Train-only char TF-IDF/logistic; test_unseen_city, n=10000 | L1 0.732500; L2 0.651400; L3 0.605300 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+| Train-only char TF-IDF/logistic; val, n=10000 | L1 0.628200; L2 0.534200; L3 0.470500 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |

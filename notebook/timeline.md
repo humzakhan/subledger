@@ -164,3 +164,9 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Why:** Future agents must not rediscover results or repeat failed experiments.
 - **Outcome:** Real-holdout scores for any model: unknown (none recorded). Fine-tuned LLM results: unknown (no training has run). Whether the user's label review is complete: unknown.
 - **Links:** this directory.
+
+### 2026-10-27: categorizer dataset v4
+- **What:** Built 1,677,436 public-name/synthetic transaction rows under taxonomy v2; frozen city/business/chain/household groups and train-only lookup/character/shuffle sanity baselines.
+- **Why:** Source-mapped L3/budget/bookkeeping data with unseen identities, without production training.
+- **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; source L3 at 200 train rows 275/285. No private data.
+- **Links:** registration `3313cbe`; [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo).
