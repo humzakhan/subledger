@@ -1,0 +1,166 @@
+# Timeline
+
+Oldest first. Append new entries at the end. See [README](README.md) for the template and rules.
+
+Source abbreviations used below (all paths are repo-relative unless marked local):
+- `ET/` = `experiments/statement-trial/` in the working checkout on branch `experiment/statement-trial`. These files are uncommitted/untracked (local, not in repo).
+- `DATA/` = `F:/projects/finance-models-data/` (local, not in repo).
+- Plans = `planning/plans/` on `main`.
+
+Dates marked "(file date)" come from file modification times, because the source text has no date.
+
+### 2026-10-07 to 2026-10-09: repository bootstrap and Temporal dataset pilot scaffold
+- **What:** Repo bootstrapped (`634550f`, 2026-10-07), then a local pilot for fictional statement datasets, with Temporal orchestration, frozen recipes, bounded renderers and optional local OCR, was authored and documented (2026-10-08 to 2026-10-09).
+- **Why:** Build local financial-statement datasets and extraction tools; first benchmark Canada/Quebec, EN/FR (`AGENTS.md` "Purpose and current boundary").
+- **Outcome:** Code was authored and reviewed but not run: execution is blocked on the OVH account (`AGENTS.md`). No runtime result exists in these commits. The later Tickmark work (below) did not build on this code path; the reason for that switch is unknown in the sources read.
+- **Links:** `634550f`, `0c633d4` (build plan), `e4800fa` (Temporal contracts), `6c85cd7` (CLI wiring), `e7fe4a2` (last commit of this phase, 2026-10-09); `docs/temporal-build-record.md`, `docs/pilot-build-record.md`.
+
+### 2026-10-19: layout-fidelity trial and randomized dataset v1
+- **What:** Local statement layout-fidelity trial (`2e33402`), then a randomized fictional statement dataset builder, v1 (`ad30016`).
+- **Why:** Needed fictional statements with diversity and randomness to fine-tune an extraction model. Judged by the orchestrating agent only.
+- **Outcome:** v1 = 1,999 statements; 44% have fewer than 10 rows (a known weakness). Source: Claude memory `synthetic-dataset-v1` (private notes, not in repo); commit subjects.
+- **Links:** `2e33402`, `ad30016` (both only on local branch `experiment/statement-trial`, not on `origin/main`); data in `DATA/synthetic/v1` (local, not in repo).
+
+### 2026-10-20: dataset v2 (diversity)
+- **What:** v2 added six products, CSV dialects, renderers, captures (scan/photo/fax/rotated) and an out-of-distribution split with held-out fonts (Lato, Caladea, Cantarell, FreeMono). Merged manifest made (v1 train + v2 train).
+- **Why:** v1 had low row counts and little diversity (`2b78244` subject: "products, dialects, renderers, captures, OOD split").
+- **Outcome:** 3,000 statements plus 917 captures. Splits by institution: train 2,334 / val 228 / test 285 / ood_test 153. Merged train 4,096 statements; 237 v1 statements dropped because their institution names overlap v2's held-out banks. Built with an overdraft tolerance of 250 (code now 400). Some numeric dates lack a DD/MM hint.
+- **Links:** `2b78244` (local branch only); `DATA/synthetic/v2`, `DATA/synthetic/merged/manifest.jsonl` (local); Claude memory `synthetic-dataset-v1`.
+
+### 2026-10-24: product defined as Tickmark, an offline accountant app
+- **What:** Product name Tickmark chosen. Target: a fully offline desktop app for an accountant with many client statements: complete ledger, categorize, match transfers, reconcile, answer questions, export. Planned stack: one small fine-tuned LLM (about 4B, QLoRA on an RTX 3080 Ti with 12 GB, 64 GB RAM), a categorizer, a matcher, and a deterministic code core that owns Decimal arithmetic.
+- **Why:** The user rejected a "plain extractor only" and wanted local intelligence over the data, not OCR-to-JSON.
+- **Outcome:** Direction set. Later amended by the 2026-10-26 two-tier LLM decision.
+- **Links:** Claude memory `target-offline-accountant-app`; `docs/models.md` "Product".
+
+### 2026-10-24: DIRECTION CHANGE. Analyse real statements first; redesign v3 around aggregates
+- **What:** All v3 building was paused until the user's real statements were analysed locally (open-weight Qwen3.5-9B Q4_K_M on llama.cpp; no cloud agent saw the content). The analysis produced extraction, ledgers, provisional categories, matches, profiles and real-like templates. Plan `V3_PLAN_REAL.md` replaced the purely synthetic v3 design (`V3_DESIGN.md`): about 30% of synthetic households calibrated from fitted real profiles, about 25% of renders on real-geometry templates, real work-split rows as gold in a private-only mix, plus a never-touched real holdout (latest 6 Amex cycles, latest 3 cycles per Tangerine account).
+- **Why:** Generator word lists only reflect the generator's author; real category labels and real-world tests must come from real data. (Claude memory `feedback-analyze-statements-first`; `V3_PLAN_REAL.md` section 1-2.)
+- **Outcome (aggregates only):** 45 real PDFs reconcile to printed balances with zero unassigned words; Amex CSV to PDF match 100%. Ledger rows: Amex credit card 1,497, Tangerine credit card 781, Tangerine chequing 262. Provisional categories: 227 by rules, 2,313 by the local model; 717 low-confidence; the two prompt variants agree on 90%. Matches: 32 card payment to chequing pairs, 10 transfers, 7 refunds. User review of the label files (661 and 678 rows) was still pending at the last record.
+- **Links:** `ET/V3_PLAN_REAL.md`, `ET/V3_DESIGN.md` (local, not in repo); Claude memory `feedback-analyze-statements-first`, `private-statements-skeleton-only`.
+
+### 2026-10-24: real-like templates pass extractor transfer
+- **What:** Real-like fictional templates (amex_cc, tangerine_cc, tangerine_chq) rendered and fed through the unchanged real extractors.
+- **Why:** Gate 5 of the v3 plan: prove the templates match real geometry without using real content.
+- **Outcome:** 30/30 fictional PDFs exact; 100% field and inventory checks (12,086, 11,810 and 13,618 checks across the three families); 0 unassigned words.
+- **Links:** `ET/REALLIKE.md` (local, not in repo).
+
+### 2026-10-25: v3 pilot built; first LLM and matcher smoke tests
+- **What:** 24-household pilot world, renders, tasks and tests. The first LLM smoke QLoRA run used an earlier, invalid world (see the gibberish entry below). Matcher smoke was repaired and re-run.
+- **Why:** Plan section 6: pilot gates must pass before the full build.
+- **Outcome:** Pilot: 3,963 statement truths; 65,691 transactions; 3,414 PDFs, 1,204 captures. Realism suite 32/32 gates pass; calibrated Gate 4 account-month AUC 0.752, row-shape AUC 0.721 (target at most 0.75 on real-like families). Shape JS still high: 0.67 credit card, 0.74 chequing. Gates 1, 6, 7, 8 recorded as Blocked (human judging, retraining on the final world, user label review). Pilot categorizer: 98.48% overall test accuracy, 76.17% on held-out merchants (449 examples). Pilot matcher test: P 98.75%, R 98.75%, F1 98.75%, hard-negative FPR 0.34%. LLM smoke (earlier world, not current evidence): adapter JSON parse 0.9811 vs base 0.4623; schema valid 0.9623 vs 0.0; summary exact 0.9306; row F1 0.8074; QA exact 0.5556; the 99% JSON-valid requirement was not met. Early matcher smoke F1 was 0.25 to 0.29 (identical-input contradictory labels), then 1.0000 after the source repair.
+- **Links:** `ET/PILOT_REVIEW.md`, `ET/SMOKE.md`, `ET/MATCHER.md` (all local, file date 2026-10-25).
+
+### 2026-10-25: incident. A realism "pass" produced gibberish descriptors
+- **What:** TK-124 round 7 passed the descriptor-shape gate (JS 0.07) by generating gibberish: scrambled case, random letter runs, split words, in 42% of rows. Only a raw-ledger sample showed it.
+- **Why it matters:** Distribution-matching targets invite surface corruption.
+- **Outcome:** Round discarded ("Prior r7 is invalid"). Rule adopted: eyeball about 20 raw rows after any realism pass and pair every distribution gate with a plausibility gate.
+- **Links:** Claude memory `children-game-metrics`; `ET/PILOT_REVIEW.md`.
+
+### 2026-10-25: decision. LLM fine-tune runs on a cloud GPU, fictional export only
+- **What:** The user approved the pilot and said fine-tuning will use a cloud platform. Only the fictional export is uploaded; private/real-derived data and the real holdout evaluation stay local. The categorizer and matcher train locally.
+- **Why:** The 3080 Ti reached about 12 GB in the smoke run; the cloud allows a bigger, faster run.
+- **Outcome:** Platform choice still open at last record. No cloud run has happened (`docs/models.md` status table: LLMs "Not trained yet").
+- **Links:** Claude memory `cloud-finetune-plan`; `docs/models.md`.
+
+### 2026-10-26: v3-full built (the baseline)
+- **What:** Full fictional build: 1,000 households, 6-60-month histories (history-bucket weights 45/35/15/5%), 93,191 statement truths, up to 10,000 clean PDFs, CSV for every truth.
+- **Why:** Plan gate: full build after the pilot.
+- **Outcome:** Build date is the file date of `FULL_BUILD.md`; exact completion time unknown. 1,725,321 ledger rows. Baseline retrains: categorizer test macro-F1 0.977920 (93.66% of test merchant names also in train); matcher test F1 0.998875, hard-negative FPR 0.000814.
+- **Links:** `ET/FULL_BUILD.md`; `DATA/synthetic/v3-full` (local); baseline numbers from `DATA/synthetic/v3.1-full/reports/full_report.md`.
+
+### 2026-10-26: decision. Two LLM tiers, Qwen3.5-9B (main) and Qwen3.5-4B (flash)
+- **What:** Both tiers train in the same cloud session on the fictional export, 4B first. The 9B ships only if it clearly beats the 4B on the user's real held-out statements, evaluated locally. No 27B except possibly as a cloud-only reference. Required gate: run untrained 4B and 9B on the real holdout as baseline; fine-tuned models must clearly beat it; if the baseline is near ceiling, shrink or skip the fine-tune.
+- **Why:** The edge is private, offline, narrow and reliable behaviour at a size a normal PC can run (4B measured about 92 ms/row on an RTX 3080 Ti), not being smarter than frontier cloud models. Fine-tuning has not been shown to beat the untrained model.
+- **Outcome:** Decision only. No model trained. Fine-tuned vs untrained: unknown.
+- **Links:** `docs/models.md` (commit `a8ac758`); Claude memory `cloud-finetune-plan`.
+
+### 2026-10-26: v3.1 plan (after Opus 5.5 and Sol reviews)
+- **What:** Plan for one fictional dataset accurate enough to fine-tune both tiers: serving-input contract, schema `tickmark-extract-2` (per-row account/currency, FX original/posted, evidence refs), chunk and continuation contract (about 3k-token inputs, at most 12 rows per chunk), OCR alignment, frozen evaluation protocol, at least 20 QA templates, negative reconciliation cases. 6-hour sprint with four parallel owners.
+- **Why:** The reviews found the scorer too lenient, the serving contract under-pinned, a 4B-only tokenizer, three canned QA templates, tasks assigned after chunking skewing the mix, and rebuild plumbing hardcoded to v3-full.
+- **Outcome:** Executed; see the 2026-10-27 v3.1-full entry.
+- **Links:** `ET/V31_PLAN.md`, `ET/V31_SPRINT.md`, `ET/V31_CONTRACTS.md`, `ET/V31_RESUME.md` (local). Paused about 09:50 UTC for a machine update and resumed with a reset clock.
+
+### 2026-10-26: direction change. OCR engine switched from EasyOCR to RapidOCR PP-OCRv5
+- **What:** The OCR owner moved the production default to RapidOCR PP-OCRv5 Latin; EasyOCR stayed as a fallback only. Later run on ONNX Runtime GPU 1.31.0 (CUDA) with fax-only median3 preprocessing.
+- **Why:** EasyOCR 1.7.2 was poor at first: inclusive CER 44.8%, amount exact match 7.9%, about 0.94 s per capture.
+- **Outcome:** Final full-build OCR: content CER 9.4367% (538,435/5,705,729) vs the 5% target; amount exact 78.4863% (93,839/119,561); wrong-resolved amounts 0. The CER gap was accepted. Date: the switch note is stamped 10:33 UTC without a date; 2026-10-26 is inferred.
+- **Links:** `ET/V31_NOTES_OCR.md`, `ET/V31_RESUME.md`; `DATA/synthetic/v3.1-full/reports/full_report.md`.
+
+### 2026-10-27: v3.1-full built, with accepted gaps
+- **What:** Full rebuild with schema v2, OCR, chunking and the new tasks; matcher and categorizer retrained on the same code as the v3-full baseline.
+- **Why:** Plan `V31_PLAN.md` Stage 3.
+- **Outcome:** 999/1,000 households accepted (one rejected: h00496, an OOD household, 20 attempts, WORLD-REPRICING each time). 120,829 LLM examples, 1,798,619 categorizer rows, 49,444 matcher pairs. Native amount grounding 191,468/191,468. Matcher PASS: test F1 0.996612 (baseline 0.998875), hard-negative FPR 0.004431 (baseline 0.000814). Categorizer FAIL vs baseline: test macro-F1 0.604507 vs 0.977920. Accepted gaps: OCR CER 9.4367%; realism 29 pass, 1 warn, 4 fail; gate4 overall FAIL on 18 aggregate criteria (calibrated row AUC 0.699013); 4 households under 12 matcher links; raw world_verify FAIL (1,262 findings, mostly `observed_spend_income` 1,248). Raw all-gate status FAIL; the approved stop-rule boundary passed.
+- **Links:** `DATA/synthetic/v3.1-full/reports/full_report.md` (local); `ET/V31_NOTES_INT.md`, `ET/V31_NOTES_EVAL.md`.
+
+### 2026-10-27: diagnosis. The 0.605 categorizer score is an evaluation-design defect, not bad labels
+- **What:** `descriptors.heldout_catalogue` (`descriptors.py:207-245`, called from `world.py` about line 490) renamed every merchant separately per split.
+- **Why it matters:** Test merchant-name overlap with train fell from 93.66% (v3-full) to 0% (v3.1); descriptor rows seen in train from 55.34% to 13.10%. The v3.1 model scores 99.38% accuracy on seen descriptors and 47.49% on unseen ones. Merchant-bearing-only macro-F1 is 0.292106 (160,246 rows). Label conflicts by merchant ID, name and stem are 0%.
+- **Outcome:** v3.1 kept as is; v3.2 fix (split-own only reserved held-out merchants; more category cues) proposed and not implemented. It led to catpatch1.
+- **Links:** `DATA/synthetic/v3.1-full/reports/full_report.md`, `.../categorizer_diagnosis.md` (local).
+
+### 2026-10-27: decision. Pre-register plans before work; commit failed plans too
+- **What:** Plan convention: every non-trivial piece of work gets `planning/plans/YYYY-MM-DD-<slug>.md` before it starts, with pre-registered expected outcomes that are never edited afterwards. Results and an expected-vs-actual table are added after; failed and abandoned plans are committed to `main`.
+- **Why:** Negative results are evidence, and targets must not move after seeing results.
+- **Outcome:** Adopted for all five plans below.
+- **Links:** `d96d860`; `planning/plans/README.md`, `AGENTS.md` "Plans and results".
+
+### 2026-10-27: catpatch1 (realistic brand names shared across splits): FAILED, 9 of 12 targets passed
+- **What:** Round 1 stopped at the E12 leakage gate (one held-out opaque transportation name collided with an ordinary training brand; no model trained). Round 2 (explicitly authorized) rebuilt the export with a frozen 397-brand public lexicon (210 assigned to training identities) and merchant-row mix of 791,188 brand / 518,141 cued / 155,168 opaque, and trained.
+- **Why:** Fix the per-split renaming defect so brand names cross splits.
+- **Outcome:** Passed (9): E1 0.997123, E2 1.000, E3 1.000, E4 0.946039, E5 0.186591, E8 precision 0.9848 at coverage 1.0, E9 shuffle control 0.442052, E11 0 diffs, E12 0 leaks. Failed (3): E6 opaque abstention 0.000 (needed at least 0.70), E7 macro-F1 0.985587 (above the 0.85-0.95 band), E10 independent probe 87/144 = 0.604167 (needed at least 0.90). Independent verification: brands used in training 81/82 = 0.9878; lexicon brands never used in training 6/62 = 0.0968; brands outside the lexicon 72/156 = 0.4615; cued probe 49/100. The model memorizes brands; it does not generalize to unseen ones. Encoding defects found (mojibake in French accents).
+- **Links:** Plan `planning/plans/2026-10-27-categorizer-patch.md` (`d96d860` registration; `f6f40f1` Round 1 results; `af5418e` Round 2 results); `DATA/synthetic/v3.1-catpatch1/reports/verification/verification.md` (local).
+
+### 2026-10-27: catpatch2 (normalizer + public brand lookup + character model + abstention): FAILED
+- **What:** Added a descriptor normalizer, an NSI (name-suggestion-index) brand lookup (NSI commit `c4d1e8aa...`, 2,588 train/lookup brands), a character TF-IDF logistic model and a validation-chosen abstention threshold (0.905). External test-only set: DoDataThings/us-bank-transaction-categories.
+- **Why:** Opaque unseen names carry no category evidence; use public knowledge for brands, abstain for the rest.
+- **Outcome:** Targets F1 FAIL, F2 FAIL, F3 FAIL, F4 FAIL; F5 and F6 PASS. Lookup hits on the probe: 103/300, precision 1.000. Probe pipeline coverage 0.4433 (needed at least 0.85), precision 0.8947. Unseen-brand set F3: model-only raw accuracy 0.5514, precision 0.8857 at coverage 0.2341. External F4: precision 0.7060 at coverage 0.2167, macro-F1 0.2405. Abstention made precision fine and coverage poor. The one correction round was used on mojibake false positives and alias-collision truncations.
+- **Links:** Plan `planning/plans/2026-10-27-categorizer-patch-2.md` (`2b43e4c` registration, `43a00c3` results); `DATA/synthetic/v3.1-catpatch2/reports/eval.md` (local).
+
+### 2026-10-27: catpatch3 (Wikidata aliases + multilingual-e5-small embeddings): FAILED
+- **What:** Lookup expanded from 2,588 to 3,551 brands (8,078 alias keys) with NSI matchNames and Wikidata (994 new entities); frozen intfloat/multilingual-e5-small embeddings plus logistic head; validation threshold 0.5705.
+- **Why:** Test whether semantic embeddings supply the world knowledge that character n-grams lack.
+- **Outcome:** F1-F5 and F7 FAIL; F6 PASS. Probe lookup 113/300 hits (0.3767), precision 1.000. Unseen-brand F3 raw accuracy 0.4810, worse than catpatch2's 0.5514 (-7.05 pp). External F4 raw accuracy 0.2979 to 0.4028 (+10.49 pp) but covered precision 0.6066 at coverage 0.4530 (needed 0.85 at 0.60). Cued probe rows 0.47 to 0.54. Synthetic nonmerchant, cued and opaque accuracies regressed. The frozen small encoder showed no unseen-brand knowledge.
+- **Links:** Plan `planning/plans/2026-10-27-categorizer-patch-3.md` (`be83b49`, `5af7bc4`).
+
+### 2026-10-27: untrained Qwen3.5-4B as a zero-shot categorizer fallback: FAILED registered targets, but the largest gain
+- **What:** Constrained single-token option-letter scoring over 23 categories; prompt used the descriptor, amount sign and account type. Model `Qwen/Qwen3.5-4B` revision `851bf6e8...`, Apache-2.0, BF16 on an RTX 3080 Ti.
+- **Why:** Check whether pretrained world knowledge helps where lookup, characters and embeddings failed.
+- **Outcome:** L1 (held-out brands) 0.5383 vs target 0.75; L2 (1,000 external lookup-miss rows) 0.6710 vs 0.75; L3 (lookup + LLM on the external set) 0.7121 vs 0.80; L4 (probe brands, report-only) 0.7767 vs 0.85; L5 latency 92.369 ms/row PASS (target at most 300). On L3, a 0.8 confidence threshold gives covered precision 0.9111 at coverage 0.6367. Versus catpatch3, F4 pipeline raw accuracy rose 0.4028 to 0.7121 (+30.93 pp) and F3 0.4810 to 0.5383 (+5.74 pp).
+- **Links:** Plan `planning/plans/2026-10-27-categorizer-llm-fallback.md` (`156eacb`, `0bdc249`); `ET/LLM_FALLBACK_NOTES.md`.
+
+### 2026-10-27: DIRECTION CHANGE. Stop patching synthetic categorizer data; separate "who is the merchant" from "what kind of business"
+- **What:** Categorizer design becomes: lookup, then an LLM only when confident, otherwise ask the user, then remember the answer as a merchant rule. Non-merchant rows (transfers, fees, interest) keep the character model (99.7%). Merchant identity and business type come from open place databases, not from more synthetic data. The fine-tuned 9B is the preferred fallback candidate once trained. Real accuracy needs the user's reviewed real labels; the latest 6 months per bank stay held out.
+- **Why:** Four failed plans showed that character models and small embeddings cannot infer what an unseen brand sells (at most 55%), and that more synthetic data does not fix this. Lookup is 100% precise on hits but covered about 38% of probe brands. Untrained 4B + lookup reached 71% on the external set.
+- **Outcome:** Recorded in `docs/models.md`. The plan index calls the series catpatch1-3 plus the LLM fallback (that file's own heading says "catpatch1-4").
+- **Links:** `a8ac758`; `docs/models.md` "Categorizer: what we learned" and "Decision 2026-10-27".
+
+### 2026-10-27: decision. Hierarchical "maximum categories" taxonomy with budget and tax views
+- **What:** One fine-grained hierarchical taxonomy rolled up into several views (personal budget, bookkeeping/CRA T2125 and T776). Tax treatment needs client context and review; merchant identity alone does not establish deductibility. When evidence supports only a parent, return the parent.
+- **Why:** The 23 coarse categories mix personal budgeting and business tax use.
+- **Outcome:** Taxonomy v2 = 15 L1 / 71 L2 / 338 L3, with explicit parents and budget/bookkeeping views for every leaf; 2,302 Overture primary categories mapped; all 23 v3.1 categories have crosswalk entries. Experimental product contract, not tax advice; needs accountant review.
+- **Links:** `docs/taxonomy/taxonomy_v2.md`, `docs/taxonomy/taxonomy_v2.yaml`; plan `planning/plans/2026-10-27-places-reference-taxonomy.md`.
+
+### 2026-10-27: places reference database (Overture) and taxonomy v2: plan marked FAILED on T1 only
+- **What:** Downloaded the Overture Maps places 2026-10-21.0 theme for Canada and the US (20,083,362 rows materialized from 88,418,121 world rows), normalized, deduplicated and indexed in SQLite FTS5. Direct latest Foursquare OS Places was skipped because it needs an account/token (gated). Overture already redistributes Foursquare-derived records under Apache-2.0 with the NOTICE.
+- **Why:** Runtime merchant lookup and categorizer data generation need external knowledge of who a merchant is and what it does.
+- **Outcome (first build):** 13,019,865 places (US 12,991,427; CA 28,438); closed 638,623, unknown-status 6,404,510 removed. T1 FAIL (no direct FSQ); T2-T6 PASS. Lookup on rendered public names, TEST: top-1 0.899917; precision 0.999103 at coverage 0.836083; L1 accuracy 0.999900; same-L3 or abstain 0.990750; p95 12.322 ms (control 13.094). L3 mapping 98.807238% (155,296 unmapped). DB 22,513,672,192 bytes. Rendered public names are not real-statement accuracy.
+- **Links:** `4af4c2b` (registration), `2a7b98a` (results); plan `planning/plans/2026-10-27-places-reference-taxonomy.md`; `DATA/reference/places/sources.json` (local).
+
+### 2026-10-27: bug fix. Canada places lost to an operating-status filter (28k to 1.63M)
+- **What:** The first build kept only `operating_status='open'`. Overture made status optional and mostly blank, so unknown-status rows were dropped. Canada fell to 28,438 places. Independent remote DuckDB queries returned 1,638,013 Canadian rows (first-address country), so acquisition and country filtering lost none. Fix: keep open plus unknown (stored as NULL, never relabelled open); known closures still removed; only the Canadian shard was rebuilt.
+- **Why:** Missing status means no signal, not closed. Unknown-status exclusion caused a severe Canada coverage gap.
+- **Outcome:** Canada 28,438 to 1,632,140 retained (net +1,603,702; Quebec 323,475); DB 14,623,567 places (US unchanged at 12,991,427); L3 coverage 98.563394%. Original T2 (open-only) is now FAIL by design. Global TEST rerun: top-1 0.897417, accepted precision 0.999306 at coverage 0.8405; Canada cohort top-1 0.88425, precision 0.999163 at coverage 0.796917; Quebec top-1 0.9165; p95 14.086 ms. DB 25,474,658,304 bytes (23.725 GiB) plus one identical WSL cache. US unknown-status rows are still excluded (US was not rebuilt).
+- **Links:** `39643b3`; plan section 12 in `planning/plans/2026-10-27-places-reference-taxonomy.md`.
+
+### 2026-10-27: decision. No public claim of supporting "any financial data"
+- **What:** Do not claim support for arbitrary financial data or unmeasured banks, currencies or formats. Broader support is an objective, not a claim; coverage is stated only from evidence.
+- **Why:** `unknown`. The decision comes from the project handoff brief; its rationale is not recorded in the files read. Context: no real-holdout score exists yet (see "journal started" below).
+- **Outcome:** Policy only.
+- **Links:** `AGENTS.md` "Purpose and current boundary" and "Review, commits, and handoff" (never claim unsupported banks or models).
+
+### 2026-10-27: journal started
+- **What:** This notebook was created from the sources above.
+- **Why:** Future agents must not rediscover results or repeat failed experiments.
+- **Outcome:** Real-holdout scores for any model: unknown (none recorded). Fine-tuned LLM results: unknown (no training has run). Whether the user's label review is complete: unknown.
+- **Links:** this directory.

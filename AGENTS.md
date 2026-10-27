@@ -168,6 +168,9 @@ work starts. It is completed afterwards with actual results and an
 expected-vs-actual table. Commit the finished plan file to `main`, including
 failed or abandoned plans.
 
+After any experiment, direction change or new data source, append a dated entry to the
+project journal in [`notebook/`](notebook/README.md) (append-only; facts with sources, no private content).
+
 ## Review, commits, and handoff
 
 For the bootstrap the user explicitly authorized small commits on `main` and a
