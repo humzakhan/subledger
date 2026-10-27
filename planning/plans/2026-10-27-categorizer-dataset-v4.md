@@ -1,6 +1,6 @@
 # Categorizer dataset v4
 
-- Status: ready
+- Status: done
 - Written: 2026-10-27 by Codex implementation sub-agent
 - Executor: Codex on Humza-Desktop
 - Related: [places and taxonomy](2026-10-27-places-reference-taxonomy.md), including §12; [catpatch3](2026-10-27-categorizer-patch-3.md); [models](../../docs/models.md)
@@ -105,12 +105,93 @@ Registration and results commits carry the requested co-author trailer.
 
 ## 9. Results (filled after execution)
 
-Pending.
+**Overall PASS: Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS.**
+
+Registration `3313cbe` was pushed before generation. Local root:
+`F:/projects/finance-models-data/synthetic/categorizer-v4/`. Code and CATV4_NOTES.md stay uncommitted in the original experiment checkout.
+
+Generated 1,677,436 rows from 140,585 observed source places and 462 recognized chain components. Frozen selection: 140,689 merchant parents, 272,360 nonmerchant parents. Maximum repetition 10 rows/place and 2000 rows/chain.
+
+| Split | Rows |
+|---|---:|
+| train | 1166338 |
+| val | 174338 |
+| test_unseen_city | 228860 |
+| test_unseen_chain | 5250 |
+| not_in_db_control | 83970 |
+| test_fr_qc | 18680 |
+
+Shares: `{"CA_merchant": 0.4995957514041945, "FR_of_CA": 0.351364018405345, "FR_of_QC": 0.7195401168670638, "QC_merchant": 0.20267088755341348}`. CA/QC denominators are merchant rows; French means generated-wrapper language.
+
+L3 coverage: 275/285 source leaves have >=200 train rows (96.49122807%); 292/338 taxonomy leaves occur anywhere. Q1 independently counts all mapped source places, including locality/disagreement exclusions. Full counts are in reports/coverage.json. Thin/missing leaves:
+
+- academy: 10; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- built_feature: 70; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- canyon: 0; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- class_venue: 90; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- dam: 20; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- public_facility: 0; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- religious_landmark: 30; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- religious_retreat_or_center: 0; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- toll_station: 50; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+- utility_energy_infrastructure: 80; scarce_sources_after_disjoint_identity_city_partitions_and_caps.
+
+Readback: 0 integrity violations; 70 shard hashes verified. Group overlaps: `{"not_in_db_control": {"business": 0, "chain": 0, "city": 0, "household": 0, "normalized_name": 0, "place": 0}, "test_fr_qc": {"business": 0, "chain": 0, "city": 0, "household": 0, "normalized_name": 0, "place": 0}, "test_unseen_chain": {"business": 0, "chain": 0, "city": 0, "household": 0, "normalized_name": 0, "place": 0}, "test_unseen_city": {"business": 0, "chain": 0, "city": 0, "household": 0, "normalized_name": 0, "place": 0}, "val": {"business": 0, "chain": 0, "city": 0, "household": 0, "normalized_name": 0, "place": 0}}`. Merchant descriptor overlaps: `{"not_in_db_control": 0, "test_fr_qc": 0, "test_unseen_chain": 0, "test_unseen_city": 0, "val": 0}`. Generic nonmerchant descriptor overlaps: `{"not_in_db_control": 0, "test_fr_qc": 0, "test_unseen_chain": 0, "test_unseen_city": 883, "val": 521}`.
+
+The initial collision filter removed 1804 train variants matching 214 evaluation normalized descriptor keys. This exclusion changed train renderings only; all labels and frozen split assignments remained fixed. No final accuracy/error-driven changes.
+
+That same pre-baseline round normalized 1154 source account aliases from line_of_credit to LOC and excluded 10 variants from one irrecoverably corrupted source locality. Initial readback and before/after hashes remain in initial_readback_audit.json and alias_fix.json; the frozen parent/split assignments were preserved. No locality spelling was invented.
+
+| Split | Lookup L1 / L2 / L3 | Char L1 / L2 / L3 | Shuffle L3 / majority |
+|---|---|---|---|
+| train | 0.957627 / 0.955767 / 0.954817 | train fit only | n/a |
+| val | 0.140113 / 0.137612 / 0.137497 | 0.628200 / 0.534200 / 0.470500 | 0.011500 / 0.035965 |
+| test_unseen_city | 0.349423 / 0.344075 / 0.343988 | 0.732500 / 0.651400 / 0.605300 | 0.031300 / 0.089024 |
+| test_unseen_chain | 0.000000 / 0.000000 / 0.000000 | 0.204571 / 0.185333 / 0.132571 | 0.000000 / 0.497143 |
+| not_in_db_control | 0.000869 / 0.000655 / 0.000560 | 0.607400 / 0.485600 / 0.410800 | 0.000000 / 0.031916 |
+| test_fr_qc | 0.000482 / 0.000375 / 0.000321 | 0.513900 / 0.370900 / 0.298400 | 0.000000 / 0.074411 |
+
+Lookup covers the complete emitted population and CA/QC/language/chain/nonmerchant slices in reports/lookup.json. Character/shuffle fitting uses fixed-seed caps of 120,000 train and 10,000 per evaluation split; actual samples/populations and ID hashes are in reports/baselines.json. Descriptor text only; fixed char 3–5 TF-IDF/20k features and one-vs-rest liblinear logistic. No settings search or production artifact. Train times seconds: `{"char_logistic": 174.54244923591614, "label_shuffle": 152.12841486930847}`; peak process RSS 628,957,184 bytes; 0 recorded warnings.
+
+Overture 2026-10-21.0 repaired Canada snapshot, record-level CDLA-Permissive-2.0 / Apache-2.0 / CC0-1.0; NSI snapshot c4d1e8aa2ecfff47a41bba346cfbfe69ba1f770d, BSD-3-Clause; Wikidata CC0-1.0. Sources, input hashes and original attribution/NOTICE/LICENSE text are local. Canada unknown operating status remains NULL. No new acquisition.
+Reproducibility: 16640 hash-selected 1% rows, 70 identical subset shard SHA-256s after independent rerender from frozen parents and unchanged index. Review file has 30 fixed-seed rows per split; human gold review is not claimed.
+
+Build wall 738.374s; integrity correction 161.944s; baseline fitting/scoring 334.254s (sampling excluded). Root size 2,546,345,787 bytes (2.371469 GiB), including index, provenance, reports and subset copies; native train-index replica is additional. At most two heavy processes, native threads capped at four. Packages were unchanged. No unit tests, full-project validation, PDF/OCR, production training or private data access ran.
+
+| Artifact | SHA-256 |
+|---|---|
+| frozen_splits.json | `fb572fef7fd770514f5b503d28227381f0865dc09b20ccfac4c3b143e4f751db` |
+| sources.json | `2347e45f65e939b779f73bc22d89c4033b3591e6edddd4ec70d7ec2b937ec205` |
+| reports/shard_sha256.json | `2259041ebe0e3cb437cd080c8fc0e1f8f356cbc297de765437c9bbb7fb1af4fe` |
+| train_visible.sqlite | `1a0a86e301cbb0c430fc1995f6468b9388e81393e8a093e38460c9ca1c4c0caf` |
+| reports/quality.json | `979730fcba8ffbaab2ff2aae11216568486912b3dec9f556926d9c5d59330182` |
+| reports/baselines.json | `8c5ac3181766de21f0b0ba1d7ee4038f001acc35083263f820b654d8ea386718` |
+| reports/readback_audit.json | `8e7516f341777128def7dea56f88bc16977614df29ad55cc66e95bff9a38b72f` |
+| reports/reproducibility.json | `d13e78d9a0663b1c8e30b613db3ce3e7bbe7b28943c3991140432a6cca9a9228` |
+| reports/artifacts.json | `a9371399febec1b5c201b86e83230a4da8b5d621acde2d9a8faff7f135874f30` |
 
 ## 10. Expected vs actual
 
-Pending.
+| Gate | Expected | Actual | Verdict |
+|---|---|---|---|
+| Q1 | >=95% source L3 at >=200 train rows | 275/285 = 96.49122807% | PASS |
+| Q2 | zero train/evaluation group and merchant normalized-text overlap | {"not_in_db_control": 0, "test_fr_qc": 0, "test_unseen_chain": 0, "test_unseen_city": 0, "val": 0}; group counts above | PASS |
+| Q3 | zero integrity violations, 100% Decimal/label/contract validity | 1677436 rows; 0 violations | PASS |
+| Q4 | CA>=40%, QC>=15% merchants; FR>=50% QC and >=15% CA | {"CA_merchant": 0.4995957514041945, "FR_of_CA": 0.351364018405345, "FR_of_QC": 0.7195401168670638, "QC_merchant": 0.20267088755341348} | PASS |
+| Q5 | report lookup and L1/L2/L3 sanity baselines; shuffle<=2x majority | L1/L2/L3 and shuffle/majority values above; full split/slice reports local | PASS |
+| Q6 | 30 fixed-seed rows per split | 30 random rows per split, fixed seed | PASS |
+| Q7 | same-seed 1% shard SHA-256 equality | 70 identical subset shard hashes | PASS |
+| Q8 | datasheet with sources/licenses/counts/limitations/intended use | datasheet, full marginal/joint counts, sources/licenses written | PASS |
 
 ## 11. Deviations and follow-ups
 
-Pending.
+- Actual size is source-constrained rather than exactly 1.8M, within the requested 1.5–2.5M band. Unseen-chain/FR-QC parent quotas are smaller than planned after complete identity/city intersections and caps. No split rules relaxed.
+- A pre-freeze sampler authoring attempt was stopped to correct redundant hashing of identical identity keys and inclusion of reference destinations. It published no frozen manifest or descriptors. One later integrity-only collision fix; section 5 unchanged.
+- The one consolidated pre-baseline integrity round also normalized legacy LOC aliases and excluded a ten-variant family with irrecoverable locality encoding damage. The split manifest hash remained unchanged. No correction followed final baseline scoring.
+- The same integrity round narrowed a legacy character-only encoding detector: 503 valid-accent false positives were separated from actual damaged UTF-8 patterns. Valid French Â/Portuguese Ã remain unchanged. The initial sampler used the conservative legacy detector, which can exclude valid uppercase-accent source names; no resampling after split freeze. Builder integrity.json preserves the initial overbroad diagnostic; readback_audit.json supplies the final encoding result.
+- Reference-destination leaves are retained for literal source-place coverage, without asserting a transaction occurred. Amount bands are broad authored fictional priors, not learned spending distributions.
+- No government_taxes rows exist in v3.1 inputs; none were invented. Ambiguous legacy rows are excluded and counted. Exact source amounts/date/currency are absent: generated bucket-bounded amounts, CAD/date context are marked explicitly.
+- Chain rows are sourced physical chain locations whose unambiguous NSI tags agree with the source L3. Uncertain coarse brands are not forced into fine leaves. Unrecorded identity aliases and unresolved municipal aliases remain limits.
+- The train-visible index contains selected train places/aliases only. Every evaluation slice also has unseen cities/businesses. lookup_resolvable means accepted mapped category, not a known-correct prediction.
+- Character/shuffle baselines use the preregistered bounded samples; lookup and integrity cover every row. No synthetic/public-name metric establishes real-statement accuracy, deductibility or reviewed gold. No final tuning or production model; stop here.
+- Section 5 was compared as raw UTF-8 against pushed registration 3313cbe: identical, SHA-256 `0fc57c18d64dcdba8bbc60cd5a69130b0babea7d81d6a82e2d2dc678e3888f8d`. PowerShell's native Git-output decoding initially produced a false mismatch; raw Git bytes confirmed no edit.
