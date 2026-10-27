@@ -239,3 +239,91 @@ Any other failing row remains a failed registered gate; no target was revised.
 - The control removes places from the searchable candidate set rather than deleting immutable truth records or physical FTS postings; its predicate precedes LIMIT and scoring.
 - One VAL-only fix uses a byte-identical native WSL replica to avoid measured DrvFS query overhead. T6 is measured on that replica, not direct F: I/O; its additional disk cost equals the canonical DB size. The 128-row direct-F: diagnostic is reported separately.
 - Future work requires source permissions/access decisions and new preregistration. These public rendered metrics do not establish private-statement accuracy or tax suitability.
+
+## §12 Canada coverage fix
+
+Executed on Humza-Desktop in the authorized WSL venv on 2026-10-27. This addendum supersedes the Canada coverage and current-snapshot metrics in §§9–11. Section 5 is unchanged. Code stays uncommitted; only this addendum is published. No private roots, unit tests, project-wide checks, OCR or model workloads were used. At most two heavy processes ran; latency inference ran alone.
+
+### Root cause and independent remote audit
+
+The defect was the `operating_status='open'` allowlist in `places_build.py`, not country/bbox acquisition. Overture made operating status optional and reset it to blank; its June 2026 status refresh was focused on the US. A missing status means no current status signal, not closed and not proven open. See [Overture’s status explanation](https://overturemaps.org/blog/2026/keeping-overture-places-fresh-with-combined-signals/) and [the status schema](https://docs.overturemaps.org/schema/reference/places/types/operating_status/).
+
+DuckDB 2.0.0 directly queried all remote parquet URLs from the pinned 2026-10-21.0 listing. `addresses[1].country='CA'` without a bbox returned **1,638,013** rows. Independently applying `bbox.xmin BETWEEN -141.1 AND -52.5 AND bbox.ymin BETWEEN 41.6 AND 83.2` returned **5,631,923** rows of all countries; adding the CA country predicate returned **1,638,013**. The original local CA/US parquet also contains **1,638,013 CA rows**: open 28,442; permanent closure 291; temporary closure 110; unknown 1,609,170. Thus acquisition/country/bbox filtering lost zero first-address Canadian rows. Bbox alone includes US border regions and is not a country classifier. A redundant worldwide any-address-list scan was stopped without producing a count; only the completed first-address and bbox queries above are claimed.
+
+Completed SQL and raw region/status counts are in `reports/canada_fix/remote_country_first.json`, `remote_ca_bbox.json`, `remote_country_ca_bbox.json` and `raw_ca.json`. Resources: four DuckDB threads, 6 GB memory; only projected count columns were scanned remotely, no world place file was materialized.
+
+### Population policy and minimal rebuild
+
+**Canada now retains open plus unknown-status places, with known temporary/permanent closures excluded. Unknown remains SQL NULL in the new `operating_status` column. It is never relabelled open.** The legacy `closed=0` field now means no known closure; consumers requiring confirmed-open places must explicitly filter `operating_status='open'`. This restores reference coverage but does not establish active-business truth. Consequently the original **T2 open-only gate is FAIL** for this expanded snapshot; §5 was not relaxed.
+
+Reused the original immutable downloaded slice and unchanged category mappings/taxonomy; rebuilt only the Canadian shard, including its normalization, 100 m compatible-category dedup and dedup-member license/alias/disagreement merge. Replaced the Canadian partition in the existing native DB; US source identities, names, categories and provenance remain unchanged. US unknown-status rows remain excluded in this incremental repair; a future full builder run now has the same open-or-unknown rule for either country. Rebuilt shared FTS/localities and deterministic city/business control membership for the new population. Preserved the previous evaluation and reports under `attempts/pre-canada-evaluation/` and `reports/canada_fix/before_*`.
+
+Province aliases below combine exact normalized province names/codes (QC/Québec/Quebec/PQ, ON/Ontario, etc.); missing and malformed region labels are reported separately, without guessing from postal codes or geography. Normalize counts apply name/geometry/nonempty-key checks after status eligibility; mapping does not discard unmapped rows.
+
+| Province | Remote / fetched CA | Known closed removed | Old open filter | Old retained | New status eligible | New normalized | New dedup retained | L3 mapped |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ON | 597,317 | 153 | 10,208 | 10,208 | 597,164 | 597,164 | 595,191 | 573,700 |
+| QC | 324,763 | 89 | 6,355 | 6,354 | 324,674 | 324,673 | 323,475 | 310,033 |
+| BC | 238,112 | 44 | 3,592 | 3,590 | 238,068 | 238,068 | 237,230 | 229,268 |
+| AB | 185,063 | 48 | 3,625 | 3,625 | 185,015 | 185,015 | 184,299 | 177,189 |
+| missing | 92,444 | 11 | 1,111 | 1,111 | 92,433 | 92,433 | 92,356 | 91,389 |
+| SK | 46,152 | 11 | 810 | 810 | 46,141 | 46,141 | 45,971 | 44,375 |
+| MB | 45,478 | 15 | 782 | 781 | 45,463 | 45,463 | 45,323 | 43,962 |
+| NS | 44,256 | 11 | 833 | 833 | 44,245 | 44,245 | 44,085 | 42,866 |
+| NB | 33,242 | 6 | 603 | 603 | 33,236 | 33,236 | 33,132 | 32,100 |
+| NL | 17,883 | 8 | 312 | 312 | 17,875 | 17,875 | 17,824 | 17,398 |
+| PE | 8,482 | 2 | 129 | 129 | 8,480 | 8,480 | 8,461 | 8,238 |
+| YT | 2,405 | 1 | 34 | 34 | 2,404 | 2,404 | 2,393 | 2,316 |
+| NT | 1,810 | 2 | 32 | 32 | 1,808 | 1,808 | 1,800 | 1,740 |
+| NU | 499 | 0 | 8 | 8 | 499 | 499 | 493 | 479 |
+| unresolved | 107 | 0 | 8 | 8 | 107 | 107 | 107 | 101 |
+| **Total** | 1,638,013 | 401 | 28,442 | 28,438 | 1,637,612 | 1,637,611 | 1,632,140 | 1,575,154 |
+
+CA: **28,438 → 1,632,140** retained; net added **1,603,702**. New CA pipeline: 1,638,013 fetched, 401 known closures removed, 1 invalid/empty name or geometry removed, 1,637,611 prepared, 5,471 dedup members merged, 1,632,140 retained; 56,986 unmapped retained. Canada L3 coverage **96.508510%**. Mapping is source-category assignment, not human-reviewed category accuracy.
+
+Current DB: **14,623,567** places; US **12,991,427** unchanged. Combined L3 coverage **98.563394%** (210,083 unmapped). Taxonomy structural audit: 15 L1 / 71 L2 / 338 L3, 0 missing/inconsistent parents or budget/bookkeeping views. Source-member audit: 1,637,611 CA provenance members; 0 missing, non-CA or known-closed members. Country/closure invariant violations: 0. Control removes 1,462,357 places (10.000002%) by complete city/business groups, before candidate LIMIT and scoring.
+
+### T3–T6 rerun and geographic cohorts
+
+Retained the original VAL-selected threshold **0.85**, margin **0.001**; original threshold valid on new VAL: **True**. VAL exact-place precision was checked separately for global, CA, QC and QC-accent cohorts before final inference. If it had failed .95, only the original fixed VAL grid could have selected a replacement. No final errors were used to tune code, scoring or thresholds.
+
+Reused the original deterministic city/business/name folds and seeds. For each population, sampled up to 2,000 places for global and CA; 1,000 QC; 500 QC-accent, for each VAL/TEST/control cohort, then rendered the same six variants. Split and code/DB/taxonomy hashes froze before final inference. Across all geographic cohorts, VAL and TEST have zero assigned city-group/business-group/normalized-name overlap. City groups still use the original normalized source region and city strings; province aliases are combined for reporting only, so geographic aliases can remain different assigned city groups. This is a split limitation, not a claim of independently resolved municipal boundaries. Cohorts overlap within a split and must not be pooled. T4 source entries remain searchable; T5 controls remove approximately 10% of the full new DB. These are rendered public place names, not real-statement accuracy.
+
+QC uses the province aliases above. QC-accent requires a combining mark after Unicode NFD in the source primary name; this is an accented-name/French robustness proxy, not a verified French-language label. The accent-loss variant strips diacritics through the existing normalizer.
+
+| Cohort | VAL n | VAL precision | T4 TEST n | Top-1 | Accepted precision | Coverage | Matched L1 | T5 control n | Same-L3 or abstain | Cross-L3 false-match | T4/T5 p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Global | 12,000 | 99.899850% | 12,000 | 89.741667% | 99.930597% | 84.050000% | 99.990085% | 12,000 | 99.116667% | 0.883333% | 14.086 / 15.447 |
+| Canada | 12,000 | 99.924520% | 12,000 | 88.425000% | 99.916344% | 79.691667% | 99.958172% | 12,000 | 98.641667% | 1.358333% | 7.470 / 7.221 |
+| Quebec | 6,000 | 99.919028% | 6,000 | 91.650000% | 99.959604% | 82.516667% | 99.979802% | 6,000 | 99.183333% | 0.816667% | 2.348 / 2.429 |
+| Quebec accented names | 1,980 | 99.816289% | 2,514 | 92.879873% | 99.949975% | 79.514718% | 100.000000% | 3,000 | 99.000000% | 1.000000% | 1.693 / 1.799 |
+
+| Accent-loss variant | TEST n | Top-1 | Precision | Coverage | T5 n | Same-L3 or abstain | Cross-L3 false-match |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ca | 2000 | 92.900000% | 100.000000% | 84.950000% | 2000 | 99.100000% | 0.900000% |
+| qc | 1000 | 95.300000% | 100.000000% | 87.200000% | 1000 | 99.700000% | 0.300000% |
+| qc_accent | 419 | 96.658711% | 100.000000% | 86.396181% | 500 | 99.200000% | 0.800000% |
+
+| Original gate | Current verdict | Evidence |
+|---|---|---|
+| T2 | **FAIL** | Known closures removed and dedup applied, but restored unknown-status CA rows cannot satisfy confirmed-open-only. |
+| T3 | PASS | 98.563394% mapped; all parents/views audited. |
+| T4 | PASS | Global TEST metrics above; geographic slices reported separately. |
+| T5 | PASS | 99.116667% same-L3 or abstain. |
+| T6 | PASS | Global TEST/control p95 14.086/15.447 ms. |
+
+Latency: sequential warm SQLite queries on the single verified byte-identical native WSL cache, including descriptor parsing, candidate SQL and scoring; excludes DB/locality initialization. No concurrent heavy work ran during inference. The direct-F: latency limitation from §9 remains; these measurements do not claim <=20 ms on DrvFS.
+
+### Disk, publication and artifacts
+
+Canonical DB **25,474,658,304 bytes (23.725 GiB)**; one native cache of the same size; combined **47.450 GiB**. Full native and Windows publication SHA-256 matched: `8f644081aac9b1cd75eecd1735e4ff0ba0a758aee6578e6c358a92b9a9a6c83a`. Cache manifest was rebound to both final file identities. Initial free space: F: 681.56 GiB; native WSL about 872 GiB. Final free space: F: **692.949 GiB**, native WSL **868.450 GiB**. The temporary Canada SQLite shard was removed after successful publication; abandoned incomplete prior SQLite copies were also removed. No second native cache is retained.
+
+Current build report is `reports/build.json`; province/stage audit is `reports/canada_fix/stages.json`; shard report is `reports/canada_fix/shard_build.json`. Current `evaluation/` has splits, all four VAL/TEST/control cohorts, predictions, validation calibration, freeze and results. `reports/canada_fix/artifacts.json` binds these files and code hashes. Original raw parquet/taxonomy/mappings are unchanged. The pre-fix categorizer training export remains tied to its old source snapshot and was not regenerated or represented as a current-snapshot export.
+
+### Foursquare OS Places access, current and older
+
+The [official HF dataset](https://huggingface.co/datasets/foursquare/fsq-os-places) advertises release **2026-10-15**, Apache-2.0, and its public API reports `gated: auto`. The user needs an HF account, must submit organization/title/country/use and accept the dataset conditions (including the organization name/logo marketing permission), then use a read token belonging to that authorized account for programmatic downloads. A token alone does not replace acceptance. This is automatic gated acceptance per current API metadata, not a claim that a separate manual approval is required. No account was created, terms accepted or token requested in this task.
+
+The alternative [official Places Portal route](https://docs.foursquare.com/data-products/docs/access-fsq-os-places) requires portal signup and a generated portal access token for its Iceberg catalog. HF acceptance/token and portal signup/token are alternative delivery routes, not a requirement to complete both. The original latest-direct-FSQ acquisition remains unperformed; T1 remains failed.
+
+An older **2024-11-19** release exists publicly via the [do-me/foursquare_places_100M HF mirror](https://huggingface.co/datasets/do-me/foursquare_places_100M); its card identifies that source date, declares **Apache-2.0**, and public HF API metadata reports `gated: false`. This is a third-party legacy mirror, not the official latest release; only metadata/card were inspected. Independently, [Overture publicly redistributes FSQ-derived records under Apache-2.0 with FSQ NOTICE](https://docs.overturemaps.org/attribution/#places), transformed to the Overture schema (attribution page records change date 2026-03-18). Those integrated records are already represented in the Overture source provenance and are not equivalent to a complete latest direct FSQ release. No mirror/old-version/legacy-bucket route was used to fetch gated current files.
