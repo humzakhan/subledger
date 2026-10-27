@@ -153,6 +153,12 @@ explicit. See [agent discovery and use](docs/agents.md). Do not duplicate skill
 rules in each adapter, create background scouts, or treat personas as runtime
 workers. Delegate only when the user or applicable instructions request it.
 
+## Model strategy
+
+Read [model strategy](docs/models.md) before proposing model, training or
+categorizer work. It records the four models, the 9B/4B tier rule, why we
+fine-tune, and the untrained-baseline gate. Update it when a decision changes.
+
 ## Plans and results
 
 Plans live in [`planning/plans/`](planning/plans/README.md). Each one is a

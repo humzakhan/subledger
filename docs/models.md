@@ -1,0 +1,59 @@
+# Tickmark model strategy
+
+Status: decided by the user, 2026-10-26 (LLM tiers) and 2026-10-27 (categorizer
+design). Update this file when a decision changes. Do not re-derive it from chat.
+
+## Product
+
+Tickmark is a fully offline desktop app for an accountant with many client
+statements. Its job: complete ledger, categorize, match transfers, reconcile,
+answer questions, export. A deterministic code core owns Decimal arithmetic,
+reconciliation, gaps and exports. Models never do the arithmetic.
+
+## The four models
+
+| Model | Type | Use case | Status (2026-10-27) |
+| --- | --- | --- | --- |
+| Qwen3.5-9B (main) | LoRA fine-tuned LLM | Statement extraction to the schema, merchant cleaning, explanations, Q&A via tool calls | Not trained yet |
+| Qwen3.5-4B (flash) | LoRA fine-tuned LLM | Same tasks, faster and smaller, for weaker machines | Not trained yet. Untrained, it was tested as categorizer fallback |
+| Matcher | Small trained classifier | Links transfers, card payments and duplicates so money is not double counted | Ready. v3.1 test F1 .997 |
+| Categorizer | Lookup → confident LLM → ask user → remember | Spending/tax categories for budgets, summaries, bookkeeping buckets | Not ready. See below |
+
+**LLM tier rule:**
+- Both tiers train in the same cloud session on the fictional export only, 4B first.
+- The 9B ships only if it clearly beats the 4B on the user's real held-out statements, evaluated locally.
+- No 27B, except possibly as a cloud-only reference.
+- Private and real-derived data never leaves the machine.
+
+## Why fine-tune at all (our edge)
+
+The edge is not being smarter than frontier cloud models. It is the combination:
+
+1. **Private and offline.** Client statements never leave the machine. For an accountant this is often a legal and trust requirement. Cloud models are better readers but cannot be used on client files.
+2. **Narrow and reliable.** One job only: CA/US statements, EN/FR, exact transactions in our schema, tool calls instead of mental arithmetic. Specialisation should let a 4B–9B model match a large general model on this one task.
+3. **Small enough for a normal PC.** It runs locally. The 4B measured ~92 ms/row on an RTX 3080 Ti.
+
+Untrained small models typically break the output format, drop or merge rows on multi-page statements, mishandle signs and French number formats (`1 234,56 $`), and attempt arithmetic. The fine-tune targets exactly these failures.
+
+**Not yet proven.** Fine-tuning has not been shown to beat the untrained model.
+
+**Required gate before and after cloud training:**
+1. Run the untrained 4B and 9B locally on the real held-out statements as the baseline.
+2. The fine-tuned models must clearly beat that baseline.
+
+If the baseline is already near ceiling, shrink or skip the fine-tune.
+
+## Categorizer: what we learned (catpatch1–4)
+
+Plans and results: `planning/plans/2026-10-27-categorizer-*.md`.
+
+- A brand lookup (OSM name-suggestion-index + Wikidata, 3,551 keys) is 100% precise when it hits. It covered only ~38% of probe brands.
+- Char TF-IDF and e5-small models cannot infer what an unseen brand sells (≤55%). More synthetic data does not fix this.
+- Untrained Qwen3.5-4B as fallback: lookup + LLM got 71% on an external set. With a 0.8 confidence threshold it reached ~91% precision at 64% coverage.
+- **Design:** lookup → LLM only when confident → otherwise ask the user → remember the answer as a merchant rule. Non-merchant rows (transfers, fees, interest) use the char model (99.7%).
+- The fine-tuned 9B is the preferred fallback candidate once trained.
+- **Real accuracy needs the user's reviewed real labels.** The latest 6 months per bank stay held out.
+
+## Open question
+
+Is the category list for personal budgeting or for tax filing (e.g. CRA self-employed or rental lines)? Tax use needs higher accuracy and a mandatory review step.
