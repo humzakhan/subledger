@@ -62,3 +62,5 @@ through one fine-grained hierarchical taxonomy, rolled up into multiple views:
 personal budgets and bookkeeping (CRA T2125/T776). Tax treatment requires client
 context and review; merchant identity alone does not establish deductibility.
 Implementation and frozen targets: [places reference and taxonomy v2](../planning/plans/2026-10-27-places-reference-taxonomy.md).
+
+Places reference experiment status (2026-10-27): T1 FAIL; T2 PASS; T3 PASS; T4 PASS; T5 PASS; T6 PASS. L3 98.807238%; unmapped 155,296; hierarchy/views 15/71/338. top1 0.899917; precision 0.999103; coverage 0.836083; L1 0.999900. p95 TEST 12.322 / control 13.094 ms on verified native WSL replica; canonical DB 22,513,672,192 bytes (20.967 GiB), plus same-size native cache. Direct latest FSQ remains gated; Canadian coverage is limited by unknown operating status. See the linked plan for frozen metrics, hashes and limitations. No new categorizer model was trained.

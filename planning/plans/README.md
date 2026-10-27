@@ -31,3 +31,4 @@ change) gets one plan file here, **before** the work starts.
 | 2026-10-27 | [Categorizer patch 2](2026-10-27-categorizer-patch-2.md) | failed |
 | 2026-10-27 | [Categorizer patch 3](2026-10-27-categorizer-patch-3.md) | failed |
 | 2026-10-27 | [Zero-shot local LLM categorizer fallback](2026-10-27-categorizer-llm-fallback.md) | failed |
+| 2026-10-27 | [Places reference database and taxonomy v2](2026-10-27-places-reference-taxonomy.md) | failed |
