@@ -54,6 +54,11 @@ Plans and results: `planning/plans/2026-10-27-categorizer-*.md`.
 - The fine-tuned 9B is the preferred fallback candidate once trained.
 - **Real accuracy needs the user's reviewed real labels.** The latest 6 months per bank stay held out.
 
-## Open question
+## Decision 2026-10-27
 
-Is the category list for personal budgeting or for tax filing (e.g. CRA self-employed or rental lines)? Tax use needs higher accuracy and a mandatory review step.
+Download open place data, normalize it locally, and use it both for runtime
+merchant lookup and for generating categorizer data. Support maximum categories
+through one fine-grained hierarchical taxonomy, rolled up into multiple views:
+personal budgets and bookkeeping (CRA T2125/T776). Tax treatment requires client
+context and review; merchant identity alone does not establish deductibility.
+Implementation and frozen targets: [places reference and taxonomy v2](../planning/plans/2026-10-27-places-reference-taxonomy.md).
