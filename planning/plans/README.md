@@ -29,4 +29,4 @@ change) gets one plan file here, **before** the work starts.
 | --- | --- | --- |
 | 2026-10-27 | [Categorizer patch 1: realistic merchant names, shared across splits](2026-10-27-categorizer-patch.md) | failed (Round 2) |
 | 2026-10-27 | [Categorizer patch 2](2026-10-27-categorizer-patch-2.md) | failed |
-| 2026-10-27 | [Categorizer patch 3](2026-10-27-categorizer-patch-3.md) | ready |
+| 2026-10-27 | [Categorizer patch 3](2026-10-27-categorizer-patch-3.md) | failed |
