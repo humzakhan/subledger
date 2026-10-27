@@ -1,6 +1,6 @@
 # Categorizer patch 1: realistic merchant names, shared across splits
 
-- Status: ready
+- Status: failed
 - Written: 2026-10-27 by Claude (orchestrator)
 - Executor: coding agent started with this file as its prompt
 - Related: `F:/projects/finance-models-data/synthetic/v3.1-full/reports/full_report.md`,
@@ -314,33 +314,103 @@ Any falsifier triggers the stop in §7.
 
 ## 9. Results (filled after execution)
 
-_Not yet run._
+**Failed at E12 after the single hard-gate correction round. No model was trained;
+no model metric, cross-evaluation, threshold, shuffle control or independent probe
+result is available.** The probe was not opened or polled because step 7 was not
+reached. No real statement or private directory was opened.
+
+The inventory covered all 999 synthetic households. Ledger/export totals match
+exactly: train 1,413,868; val 190,863; test 191,525; OOD 2,363. Step 2 was skipped
+by user instruction; the default tier target was 55/35/10. The achieved assigned
+merchant-row mix was 54.0% brand / 35.4% cued / 10.6% opaque. The public-knowledge
+lexicon has 397 canonical brands; 210 were assigned to training identities.
+Held-out cue identities all use cues assigned in train (zero unshared cues).
+
+The first completed export had E11=0 differences and E12=0 overlaps, but failed
+format rates: prefix deltas +11.78 to +13.59 percentage points, store-number
++2.82 to +6.67 points, location +0.52 to +1.54 points, and fixed-width boundary
+proxy −6.11 to −7.47 points. Twenty rows per tier were source-reviewed; no
+category contradiction was found under the documented lexicon conventions.
+
+The corrective identity map assigns opaque transportation name/stem `IRVING` to
+a validation-owned held-out ID while an ordinary training fuel brand is also
+`IRVING`. This is a definite name/stem E12 failure, independently of descriptor
+rendering. The incomplete corrective build was stopped immediately on detection.
+The normalized-descriptor, final format, E11 readback and final eyeball checks
+were not completed. No second repair or model tuning was attempted.
+
+Data root: `F:/projects/finance-models-data/synthetic/v3.1-catpatch1/`.
+Manifest: `manifest.json`, SHA-256 `f738050c342fb6f4d9a459d9224b92e6ccddfeb8087796f1f892b68d902c73bb`.
+Model SHA-256: **not available; model not created**.
+Lexicon SHA-256: `2afead8657e8ad807168a2b5f2467e826a2c39b2abece0d87c7d6ab988f40fac` (unchanged throughout execution).
+There is **no consumable dataset** at `tasks/categorizer/`. Mixed/incomplete files
+were moved under `reports/failed_corrective_export/categorizer/`, with per-file
+versions, row counts and hashes in the failed manifest. Source v3.1-full files
+and all protected generator/trainer files were left unchanged.
+
+Evidence: `reports/inventory.json`, `ledger_export_counts.json`,
+`assignment_summary.json`, `hard_gates_attempt1.json`, `manifest_attempt1.json`,
+`eyeball_sample_attempt1.jsonl`, `corrective_identity_failure.json`,
+`hard_gates.json`, and `categorizer_patch_eval.json` / `.md` (explicitly unrun).
 
 ## 10. Expected vs actual
 
 | ID | Expected | Actual | Verdict |
 | --- | --- | --- | --- |
-| E1 | ≥ 0.97 | | |
-| E2 | ≥ 0.95 | | |
-| E3 | ≥ 0.95 | | |
-| E4 | 0.80–0.95 | | |
-| E5 | ≤ 0.45 | | |
-| E6 | ≥ 0.70 | | |
-| E7 | 0.85–0.95 | | |
-| E8 | ≥ 0.96 @ cov ≥ 0.85 | | |
-| E9 | ≤ 0.50 | | |
-| E10 | ≥ 0.90 | | |
-| E11 | 0 diffs | | |
-| E12 | 0 leaks | | |
+| E1 | ≥ 0.97 | not run: hard-gate stop | not evaluated |
+| E2 | ≥ 0.95 | not run: hard-gate stop | not evaluated |
+| E3 | ≥ 0.95 | not run: hard-gate stop | not evaluated |
+| E4 | 0.80–0.95 | not run: hard-gate stop | not evaluated |
+| E5 | ≤ 0.45 | not run: hard-gate stop | not evaluated |
+| E6 | ≥ 0.70 | not run: hard-gate stop | not evaluated |
+| E7 | 0.85–0.95 | not run: hard-gate stop | not evaluated |
+| E8 | ≥ 0.96 @ cov ≥ 0.85 | not run: hard-gate stop | not evaluated |
+| E9 | ≤ 0.50 | not run: hard-gate stop | not evaluated |
+| E10 | ≥ 0.90 | not run: hard-gate stop | not evaluated |
+| E11 | 0 diffs | 0 differences in attempt 1; corrective check not completed | not completed |
+| E12 | 0 leaks | 1 name + 1 stem collision (one held-out identity); descriptor check not completed | failed |
 
 ## 11. Deviations and follow-ups
 
-_Not yet run._
+- WORK calibration was skipped as explicitly instructed. No private/real data,
+  real holdout, PDF/OCR, LLM or matcher regeneration was used.
+- The original renderer shape profiles live under the prohibited private root.
+  They were not opened. Public export statistics and fallback renderer shapes
+  were used instead. Truncation is a documented fixed-width boundary **proxy**;
+  true original width draws/pre-truncation strings were unavailable. Length
+  quantiles are reported separately and are not claimed unchanged.
+- The sole correction round used shorter cue-free stems, training-shared cues,
+  full visible cued names and at most 32 seeded candidate draws selected against
+  public format deficits. Selection also depends on deterministic stream state.
+  Before any corrective gate result completed, one partial build was interrupted
+  at about 150,000 merchant train rows to restore the exact public world seed/city
+  location override and avoid redundant draws. The restarted correction was
+  stopped on its E12 identity failure; no additional repair round followed.
+- The implementation excluded cue words from fictional stems but failed to
+  reserve canonical real-brand names before assigning them. This caused the
+  `IRVING` collision. It is an implementation defect, not evidence about model
+  quality. A new plan must reserve/deduplicate canonical brand names and spellings
+  as well as fictional names/stems, and check these before rendering.
+- The renderer's unrelated AMZN substitution was suppressed only in process;
+  `category_opaque=True` prevents its fixed dining suffix replacing authored
+  names/cues. Nonmerchant records remain byte-identical, so additive metadata
+  appears on merchant records only. Public synthetic geographic combinations
+  are not authenticated real merchant locations.
+- Steps 6–7 were not executed because of the hard stop. No headline/control model,
+  validation threshold, per-class F1, confusion table, cross-evaluation, 30-row
+  model-error sample or E10 result exists. No shuffle-control root was created by
+  this run. The independent probe remained unopened, and the lexicon was never
+  edited after its initial authoring. Its availability is unknown.
+- The expected-outcomes section (§5) remains unchanged. Status `failed` records
+  the mandatory stop; unrun checks are not successes. Experiment code and notes
+  remain uncommitted; only this plan and the index are published to main.
 
 Known follow-ups after this plan:
-1. **Real data.** After the user's label review, train on reviewed WORK rows plus
+1. **A new patch plan.** Correct the brand/stem reservation defect and rerun the
+   hard gates before any training. The present plan authorizes no further repair.
+2. **Real data.** After the user's label review, train on reviewed WORK rows plus
    patched synthetic rows, locally. Evaluate on WORK validation. Evaluate on the
    real holdout only once, at the end.
-2. **App layer.** Add per-user merchant memory: user corrections override the model.
-3. **v3.2 world.** Fold D4 and D5 into `descriptors.heldout_catalogue`, so future
+3. **App layer.** Add per-user merchant memory: user corrections override the model.
+4. **v3.2 world.** Fold D4 and D5 into `descriptors.heldout_catalogue`, so future
    PDFs and LLM tasks also carry shared ordinary names.
