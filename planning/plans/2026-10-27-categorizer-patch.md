@@ -314,6 +314,8 @@ Any falsifier triggers the stop in §7.
 
 ## 9. Results (filled after execution)
 
+### Round 1
+
 **Failed at E12 after the single hard-gate correction round. No model was trained;
 no model metric, cross-evaluation, threshold, shuffle control or independent probe
 result is available.** The probe was not opened or polled because step 7 was not
@@ -353,7 +355,49 @@ Evidence: `reports/inventory.json`, `ledger_export_counts.json`,
 `eyeball_sample_attempt1.jsonl`, `corrective_identity_failure.json`,
 `hard_gates.json`, and `categorizer_patch_eval.json` / `.md` (explicitly unrun).
 
+### Round 2
+
+Round 2 status: **failed**. The fresh export passed E11/E12, the original
+3pp format check, and a single Codex agent text review of 20 rows per tier (60
+total). This is not independent human gold review. Written-file readback covered
+all 1,798,619 rows: immutable fields and nonmerchant bytes are preserved; source
+exports and six protected code hashes are unchanged. The lexicon remains frozen
+at its Round 1 SHA-256. No private statements, WORK data, or real holdout was opened.
+
+Merchant-row mix: 791,188 brand / 518,141 cued / 155,168 opaque; 397 lexicon brands,
+210 assigned to ordinary training identities. Fifteen fictional stems use the
+shortest remaining reviewed 11-character pool entries after reservation; the
+other 245 are 4-10 characters. No format relaxation was needed.
+
+| Split | Prefix delta (pp) | Store delta (pp) | Location delta (pp) | Truncation-proxy delta (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| train | +0.000000 | +0.000000 | +0.000088 | +0.000000 |
+| val | +0.000000 | +0.000000 | +0.000000 | +0.000000 |
+| test | +0.000000 | +0.000624 | +0.000000 | -0.001248 |
+| ood_test | +0.000000 | +0.057471 | +0.000000 | +0.000000 |
+
+Cross-evaluation: old model on patched test accuracy 0.466425 / macro-F1
+0.509139; patched model on old test accuracy 0.418838 / macro-F1 0.520650.
+Nonmerchant baseline accuracy is 0.994757 versus 0.997123 after the patch
+(delta +0.002366, within the registered 0.01 allowance).
+
+Threshold (selected on validation only): `{"source": "val only; maximum coverage among tied-score thresholds with accuracy >=0.97", "value": 0.14776082200178273, "precision": 0.9890444978859182, "coverage": 1.0}`.
+Registered falsifiers: `['probe_E10']`.
+
+Data root: `F:/projects/finance-models-data/synthetic/v3.1-catpatch1/`.
+Manifest: `manifest.json`, SHA-256 `9096c935c56095f6b1c05df660002a2b9e47cc14016b70e33ec80cf50f029c42`.
+Headline model: `models/categorizer-v1.joblib`, SHA-256 `7e9ae64ceaa476414899f94b645acab8bc2418520840d5fe75372a4538a0f405`.
+Shuffle control model SHA-256: `c3858e5a0266013f69fd843646011fa496919b14359090c5c3028545435acea4`;
+its temporary root is removed after metric/provenance capture.
+These categorizer rows do not match PDF text and must never join LLM tasks.
+
+Detailed buckets, per-class F1, top confusions and available cross-evaluations are
+in `reports/categorizer_patch_eval.json` / `.md`. Readback evidence is in
+`reports/readback_round2.json`; text samples are `reports/eyeball_sample.jsonl`.
+
 ## 10. Expected vs actual
+
+### Round 1
 
 | ID | Expected | Actual | Verdict |
 | --- | --- | --- | --- |
@@ -370,7 +414,42 @@ Evidence: `reports/inventory.json`, `ledger_export_counts.json`,
 | E11 | 0 diffs | 0 differences in attempt 1; corrective check not completed | not completed |
 | E12 | 0 leaks | 1 name + 1 stem collision (one held-out identity); descriptor check not completed | failed |
 
+### Round 2
+
+| ID | Expected | Round 2 actual | Verdict |
+| --- | --- | --- | --- |
+| E1 | >=0.97; baseline +/-0.01 | 0.997123 | PASS |
+| E2 | >=0.95 | 1.000000 | PASS |
+| E3 | >=0.95 | 1.000000 | PASS |
+| E4 | 0.80-0.95 | 0.946039 | PASS |
+| E5 | <=0.45 | 0.186591 | PASS |
+| E6 | >=0.70 | 0.000000 | FAIL |
+| E7 | 0.85-0.95 | 0.985587 | FAIL |
+| E8 | precision >=0.96; coverage >=0.85 | precision 0.9848166035765565; coverage 1.000000 | PASS |
+| E9 | <=0.50 | 0.442052 | PASS |
+| E10 | >=0.90 | 0.604167 | FAIL |
+| E11 | 0 differences | 0 | PASS |
+| E12 | 0 leaks | 0 | PASS |
+
 ## 11. Deviations and follow-ups
+
+### Round 2 authorization (D-R2)
+
+The parent, with explicit user authority, authorized a second fix round on
+2026-10-27. This supersedes the Round 1 stop for this round only; §5 stays frozen.
+Reserve all lexicon canonical names, spellings and distinctive brand tokens from
+all fictional stem pools, and assert this plus cue-word inequality in E12.
+Rebuild a clean categorizer export, rerun E11/E12, report format-feature deltas,
+and inspect 20 rows per tier. Format deltas beyond 3pp through 6pp (or deliberate
+brand-spelling differences) are recorded deviations; any delta beyond 6pp or
+sample gibberish/label contradiction stops the run. Continue through headline,
+shuffle control, validation-threshold evaluation, cross-evaluation and independent
+probe only while §7 falsifier rules permit. E10 uses case-insensitive lexicon
+canonical-name or spelling membership. Lexicon edits after probe access are
+forbidden. Local CPU execution on Humza-Desktop is explicitly authorized, with
+at most two heavy processes. Publish only this plan and its README index to main.
+
+### Round 1
 
 - WORK calibration was skipped as explicitly instructed. No private/real data,
   real holdout, PDF/OCR, LLM or matcher regeneration was used.
@@ -414,3 +493,110 @@ Known follow-ups after this plan:
 3. **App layer.** Add per-user merchant memory: user corrections override the model.
 4. **v3.2 world.** Fold D4 and D5 into `descriptors.heldout_catalogue`, so future
    PDFs and LLM tasks also carry shared ordinary names.
+
+### Round 2 execution and diagnosis
+
+D-R2 authorized this second correction round; §5 was not edited. The
+filter conservatively reserves **all** brand component tokens, including generic
+tokens, plus full canonical names and spellings, for every fictional tier/split.
+E12 now asserts fictional-brand conflicts and cue equalities before rendering.
+An authoring preflight found too few unique short stems; the existing reviewed
+pool supplied fifteen 11-character fallbacks before any descriptor gate ran.
+Round 1 output was archived wholesale as `v3.1-catpatch1-round1-archive` before
+the clean build. Public fallback shapes, the fixed-width truncation proxy,
+bounded 32-draw format balancing, byte-identical nonmerchant records, and skipped
+WORK calibration remain documented limitations. No model settings were tuned.
+
+The two headline report-only misses are retained without tuning:
+
+- **E6 = 0% opaque abstention.** Validation accuracy is 98.90445% at full
+  coverage, already above the 97% target. The prescribed maximum-coverage rule
+  therefore selects the minimum validation confidence, 0.1477608220; every test
+  row is answered. That global precision objective does not require rejection
+  of unfamiliar opaque merchants. Their accuracy is only 526/2,819 (18.6591%).
+- **E7 = 0.985587 macro-F1**, above the preregistered 0.85-0.95 interval. Both
+  seen-name buckets are perfect (149,188 test rows combined). This synthetic
+  result does not establish transfer to unfamiliar public brands or real data.
+
+The shuffle control uniformly permutes complete merchant descriptor strings,
+including their formatting wrappers, within train. It tests text signal against
+the unchanged amount/account features; it does not isolate canonical names from
+every other text feature. No model or threshold settings were changed.
+
+**Registered stop: E10 = 87/144 (60.4167%), below 90%.** All 30 seeded
+in-lexicon error rows in `probe_errors.json` were inspected. Their descriptors
+are readable public-brand examples across processor prefixes, plain names,
+store/location suffixes, and refunds. The errors include common brands such as
+RONA, KROGER, DOLLARAMA, NETFLIX, TACO BELL and STARBUCKS. There are no probe
+labels absent from the model and no canonical-brand/lexicon label conflicts.
+
+The decisive stratification is actual training exposure: assigned ordinary
+brands score **81/82 (98.7805%)**, while lexicon brands not assigned to ordinary
+training identities score **6/62 (9.6774%)**. Thus **56 of the 57 E10 errors**
+come from lexicon membership without actual training exposure. The lexicon has
+397 brands, but only 210 were assigned to ordinary training identities. Being
+listed in YAML did not teach a brand to this supervised classifier. Known-brand
+name signal reaches the model; the exposure gap explains nearly all of E10's
+failure, rather than a general loss of name signal in rendering.
+
+Separately, absent-lexicon probe brands score **72/156 (46.1538%)**, and cued
+probe rows score **49/100 (49%)**. The cued probe result does not support a claim
+that the 94.6039% synthetic held-out-cue accuracy transfers to independently
+worded descriptors. It remains a separate report-only probe result.
+
+No further training, inference, lexicon edit, threshold adjustment or model
+tuning followed this falsifier. A future preregistered plan would need to address
+training exposure and unknown-merchant abstention, and use a new untouched probe;
+this opened probe cannot support an unchanged independent-holdout claim after
+test-informed changes.
+
+Control cleanup deviation: automatic policy review rejected recursive deletion ("blocked by policy"). The complete control root was instead archived, without deleting artifacts, at
+F:/projects/finance-models-data/synthetic/v3.1-catpatch1/reports/shuffle_control_archive/. Metrics, model hash, and provenance are preserved; the original control-root path is absent.
+
+
+Probe sub-results (E10 uses case-insensitive canonical-name or listed-spelling
+membership; absent brands and cued rows remain separate):
+
+```json
+{
+  "path": "/mnt/f/projects/finance-models-data/synthetic/v3.1-catpatch1-probe/probe.jsonl",
+  "sha256": "14a95c814bea3899ab040da1cefd48174eb7e822f22374b0234718511c396760",
+  "lexicon_sha256_after_probe": "2afead8657e8ad807168a2b5f2467e826a2c39b2abece0d87c7d6ab988f40fac",
+  "lexicon_changed_after_probe": false,
+  "brand_in_lexicon_E10": {
+    "n": 144,
+    "accuracy": 0.6041666666666666,
+    "macro_f1": 0.4108279389426286
+  },
+  "brand_outside_lexicon": {
+    "n": 156,
+    "accuracy": 0.46153846153846156,
+    "macro_f1": 0.2597664884135472
+  },
+  "cued": {
+    "n": 100,
+    "accuracy": 0.49,
+    "macro_f1": 0.3944022480787187
+  },
+  "brand_actually_assigned_ordinary": {
+    "n": 82,
+    "accuracy": 0.9878048780487805,
+    "macro_f1": 0.8787878787878788
+  },
+  "note": "E10 membership follows user instruction (case-insensitive canonical name or listed spelling), including lexicon brands not assigned to training merchants.",
+  "brand_in_lexicon_not_assigned": {
+    "n": 62,
+    "accuracy": 0.0967741935483871,
+    "macro_f1": 0.0782051282051282
+  },
+  "kind_counts": {
+    "brand": 300,
+    "cued": 100
+  },
+  "labels_absent_model": {},
+  "canonical_label_conflict_rows": 0
+}
+```
+
+Only this plan and the README index are published. Experiment code/notes remain
+uncommitted; the experiment branch is never committed or pushed.
