@@ -153,6 +153,15 @@ explicit. See [agent discovery and use](docs/agents.md). Do not duplicate skill
 rules in each adapter, create background scouts, or treat personas as runtime
 workers. Delegate only when the user or applicable instructions request it.
 
+## Plans and results
+
+Plans live in [`planning/plans/`](planning/plans/README.md). Each one is a
+`YYYY-MM-DD-<slug>.md` file copied from the template there. It is written before
+the work, with pre-registered expected outcomes that are never edited after the
+work starts. It is completed afterwards with actual results and an
+expected-vs-actual table. Commit the finished plan file to `main`, including
+failed or abandoned plans.
+
 ## Review, commits, and handoff
 
 For the bootstrap the user explicitly authorized small commits on `main` and a
