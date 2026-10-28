@@ -23,3 +23,6 @@ New experiments/llm-gen-v4 modules, README, PILOT, raw artifacts, universal gate
 
 ## 6. Evidence limits
 Automated evidence does not establish authentic bank coverage or human-reviewed gold. Public-name access does not establish redistribution permission; pilot remains local. Independent review pending.
+
+## 7. Authorized schedule update (18:06 local)
+The user set a pilot deadline of 18:50, followed by independent review and an explicit go before full generation. Prepare, without generating: frozen seed splits (including two whole unseen layouts), atomic independently gated 1,000-statement batches, and chat JSONL exports with hashes, slice counts and token distributions. After approval, target 6,000 statements in six batches at 40% native PDF, 25% OCR capture and 35% CSV. One GPU OCR process may overlap one CPU renderer. Stop starting batches that cannot finish by 19:45. Finalize exports, a new 30-example stratified sample and results publication during 19:45–19:55, targeting a readiness decision by 20:05. Completed, gated batches define the available dataset if time limits prevent six batches. Readiness is contingent on gate evidence and user review; no approval is inferred from time passing. The pilot targets in §5 remain unchanged.
