@@ -47,3 +47,19 @@ Continuation state includes account, currency, product, date convention and star
 Local dataset: F:/projects/finance-models-data/synthetic/llm-v4-full. Training files: export/{train,val,test,test_unseen_layout}.jsonl. Manifest: export/manifest.json. Final report: reports/final.json. Final review sample: reports/review_sample.md — 30 seeded input/answer pairs, ten captures, 20 non-CSV; no implementation self-grade. Prior pilot sample remains in llm-v4-pilot/reports/review_sample.md.
 
 No private paths were opened and no raw dataset was uploaded. Only plan/results documents are published to main. Implementation remains uncommitted on experiment/statement-trial. No further generation or scale-up is authorized by this completion.
+
+## Independent review (final, 2026-10-28)
+
+The independent Sonnet reviewer, which did not author or grade its own data, reviewed the 30-example final sample (10 captures). Result: 29 OK, 0 MINOR, 1 WRONG.
+
+The WRONG case is an omission. In capture id 4108, a U+2212 minus sign was labelled illegible. There are no arithmetic, hallucination or amount errors, so the sample meets the bar of at most 3 WRONG.
+
+Verdict: **READY**. The dataset is 5,000 statements and 30,000 examples. The final 500-statement batch is excluded because it failed the gate.
+
+Backlog:
+- normalize Unicode minus and dash characters when deciding sign legibility;
+- 73% of capture signs are illegible;
+- card and line-of-credit constants are templated;
+- continuation targets carry heavy null padding.
+
+Categorizer v4.5 is also marked READY. Its 52 shard hashes were re-verified.
