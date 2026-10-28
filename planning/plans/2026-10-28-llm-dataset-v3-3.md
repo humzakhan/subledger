@@ -1,6 +1,6 @@
 # LLM statement dataset v3.3
 
-- Status: full text-only candidate building; independent review pending
+- Status: full text-only candidate delivered; independent review pending
 - Written: 2026-10-28
 - Executor: Humza-Desktop
 
@@ -21,6 +21,8 @@ All v3.2 gates pass: capture CER <=5%, amount exact >=78.4862957%, zero wrong-re
 
 ## 6. Procedure
 
+Latest user deadline amendment (2026-10-28, due 16:25 America/Toronto): supersedes the earlier pilot-only execution scope. Relabel every v3.2 LLM example; repair CSV and plain matcher text; filter native/PDF/OCR examples whose defects cannot be repaired without changing media. No further world generation, rendering or OCR. Preserve v3.2 frozen. Report failed or unmeasured gates honestly by the deadline. Matcher shortfalls must be disclosed. This changes procedure only; section 5 targets remain unchanged. Earlier pilot preparation is superseded and excluded from the final export.
+
 User amendment: incremental batches, frozen v3.2 base. First pilot has 50 seeded households (30 train, 8 val, 8 test, 4 OOD). Deterministically relabel existing examples; regenerate only affected households/media. Run every gate on the pilot and write 30 fixed-seed examples, then STOP for independent review. Scale only after approval; freeze passing batches and repair failing batches independently. Independent acceptance: at most 3 WRONG of 30, with zero arithmetic, hallucination or wrong-amount WRONG; log MINOR backlog and stop polishing once accepted. This updates procedure/acceptance, not the immutable section 5 targets.
 Register before implementation. Inspect source and saved fictional evidence. Implement generic fixes and source-aware reuse. Run bounded population build and all registered audits. Produce fresh 30-example sample with v3.2 seed/stratification. Publish measured results in sections 9–11 without editing section 5.
 
@@ -31,10 +33,63 @@ Existing G1–G8 unchanged; additional G9–G15 correspond to items 1–7 in sec
 F:/projects/finance-models-data/synthetic/v3.3-full; v33_*.py and V33_NOTES.md; audit receipts, media reuse identities, empty-account inventory, reports/review_sample.md and publication SHAs.
 
 ## 9. Results
-Full-source deterministic relabel pass completed: 111,784 input examples, initially 83,321 retained and 28,463 uniquely excluded. Exact full-chat token counts for both local tokenizers completed for that candidate; all fit 8,192. Residual native zero-transit and direction defects are being filtered, and descriptor vocabulary is being tightened generically. Final population gates and final sample are pending.
+Completed 2026-10-28T20:21:32.437459+00:00. Processed all 111,784 frozen-source examples; retained 77,211, dropped 34,573. Format counts: {'csv': 76823, 'pdf': 261, 'capture': 83, 'package': 44}.
+
+| Gate | Result | Measurement |
+| --- | --- | --- |
+| G1 OCR | PASS | 83 retained source captures; cached CER 4.4660%; amount exact 93.3596%; wrong-resolved 0 |
+| G2 realism | REUSED | 34/34 v3.2 world gates on the unchanged frozen source; filtered release distribution not re-certified by those world metrics. |
+| G3 households | PASS | 1000/1000 retained |
+| G4 matcher coverage | FAIL | Minimum 10; shortfalls {'h00942': 10} |
+| G5 split leakage | PASS | 0 violations; export guard True |
+| G6 reference scan | PASS | 0 violations; export guard True |
+| G7 sequence length | PASS | Exact {'exact': 77211}; max 3489; within 8192 100.0000% |
+| G8 review artifact | PASS | 30 fixed-seed stratified examples written; independent acceptance PENDING |
+| schema | PASS | 0 violations |
+| evidenced_but_null | PASS | 0 violations |
+| sign_dialect | PASS | 0 violations |
+| descriptor | PASS | 0 violations |
+| french_dates | PASS | 0 violations |
+| transfer_direction | PASS | 0 violations |
+| summary_schema | PASS | 0 violations |
+| installment_same_day | PASS | 0 violations |
+| unmasked_full_card_number | PASS | 0 violations |
+| zero_interest_on_carried_balance | PASS | 0 violations |
+| us_po_box_on_canadian_statement | PASS | 0 violations |
+| same_day_installment_rows | PASS | 0 violations |
+| identical_input_labels | PASS | 0 violations |
+| matcher_conflicting_features | PASS | 0 violations |
+| qa_binding | PASS | 0 violations |
+| input_lineage | PASS | 0 violations |
+| Matcher hard-negative share | PASS | 50.0000% |
+| Independent acceptance | PENDING | At most 3 WRONG/30, with no arithmetic/hallucination/wrong-amount WRONG; no implementation self-grade |
+
+Exclusion class counts overlap; unique totals are above.
+
+- unrepairable_descriptor: 25,316
+- unrepaired_csv_descriptor: 1,515
+- unmasked_full_card_number: 9,668
+- us_po_box_on_canadian_statement: 3,854
+- same_day_installment_rows: 605
+- zero_interest_on_carried_balance: 897
+- unresolved_summary_discriminator: 207
+- conflicting_identical_input: 3
+- residual unrepairable_input_transfer_direction: 720
+- residual unique_examples: 6,110
+- residual zero_transit_in_input: 4,455
+- residual zero_row_generator_account: 378
+- residual residual_unrepairable_descriptor: 600
+- residual opaque_fused_descriptor_in_native_input: 462
+- residual unrepairable_descriptor: 5
+
+The fresh 30-example review sample uses v3.2's seed 2026102830, task/format strata, split coverage and hash-min fill. Complete input/target text is included. No self-grading was performed. Sample SHA256: 4e05811c7fe9bd5a3d0f056b723f67c2a8155dc7b3c4dda3f98ca291ed662332.
 
 ## 10. Limitations
-Not yet a final passing release. The matcher filter found only 10 genuine eligible links for h00942; the unchanged >=12 target fails there. Independent review remains pending. No private aggregate profile files were read by this final text-only build; source worlds and OCR are frozen.
+The >=12 genuine matcher-link target fails for h00942 (10). No genuine eligible replacement links exist under the inherited contract; none were invented. Independent acceptance is pending: at most 3 WRONG/30 and no arithmetic, hallucination or wrong-amount WRONG.
+
+The unchanged v3.2 source-world realism result (34/34) is reused, not re-run on the filtered release distribution. Cached OCR alignment metrics were aggregated for retained capture sources without OCR execution. Filtering changes format/descriptor distributions and removes most native/OCR examples. Holdout inputs/policies changed after v3.2 sample review; resulting synthetic holdouts are not untouched design holdouts. The 64 zero-row source account slots have no posted activity over their full declared life; their statement examples are excluded, while source worlds remain frozen. No private aggregate profiles or originals were accessed by this final text-only build. Earlier pilot preparation is superseded and excluded from the current export.
 
 ## 11. Handoff
-Current candidate root: F:/projects/finance-models-data/synthetic/v3.3-full. Earlier batches/pilot-001 preparation is superseded and is excluded from the release export. Code remains uncommitted on experiment/statement-trial. Final results and the ungraded 30-example review sample are due by 16:25 local.
+Artifact: F:/projects/finance-models-data/synthetic/v3.3-full. Current release directories: tasks/llm, tasks/matcher, export/llm, reports. Review: reports/review_sample.md. Gate table: reports/full_report.md. Machine-readable counts: reports/v33_results.json, population_gates.json, filter_receipt.json, residual_filter.json and matcher_filter.json.
+
+No world regeneration, rendering or OCR was executed for this final deadline build. No hosted inference, training or dataset upload. Code and V33_NOTES.md remain uncommitted on experiment/statement-trial. Only this plan is published through the temporary origin/main worktree with the required attribution. Stop for independent review.
