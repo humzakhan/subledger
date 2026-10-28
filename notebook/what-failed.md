@@ -41,3 +41,5 @@ V4.4 hand-written rules whack-a-mole regressed independent precision from v4.3 4
 ## 2026-10-28: v4.5 measured results
 
 Rules whack-a-mole -> local per-identity audit remains a precision hypothesis until parent R6b review. V4.4 independently failed (13/300 WRONG, 19 MINOR). V4.5 has 28,491 schema-valid audited identities, but independent WRONG/MINOR rates are missing: FAIL. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).
+
+- **2026-10-28 — v3.2 full dataset measured results:** Resolution alone left the tiny/wrapped Tangerine layout unreadable. Independent univariate calibration targets could be jointly infeasible; installment metadata initially used the wrong contract; an empty declared account exposed a carry-forward audit defect; and a rare transfer phrase still ended in dangling TO. Those stopped candidates were retained, corrected and rebuilt. Legacy matcher per-case caps also under-emitted genuine links. No threshold was relaxed. See [plan](../planning/plans/2026-10-28-llm-dataset-v3-2.md); checker/geometry/installment changes and 30 examples await independent parent review.
