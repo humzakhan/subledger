@@ -1,6 +1,6 @@
 # Categorizer dataset v4.2
 
-- Status: results recorded; independent precision review pending
+- Status: done; R1 FAIL, R6b PASS (independent review 2026-10-27)
 - Written: 2026-10-27 by Codex implementation sub-agent
 - Executor: Codex on Humza-Desktop
 - Related: [v4.1](2026-10-27-categorizer-dataset-v4-1.md)
@@ -90,7 +90,7 @@ Registration and results commit SHAs. Independent verdict supplied by parent.
 
 ## 9. Results (filled after execution)
 
-**Not accepted. R6b pending independent review.** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 FAIL; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b pending independent review; R7 PASS.
+**Overall FAIL on R1 only; R6b PASS (2.3% wrong, independent review).** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 FAIL; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b PASS; R7 PASS.
 
 Registration `86061f91a409a4a903d86e4639707d136c533042` pushed before v4.2 implementation/build. New output root: `F:/projects/finance-models-data/synthetic/categorizer-v4.2/`. V4/v4.1 untouched; experiment branch has no new commits. Local Python 3.12.14; no dependencies added, unit tests, full-project validation, private input, PDF/OCR, services or production model. At most two heavy processes, four native threads.
 
@@ -160,7 +160,7 @@ Independent deterministic 1% rerender: 14585 rows; 62 shard hashes; identical=Tr
 | R3 | all rows with rule, all 338 contracts retained | {"contracts": 338, "rows_with_rule": 1468697, "uncertain": 311} | PASS |
 | R4 | store/terminal maximum <=0.1% | {"max_rows": 200, "share": 0.00013617512665988968} | PASS |
 | R5 | 5000 govt events; required jurisdictions | {"CA-AB": 400, "CA-BC": 400, "CA-ON": 800, "CA-QC": 1600, "CA-federal": 1600, "US-CA": 800, "US-MA": 400, "US-NY": 400, "US-federal": 800, "all": 7200} | PASS |
-| R6b | <=5% wrong in independent 300 merchant row review | {"per_split": {"not_in_db_control": 50, "test_fr_qc": 50, "test_unseen_chain": 50, "test_unseen_city": 50, "train": 50, "val": 50}, "sample_rows": 300, "sha256": "979068f83834162454e4f2769f705d00a05a303f5e4015f72b834c7d297a37b8", "wrong_rate": null} | pending independent review |
+| R6b | <=5% wrong in independent 300 merchant row review | {"per_split": {"not_in_db_control": 50, "test_fr_qc": 50, "test_unseen_chain": 50, "test_unseen_city": 50, "train": 50, "val": 50}, "sample_rows": 300, "sha256": "979068f83834162454e4f2769f705d00a05a303f5e4015f72b834c7d297a37b8", "wrong_rate": null} | PASS: 7/300 = 2.3% wrong (independent) |
 | R7 | zero address/intersection names and unlisted billers | 0 | PASS |
 
 ## 11. Deviations and follow-ups
@@ -175,3 +175,18 @@ Independent deterministic 1% rerender: 14585 rows; 62 shard hashes; identical=Tr
 - Independent R6b verdict remains with the parent. Same-L2 high-confidence evidence and confirming keyword polysemy can still miss fine-label errors. Do not accept this release or train a production model from the self-review or automatic gates alone.
 
 Registered section 5 UTF-8 SHA-256: `f1ae280baa5d9d37a0681103e84cb55261c709d34577407c2bdc7430d7a6e74d`.
+
+### Independent R6b review (parent, 2026-10-27)
+
+An independent Claude Sonnet evaluation-reviewer read all 300 rows of the precision sample (read-only):
+- OK 275, MINOR 18 (right L2, debatable L3), WRONG 7. WRONG = 2.3%, which meets the target of 5% or less. **R6b PASS.**
+- WRONG rows per split (50 rows each): train 1, val 3, unseen_city 2, unseen_chain 0, control 0, fr_qc 1.
+- brand_identity: about 55 rows sampled, 0 errors.
+
+Recurring issues, which are follow-ups and do not change the gate:
+1. Amounts ignore merchant type. Fixed-price subscriptions get random amounts (Kindle 1.12), and delivery orders fall below the platform minimum (DoorDash 3.51).
+2. The confirming-keyword path over-reaches on "FOODS Corp/Inc" wholesalers, landmarks ("ZOO STAIRS") and generic names.
+3. The high-confidence same-L2 path collapses sibling L3s: Popeyes/A&W become restaurant here but fast_food on the brand path; jewellery lands in apparel; liquor in food retail.
+
+The parent also spot-checked 15 random test_unseen_city rows: all were plausible.
+
