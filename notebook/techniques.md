@@ -74,3 +74,8 @@ numbers here are synthetic, not real-statement performance.
 ## 2026-10-28: v4.5 registration
 
 Rules whack-a-mole -> LLM audit: retain v4.3 frozen parents/policy; schema-check local same-L2 merchant judgments, token-subsequence name edits, hashed cache and model/prompt receipts. Measure 500 identities before the full audit. Independent precision remains the acceptance evidence. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).
+
+
+## 2026-10-28: v4.5 measured results
+
+V4.5 local Qwen9B audit: 28,491 identities, no exemptions, same-L2 decisions, original-token name edits, active-leaf guard and measured repetition caps. First 500 1.8005/s; final phase 2.7580/s. Frozen source/caches, per-leaf/tier Decimal intervals, explicit fare products, recorded Q6, independent R6b pending. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).

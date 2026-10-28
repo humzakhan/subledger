@@ -36,3 +36,8 @@ Append bullets at the end. Format: result with numbers (source), then the lesson
 ## 2026-10-28: v4.5 registration
 
 V4.4 hand-written rules whack-a-mole regressed independent precision from v4.3 4/300 WRONG and 15 MINOR to 13/300 WRONG and 19 MINOR. New explicit_l3_contract and confirming_keyword paths accepted listing artifacts, sibling errors and nonconsumer payees. Superseded by v4.5; local per-identity LLM audit is a hypothesis, not a measured fix. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).
+
+
+## 2026-10-28: v4.5 measured results
+
+Rules whack-a-mole -> local per-identity audit remains a precision hypothesis until parent R6b review. V4.4 independently failed (13/300 WRONG, 19 MINOR). V4.5 has 28,491 schema-valid audited identities, but independent WRONG/MINOR rates are missing: FAIL. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).
