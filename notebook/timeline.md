@@ -170,3 +170,16 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Why:** Source-mapped L3/budget/bookkeeping data with unseen identities, without production training.
 - **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; source L3 at 200 train rows 275/285. No private data.
 - **Links:** registration `3313cbe`; [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo).
+
+### 2026-10-27: categorizer dataset v4 human row review: gates pass, realism not accepted
+- **What:** Orchestrator read the fixed-seed `reports/review_sample.md` (30 rows per split) after all Q1–Q8 gates passed.
+- **Why:** Automated gates can pass on data that does not look like real statements (lesson from earlier gibberish descriptors).
+- **Outcome:** Not accepted yet. Problems found:
+  - The category mix is balanced across L3, not weighted by spending, so rivers, playgrounds, courthouses and colleges are as common as groceries and fuel.
+  - Some descriptors are impossible (e.g. `PAYPAL *<river name>`) because non-merchant POIs were kept and processor prefixes were applied regardless of category.
+  - Overture category noise propagates to labels (e.g. an asphalt contractor labelled parking).
+  - The bookkeeping view is too generic, and a bank fee carries loan-interest flags.
+  - Render diversity is low (a repeated `STORE #714`).
+  - Government/tax rows are missing.
+- **Proposed fix round:** spending-weighted category sampling from public surveys (StatCan SHS, BLS CE); a merchant-POI filter with category-plausible processors; a category-confidence and name-category agreement filter; a per-L3 bookkeeping rules table; render diversity; government/tax rows; a repeated human row review.
+- **Links:** `1481f63`; `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/review_sample.md` (local).
