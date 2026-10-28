@@ -208,3 +208,9 @@ Dates marked "(file date)" come from file modification times, because the source
 - **What:** Built 1,465,422 fictional transaction rows; 147/150 accepted-source L3s reach 200 train rows. Added sourced transport, consistent chain L3s, specificity/veto rules, exact subscription points and safe truncation.
 - **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 PASS; R10 PASS; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b pending independent review; R7 PASS; R8 PASS; R9 PASS. Independent 300-row precision verdict pending (<=3% wrong required); separate self-review 3/240.
 - **Links:** registration `457b5158f18679b5466f1baee09a5355778a831d`; [v4.3 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-3.md); local `F:/projects/finance-models-data/synthetic/categorizer-v4.3/reports/quality.json`. V4.2 untouched; no private content or production model.
+
+
+### 2026-10-28: categorizer v4.4 precision and chain diversity
+- **What:** Built 1,335,881 fictional rows; 60 held-out chains, <=200 events/chain; universal non-consumer, artifact, region, sibling and amount contracts.
+- **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 FAIL; Q7 PASS; Q8 PASS; R1 PASS; R10 PASS; R11 PASS; R12 PASS; R13 PASS; R14 PASS; R15 PASS; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b FAIL (independent review pending); R7 PASS; R8 PASS; R9 PASS. Independent 300-row WRONG/MINOR review remains with parent; sample includes amounts. Separate informational Q6 final judgments missing (240-row draw exists; count/rate unmeasured).
+- **Links:** registration `92b7d7f590e3b29f7e703fac0db2c2f103a9f3f2`; [v4.4 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-4.md); local `F:/projects/finance-models-data/synthetic/categorizer-v4.4/reports/quality.json`. V4.3 preserved; no private inputs or production model.

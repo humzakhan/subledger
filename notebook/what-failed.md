@@ -25,3 +25,9 @@ Append bullets at the end. Format: result with numbers (source), then the lesson
 - **2026-10-28 v4.3 source capacity and merchant semantics.** Source-only identity/frequency preflight caught conflicting Rogers retail/biller labels and utility dilution before rendering. Whole-identity labels, source/coverage-floor-aware repeat compression, sourced transport and exact subscription scenarios give measured automatic gates; former empty leaves now have `{"arts_and_crafts_space": 1007, "planetarium": 1394, "stadium_arena": 1438}` train rows. Independent R6b is still pending; repeated synthetic rows and automated checks do not prove label precision. See [v4.3 results](../planning/plans/2026-10-28-categorizer-dataset-v4-3.md).
 
   Prior Q6 content informed universal source fixes, invalidating untouched-final-holdout status for all five evaluation slices. Final comparisons are development diagnostics; independent R6b precision remains pending.
+
+
+### 2026-10-28: v4.3 remaining precision flaws
+- Keyword/brand acceptance must share corporate/distribution vetoes and operating-region guards. Country/subdivision GeoJSON exclusions matter for localized banners. Complete names preserve category evidence that truncation can remove.
+- Concentrated chain holdouts need whole-component selection and per-chain caps; 65 planned chains replace 17 prior chains. Fare products must distinguish rides, passes and stored-value credits; fare-free operators generate no paid ride.
+- V4.4 measured results and remaining independent precision gate: [plan](../planning/plans/2026-10-28-categorizer-dataset-v4-4.md). All slices are content-informed development diagnostics.
