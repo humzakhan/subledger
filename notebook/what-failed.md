@@ -31,3 +31,8 @@ Append bullets at the end. Format: result with numbers (source), then the lesson
 - Keyword/brand acceptance must share corporate/distribution vetoes and operating-region guards. Country/subdivision GeoJSON exclusions matter for localized banners. Complete names preserve category evidence that truncation can remove.
 - Concentrated chain holdouts need whole-component selection and per-chain caps; 65 planned chains replace 17 prior chains. Fare products must distinguish rides, passes and stored-value credits; fare-free operators generate no paid ride.
 - V4.4 measured results and remaining independent precision gate: [plan](../planning/plans/2026-10-28-categorizer-dataset-v4-4.md). All slices are content-informed development diagnostics.
+
+
+## 2026-10-28: v4.5 registration
+
+V4.4 hand-written rules whack-a-mole regressed independent precision from v4.3 4/300 WRONG and 15 MINOR to 13/300 WRONG and 19 MINOR. New explicit_l3_contract and confirming_keyword paths accepted listing artifacts, sibling errors and nonconsumer payees. Superseded by v4.5; local per-identity LLM audit is a hypothesis, not a measured fix. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).

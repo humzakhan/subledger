@@ -69,3 +69,8 @@ numbers here are synthetic, not real-statement performance.
 | Train-only char TF-IDF/logistic; test_unseen_chain, n=5250 | L1 0.204571; L2 0.185333; L3 0.132571 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
 | Train-only char TF-IDF/logistic; test_unseen_city, n=10000 | L1 0.732500; L2 0.651400; L3 0.605300 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
 | Train-only char TF-IDF/logistic; val, n=10000 | L1 0.628200; L2 0.534200; L3 0.470500 | untested for production; report-only | [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo) |
+
+
+## 2026-10-28: v4.5 registration
+
+Rules whack-a-mole -> LLM audit: retain v4.3 frozen parents/policy; schema-check local same-L2 merchant judgments, token-subsequence name edits, hashed cache and model/prompt receipts. Measure 500 identities before the full audit. Independent precision remains the acceptance evidence. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).

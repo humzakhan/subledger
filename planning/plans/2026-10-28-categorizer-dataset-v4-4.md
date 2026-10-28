@@ -89,6 +89,8 @@ reports/precision_sample.jsonl (300 events including amounts).
 
 ## 9. Results (filled after execution)
 
+2026-10-28 R6b result note: independent review 13/300 WRONG (4.3%), 19 MINOR (6.3%): FAIL; superseded by v4.5.
+
 **Not accepted: R6b FAIL until independent parent review measures WRONG and MINOR rates.** The implementation agent did not read or judge the 300-row precision sample. Missing precision measurement is not a pass.
 
 Registration `92b7d7f590e3b29f7e703fac0db2c2f103a9f3f2` pushed before implementation/build. Seed 202610278, output `F:/projects/finance-models-data/synthetic/categorizer-v4.4/`. V4.3 preserved by frozen-parent and shard-manifest hashes. Local WSL Python 3.12.14; one heavy child at a time, four native threads, alongside the sibling LLM build. No new unit tests, full-project validation, private data, PDF/OCR, service or dependency work. Places DB not mutated or rescanned. Builders and CATV44_NOTES.md remain uncommitted.
@@ -132,6 +134,8 @@ Independent sample: `F:/projects/finance-models-data/synthetic/categorizer-v4.4/
 
 ## 10. Expected vs actual
 
+2026-10-28 R6b result note: independent review 13/300 WRONG (4.3%), 19 MINOR (6.3%): FAIL; superseded by v4.5.
+
 | Gate | Expected | Measured result | Verdict |
 |---|---|---|---|
 | Q1 | >=95% accepted-source L3 reach 200 train rows | {"accepted": 145, "at_200": 143, "fraction": 0.9862068965517241, "thin": {"event_venue": {"accepted_sources": 1, "train_rows": 0}, "family_service": {"accepted_sources": 1, "train_rows": 0}}} | PASS |
@@ -159,6 +163,8 @@ Independent sample: `F:/projects/finance-models-data/synthetic/categorizer-v4.4/
 | R9 | all subscriptions on recorded points; no below-floor delivery | {"delivery_below_minimum": 0, "delivery_rows": 41101, "subscription_off_point": 0, "subscription_rows": 73130} | PASS |
 
 ## 11. Deviations and follow-ups
+
+2026-10-28 R6b result note: independent review 13/300 WRONG (4.3%), 19 MINOR (6.3%): FAIL; superseded by v4.5.
 
 - The v4.3 independent review and parent spot-check informed these generalized rules. All evaluation slices are development diagnostics; no untouched-final-holdout claim. Registration section 5 remains identical.
 - A complete development render and separate 240-row Q6 read found 19 plausibility flags before completed baseline fitting. These prompted generalized fixes: espresso/coffee bars; NSI supermarket/cosmetics category specificity and conflicting body-shop identities; unsupported optical retail and institutional admixture pharmacies; furniture generic-taxonomy fallback; leased-address fuel names; convenience/small-market ticket caps; duplicate OMNY tokens; explicit OC Transpo operator matching; branch-prefix identities and unclean source locality suffixes. The prior Q6 and its judgments are archived in categorizer-v4.4-development1 and linked by hash in development_review_receipt.json. This is a disclosed deviation from no-content-informed-tuning; section 5 is unchanged. The independent 300-row sample was never read or judged and baseline scores did not choose fixes.
