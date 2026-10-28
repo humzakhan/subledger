@@ -202,3 +202,9 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Outcome:** R6b PASS: 7/300 = 2.3% wrong (target ≤5%), plus 18 MINOR (right L2, debatable L3). The brand path had 0 errors. v4.2 overall: R1 FAIL only (ground transport 5.64% vs 9.59%). Follow-ups: same chain gets different L3s across acceptance paths; the "FOODS" keyword catches wholesalers; amounts ignore merchant type (judged irrelevant to the descriptor-based categorizer).
 - **Status:** v4.2 is the current full-scale categorizer dataset, not a pilot.
 - **Links:** `7594d15`; [v4.2 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-2.md).
+
+
+### 2026-10-28: categorizer v4.3 known-flaw corrections
+- **What:** Built 1,465,422 fictional transaction rows; 147/150 accepted-source L3s reach 200 train rows. Added sourced transport, consistent chain L3s, specificity/veto rules, exact subscription points and safe truncation.
+- **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 PASS; R10 PASS; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b pending independent review; R7 PASS; R8 PASS; R9 PASS. Independent 300-row precision verdict pending (<=3% wrong required); separate self-review 3/240.
+- **Links:** registration `457b5158f18679b5466f1baee09a5355778a831d`; [v4.3 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-3.md); local `F:/projects/finance-models-data/synthetic/categorizer-v4.3/reports/quality.json`. V4.2 untouched; no private content or production model.
