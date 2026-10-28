@@ -86,6 +86,50 @@ Exclusion class counts overlap; unique totals are above.
 
 The fresh 30-example review sample uses v3.2's seed 2026102830, task/format strata, split coverage and hash-min fill. Complete input/target text is included. No self-grading was performed. Sample SHA256: 4e05811c7fe9bd5a3d0f056b723f67c2a8155dc7b3c4dda3f98ca291ed662332.
 
+
+### v3.3a patch results
+
+Retained 34,277/77,211 parent examples; excluded 42,934. Formats: {'csv': 34149, 'pdf': 106, 'capture': 13, 'package': 9}. New seed 2026102841; 30 ungraded examples.
+
+| Gate | Result | Measurement |
+| --- | --- | --- |
+| G1 OCR | PASS | 13 retained source captures; cached CER 4.1353%; amount exact 95.9759%; wrong-resolved 0 |
+| G2 realism | REUSED | 34/34 v3.2 world gates on the unchanged frozen source; filtered release distribution not re-certified by those world metrics. |
+| G3 households | FAIL | 999/1000 retained |
+| G4 matcher coverage | FAIL | Minimum 9; 196/1000 households below 12. Full household counts: population_gates.json. |
+| G5 split leakage | PASS | 0 violations; export guard True |
+| G6 reference scan | PASS | 0 violations; export guard True |
+| G7 sequence length | PASS | Exact {'exact': 34277}; max 3493; within 8192 100.0000% |
+| G8 review artifact | PASS | 30 fixed-seed stratified examples written; independent acceptance PENDING |
+| schema | PASS | 0 violations |
+| evidenced_but_null | PASS | 0 violations |
+| sign_dialect | PASS | 0 violations |
+| descriptor | PASS | 0 violations |
+| french_dates | PASS | 0 violations |
+| transfer_direction | PASS | 0 violations |
+| summary_schema | PASS | 0 violations |
+| installment_same_day | PASS | 0 violations |
+| unmasked_full_card_number | PASS | 0 violations |
+| zero_interest_on_carried_balance | PASS | 0 violations |
+| us_po_box_on_canadian_statement | PASS | 0 violations |
+| same_day_installment_rows | PASS | 0 violations |
+| identical_input_labels | PASS | 0 violations |
+| matcher_conflicting_features | PASS | 0 violations |
+| qa_binding | PASS | 0 violations |
+| input_lineage | PASS | 0 violations |
+| unsupported_period | PASS | 0 violations |
+| printed_period_but_null | PASS | 0 violations |
+| period_null_reason | PASS | 0 violations |
+| descriptor_v33a | PASS | 0 violations |
+| product_title_consistency | PASS | 0 violations |
+| boilerplate_institution | PASS | 0 violations |
+| package_capture_safety | PASS | 0 violations |
+| Matcher hard-negative share | PASS | 50.2623% |
+| Independent acceptance | PENDING | At most 3 WRONG/30, with no arithmetic/hallucination/wrong-amount WRONG; no implementation self-grade |
+| Review strata coverage | PASS | All parent task/format strata covered |
+
+Patch class counts: {"fallback_general_store_suffix": 27855, "doubled_or_truncated_doubled_token": 14593, "truncated_stem_or_suffix": 7092, "account_label_conflicts_with_printed_section": 10, "boilerplate_institution_not_safely_repaired": 12, "unresolved_qa_not_safely_certified": 11, "unresolved_cross_section_account_attribution": 5, "unresolved_summary_account_attribution": 1, "unresolved_transaction_amount_description_or_account": 3, "unresolved_printed_summary_value": 1}. Residual exclusions: {"truncated_stem_or_suffix": 2109, "unique_examples": 2276, "category_before_appended_generated_alias": 189}. Native unsafe cases were excluded when deterministic attribution or values could not be certified. No arithmetic/amount changes. Full report and new review sample are under F:/projects/finance-models-data/synthetic/v3.3a-full/reports.
+
 ## 10. Limitations
 The >=12 genuine matcher-link target fails for h00942 (10). No genuine eligible replacement links exist under the inherited contract; none were invented. Independent acceptance is pending: at most 3 WRONG/30 and no arithmetic, hallucination or wrong-amount WRONG.
 
@@ -95,3 +139,5 @@ The unchanged v3.2 source-world realism result (34/34) is reused, not re-run on 
 Artifact: F:/projects/finance-models-data/synthetic/v3.3-full. Current release directories: tasks/llm, tasks/matcher, export/llm, reports. Review: reports/review_sample.md. Gate table: reports/full_report.md. Machine-readable counts: reports/v33_results.json, population_gates.json, filter_receipt.json, residual_filter.json and matcher_filter.json.
 
 No world regeneration, rendering or OCR was executed for this final deadline build. No hosted inference, training or dataset upload. Code and V33_NOTES.md remain uncommitted on experiment/statement-trial. Only this plan is published through the temporary origin/main worktree with the required attribution. Stop for independent review.
+
+Final v3.3a handoff: F:/projects/finance-models-data/synthetic/v3.3a-full; independent review pending. Code remains uncommitted. Stop after the patch; no world/render/OCR work.
