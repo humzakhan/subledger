@@ -1,4 +1,4 @@
-﻿# LLM statement dataset v3.3
+# LLM statement dataset v3.3
 
 - Status: registered; implementation pending
 - Written: 2026-10-28
@@ -20,6 +20,8 @@ Local Python/render/GPU OCR authorized. At most two heavy processes total and on
 All v3.2 gates pass: capture CER <=5%, amount exact >=78.4862957%, zero wrong-resolved amounts; realism 34/34 PASS; 1000/1000 original households; >=12 genuine eligible emitted matcher links per household; >=99% <=8192 tokens under both existing tokenizers; zero split leakage and zero private references; 30 fixed-seed stratified review examples without self-grading. New population-wide gates each require zero violations: (1) null fields resolvable from literal input/state, including dates/currencies/headers/accounts; (2) package/FICTIVA/capture evidence omission, wrapped-row omission or inaccurate reason codes; (3) undiscriminated rate/interest summary entries, contaminated product names or unmasked card numbers; (4) mixed sign dialect within an export file; (5) provenance/placeholder merchant descriptors, transfer direction mismatch, zero transit or French-header/date-convention mismatch; (6) implausible installment schedules or interchangeable same-day matcher tranches; (7) interest inconsistent with card terms or foreign mailing address on Canadian statements. Report all declared zero-row accounts and causes; remove generator artifacts. Missing measurements fail; no threshold relaxation.
 
 ## 6. Procedure
+
+User amendment: incremental batches, frozen v3.2 base. First pilot has 50 seeded households (30 train, 8 val, 8 test, 4 OOD). Deterministically relabel existing examples; regenerate only affected households/media. Run every gate on the pilot and write 30 fixed-seed examples, then STOP for independent review. Scale only after approval; freeze passing batches and repair failing batches independently. Independent acceptance: at most 3 WRONG of 30, with zero arithmetic, hallucination or wrong-amount WRONG; log MINOR backlog and stop polishing once accepted. This updates procedure/acceptance, not the immutable section 5 targets.
 Register before implementation. Inspect source and saved fictional evidence. Implement generic fixes and source-aware reuse. Run bounded population build and all registered audits. Produce fresh 30-example sample with v3.2 seed/stratification. Publish measured results in sections 9–11 without editing section 5.
 
 ## 7. Acceptance gates
