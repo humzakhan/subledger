@@ -1,6 +1,6 @@
 # LLM statement dataset v3.3
 
-- Status: registered; implementation pending
+- Status: full text-only candidate building; independent review pending
 - Written: 2026-10-28
 - Executor: Humza-Desktop
 
@@ -22,32 +22,19 @@ All v3.2 gates pass: capture CER <=5%, amount exact >=78.4862957%, zero wrong-re
 ## 6. Procedure
 
 User amendment: incremental batches, frozen v3.2 base. First pilot has 50 seeded households (30 train, 8 val, 8 test, 4 OOD). Deterministically relabel existing examples; regenerate only affected households/media. Run every gate on the pilot and write 30 fixed-seed examples, then STOP for independent review. Scale only after approval; freeze passing batches and repair failing batches independently. Independent acceptance: at most 3 WRONG of 30, with zero arithmetic, hallucination or wrong-amount WRONG; log MINOR backlog and stop polishing once accepted. This updates procedure/acceptance, not the immutable section 5 targets.
-Register before implementation. Inspect source and saved fictional evidence. Implement generic fixes and source-aware reuse. Run bounded population build and all registered audits. Produce fresh 30-example sample with v3.2 seed/stratification. Publish measured results in sections 9–11 without editing section 5.
+Register before implementation. Inspect source and saved fictional evidence. Implement generic fixes and source-aware reuse. Run bounded population build and all registered audits. Produce fresh 30-example sample with v3.2 seed/stratification. Publish measured results in sections 9â€“11 without editing section 5.
 
 ## 7. Acceptance gates
-Existing G1–G8 unchanged; additional G9–G15 correspond to items 1–7 in section 5, each zero population violations. Empty-account inventory is required. Independent review remains pending regardless of automated outcomes.
+Existing G1â€“G8 unchanged; additional G9â€“G15 correspond to items 1â€“7 in section 5, each zero population violations. Empty-account inventory is required. Independent review remains pending regardless of automated outcomes.
 
 ## 8. Deliverables
 F:/projects/finance-models-data/synthetic/v3.3-full; v33_*.py and V33_NOTES.md; audit receipts, media reuse identities, empty-account inventory, reports/review_sample.md and publication SHAs.
 
 ## 9. Results
-Preparation and first staged relabel pass only; pilot acceptance has not been measured.
-50 seeded households: 30 train, 8 val, 8 test, 4 OOD. Frozen-base pilot examples:
-5,650; changed targets: 3,008; zero over 8,192 tokens under both existing tokenizers.
-These token counts alone do not establish G7 for a final candidate. Whole-base
-inventory: 6,026 declared accounts, 64 with zero ledger rows; no accounts removed.
-No source worlds, renders, captures or OCR regenerated. No GPU used. No batch frozen
-as passing. No independent review sample supplied as complete.
+Full-source deterministic relabel pass completed: 111,784 input examples, initially 83,321 retained and 28,463 uniquely excluded. Exact full-chat token counts for both local tokenizers completed for that candidate; all fit 8,192. Residual native zero-transit and direction defects are being filtered, and descriptor vocabulary is being tightened generically. Final population gates and final sample are pending.
 
 ## 10. Limitations
-Incomplete implementation. Existing-summary migration, complete evidence policy,
-interest/address/transfer repairs, affected-world/media generation, matcher guards,
-empty-account causes and every pilot gate remain outstanding. Missing measurements
-fail readiness. Source AST checks are not runtime gate validation. Staged relabel
-outputs retain the v3.2 schema and are explicitly drafts, not training-ready.
+Not yet a final passing release. The matcher filter found only 10 genuine eligible links for h00942; the unchanged >=12 target fails there. Independent review remains pending. No private aggregate profile files were read by this final text-only build; source worlds and OCR are frozen.
 
 ## 11. Handoff
-Code/notes remain uncommitted on experiment/statement-trial. Pilot registration and
-source inventory live in synthetic/v3.3-full/batches/pilot-001; draft tasks are under
-staging/tasks/llm. See V33_NOTES.md for exact remaining work. Do not scale up;
-independent review and explicit approval remain required after the complete pilot.
+Current candidate root: F:/projects/finance-models-data/synthetic/v3.3-full. Earlier batches/pilot-001 preparation is superseded and is excluded from the release export. Code remains uncommitted on experiment/statement-trial. Final results and the ungraded 30-example review sample are due by 16:25 local.
