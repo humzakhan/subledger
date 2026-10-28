@@ -1,17 +1,49 @@
-﻿# Corrected v4 pilot — fix round 1
+# v4 dataset build results
 
-The initial independent review failed 6/30, all captures, from global substring support fabricating signs. This is the single authorized fix round. The fresh 300-statement run and independent gate implementation report **0 violations** over **1,800 examples**. No examples were filtered; the previous pilot is preserved in the sibling before-fix1 directory. Independent review of the corrected sample remains pending.
+Training export ready; independent review pending. 5,000 statements, 30,000 examples. Every frozen batch passed the strict row-local universal gate with zero violations. No human accuracy pass, reviewed gold, real-bank coverage or trained model is claimed.
 
-Capture sign coverage (unique fields in full-extraction examples): **265/870 labelled (30.46%)**, **605/870 illegible (69.54%)**. Exact row-local support is required. Lost/ambiguous row references and absent or attached sign tokens remain unresolved. A sign is never inferred from a date, another row, a balance, or the amount. Amounts and signs survive independently. NFC/whitespace normalization preserves punctuation and case; altered dates and other garbled literals remain null. Field labels may be garbled when the row reference and value survive.
+Final batch 005 attempted 500 statements and failed with one printed_literal_lost_native violation in native-PDF statement 5400 (full_extraction). It was never frozen and is excluded from every training split. No regeneration was started because it could not finish before 19:45. The remaining 500 target statements were not attempted. This unresolved native-literal failure remains a generator limitation; the exported subset consists solely of zero-gate batches.
 
-Every HTML row now emits a printed reference recorded by the manifest. Capture support and the gate independently bind each field to the single OCR line containing its exact reference token. One- or two-character values must be exact whitespace-delimited tokens. Prior-state values are supported only by the explicit state line. This is a synthetic row-reference convention, not a claim of authentic bank formatting.
+Generation/export completed locally at 2026-10-28T19:42:21.294837-04:00. The 19:45 generation cutoff was enforced by an owned-process-group supervisor. The 6,000-statement target was reduced to the completed, gated set under the authorized time budget; no further generation starts.
 
-Continuations include account, currency, product, date convention and start_index. QA/reconciliation names the masked account. All training tasks now use one canonical answer field plus answer_reason; target maps are internal evidence diagnostics. A legible printed closing balance answers QA/reconciliation even when other operands are illegible. Missing operands are never filled from that balance. Deposit accounts without overdraft have sufficient opening balances and a nonnegative-roll assertion. Debt-reducing credits use payment/refund descriptors.
+| Batch | Statements | Examples | Gate violations | CPU render seconds | OCR/gate seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 000 | 1000 | 6000 | 0 | 132.99 | 637.07 |
+| 001 | 1000 | 6000 | 0 | 132.68 | 649.70 |
+| 002 | 1000 | 6000 | 0 | 149.60 | 650.80 |
+| 003 | 1000 | 6000 | 0 | 150.44 | 647.74 |
+| 004 | 1000 | 6000 | 0 | 148.73 | 644.00 |
 
-Formats: 120 native PDF, 75 capture/OCR, 105 CSV. Layouts: 12, 25 statements each. Languages: EN 200, FR 100. Account currencies: CAD 180, USD 180. Products: chequing, savings, credit card and LOC, 90 accounts each. Tasks: 300 full, 300 summary, 600 QA, 300 reconciliation, 300 continuation. Captures: scan 19, photo 19, fax 19, rotated 18.
 
-Generation: 234.28 seconds, mean 0.779 seconds per statement, maximum 6.613 seconds. Python source: 1,632 lines including permitted reused OCR/capture code and full-build preparation. Complete training chats: cl100k_base minimum 498, median 951, maximum 4,030, below 8,192. Gate and source hashes: reports/pilot.json. No human accuracy score is inferred from these automated results.
 
-Review sample: F:/projects/finance-models-data/synthetic/llm-v4-pilot/reports/review_sample.md — 30 seeded examples (seed 20261029), ten per format including ten captures; no self-grade.
+The first batch-001 attempt was interrupted and never frozen after a CSV quotation-escaping violation in training statement 1314 (layout 6). A clean-name quotation-mark guard was added without relaxing the gate. All 300 pilot statements were rendered/OCRed and gated again before full batching resumed. The entire failed batch was regenerated; no examples were filtered. Batch 000 remains immutable with its original source snapshot. Failed/earlier staging is excluded from training exports.
 
-The latest instruction authorizes immediate full batching after the strict corrected pilot gate while the user reviews. The batch build has started. Frozen splits remain unchanged. Only zero-gate batches are frozen. A process-group deadline stops generation at 19:45 Toronto, then exports completed batches and creates the final sample. Full-set readiness remains pending independent review. No commits are made on experiment/statement-trial.
+Frozen splits were assigned by seed before full generation. Layout 0 (FR) and 1 (EN) are excluded from train/val/test and reserved for test_unseen_layout. No split or template was changed after generation. The partial final batch retains its original seed assignments. Pilot seeds are excluded. Pool snapshots and per-batch source hashes remain local.
+
+## Distributions
+
+Counts below are example counts; statement format counts are in the batch table/report.
+
+format: {"pdf": 12000, "capture": 7500, "csv": 10500}.
+
+task: {"full_extraction": 5000, "summary_only": 5000, "qa": 10000, "reconciliation": 5000, "continuation": 5000}.
+
+layout: {"0": 2502, "1": 2502, "2": 2502, "3": 2502, "4": 2502, "5": 2502, "6": 2502, "7": 2502, "8": 2496, "9": 2496, "10": 2496, "11": 2496}.
+
+language: {"FR": 10002, "EN": 19998}.
+
+split: {"test_unseen_layout": 5004, "val": 2496, "test": 2496, "train": 20004}.
+
+Complete chat tokens (cl100k_base): minimum 496, median 959.0, p95 2803, maximum 4076; all below 8,192. The manifest also records the token histogram and SHA-256/count for each of four split files.
+
+Full-set capture signs (unique full-extraction fields): 3947/14500 labelled (27.22%), 10553/14500 illegible (72.78%). Missing signs are not inferred from dates, other rows, amounts or balances.
+
+Final corrected pilot: 300 statements, 1800 examples, 0 strict-gate violations. Capture signs 252/870 labelled (28.97%), 618/870 illegible (71.03%). Pilot runtime 230.48 seconds, mean 0.767 seconds/statement. Python source: 1634 lines including permitted OCR/capture reuse.
+
+The support checker and gate independently require the exact literal in the OCR line bearing its printed row reference. Short literals (one or two characters) must match exact tokens. No punctuation, case, date or value is repaired. Ambiguous/lost row references and garbled values remain illegible, while intact values can survive garbled field labels.
+
+Continuation state includes account, currency, product, date convention and start_index. Multi-account questions name the masked account. Every training task uses one canonical answer plus answer_reason. Legible printed closing balances answer QA/reconciliation even when operands are illegible; missing operands are never recovered from the balance. Non-overdraft deposit accounts cannot close below zero. Card/LOC credits use payment/refund descriptions.
+
+Local dataset: F:/projects/finance-models-data/synthetic/llm-v4-full. Training files: export/{train,val,test,test_unseen_layout}.jsonl. Manifest: export/manifest.json. Final report: reports/final.json. Final review sample: reports/review_sample.md — 30 seeded input/answer pairs, ten captures, 20 non-CSV; no implementation self-grade. Prior pilot sample remains in llm-v4-pilot/reports/review_sample.md.
+
+No private paths were opened and no raw dataset was uploaded. Only plan/results documents are published to main. Implementation remains uncommitted on experiment/statement-trial. No further generation or scale-up is authorized by this completion.
