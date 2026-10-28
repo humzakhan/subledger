@@ -183,3 +183,10 @@ Dates marked "(file date)" come from file modification times, because the source
   - Government/tax rows are missing.
 - **Proposed fix round:** spending-weighted category sampling from public surveys (StatCan SHS, BLS CE); a merchant-POI filter with category-plausible processors; a category-confidence and name-category agreement filter; a per-L3 bookkeeping rules table; render diversity; government/tax rows; a repeated human row review.
 - **Links:** `1481f63`; `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/review_sample.md` (local).
+
+
+### 2026-10-27: categorizer v4.1 realism repair
+- **What:** Built 1,661,413 public-name/fictional rows in a new root; spending/ticket frequency proxy, payable/confidence/contradiction guards, per-L3 bookkeeping, seeded identifiers and 8,000 government payments.
+- **Why:** V4 automatic gates passed despite human realism objections.
+- **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 PASS; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6 FAIL. Agent self-review 27/240 unrealistic; not independent human gold. No private data or production training.
+- **Links:** registration `f5a7046`; [v4.1 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-1.md); `F:/projects/finance-models-data/synthetic/categorizer-v4.1/reports/quality.json` (local).
