@@ -190,3 +190,9 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Why:** V4 automatic gates passed despite human realism objections.
 - **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 PASS; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6 FAIL. Agent self-review 27/240 unrealistic; not independent human gold. No private data or production training.
 - **Links:** registration `f5a7046`; [v4.1 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-1.md); `F:/projects/finance-models-data/synthetic/categorizer-v4.1/reports/quality.json` (local).
+
+
+### 2026-10-27: categorizer v4.2 precision-first build
+- **What:** Built 1,468,697 fictional transaction rows from positive merchant evidence and sourced consumer billers; retained 147/150 accepted L3s at 200 train rows.
+- **Outcome:** Q1 PASS; Q2 PASS; Q3 PASS; Q4 PASS; Q5 PASS; Q6 PASS; Q7 PASS; Q8 PASS; R1 FAIL; R2 PASS; R3 PASS; R4 PASS; R5 PASS; R6b pending independent review; R7 PASS. Separate self-review 13/240; independent 300-row review pending.
+- **Links:** registration `86061f91a409a4a903d86e4639707d136c533042`; [v4.2 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-2.md); local `F:/projects/finance-models-data/synthetic/categorizer-v4.2/reports/quality.json`. No private content or production training.
