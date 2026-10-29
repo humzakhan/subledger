@@ -241,3 +241,5 @@ Re-froze bench-v1 before any model/API run; archived previous echo-only artifact
   [core300 output](../bench/ft-eval-core300-example.md),
   [cat output](../bench/ft-eval-cat-example.md),
   [spec](../planning/plans/2026-10-29-local-eval-plan.md).
+
+2026-10-29: Local CPU categorizer fit and exact cat-1k evaluation completed on Humza-Desktop. 120k TRAIN sample after 118,488 exclusions; zero retained declared ID/group overlap. L3 .702 (95% clustered CI .651140-.758097), below .79. Single fixed fit; no private reads, tests or holdout tuning. See planning/plans/2026-10-29-local-categorizer-checkpoint.md and bench/reports/local-categorizer-cat-1k.json. READY label review uses relaxed 10% minor bar; fictional evidence only.
