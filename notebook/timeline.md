@@ -219,3 +219,8 @@ Dates marked "(file date)" come from file modification times, because the source
 - **What:** 1,000 households; 111,784 LLM examples; 1,615,717 categorizer rows; 62,710 matcher pairs; 10,000 PDFs; 2,986 captures. v3.1-full untouched.
 - **Outcome:** G1-G8 automated PASS. CER 3.004911%; amount exact 105328/110314 (95.480175%); realism 34 PASS / 0 WARN / 0 FAIL; minimum eligible/emitted matcher links 16/12; zero split leakage/export forbidden matches; capture flags 874/2986, dropped 0. Both existing Qwen tokenizers meet the 8192-token gate. Independent parent review of 30 fixed-seed LLM examples and checker correction pending.
 - **Links:** registration `7006f3c`; [v3.2 plan](../planning/plans/2026-10-28-llm-dataset-v3-2.md); local `DATA/synthetic/v3.2-full/reports/full_report.md` and `reports/review_sample.md`. No private originals/holdout, training or data uploads; experiment code uncommitted.
+
+
+## 2026-10-28: bench-v1 frozen synthetic baseline scaffold
+
+Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nested 300 core, and 5000 categorizer examples. Gold/empty endpoint sanity passed; three echo examples completed without provider calls. No production leaderboard scores exist. Model registry remains unverified pending the separate verification agent. Source label limitations and same-generator dependence remain explicit. See [plan](../planning/plans/2026-10-28-bench-v1.md), [manifest](../bench/bench-v1.manifest.json), and [operator guide](../bench/README.md). Parent review/publication pending; no push.

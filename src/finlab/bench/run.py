@@ -1,0 +1,194 @@
+﻿"""Bounded HTTP adapters, durable budget reservation, resumable runs."""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import os
+import platform
+import re
+import time
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .common import DEFAULT, SEED, dump, guard, read, rows, sha, verify
+
+
+def local_url(url: str) -> bool:
+    host = urlparse(url).hostname or ''
+    if host == 'localhost': return True
+    try: return ipaddress.ip_address(host).is_loopback
+    except ValueError: return False
+
+
+def messages(pack: dict, row: dict) -> list[dict]:
+    result = [{'role':'system','content':pack['system'] + '\nOutput JSON schema: ' +
+               json.dumps(pack['cat_schema'] if 'l2' in row['gold'] else pack['schema'])}]
+    for example in pack['few_shot']:
+        result.extend([{'role':'user','content':example['input']},
+                       {'role':'assistant','content':json.dumps(example['gold'])}])
+    result.append({'role':'user','content':row['input']})
+    return result
+
+
+async def request(client: object, config: dict, msgs: list, schema: dict) -> dict:
+    import httpx
+    headers = {}
+    key = os.environ.get(config.get('key_env',''), '')
+    if not local_url(config['base_url']) and not key:
+        raise ValueError('configured API key environment variable is missing')
+    mode = config.get('output_mode','prompt')
+    if config['adapter'] == 'anthropic':
+        headers = {'x-api-key':key,'anthropic-version':'2023-06-01'}
+        body = {'model':config['model'],'system':msgs[0]['content'],'messages':msgs[1:],
+                'max_tokens':config['max_output_tokens'],'temperature':0}
+        endpoint = '/messages'
+        # Anthropic does not expose a sampling seed; record this limitation.
+    else:
+        if key: headers['Authorization'] = 'Bearer '+key
+        body = {'model':config['model'],'messages':msgs,'temperature':0,'seed':SEED,
+                'max_tokens':config['max_output_tokens']}
+        if mode == 'json_schema':
+            body['response_format'] = {'type':'json_schema','json_schema':{'name':'statement','schema':schema,'strict':True}}
+        endpoint = '/chat/completions'
+    response = await client.post(config['base_url'].rstrip('/')+endpoint, json=body, headers=headers)
+    response.raise_for_status()
+    data = response.json()
+    if config['adapter'] == 'anthropic':
+        content = ''.join(c.get('text','') for c in data['content'])
+        ti, to = data['usage']['input_tokens'], data['usage']['output_tokens']
+    else:
+        content = data['choices'][0]['message']['content']
+        ti, to = data['usage']['prompt_tokens'], data['usage']['completion_tokens']
+    try: prediction = json.loads(content)
+    except (ValueError,TypeError): prediction = {}
+    return {'prediction':prediction,'raw_output':content,'tokens_in':ti,'tokens_out':to,
+            'mode':mode,'ttft_s':None,'seed_supported':config['adapter']!='anthropic'}
+
+
+async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
+                  concurrency: int | None, limit: int | None, stub: bool) -> dict:
+    import httpx
+    import yaml
+    verify(root)
+    from .score import sanity
+    endpoints = sanity(root)
+    if not endpoints['accuracy_endpoints_pass']: raise ValueError('sanity endpoints failed')
+    if name not in ('core300','full','cat'): raise ValueError('unknown set')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,100}', model): raise ValueError('unsafe model id')
+    config = {'adapter':'stub','base_url':'http://127.0.0.1','input_price':0,'output_price':0,
+              'max_output_tokens':8192,'max_input_tokens':32768} if stub else yaml.safe_load(registry.read_text(encoding='utf-8-sig'))['models'][model]
+    if not stub and not config.get('verified'): raise ValueError('model registry entry is unverified')
+    if not stub and config['adapter'] not in ('openai','anthropic'): raise ValueError('unknown adapter')
+    if config.get('output_mode','prompt') not in ('prompt','json_schema'): raise ValueError('unknown output mode')
+    if config.get('adapter')=='anthropic' and config.get('output_mode','prompt')!='prompt': raise ValueError('Anthropic requires prompt mode')
+    if limit is not None and limit < 1: raise ValueError('limit must be positive')
+    local = local_url(config['base_url'])
+    if not local:
+        guard(root/name)
+        if urlparse(config['base_url']).scheme != 'https': raise ValueError('cloud endpoints require HTTPS')
+    workers = concurrency if concurrency is not None else (1 if local else 4)
+    if not 1 <= workers <= 16: raise ValueError('concurrency must be 1..16')
+    cap_value = Decimal(cap)
+    prices = [Decimal(str(config[k])) for k in ('input_price','output_price')]
+    if not cap_value.is_finite() or cap_value < 0 or any(not p.is_finite() or p<0 for p in prices):
+        raise ValueError('finite nonnegative cap and prices required')
+    if not 1 <= config['max_output_tokens'] <= 65536 or not 1 <= config['max_input_tokens'] <= 262144:
+        raise ValueError('token limits outside allowed bounds')
+    run_dir = guard(root/'runs')
+    run_dir.mkdir(exist_ok=True)
+    path = run_dir/f'{model}-{name}.jsonl'
+    lock_path = run_dir/f'{model}-{name}.lock'
+    # Exclusive creation prevents competing coordinators. A crash leaves a lock for operator review.
+    fd = os.open(lock_path, os.O_CREAT|os.O_EXCL|os.O_WRONLY)
+    os.close(fd)
+    try:
+        pack = read(root/'prompt.json')
+        identity = {'model':model,'set':name,'config':config,'python':platform.python_version(),
+                    'platform':platform.platform(),'manifest_sha256':sha(root/'manifest.json'),
+                    'stub':stub,'seed':SEED,'temperature':0,'runtime_version':config.get('runtime_version'),
+                    'quantization':config.get('quantization'),'model_sha256':None}
+        if local and not stub:
+            if not isinstance(config.get('server_pid'),int) or config['server_pid']<=0: raise ValueError('local server PID required')
+            if config.get('runtime_version') in (None,'TODO') or config.get('quantization') in (None,'TODO'): raise ValueError('local runtime and quantization required')
+            model_path = Path(config['model_file'])
+            identity['model_sha256'] = sha(model_path)
+        meta = run_dir/f'{model}-{name}.meta.json'
+        if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
+        dump(meta,identity)
+        done = {r['id'] for r in rows(path)} if path.exists() else set()
+        ledger = run_dir/f'{model}-{name}.cost.jsonl'
+        # Reservations are conservative and persist across crashes/retries. Never refund unknown usage.
+        spent = sum((Decimal(r['reserved_usd']) for r in rows(ledger)), Decimal('0')) if ledger.exists() else Decimal('0')
+        budget_lock = asyncio.Lock()
+        output_lock = asyncio.Lock()
+        queue = asyncio.Queue(maxsize=workers*2)
+        reserve = (Decimal(config['max_input_tokens'])*prices[0]+Decimal(config['max_output_tokens'])*prices[1])/Decimal(1_000_000)
+        count = 0
+
+        async def worker(client: httpx.AsyncClient) -> None:
+            nonlocal spent,count
+            while True:
+                row = await queue.get()
+                if row is None: return
+                msgs = messages(pack,row)
+                # UTF-8 byte count is a conservative upper bound for supported byte-tokenizers.
+                if sum(len(m['content'].encode())+32 for m in msgs)>config['max_input_tokens']:
+                    raise ValueError('input exceeds reserved token bound')
+                start = time.perf_counter()
+                attempts = []
+                result = {}
+                for attempt in range(3):
+                    async with budget_lock:
+                        if spent+reserve > cap_value: raise ValueError('hard run budget exhausted before call')
+                        spent += reserve
+                        with ledger.open('a',encoding='utf-8') as out:
+                            out.write(json.dumps({'id':row['id'],'attempt':attempt,'reserved_usd':str(reserve)})+'\n')
+                            out.flush(); os.fsync(out.fileno())
+                    tick = time.perf_counter()
+                    try:
+                        result = {'prediction':row['gold'],'tokens_in':0,'tokens_out':0,'mode':'stub',
+                                  'ttft_s':None} if stub else await request(client,config,msgs,pack['cat_schema'] if name=='cat' else pack['schema'])
+                        cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
+                        attempts.append({'attempt':attempt,'cost_usd':str(cost),'status':'ok','latency_s':time.perf_counter()-tick})
+                        break
+                    except (httpx.HTTPError,KeyError,ValueError,TypeError):
+                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
+                        if attempt<2: await asyncio.sleep(2**attempt)
+                record = {'id':row['id'],'model':model,'set':name,'prediction':{},'cost_usd':'0',**result,
+                          'latency_s':time.perf_counter()-start,'attempts':attempts,
+                          'reserved_usd':str(reserve*len(attempts))}
+                record['cost_usd'] = str(sum((Decimal(a['cost_usd']) if a['cost_usd'] is not None else reserve for a in attempts),Decimal('0')))
+                async with output_lock:
+                    with path.open('a',encoding='utf-8') as out:
+                        out.write(json.dumps(record,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
+                    count += 1
+
+        async def producer() -> None:
+            selected = 0
+            for row in rows(guard(root/(name+'.jsonl'))):
+                if row['id'] in done: continue
+                if limit is not None and selected>=limit: break
+                await queue.put(row); selected += 1
+            for _ in range(workers): await queue.put(None)
+
+        from .resources import Sampler
+        sampler = Sampler(config.get('server_pid')) if local and not stub else None
+        if sampler: sampler.start()
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(180), follow_redirects=False) as client:
+                async with asyncio.TaskGroup() as group:
+                    group.create_task(producer())
+                    for _ in range(workers): group.create_task(worker(client))
+        finally:
+            if sampler: dump(run_dir/f'{model}-{name}.resources.json',sampler.finish())
+        return {'completed':count,'path':str(path),'reserved_usd':str(spent),'stub':stub}
+    finally:
+        lock_path.unlink()
+
+
+def run(model: str, name: str, root: Path = DEFAULT, registry: Path = Path('bench/models.yaml'),
+        cap: str = '1', concurrency: int | None = None, limit: int | None = None,
+        stub: bool = False) -> dict:
+    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub))
