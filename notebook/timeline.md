@@ -300,3 +300,8 @@ projection USD15.81068483. Exact quotes deferred; uploads prohibited. Two
 read-only Opus reviews caught token-count and provenance issues before final
 publication. CPU assembly only; no model-quality claim. Source, limitations,
 hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
+
+
+### 2026-10-29 - Saved v5.2 continuation diagnosis
+
+Windows CPU-only review of saved fictional outputs found 6/24 missing answer wrappers, 9/24 outputs with recovered descriptions at wrong transaction indices, and 14/24 with no recovered descriptions. The 700 continuation and 700 full-extraction pilot-2 user/target records match their v5.1 source records. No continuation answer cap was found; cat_full grew from 0.66% to 22.91% of chat tokens. Mix interference is a causal hypothesis, not an ablation result. Proposed next-build ablation: omit cat_full for extractor-only scope. No inference, Together calls, GPU, private reads or tests. Evidence and hashes: [diagnosis](../planning/reports/2026-10-29-v52-continuation-diagnosis.md).
