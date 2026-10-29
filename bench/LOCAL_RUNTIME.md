@@ -315,4 +315,8 @@ Quiescent key reconciliation is recorded before this run. GLM uses serial reques
 
 gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 417/1000 unique examples, 1 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+Observed timing showed adaptive intervals accumulating to 60 seconds after intermittent capacity 429s, even when ordinary retries later succeeded. Remove the adaptive heuristic: retain fixed request-start spacing and numeric/date Retry-After or 10/20-second fallback. Drain before resuming; Gemma31 will use four workers with fixed three-second spacing, GLM one worker without extra spacing. Same frozen cases, prompts, provider pins, token caps and $9 accounting guards; no successful outputs are retried.
+
+glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 606/1000 unique examples, 1 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
