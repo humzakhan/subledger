@@ -115,6 +115,14 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
             'transport_error': bool(router and (not data.get('choices') or invalid_content))}
 
 
+def _identity_config(config: dict, name: str) -> dict:
+    # Adding another set must not invalidate an already completed run.
+    result = {k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url','stop_before_epoch','_key_file','subsets')}
+    selected = config.get('subsets', {}).get(name)
+    if selected is not None: result['subsets'] = {name:selected}
+    return result
+
+
 async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                   concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False, key_file: Path | None = None, min_interval_s: float = 0) -> dict:
     import httpx
@@ -168,7 +176,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     os.close(fd)
     try:
         pack = read(root/'prompt.json')
-        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','prompt_assembly_version':'bench-prompt-2','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url','stop_before_epoch','_key_file')},'python':platform.python_version(),
+        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','prompt_assembly_version':'bench-prompt-2','config':_identity_config(config,name),'python':platform.python_version(),
                     'platform':platform.platform(),'manifest_sha256':sha(root/'manifest.json'),
                     'stub':stub,'seed':SEED,'temperature':0,'runtime_version':config.get('runtime_version'),
                     'quantization':config.get('quantization'),'model_sha256':None}
@@ -179,7 +187,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             identity['model_sha256'] = sha(model_path)
         meta = guard(run_dir/f'{model}-{name}.meta.json')
         dump(guard(run_dir/f'{model}-{name}.session.json'), {'min_interval_s':min_interval_s,'http_timeout_s':timeout_s,'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
-        if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
+        if meta.exists():
+            previous=read(meta)
+            previous['config']=_identity_config(previous['config'],name)
+            if previous!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
         done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
         ledger = guard(run_dir/f'{model}-{name}.cost.jsonl')

@@ -356,4 +356,7 @@ qwen3.8-2.4t-a95b-openrouter: cached tokens in smoke [0, 4224, 4224, 4224, 4224]
 
 qwen3.8-2.4t-a95b-openrouter: expanded campaign checkpoint {"phase": "core300", "status": "complete", "completed": 300}. Current spend {"actual_usd": "3.111736", "unknown_attempts": 0, "held_usd": "0"}
 
+## Second user-approved budget increase
+The key now has a $20 limit; budget-raise-2-receipt.json records $12.808910522 spent and $7.191089478 remaining. New shared cap $19.50, floor $0.50. Completed core300 outputs are reused. Remaining order: Sonnet cat-1k, Qwen3.8 2.4T A95B cat-1k, Kimi K3 core300. Kimi Morph FP8 endpoint/prices refreshed; optional reasoning off. Same seed and frozen cat subset, no additional cat sampling. Budget-limited runs remain partial and unranked.
+
 <!-- openrouter-model-results:end -->

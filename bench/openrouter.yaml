@@ -1,4 +1,4 @@
-campaign_cap_usd: '14.50'
+campaign_cap_usd: '19.50'
 models:
   gpt-oss-20b-openrouter:
     verified: true
@@ -370,6 +370,10 @@ models:
     route_evidence: https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints
     seed_supported: false
     cache_shared_fewshot: true
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
   qwen3.8-2.4t-a95b-openrouter:
     verified: true
     adapter: openai
@@ -404,4 +408,42 @@ models:
       core300: '4.15'
     route_evidence: https://openrouter.ai/api/v1/models/qwen/qwen3.8-2.4t-a95b/endpoints
     seed_supported: false
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+  kimi-k3-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: moonshotai/kimi-k3
+    key_env: OPENROUTER_API_KEY
+    input_price: '1.15'
+    output_price: '14.626'
+    cache_write_price: '1.15'
+    license: see verified model inventory / publisher
+    model_cap_usd: '11.58'
+    provider:
+      order:
+      - morph/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 1.15
+        completion: 14.626
+        request: 0
+    quantization: fp8
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '5.79'
+    route_evidence: https://openrouter.ai/api/v1/models/moonshotai/kimi-k3/endpoints
+    seed_supported: true
 balance_floor_usd: '0.50'
