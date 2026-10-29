@@ -50,6 +50,12 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
         if key: headers['Authorization'] = 'Bearer '+key
         body = {'model':config['model'],'messages':msgs,'temperature':0,'seed':SEED,
                 'max_tokens':config['max_output_tokens']}
+        if local_url(config['base_url']):
+            # Explicit local template policy is included in the stable run identity.
+            if 'chat_template_kwargs' in config:
+                body['chat_template_kwargs'] = config['chat_template_kwargs']
+            if 'reasoning_effort' in config:
+                body['reasoning_effort'] = config['reasoning_effort']
         if mode == 'json_schema':
             body['response_format'] = {'type':'json_schema','json_schema':{'name':'statement','schema':schema,'strict':True}}
         endpoint = '/chat/completions'
