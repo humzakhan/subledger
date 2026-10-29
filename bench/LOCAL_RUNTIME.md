@@ -252,4 +252,12 @@ claude-haiku-5.5-openrouter: cat-1k attempted 1000/1000; same committed subset I
 
 claude-haiku-5.5-openrouter: actual spend / unresolved holds: {"actual_usd": "0.575601210", "unknown_attempts": 0, "held_usd": "0"}
 
+gemma-4-31b-openrouter: key remaining before model $7.758807525; endpoint crusoe/bf16; cap $4.54.
+
+gemma-4-31b-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.00562314.
+
+gemma-4-26b-a4b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as local models.
+
+gemma-4-26b-a4b-openrouter: actual spend / unresolved holds: {"actual_usd": "1.08992802", "unknown_attempts": 0, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->
