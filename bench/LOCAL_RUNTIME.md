@@ -66,3 +66,11 @@ Kimi own API: official July 22 announcement publishes $3 input/$15 output per mi
 
 ## Benchmark identity correction
 The installed Qwen3.5 no-suffix GGUFs are post-trained instruct weights. Bench IDs are qwen3.5-4b-instruct and qwen3.5-9b-instruct; no pretrained Base weights were downloaded. Qwen3.8 has no 4B–9B model, so the small baselines remain Qwen3.5. Local requests disable thinking via enable_thinking=false where supported; gpt-oss uses low reasoning effort. Tuning in progress; old smoke rates above are not tuned results.
+
+## Tuned local benchmark settings
+One cold request per setting, full frozen core300 prompt pack, row test:2333; 4,467 tokens on GPT-OSS (schema and few-shots make the requested ~1.3k tokens impossible without altering the pack). Output capped at 256 for tuning, not the production 8,192. Flash attention on and q8_0 K/V for every candidate. Dense IQ4_XS was downloaded from the URL and SHA256 in the existing offline inventory and compared after download completed. Single requests are noisy and are not sustained-throughput claims.
+| Model | Original prompt/gen tok/s | Tuned prompt/gen tok/s | Flags |
+|---|---|---|---|
+| gpt-oss-20b | 13.54 / 12.62 | 461.88 / 21.39 | -ngl 99 --n-cpu-moe 16 |
+| gemma-4-26b-a4b | 3.48 / 5.54 | 316.48 / 22.45 | -ngl 99 --n-cpu-moe 24 |
+| qwen3.8-27b | 20.08 / 1.84 | 427.60 / 4.12 | -ngl 40 |

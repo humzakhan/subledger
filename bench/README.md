@@ -22,8 +22,8 @@ The field map has dynamic property names: some OpenAI strict-schema endpoints ma
 reject it; use prompt mode on those endpoints and disclose the difference.
 
 ```powershell
-finlab bench run --model qwen3.5-4b-base --set core300 --usd-cap 0
-finlab bench run --model qwen3.5-9b-base --set full --usd-cap 0
+finlab bench run --model qwen3.5-4b-instruct --set core300 --usd-cap 0
+finlab bench run --model qwen3.5-9b-instruct --set full --usd-cap 0
 finlab bench run --model claude-sonnet-5.5 --set cat --usd-cap 10
 finlab bench score
 finlab bench report
@@ -74,3 +74,5 @@ bench-v1 was re-frozen following independent review before any model/API run; on
 The registry input limit is a conservative UTF-8-byte token bound (262144), not a claim that the server has that context configured. Verify actual server context fits the full taxonomy prompt before a cat run. Per-call reservations include the complete assembled prompt including schema/taxonomy/shots and a 32-token/message framing bound. Re-verification is required for endpoints whose tokenizer/framing cannot satisfy this byte bound.
 
 Cat context requirement: the complete taxonomy appears once in the system prompt; its schema enums are sent separately only when constrained output is enabled. Across all 5000 frozen cat rows, the maximum assembled prompt is 46,357 characters. Using an explicitly approximate estimate of one Qwen token per three characters plus 128 framing tokens gives 15,581 input tokens; adding the 8,192-token output allowance gives 23,773 tokens. Provision at least a **32,768-token context** in prompt mode. This is an estimate, not a Qwen-tokenizer measurement; constrained-output schema overhead requires additional headroom. Verify tokenizer/server context before production runs. Every gold L2/L3 value in all 5,000 cat rows was checked against its schema enum: zero violations.
+
+Local desktop baseline policy (2026-10-28): installed Qwen3.5 weights are post-trained instruct models, not pretrained Base weights. Thinking is disabled via `chat_template_kwargs.enable_thinking=false` where supported; GPT-OSS uses low reasoning effort. Local-only `request_timeout_s` is bounded at 1,800 seconds (baseline setting 1,200); hosted timeout stays 180. `run_order_seed=20261028` shuffles frozen row order deterministically before applying `--limit`; resuming skips completed IDs in the same order. Runs estimated above 12 hours use the first 60 randomly ordered core300 examples and remain partial/unranked. See LOCAL_RUNTIME.md for measured settings and evidence.

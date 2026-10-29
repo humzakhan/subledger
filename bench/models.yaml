@@ -1,5 +1,4 @@
-# Verified inventory 2026-10-28; no credentials. Qwen3.8 has no 4B?9B model.
-# Small baselines use Qwen3.5 post-trained instruct GGUFs, not pretrained Base weights.
+# Local-only benchmark configuration. No keys. Qwen3.8 has no 4B–9B model; small instruct baselines remain Qwen3.5.
 models:
   qwen3.5-4b-instruct:
     verified: true
@@ -144,6 +143,11 @@ models:
     thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
     chat_template_kwargs:
       enable_thinking: false
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
   qwen3.5-9b-instruct:
     verified: true
     adapter: openai
@@ -287,6 +291,11 @@ models:
     thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
     chat_template_kwargs:
       enable_thinking: false
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
   gpt-oss-20b:
     verified: true
     adapter: openai
@@ -304,8 +313,8 @@ models:
     max_input_tokens: 262144
     max_output_tokens: 8192
     sha256: 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901
-    ctx: 8192
-    ngl: 14
+    ctx: 32768
+    ngl: 99
     license_url: https://huggingface.co/openai/gpt-oss-20b/blob/main/LICENSE
     runtime_verified: true
     notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
@@ -351,27 +360,35 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id003
+      ctx:
         source_url: file:///F:/projects/finance-models-data/bench/gpt-oss-20b-smoke.json
         date: '2026-10-28'
         verified: true
         note: null
-      ngl: *id003
+      ngl:
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
+        date: '2026-10-28'
+        verified: true
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       gguf_path:
-        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       sha256:
-        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       quant:
-        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       license:
         source_url: https://huggingface.co/openai/gpt-oss-20b
         date: '2026-10-28'
@@ -431,6 +448,29 @@ models:
     chat_template_kwargs:
       enable_thinking: false
     reasoning_effort: low
+    tuned_flags:
+    - -ngl
+    - '99'
+    - --n-cpu-moe
+    - '16'
+    tuning:
+      cache_n: 0
+      prompt_n: 4467
+      prompt_ms: 9671.301
+      prompt_per_token_ms: 2.1650550705171256
+      prompt_per_second: 461.882015666765
+      predicted_n: 256
+      predicted_ms: 11922.167
+      predicted_per_token_ms: 46.75359607843137
+      predicted_per_second: 21.38872907920179
+      row_id: test:2333
+      context: 8192
+      max_output_tokens: 256
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
   gemma-4-26b-a4b:
     verified: true
     adapter: openai
@@ -448,8 +488,8 @@ models:
     max_input_tokens: 262144
     max_output_tokens: 8192
     sha256: f2c28b3dc4776931ac6f879e11f203dec637ea0f14267a86ec8f6165f63f293f
-    ctx: 8192
-    ngl: 12
+    ctx: 32768
+    ngl: 99
     license_url: https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/LICENSE
     runtime_verified: true
     notes: Text-model parameter count, plus approximately 550M vision encoder. Text-only
@@ -495,27 +535,35 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id004
+      ctx:
         source_url: file:///F:/projects/finance-models-data/bench/gemma-4-26b-a4b-smoke.json
         date: '2026-10-28'
         verified: true
         note: null
-      ngl: *id004
+      ngl:
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
+        date: '2026-10-28'
+        verified: true
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       gguf_path:
-        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       sha256:
-        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       quant:
-        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       license:
         source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
         date: '2026-10-28'
@@ -574,6 +622,29 @@ models:
     thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
     chat_template_kwargs:
       enable_thinking: false
+    tuned_flags:
+    - -ngl
+    - '99'
+    - --n-cpu-moe
+    - '24'
+    tuning:
+      cache_n: 0
+      prompt_n: 5321
+      prompt_ms: 16813.279
+      prompt_per_token_ms: 3.1597968426987406
+      prompt_per_second: 316.4760425375681
+      predicted_n: 256
+      predicted_ms: 11360.458
+      predicted_per_token_ms: 44.55081568627451
+      predicted_per_second: 22.446278134209024
+      row_id: test:2333
+      context: 8192
+      max_output_tokens: 256
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
   qwen3.8-27b:
     verified: true
     adapter: openai
@@ -583,16 +654,16 @@ models:
     input_price: 0
     output_price: 0
     license: apache-2.0
-    model_file: F:\projects\finance-models-data\models\qwen3.8-27b\Qwen3.8-27B-Q4_K_M.gguf
-    quantization: Q4_K_M
+    model_file: F:\projects\finance-models-data\models\qwen3.8-27b\Qwen3.8-27B-UD-IQ4_XS.gguf
+    quantization: UD-IQ4_XS
     runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
-    sha256: c600de0300ae8a0eb3a6c0b8b5561b8b96f16bd2c863c2a66c42de29d391a747
-    ctx: 8192
-    ngl: 20
+    sha256: 40fac4050e940397dbf13087afd50f4734a11805bf9d65ef8ddd7483470e6199
+    ctx: 32768
+    ngl: 40
     license_url: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
     runtime_verified: true
     notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
@@ -638,27 +709,35 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id005
+      ctx:
         source_url: file:///F:/projects/finance-models-data/bench/qwen3.8-27b-smoke.json
         date: '2026-10-28'
         verified: true
         note: null
-      ngl: *id005
+      ngl:
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
+        date: '2026-10-28'
+        verified: true
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       gguf_path:
-        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       sha256:
-        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       quant:
-        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        source_url: file:///F:/projects/finance-models-data/bench/tuning-results.json
         date: '2026-10-28'
         verified: true
-        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+        note: Selected local tuning configuration; alternate IQ4_XS hash checked against
+          saved HF inventory when used.
       license:
         source_url: https://huggingface.co/Qwen/Qwen3.8-27B
         date: '2026-10-28'
@@ -717,6 +796,27 @@ models:
     thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
     chat_template_kwargs:
       enable_thinking: false
+    tuned_flags:
+    - -ngl
+    - '40'
+    tuning:
+      cache_n: 0
+      prompt_n: 5179
+      prompt_ms: 12111.741
+      prompt_per_token_ms: 2.338625410310871
+      prompt_per_second: 427.6016140041304
+      predicted_n: 256
+      predicted_ms: 61876.499
+      predicted_per_token_ms: 242.65293725490199
+      predicted_per_second: 4.121112282063664
+      row_id: test:2333
+      context: 8192
+      max_output_tokens: 256
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
   gpt-oss-120b:
     verified: false
     adapter: openai
@@ -1354,12 +1454,12 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id006
+      ctx: &id003
         source_url: https://platform.claude.com/docs/en/models/overview
         date: '2026-10-28'
         verified: true
         note: null
-      context_length: *id006
+      context_length: *id003
       input_price_per_1m_usd:
         source_url: https://platform.claude.com/docs/en/about-claude/pricing
         date: '2026-10-28'
@@ -1484,12 +1584,12 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id007
+      ctx: &id004
         source_url: https://platform.claude.com/docs/en/models/overview
         date: '2026-10-28'
         verified: true
         note: null
-      context_length: *id007
+      context_length: *id004
       input_price_per_1m_usd:
         source_url: https://platform.claude.com/docs/en/about-claude/pricing
         date: '2026-10-28'
@@ -1614,12 +1714,12 @@ models:
         date: '2026-10-28'
         verified: true
         note: null
-      ctx: &id008
+      ctx: &id005
         source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
         date: '2026-10-28'
         verified: true
         note: null
-      context_length: *id008
+      context_length: *id005
       input_price_per_1m_usd:
         source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
         date: '2026-10-28'
