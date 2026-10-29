@@ -328,4 +328,6 @@ The key now has a $15 limit; authenticated receipt budget-raise-receipt.json rec
 
 Sonnet cache setup before its first request: core system/schema alone is 1,083 UTF-8 bytes; full fixed system+few-shot prefix is 12,581 bytes. Earlier Haiku core usage showed no cached tokens. Add an opt-in cache breakpoint after the last shared assistant example for Sonnet only, retaining every text and role and keeping the varying final case outside the boundary. Configuration records the cache policy. Existing nine-model request configurations and results are untouched.
 
+gemma-4-31b-openrouter: fixed-spacing recovery 936/1000 successful responses; workers 4, minimum interval 3s, unchanged 10/20-second 429 backoff. Same frozen subset, model/provider/quantization, sampling and token cap. Unknown costs keep their original reservations; successful malformed JSON never retried.
+
 <!-- openrouter-model-results:end -->
