@@ -236,10 +236,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                     except httpx.HTTPStatusError as exc:
                         if 400 <= exc.response.status_code < 500 and exc.response.status_code != 429:
                             raise ValueError('non-retryable HTTP client error; run aborted') from None
-                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
+                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','http_status':exc.response.status_code,'latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(_retry_delay(exc.response.headers.get('Retry-After','1'), attempt))
-                    except (httpx.HTTPError,KeyError,ValueError,TypeError):
-                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
+                    except (httpx.HTTPError,KeyError,ValueError,TypeError) as exc:
+                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','error_type':type(exc).__name__,'latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(2**attempt)
                 if not attempts: continue
                 record = {'id':row['id'],'model':model,'set':name,'prediction':{},'cost_usd':'0',**result,
