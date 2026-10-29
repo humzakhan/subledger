@@ -232,4 +232,12 @@ gpt-oss-20b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as
 
 gpt-oss-20b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.157386114", "unknown_attempts": 0, "held_usd": "0"}
 
+claude-haiku-5.5-openrouter: key remaining before model $9.153927174; endpoint google-vertex/global; cap $0.78.
+
+claude-haiku-5.5-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.0058595.
+
+gpt-oss-120b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as local models.
+
+gpt-oss-120b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.44660982", "unknown_attempts": 56, "held_usd": "0.17154570"}
+
 <!-- openrouter-model-results:end -->
