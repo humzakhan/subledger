@@ -1,24 +1,28 @@
 ﻿"""Markdown leaderboard with source caveats and complete slice tables."""
 from pathlib import Path
-from .common import DEFAULT, read, verify
+from .common import DEFAULT, REPO, guard, read, verify
 
 
 def report(root: Path = DEFAULT) -> dict:
     manifest = verify(root)
-    scores = read(root/'scores.json') if (root/'scores.json').exists() else {}
+    scores = read(guard(root/'scores.json')) if (root/'scores.json').exists() else {}
     lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.', '',
-        '| Model | Set | Completed | Accuracy | Mean seconds/example | USD |',
-        '| --- | --- | --- | --- | --- | --- |']
+        '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Mean seconds/example | USD |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
     for key,result in sorted(scores.items()):
-        if read(root/'runs'/(key+'.meta.json'))['stub']: continue
+        if read(guard(root/'runs'/(key+'.meta.json')))['stub']: continue
         all_metrics = result['slices']['all']
-        accuracy = all_metrics.get('field_exact',all_metrics.get('l3_accuracy'))['value']
-        lines.append(f"| {result['model']} | {result['set']} | {result['completed']}/{result['total']} | {accuracy:.4f} | {result['latency_s']:.3f} | {result['cost_usd']} |")
+        complete = result['completed']==result['total']
+        def split_score(split: str):
+            return result['slices'].get('split='+split,{}).get('field_exact',{}).get('value','N/A')
+        headline = result['headline_split_macro'] if result['set']!='cat' else all_metrics['l3_accuracy']['value']
+        lines.append(f"| {result['model']} | {result['set']} | {'complete' if complete else 'INCOMPLETE: unranked'} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if complete else 'suppressed'} | {result['latency_s']:.3f} | {result['cost_usd']} |")
         details.extend(['',f"## {key}",'','| Slice | Metric | Value | 95% CI | N |','| --- | --- | --- | --- | --- |'])
         for slice_name,metrics in result['slices'].items():
             for metric,entry in metrics.items():
-                details.append(f"| {slice_name} | {metric} | {entry['value']:.4f} | {entry['ci95']} | {entry['n']} |")
+                value = f"{entry['value']:.4f}" if entry['value'] is not None else 'N/A'
+                details.append(f"| {slice_name} | {metric} | {value} | {entry['ci95']} | {entry['n']} |")
     lines.extend(details)
     lines.extend(['','## Frozen strata','', '| Set | Joint stratum | Count |', '| --- | --- | --- |'])
     for name, counts in manifest['counts'].items():
@@ -29,14 +33,14 @@ def report(root: Path = DEFAULT) -> dict:
         'All inputs are synthetic. The benchmark uses the same generator as future fine-tune training data. '
         'It measures generator agreement, not real-bank performance. The categorizer labels use weak supervision and prior review informed its test slices. '
         'LLM release review found one omission in 30 examples; capture signs are often illegible. '
-        'Layout and language are correlated. Correlated examples are grouped by statement or repetition group for bootstrap intervals. '
+        'Unseen-layout evidence comes from only two families. Both extraction few-shots come from one EN PDF layout; categorization uses no few-shots. Layout and language are correlated. Correlated examples are grouped by statement or repetition group for bootstrap intervals. '
         'Intervals use 400 clustered percentile resamples (200 for macro-F1); small groups yield unstable intervals. '
-        'Unavailable metrics have no eligible examples and are omitted, never treated as passes. '
+        'Unavailable hallucination metrics have null values and zero eligible examples, never passes. '
         'Hallucination is a normalized value substring diagnostic, not semantic entailment; QA and reconciliation answers are excluded. '
-        'Gold endpoint accuracy does not guarantee perfect balance/evidence diagnostics. '
+        'Null-everywhere baseline is reported above; hallucination is unavailable when no non-null values are emitted, including invalid JSON. Strict JSON validity is separate from extracted-object schema validity. '
         'Non-streaming adapters cannot measure time to first token. Anthropic has no seed setting. '
         'Provider schema support is configured explicitly; prompt mode uses the same schema in the prompt. '
         'No model IDs, prices or licenses have been verified here.'])
-    path = Path('bench/reports/bench-v1.md')
+    path = REPO / 'bench/reports/bench-v1.md'
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return {'report':str(path)}

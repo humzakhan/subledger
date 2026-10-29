@@ -10,11 +10,12 @@ ROOT = Path('F:/projects/finance-models-data/bench')
 DEFAULT = ROOT / 'bench-v1'
 SYNTH = Path('F:/projects/finance-models-data/synthetic')
 SEED = 20261028
+REPO = Path(__file__).resolve().parents[3]
 
 
 def guard(path: Path) -> Path:
     resolved = path.resolve()
-    if 'private' in (part.casefold() for part in path.parts + resolved.parts):
+    if 'private' in str(path).casefold() or 'private' in str(resolved).casefold():
         raise ValueError('private path segment forbidden')
     if not resolved.is_relative_to(ROOT.resolve()):
         raise ValueError('benchmark inputs must remain in Tier A benchmark root')

@@ -224,3 +224,8 @@ Dates marked "(file date)" come from file modification times, because the source
 ## 2026-10-28: bench-v1 frozen synthetic baseline scaffold
 
 Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nested 300 core, and 5000 categorizer examples. Gold/empty endpoint sanity passed; three echo examples completed without provider calls. No production leaderboard scores exist. Model registry remains unverified pending the separate verification agent. Source label limitations and same-generator dependence remain explicit. See [plan](../planning/plans/2026-10-28-bench-v1.md), [manifest](../bench/bench-v1.manifest.json), and [operator guide](../bench/README.md). Parent review/publication pending; no push.
+
+
+## 2026-10-28: bench-v1 independent review fixes
+
+Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.

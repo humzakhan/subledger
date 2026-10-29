@@ -2,8 +2,8 @@
 
 Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.
 
-| Model | Set | Completed | Accuracy | Mean seconds/example | USD |
-| --- | --- | --- | --- | --- | --- |
+| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Mean seconds/example | USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 ## Frozen strata
 
@@ -336,7 +336,8 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
       "row_precision": 1.0,
       "abstention_correct": 1.0,
       "balance_roll_pass": 1.0,
-      "hallucination_rate": 0.0
+      "hallucination_rate": 0.0,
+      "answer_reason_exact": 1.0
     },
     "empty": {
       "json_valid": 0.0,
@@ -345,7 +346,18 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
       "row_precision": 0.0,
       "abstention_correct": 0.0,
       "balance_roll_pass": 0.0,
-      "hallucination_rate": 1.0
+      "answer_reason_exact": 0.0,
+      "hallucination_rate": null
+    },
+    "null_everywhere": {
+      "json_valid": 1.0,
+      "field_exact": 0.004,
+      "row_recall": 0.0,
+      "row_precision": 0.0,
+      "abstention_correct": 0.0,
+      "balance_roll_pass": 0.0,
+      "answer_reason_exact": 0.9920792079207921,
+      "hallucination_rate": null
     }
   },
   "core300": {
@@ -356,16 +368,28 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
       "hallucination_rate": 0.0,
       "row_recall": 1.0,
       "row_precision": 1.0,
+      "answer_reason_exact": 1.0,
       "balance_roll_pass": 1.0
     },
     "empty": {
       "json_valid": 0.0,
       "field_exact": 0.0,
       "abstention_correct": 0.0,
-      "hallucination_rate": 1.0,
       "row_recall": 0.0,
       "row_precision": 0.0,
-      "balance_roll_pass": 0.0
+      "answer_reason_exact": 0.0,
+      "balance_roll_pass": 0.0,
+      "hallucination_rate": null
+    },
+    "null_everywhere": {
+      "json_valid": 1.0,
+      "field_exact": 0.0033333333333333335,
+      "abstention_correct": 0.0,
+      "row_recall": 0.0,
+      "row_precision": 0.0,
+      "answer_reason_exact": 0.9932432432432432,
+      "balance_roll_pass": 0.0,
+      "hallucination_rate": null
     }
   },
   "cat": {
@@ -373,6 +397,7 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
       "l2_accuracy": 1.0,
       "l3_accuracy": 1.0,
       "json_valid": 1.0,
+      "hallucination_rate": null,
       "l2_macro_f1": 1.0,
       "l3_macro_f1": 1.0
     },
@@ -380,6 +405,15 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
       "l2_accuracy": 0.0,
       "l3_accuracy": 0.0,
       "json_valid": 0.0,
+      "hallucination_rate": null,
+      "l2_macro_f1": 0.0,
+      "l3_macro_f1": 0.0
+    },
+    "null_everywhere": {
+      "l2_accuracy": 0.0,
+      "l3_accuracy": 0.0,
+      "json_valid": 0.0,
+      "hallucination_rate": null,
       "l2_macro_f1": 0.0,
       "l3_macro_f1": 0.0
     }
@@ -390,4 +424,4 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
 
 ## Limitations
 
-All inputs are synthetic. The benchmark uses the same generator as future fine-tune training data. It measures generator agreement, not real-bank performance. The categorizer labels use weak supervision and prior review informed its test slices. LLM release review found one omission in 30 examples; capture signs are often illegible. Layout and language are correlated. Correlated examples are grouped by statement or repetition group for bootstrap intervals. Intervals use 400 clustered percentile resamples (200 for macro-F1); small groups yield unstable intervals. Unavailable metrics have no eligible examples and are omitted, never treated as passes. Hallucination is a normalized value substring diagnostic, not semantic entailment; QA and reconciliation answers are excluded. Gold endpoint accuracy does not guarantee perfect balance/evidence diagnostics. Non-streaming adapters cannot measure time to first token. Anthropic has no seed setting. Provider schema support is configured explicitly; prompt mode uses the same schema in the prompt. No model IDs, prices or licenses have been verified here.
+All inputs are synthetic. The benchmark uses the same generator as future fine-tune training data. It measures generator agreement, not real-bank performance. The categorizer labels use weak supervision and prior review informed its test slices. LLM release review found one omission in 30 examples; capture signs are often illegible. Unseen-layout evidence comes from only two families. Both extraction few-shots come from one EN PDF layout; categorization uses no few-shots. Layout and language are correlated. Correlated examples are grouped by statement or repetition group for bootstrap intervals. Intervals use 400 clustered percentile resamples (200 for macro-F1); small groups yield unstable intervals. Unavailable hallucination metrics have null values and zero eligible examples, never passes. Hallucination is a normalized value substring diagnostic, not semantic entailment; QA and reconciliation answers are excluded. Null-everywhere baseline is reported above; hallucination is unavailable when no non-null values are emitted, including invalid JSON. Strict JSON validity is separate from extracted-object schema validity. Non-streaming adapters cannot measure time to first token. Anthropic has no seed setting. Provider schema support is configured explicitly; prompt mode uses the same schema in the prompt. No model IDs, prices or licenses have been verified here.

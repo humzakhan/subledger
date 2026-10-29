@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
 
+from .output import extract
 from .common import DEFAULT, SEED, dump, guard, read, rows, sha, verify
 
 
@@ -23,9 +24,9 @@ def local_url(url: str) -> bool:
 
 
 def messages(pack: dict, row: dict) -> list[dict]:
-    result = [{'role':'system','content':pack['system'] + '\nOutput JSON schema: ' +
+    result = [{'role':'system','content':pack['cat_system' if 'l2' in row['gold'] else 'system'] + '\nOutput JSON schema: ' +
                json.dumps(pack['cat_schema'] if 'l2' in row['gold'] else pack['schema'])}]
-    for example in pack['few_shot']:
+    for example in pack['cat_few_shot' if 'l2' in row['gold'] else 'few_shot']:
         result.extend([{'role':'user','content':example['input']},
                        {'role':'assistant','content':json.dumps(example['gold'])}])
     result.append({'role':'user','content':row['input']})
@@ -61,14 +62,13 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
     else:
         content = data['choices'][0]['message']['content']
         ti, to = data['usage']['prompt_tokens'], data['usage']['completion_tokens']
-    try: prediction = json.loads(content)
-    except (ValueError,TypeError): prediction = {}
-    return {'prediction':prediction,'raw_output':content,'tokens_in':ti,'tokens_out':to,
+    finish = data.get('stop_reason') if config['adapter']=='anthropic' else data['choices'][0].get('finish_reason')
+    return {**extract(content or ''), 'finish_reason':finish,'raw_output':content,'tokens_in':ti,'tokens_out':to,
             'mode':mode,'ttft_s':None,'seed_supported':config['adapter']!='anthropic'}
 
 
 async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
-                  concurrency: int | None, limit: int | None, stub: bool) -> dict:
+                  concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False) -> dict:
     import httpx
     import yaml
     verify(root)
@@ -98,14 +98,14 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         raise ValueError('token limits outside allowed bounds')
     run_dir = guard(root/'runs')
     run_dir.mkdir(exist_ok=True)
-    path = run_dir/f'{model}-{name}.jsonl'
-    lock_path = run_dir/f'{model}-{name}.lock'
+    path = guard(run_dir/f'{model}-{name}.jsonl')
+    lock_path = guard(run_dir/f'{model}-{name}.lock')
     # Exclusive creation prevents competing coordinators. A crash leaves a lock for operator review.
     fd = os.open(lock_path, os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     os.close(fd)
     try:
         pack = read(root/'prompt.json')
-        identity = {'model':model,'set':name,'config':config,'python':platform.python_version(),
+        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url')},'python':platform.python_version(),
                     'platform':platform.platform(),'manifest_sha256':sha(root/'manifest.json'),
                     'stub':stub,'seed':SEED,'temperature':0,'runtime_version':config.get('runtime_version'),
                     'quantization':config.get('quantization'),'model_sha256':None}
@@ -114,17 +114,17 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             if config.get('runtime_version') in (None,'TODO') or config.get('quantization') in (None,'TODO'): raise ValueError('local runtime and quantization required')
             model_path = Path(config['model_file'])
             identity['model_sha256'] = sha(model_path)
-        meta = run_dir/f'{model}-{name}.meta.json'
+        meta = guard(run_dir/f'{model}-{name}.meta.json')
+        dump(guard(run_dir/f'{model}-{name}.session.json'), {'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
         if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
-        done = {r['id'] for r in rows(path)} if path.exists() else set()
-        ledger = run_dir/f'{model}-{name}.cost.jsonl'
+        done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
+        ledger = guard(run_dir/f'{model}-{name}.cost.jsonl')
         # Reservations are conservative and persist across crashes/retries. Never refund unknown usage.
         spent = sum((Decimal(r['reserved_usd']) for r in rows(ledger)), Decimal('0')) if ledger.exists() else Decimal('0')
         budget_lock = asyncio.Lock()
         output_lock = asyncio.Lock()
         queue = asyncio.Queue(maxsize=workers*2)
-        reserve = (Decimal(config['max_input_tokens'])*prices[0]+Decimal(config['max_output_tokens'])*prices[1])/Decimal(1_000_000)
         count = 0
 
         async def worker(client: httpx.AsyncClient) -> None:
@@ -134,7 +134,12 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                 if row is None: return
                 msgs = messages(pack,row)
                 # UTF-8 byte count is a conservative upper bound for supported byte-tokenizers.
-                if sum(len(m['content'].encode())+32 for m in msgs)>config['max_input_tokens']:
+                prompt_bound = sum(len(m['content'].encode())+32 for m in msgs)
+                if config.get('output_mode')=='json_schema':
+                    schema = pack['cat_schema'] if name=='cat' else pack['schema']
+                    prompt_bound += len(json.dumps(schema).encode())+128
+                reserve = (Decimal(prompt_bound)*prices[0]+Decimal(config['max_output_tokens'])*prices[1])/Decimal(1_000_000)
+                if prompt_bound>config['max_input_tokens']:
                     raise ValueError('input exceeds reserved token bound')
                 start = time.perf_counter()
                 attempts = []
@@ -144,20 +149,25 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                         if spent+reserve > cap_value: raise ValueError('hard run budget exhausted before call')
                         spent += reserve
                         with ledger.open('a',encoding='utf-8') as out:
-                            out.write(json.dumps({'id':row['id'],'attempt':attempt,'reserved_usd':str(reserve)})+'\n')
+                            out.write(json.dumps({'id':row['id'],'attempt':attempt,'reserved_usd':str(reserve),'prompt_token_bound':prompt_bound})+'\n')
                             out.flush(); os.fsync(out.fileno())
                     tick = time.perf_counter()
                     try:
-                        result = {'prediction':row['gold'],'tokens_in':0,'tokens_out':0,'mode':'stub',
+                        result = {**extract(json.dumps(row['gold'])), 'finish_reason':'stop','tokens_in':0,'tokens_out':0,'mode':'stub',
                                   'ttft_s':None} if stub else await request(client,config,msgs,pack['cat_schema'] if name=='cat' else pack['schema'])
                         cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
                         attempts.append({'attempt':attempt,'cost_usd':str(cost),'status':'ok','latency_s':time.perf_counter()-tick})
                         break
+                    except httpx.HTTPStatusError as exc:
+                        if 400 <= exc.response.status_code < 500 and exc.response.status_code != 429:
+                            raise ValueError('non-retryable HTTP client error; run aborted') from None
+                        attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
+                        if attempt<2: await asyncio.sleep(2**attempt)
                     except (httpx.HTTPError,KeyError,ValueError,TypeError):
                         attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(2**attempt)
                 record = {'id':row['id'],'model':model,'set':name,'prediction':{},'cost_usd':'0',**result,
-                          'latency_s':time.perf_counter()-start,'attempts':attempts,
+                          'latency_s':time.perf_counter()-start,'attempts':attempts,'error':not bool(result),
                           'reserved_usd':str(reserve*len(attempts))}
                 record['cost_usd'] = str(sum((Decimal(a['cost_usd']) if a['cost_usd'] is not None else reserve for a in attempts),Decimal('0')))
                 async with output_lock:
@@ -182,7 +192,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                     group.create_task(producer())
                     for _ in range(workers): group.create_task(worker(client))
         finally:
-            if sampler: dump(run_dir/f'{model}-{name}.resources.json',sampler.finish())
+            if sampler: dump(guard(run_dir/f'{model}-{name}.resources.json'),sampler.finish())
         return {'completed':count,'path':str(path),'reserved_usd':str(spent),'stub':stub}
     finally:
         lock_path.unlink()
@@ -190,5 +200,5 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
 
 def run(model: str, name: str, root: Path = DEFAULT, registry: Path = Path('bench/models.yaml'),
         cap: str = '1', concurrency: int | None = None, limit: int | None = None,
-        stub: bool = False) -> dict:
-    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub))
+        stub: bool = False, retry_errors: bool = False) -> dict:
+    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub,retry_errors))

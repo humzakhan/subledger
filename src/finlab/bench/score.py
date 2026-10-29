@@ -5,11 +5,11 @@ import random
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from statistics import mean
 
-from .common import DEFAULT, SEED, dump, read, rows, sha, verify
+from .common import DEFAULT, SEED, guard, dump, read, rows, sha, verify
 
 
 def norm(value: str) -> str:
@@ -29,7 +29,7 @@ def transaction_rows(answer: dict) -> Counter:
                 amount = Decimal(row['amount'])
                 if amount.is_finite():
                     result[(prefix.split('.')[1], row['date'], amount, norm(row['description']))] += 1
-            except InvalidOperation:
+            except ArithmeticError:
                 pass
     return result
 
@@ -60,12 +60,27 @@ def roll(answer: dict) -> bool | None:
             checked = True
             if not all(v.is_finite() for v in (opening, closing, total)) or opening+total != closing:
                 return False
-    except (KeyError, TypeError, ValueError, InvalidOperation):
+    except (KeyError, TypeError, ValueError, ArithmeticError):
         return None
     return True if checked else None
 
 
-def metrics(row: dict, prediction: object) -> dict[str, float]:
+def canonical_decimal(value: object) -> Decimal | None:
+    if not isinstance(value,str) or not re.fullmatch(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?',value):
+        return None
+    try:
+        number = Decimal(value)
+        return number if number.is_finite() else None
+    except ArithmeticError:
+        return None
+
+
+def answer_equal(gold: object, predicted: object) -> bool:
+    g, p = canonical_decimal(gold), canonical_decimal(predicted)
+    return g == p if g is not None and p is not None else gold == predicted
+
+
+def metrics(row: dict, prediction: object) -> dict[str, float | None]:
     prediction = prediction if isinstance(prediction,dict) else {}
     gold = row['gold']
     valid = isinstance(prediction, dict) and set(prediction) == set(gold)
@@ -101,11 +116,12 @@ def metrics(row: dict, prediction: object) -> dict[str, float]:
             unsupported = sum(not isinstance(v.get('value'),str) or norm(v['value']) not in text for v in values)
             out['hallucination_rate'] = unsupported/len(values)
         else:
-            out['hallucination_rate'] = 1.0
+            out['hallucination_rate'] = None
     else:
-        out['field_exact'] = float(valid and prediction == gold)
+        out['field_exact'] = float(valid and answer_equal(ga,pa))
+        out['answer_reason_exact'] = float(valid and prediction.get('answer_reason') == gold['answer_reason'])
         if ga is None:
-            out['abstention_correct'] = out['field_exact']
+            out['abstention_correct'] = float(valid and prediction == gold)
         # QA/reconciliation can require calculated answers; evidence substring is inapplicable.
     return out
 
@@ -138,8 +154,10 @@ def summarize(items: list[tuple[dict,dict]]) -> dict:
     buckets = defaultdict(list)
     for row,pred in items:
         for name,val in metrics(row,pred).items():
-            buckets[name].append((val,row['group']))
+            if val is not None: buckets[name].append((val,row['group']))
     result = {name:interval([v for v,g in vals],[g for v,g in vals]) for name,vals in buckets.items()}
+    if items and 'answer' in items[0][0]['gold']:
+        result.setdefault('hallucination_rate', {'value':None,'ci95':None,'n':0,'groups':0})
     if items and 'l2' in items[0][0]['gold']:
         groups = defaultdict(list)
         for item in items:
@@ -156,23 +174,31 @@ def sanity(root: Path = DEFAULT) -> dict:
     verify(root)
     result = {}
     for name in ('full','core300','cat'):
-        data = list(rows(root/(name+'.jsonl')))
-        gs = defaultdict(list)
-        es = defaultdict(list)
-        for row in data:
-            for k,v in metrics(row,row['gold']).items(): gs[k].append(v)
-            for k,v in metrics(row,{}).items(): es[k].append(v)
-        result[name] = {'gold':{k:mean(v) for k,v in gs.items()},'empty':{k:mean(v) for k,v in es.items()}}
-    # Error rates invert the desired endpoint. Diagnostics may reveal source defects.
-    for label, pred in [('gold',True),('empty',False)]:
-        data = list(rows(root/'cat.jsonl'))
-        for level in ('l2','l3'):
-            result['cat'][label][level+'_macro_f1'] = macro([(r,r['gold'] if pred else {}) for r in data],level)
+        data = list(rows(guard(root/(name+'.jsonl'))))
+        baselines = {}
+        for label in ('gold','empty','null_everywhere'):
+            buckets = defaultdict(list)
+            items = []
+            for row in data:
+                gold = row['gold']
+                if label=='gold': pred = gold
+                elif label=='empty': pred = {}
+                elif isinstance(gold.get('answer'),dict):
+                    pred = {'answer':{k:{'value':None,'raw':None,'reason':None} for k in gold['answer']},'answer_reason':None}
+                else: pred = {k:None for k in gold}
+                items.append((row,pred))
+                for k,v in metrics(row,pred).items():
+                    if v is not None: buckets[k].append(v)
+            baselines[label] = {k:mean(v) for k,v in buckets.items()}
+            baselines[label].setdefault('hallucination_rate',None)
+            if name=='cat':
+                for level in ('l2','l3'): baselines[label][level+'_macro_f1'] = macro(items,level)
+        result[name] = baselines
     result['accuracy_endpoints_pass'] = all(
-        all(v == (0 if k=='hallucination_rate' else 1) for k,v in r['gold'].items())
-        and all(v == (1 if k=='hallucination_rate' else 0) for k,v in r['empty'].items())
-        for r in result.values() if isinstance(r,dict))
-    dump(root/'sanity.json',result)
+        all(v is None or v == (0 if k=='hallucination_rate' else 1) for k,v in r['gold'].items())
+        and all(v is None or v == 0 for k,v in r['empty'].items())
+        for r in result.values())
+    dump(guard(root/'sanity.json'),result)
     return result
 
 
@@ -180,17 +206,20 @@ def score(root: Path = DEFAULT) -> dict:
     verify(root)
     if not (root/'sanity.json').exists(): sanity(root)
     outputs = {}
-    for path in sorted((root/'runs').glob('*.jsonl')):
+    for path in sorted(guard(root/'runs').glob('*.jsonl')):
+        path = guard(path)
         if path.name.endswith('.cost.jsonl'): continue
         records = list(rows(path))
         if not records: continue
         name = records[0]['set']
         predictions = {r['id']:r for r in records}
-        if len(predictions)!=len(records): raise ValueError('duplicate completed IDs')
-        identity = read(path.with_suffix('.meta.json'))
+        # Last attempt wins when --retry-errors appends a replacement.
+        successful_ids = [r['id'] for r in records if not r.get('error')]
+        if len(successful_ids)!=len(set(successful_ids)): raise ValueError('duplicate successful IDs')
+        identity = read(guard(path.with_suffix('.meta.json')))
         if identity['manifest_sha256'] != sha(root/'manifest.json'):
             raise ValueError('run manifest mismatch')
-        data = list(rows(root/(name+'.jsonl')))
+        data = list(rows(guard(root/(name+'.jsonl'))))
         buckets = defaultdict(list)
         for row in data:
             pred = predictions.get(row['id'],{}).get('prediction',{})
@@ -199,9 +228,16 @@ def score(root: Path = DEFAULT) -> dict:
             buckets['all'].append((row,pred))
             buckets['joint:'+'|'.join(f'{k}={v}' for k,v in sorted(row['slice'].items()))].append((row,pred))
             for k,v in row['slice'].items(): buckets[f'{k}={v}'].append((row,pred))
-        outputs[path.stem] = {'model':records[0]['model'],'set':name,'completed':len(predictions),
+        slices = {k:summarize(v) for k,v in buckets.items()}
+        for label,items in buckets.items():
+            for metric in ('strict_json_valid','extracted_json_valid'):
+                slices[label][metric] = interval([float(predictions.get(r['id'],{}).get(metric,False)) for r,p in items], [r['group'] for r,p in items])
+        split_values = [slices[k]['field_exact']['value'] for k in ('split=test','split=test_unseen_layout') if k in slices]
+        outputs[path.stem] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
+            'errors':sum(bool(r.get('error')) for r in predictions.values()),
+            'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
             'total':len(data),'latency_s':mean(r['latency_s'] for r in records),
             'cost_usd':str(sum(Decimal(r['cost_usd']) for r in records)),
-            'slices':{k:summarize(v) for k,v in buckets.items()}}
-    dump(root/'scores.json',outputs)
+            'slices':slices}
+    dump(guard(root/'scores.json'),outputs)
     return {'scored':list(outputs)}
