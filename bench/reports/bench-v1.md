@@ -56,21 +56,21 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 
 ## OpenRouter campaign spend
 
-Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is $9 including pending/unknown exposure.
+Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is $14.50 including pending/unknown exposure.
 
 | Model | Actual USD | Unresolved attempts | Reserved USD for unresolved attempts |
 | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | 0.575601210 | 0 | 0 |
 | deepseek-v4.1-flash-openrouter | 0.171723996 | 13 | 0 |
 | gemma-4-26b-a4b-openrouter | 1.08992802 | 0 | 0 |
-| gemma-4-31b-openrouter | 1.25044414 | 435 | 0.27864040 |
+| gemma-4-31b-openrouter | 1.51767038 | 508 | 1.03190288 |
 | glm-5.3-openrouter | 0.937112104 | 302 | 0.44889852 |
 | gpt-6-luna-openrouter | 0.1999263675 | 1 | 0 |
 | gpt-oss-120b-openrouter | 0.44882295 | 56 | 0 |
 | gpt-oss-20b-openrouter | 0.157386114 | 0 | 0 |
 | qwen3.8-27b-openrouter | 0.431738119 | 0 | 0 |
-| TOTAL returned usage | 5.2626830205 | | |
-Last quiescent key debit: $4.843451378. Global admission exposure (including subsequent pending attempts): $5.990221623. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
+| TOTAL returned usage | 5.5299092605 | | |
+Last quiescent key debit: $4.843451378. Global admission exposure (including subsequent pending attempts): $7.010710343. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
 
 ## claude-haiku-5.5-openrouter-cat
 

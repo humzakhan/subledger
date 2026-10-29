@@ -39,10 +39,10 @@ def report(root: Path = DEFAULT) -> dict:
                               for k in ('mean', 'median', 'p95'))
         lines.append(f"| {result['model']} | {result.get('label', result['set'])} | {prompt.get('known_examples', 0)}/{prompt.get('missing_examples', 0)} | {usage_summary(prompt)} | {completion.get('known_examples', 0)}/{completion.get('missing_examples', 0)} | {usage_summary(completion)} | {prompt.get('total', 'N/A')} / {completion.get('total', 'N/A')} |")
     if (root/'openrouter-budget.sqlite').exists():
-        from .openrouter import Budget
+        from .openrouter import Budget, CAMPAIGN_CAP
         spend = Budget(root).summary()
         lines.extend(['', '## OpenRouter campaign spend', '',
-            'Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is $9 including pending/unknown exposure.', '',
+            f'Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is ${CAMPAIGN_CAP} including pending/unknown exposure.', '',
             '| Model | Actual USD | Unresolved attempts | Reserved USD for unresolved attempts |',
             '| --- | --- | --- | --- |'])
         for model, entry in sorted(spend.items()):

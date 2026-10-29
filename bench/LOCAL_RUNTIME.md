@@ -323,4 +323,7 @@ gemma-4-31b-openrouter: serial cat recovery finished with 419/1000 successful re
 
 glm-5.3-openrouter: fixed-spacing recovery 1000/1000 successful responses; workers 1, minimum interval 0s, unchanged 10/20-second 429 backoff. Same frozen subset, model/provider/quantization, sampling and token cap. Unknown costs keep their original reservations; successful malformed JSON never retried.
 
+## User-approved budget increase ? 2026-10-29
+The key now has a $15 limit; authenticated receipt budget-raise-receipt.json recorded $5.506746042 usage and $9.493253958 remaining. New total campaign cap $14.50, remaining-balance floor $0.50, replacing the old $9/$1 policy. Keep original attempts and checkpoints. Finish all original nine models; then Sonnet 5.5 core300, then Qwen3.8 2.4T A95B core300 while the cap permits. Both additional routes were refreshed from the public endpoint API; provider, quantization and prices match the planning report. Mandatory reasoning low, Sonnet explicit system-prefix caching, no additional cat runs.
+
 <!-- openrouter-model-results:end -->

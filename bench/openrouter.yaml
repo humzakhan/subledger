@@ -1,4 +1,4 @@
-campaign_cap_usd: '9.00'
+campaign_cap_usd: '14.50'
 models:
   gpt-oss-20b-openrouter:
     verified: true
@@ -335,3 +335,72 @@ models:
       cat: '1.19'
     route_evidence: https://openrouter.ai/api/v1/models/z-ai/glm-5.3/endpoints
     seed_supported: false
+  claude-sonnet-5.5-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: anthropic/claude-sonnet-5.5
+    key_env: OPENROUTER_API_KEY
+    input_price: '2'
+    output_price: '10'
+    cache_write_price: '2.5'
+    license: see verified model inventory / publisher
+    model_cap_usd: '12.12'
+    provider:
+      order:
+      - google-vertex/global
+      allow_fallbacks: false
+      quantizations:
+      - unknown
+      max_price:
+        prompt: 2
+        completion: 10
+        request: 0
+    quantization: unknown
+    reasoning:
+      effort: low
+    explicit_cache: true
+    output_mode: prompt
+    max_input_tokens: 98000
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '6.06'
+    route_evidence: https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints
+    seed_supported: false
+  qwen3.8-2.4t-a95b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: qwen/qwen3.8-2.4t-a95b
+    key_env: OPENROUTER_API_KEY
+    input_price: '2'
+    output_price: '6'
+    cache_write_price: '2'
+    license: see verified model inventory / publisher
+    model_cap_usd: '8.30'
+    provider:
+      order:
+      - siliconflow/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 2
+        completion: 6
+        request: 0
+    quantization: fp8
+    reasoning:
+      effort: low
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '4.15'
+    route_evidence: https://openrouter.ai/api/v1/models/qwen/qwen3.8-2.4t-a95b/endpoints
+    seed_supported: false
+balance_floor_usd: '0.50'

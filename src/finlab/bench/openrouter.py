@@ -9,6 +9,8 @@ from pathlib import Path
 from .common import guard
 BASE_URL = 'https://openrouter.ai/api/v1'
 SCALE = Decimal(10**12)
+CAMPAIGN_CAP = Decimal('14.50')
+BALANCE_FLOOR = Decimal('0.50')
 class BudgetExhausted(ValueError):
     pass
 
@@ -85,7 +87,7 @@ class Budget:
             prior_unknown=db.execute('SELECT COALESCE(SUM(reserved),0) FROM attempts WHERE model=? AND ordinal<=? AND actual_usd IS NULL',(model,mark)).fetchone()[0]
             later=db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE model=? AND ordinal>?',(model,mark)).fetchone()[0]
             subtotal=prior_known+min(prior_unknown,unknown_upper)+later
-            if total+reservation > units('9') or subtotal+reservation > units(model_cap):
+            if total+reservation > units(CAMPAIGN_CAP) or subtotal+reservation > units(model_cap):
                 db.rollback(); raise BudgetExhausted('shared campaign or model budget reached')
             key = uuid.uuid4().hex
             ordinal=db.execute('SELECT COALESCE(MAX(ordinal),0)+1 FROM attempts').fetchone()[0]
@@ -134,7 +136,7 @@ class Budget:
             previous=db.execute('SELECT spend FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
             # Add a nano-dollar for wallet serialization; never reduce a previous watermark.
             spend=max(units(usage)+1000,previous[0] if previous else 0)
-            if spend>units('9'):raise ValueError('account debit exceeds campaign cap')
+            if spend>units(CAMPAIGN_CAP):raise ValueError('account debit exceeds campaign cap')
             upper=units(max(Decimal(0),amount(usage)-known)+rounding)
             db.execute('INSERT INTO wallet_checkpoints(attempt_mark,spend,usage_usd,receipt_sha256,unknown_upper) VALUES(?,?,?,?,?)',(mark,spend,str(usage),receipt_sha256,upper));db.commit()
 
