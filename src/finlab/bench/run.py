@@ -291,9 +291,9 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=False) as client:
                 if campaign is not None:
-                    from .openrouter import key_balance
-                    if await key_balance(client, config) < Decimal('1'):
-                        raise ValueError('OpenRouter remaining key limit is below one dollar')
+                    from .openrouter import key_balance, BALANCE_FLOOR
+                    if await key_balance(client, config) < BALANCE_FLOOR:
+                        raise ValueError('OpenRouter remaining key limit is below the campaign balance floor')
                 async with asyncio.TaskGroup() as group:
                     group.create_task(producer())
                     for _ in range(workers): group.create_task(worker(client))
