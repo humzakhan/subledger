@@ -131,10 +131,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     ):
         raise ValueError('scheduling deadline must be a finite positive local timestamp')
     local = local_url(config['base_url'])
-    timeout_s = config.get('request_timeout_s', 180)
+    timeout_s = config.get('request_timeout_s', 600 if config.get('openrouter') else 180)
     if not isinstance(timeout_s, int) or not 1 <= timeout_s <= 1800:
         raise ValueError('request timeout must be an integer in 1..1800 seconds')
-    if not local and timeout_s != 180:
+    if not local and not config.get('openrouter') and timeout_s != 180:
         raise ValueError('custom timeouts are local-only')
     if not local:
         guard(root/name)
@@ -166,7 +166,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             model_path = Path(config['model_file'])
             identity['model_sha256'] = sha(model_path)
         meta = guard(run_dir/f'{model}-{name}.meta.json')
-        dump(guard(run_dir/f'{model}-{name}.session.json'), {'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
+        dump(guard(run_dir/f'{model}-{name}.session.json'), {'http_timeout_s':timeout_s,'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
         if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
         done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
