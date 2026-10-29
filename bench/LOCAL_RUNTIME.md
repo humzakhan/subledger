@@ -272,4 +272,10 @@ gemma-4-31b-openrouter: cat-1k dropped before bulk execution to protect all mode
 
 gemma-4-31b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.26365166", "unknown_attempts": 301, "held_usd": "1.74196680"}
 
+glm-5.3-openrouter: core300 attempted 300/300.
+
+glm-5.3-openrouter: cat-1k attempted 85/1000; same committed subset IDs as local models.
+
+glm-5.3-openrouter: actual spend / unresolved holds: {"actual_usd": "0.316383744", "unknown_attempts": 173, "held_usd": "3.28229996"}
+
 <!-- openrouter-model-results:end -->
