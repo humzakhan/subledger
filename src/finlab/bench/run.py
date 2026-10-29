@@ -1,4 +1,4 @@
-﻿"""Bounded HTTP adapters, durable budget reservation, resumable runs."""
+"""Bounded HTTP adapters, durable budget reservation, resumable runs."""
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +24,8 @@ def local_url(url: str) -> bool:
 
 
 def messages(pack: dict, row: dict) -> list[dict]:
-    result = [{'role':'system','content':pack['cat_system' if 'l2' in row['gold'] else 'system'] + '\nOutput JSON schema: ' +
-               json.dumps(pack['cat_schema'] if 'l2' in row['gold'] else pack['schema'])}]
+    system = pack['cat_system'] if 'l2' in row['gold'] else pack['system'] + '\nOutput JSON schema: ' + json.dumps(pack['schema'])
+    result = [{'role':'system','content':system}]
     for example in pack['cat_few_shot' if 'l2' in row['gold'] else 'few_shot']:
         result.extend([{'role':'user','content':example['input']},
                        {'role':'assistant','content':json.dumps(example['gold'])}])
@@ -105,7 +105,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     os.close(fd)
     try:
         pack = read(root/'prompt.json')
-        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url')},'python':platform.python_version(),
+        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','prompt_assembly_version':'bench-prompt-2','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url')},'python':platform.python_version(),
                     'platform':platform.platform(),'manifest_sha256':sha(root/'manifest.json'),
                     'stub':stub,'seed':SEED,'temperature':0,'runtime_version':config.get('runtime_version'),
                     'quantization':config.get('quantization'),'model_sha256':None}
