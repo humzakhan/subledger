@@ -1,194 +1,1647 @@
-# Prices: USD per 1M tokens. TODO entries refuse execution.
+# Verified inventory 2026-10-28; no credentials. Qwen3.8 has no 4B?9B model.
+# Small baselines use Qwen3.5 post-trained instruct GGUFs, not pretrained Base weights.
 models:
-  qwen3.5-4b-base:
-    verified: false
+  qwen3.5-4b-instruct:
+    verified: true
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: http://127.0.0.1:18081/v1
+    model: qwen3.5-4b
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\qwen3.5-4b\Qwen3.5-4B-Q4_K_M.gguf
+    quantization: Q4_K_M
+    runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
-  qwen3.5-9b-base:
-    verified: false
+    sha256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+    ctx: 32768
+    ngl: 99
+    license_url: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+    runtime_verified: true
+    notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
+      post-trained inference models, distinct from -Base fine-tuning weights.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id001
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl: *id001
+      gguf_path:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-4b-download.json
+      sha256:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-4b-download.json
+      quant:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-4b-download.json
+      license:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-4B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_repo:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-4b-download.json
+      gguf_revision:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-4B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-4b-download.json
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
+  qwen3.5-9b-instruct:
+    verified: true
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: http://127.0.0.1:18081/v1
+    model: qwen3.5-9b
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\qwen3.5-9b\Qwen3.5-9B-Q4_K_M.gguf
+    quantization: Q4_K_M
+    runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+    ctx: 32768
+    ngl: 99
+    license_url: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+    runtime_verified: true
+    notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
+      post-trained inference models, distinct from -Base fine-tuning weights.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id002
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-9b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl: *id002
+      gguf_path:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-9b-download.json
+      sha256:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-9b-download.json
+      quant:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-9b-download.json
+      license:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-9b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.5-9b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.5-9B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_repo:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-9b-download.json
+      gguf_revision:
+        source_url: https://huggingface.co/api/models/unsloth/Qwen3.5-9B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.5-9b-download.json
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
   gpt-oss-20b:
-    verified: false
+    verified: true
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: http://127.0.0.1:18081/v1
+    model: gpt-oss-20b
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\gpt-oss-20b\gpt-oss-20b-MXFP4.gguf
+    quantization: MXFP4
+    runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901
+    ctx: 8192
+    ngl: 14
+    license_url: https://huggingface.co/openai/gpt-oss-20b/blob/main/LICENSE
+    runtime_verified: true
+    notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
+      post-trained inference models, distinct from -Base fine-tuning weights.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/openai/gpt-oss-20b/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id003
+        source_url: file:///F:/projects/finance-models-data/bench/gpt-oss-20b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl: *id003
+      gguf_path:
+        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+      sha256:
+        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+      quant:
+        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+      license:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: file:///F:/projects/finance-models-data/bench/gpt-oss-20b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: file:///F:/projects/finance-models-data/bench/gpt-oss-20b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/openai/gpt-oss-20b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_repo:
+        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+      gguf_revision:
+        source_url: https://huggingface.co/api/models/ggml-org/gpt-oss-20b-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gpt-oss-20b-download.json
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
+    reasoning_effort: low
   gemma-4-26b-a4b:
-    verified: false
+    verified: true
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: http://127.0.0.1:18081/v1
+    model: gemma-4-26b-a4b
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\gemma-4-26b-a4b\gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+    quantization: UD-Q4_K_M
+    runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: f2c28b3dc4776931ac6f879e11f203dec637ea0f14267a86ec8f6165f63f293f
+    ctx: 8192
+    ngl: 12
+    license_url: https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/LICENSE
+    runtime_verified: true
+    notes: Text-model parameter count, plus approximately 550M vision encoder. Text-only
+      GGUF, no mmproj.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id004
+        source_url: file:///F:/projects/finance-models-data/bench/gemma-4-26b-a4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl: *id004
+      gguf_path:
+        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+      sha256:
+        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+      quant:
+        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+      license:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: file:///F:/projects/finance-models-data/bench/gemma-4-26b-a4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: file:///F:/projects/finance-models-data/bench/gemma-4-26b-a4b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/google/gemma-4-26B-A4B-it
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_repo:
+        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+      gguf_revision:
+        source_url: https://huggingface.co/api/models/unsloth/gemma-4-26B-A4B-it-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\gemma-4-26b-a4b-download.json
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
   qwen3.8-27b:
-    verified: false
+    verified: true
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: http://127.0.0.1:18081/v1
+    model: qwen3.8-27b
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\qwen3.8-27b\Qwen3.8-27B-Q4_K_M.gguf
+    quantization: Q4_K_M
+    runtime_version: b11972
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: c600de0300ae8a0eb3a6c0b8b5561b8b96f16bd2c863c2a66c42de29d391a747
+    ctx: 8192
+    ngl: 20
+    license_url: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
+    runtime_verified: true
+    notes: Publisher nominal parameter count. Downloaded no-suffix Qwen models are
+      post-trained inference models, distinct from -Base fine-tuning weights.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id005
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.8-27b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl: *id005
+      gguf_path:
+        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+      sha256:
+        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+      quant:
+        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+      license:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.8-27b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: file:///F:/projects/finance-models-data/bench/qwen3.8-27b-smoke.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/Qwen/Qwen3.8-27B
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_repo:
+        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+      gguf_revision:
+        source_url: https://huggingface.co/api/models/ggml-org/Qwen3.8-27B-GGUF?blobs=true
+        date: '2026-10-28'
+        verified: true
+        note: Local SHA256 matched HF LFS SHA256; receipt F:\projects\finance-models-data\bench\qwen3.8-27b-download.json
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
   gpt-oss-120b:
     verified: false
     adapter: openai
-    base_url: http://127.0.0.1:8080/v1
-    model: TODO
-    key_env: LOCAL_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: null
+    model: null
+    key_env: ''
+    input_price: null
+    output_price: null
+    license: apache-2.0
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: null
+    ngl: null
+    license_url: https://huggingface.co/openai/gpt-oss-120b/blob/main/LICENSE
+    runtime_verified: false
+    notes: 'MXFP4 63.39GB leaves insufficient safe memory headroom on 64GB RAM plus
+      desktop GPU usage; not downloaded. Inventory verified; not runnable: no local
+      file or hosted endpoint selected.'
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/openai/gpt-oss-120b/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      ngl:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_path:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      base_url:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://huggingface.co/openai/gpt-oss-120b
+        date: '2026-10-28'
+        verified: false
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
   deepseek-v4.1-flash:
     verified: false
     adapter: openai
-    base_url: TODO
-    model: TODO
-    key_env: TOGETHER_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.together.ai/v1
+    model: deepseek-ai/DeepSeek-V4.1-Flash
+    key_env: ''
+    input_price: 0.3
+    output_price: 1.2
+    license: mit
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: 1048576
+    ngl: null
+    license_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/LICENSE
+    runtime_verified: false
+    notes: 'Card: 552B backbone plus 196B Engram. HF quantized tensor-element total
+      763205315794 is not a verified logical parameter count. Total unresolved. No
+      GGUF fits this PC.'
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_active:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx:
+        source_url: https://www.together.ai/models/deepseek-v4-1-flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_path:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: https://www.together.ai/models/deepseek-v4-1-flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://www.together.ai/models/deepseek-v4-1-flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://www.together.ai/models/deepseek-v4-1-flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://www.together.ai/models/deepseek-v4-1-flash
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
   glm-5.3:
     verified: false
     adapter: openai
-    base_url: TODO
-    model: TODO
-    key_env: TOGETHER_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.together.ai/v1
+    model: zai-org/GLM-5.3
+    key_env: ''
+    input_price: 1.4
+    output_price: 4.4
+    license: GLM-5.3 License
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: 1048576
+    ngl: null
+    license_url: https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE
+    runtime_verified: false
+    notes: Publisher card does not establish logical total/active count. HF tensor-element
+      total 753329940480 includes quantization auxiliaries. No GGUF fits this PC.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_active:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      context_length:
+        source_url: https://huggingface.co/zai-org/GLM-5.3/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx:
+        source_url: https://www.together.ai/models/glm-5-3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_path:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/zai-org/GLM-5.3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: https://www.together.ai/models/glm-5-3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://www.together.ai/models/glm-5-3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://www.together.ai/models/glm-5-3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://www.together.ai/models/glm-5-3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
   kimi-k3:
-    verified: false
+    verified: true
     adapter: openai
-    base_url: TODO
-    model: TODO
-    key_env: TOGETHER_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.together.ai/v1
+    model: moonshotai/Kimi-K3
+    key_env: ''
+    input_price: 3
+    output_price: 15
+    license: Kimi K3 License
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: 1048576
+    ngl: null
+    license_url: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
+    runtime_verified: false
+    notes: Custom Kimi K3 license. No GGUF fits this PC.
+    field_evidence:
+      id:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      open_weight:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_total:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      params_active:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3/blob/main/config.json
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx:
+        source_url: https://www.together.ai/models/kimi-k3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ngl:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      gguf_path:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://huggingface.co/moonshotai/Kimi-K3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      serve_id:
+        source_url: https://www.together.ai/models/kimi-k3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://www.together.ai/models/kimi-k3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      input_price_per_1m_usd:
+        source_url: https://www.together.ai/models/kimi-k3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://www.together.ai/models/kimi-k3
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
   claude-haiku-5.5:
-    verified: false
+    verified: true
     adapter: anthropic
-    base_url: TODO
-    model: TODO
-    key_env: ANTHROPIC_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.anthropic.com
+    model: claude-haiku-5-5
+    key_env: ''
+    input_price: 0.1
+    output_price: 0.5
+    license: proprietary
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: 1000000
+    ngl: null
+    license_url: null
+    runtime_verified: false
+    notes: 'Parameters undisclosed. No hosted inference called. Standard uncached
+      short-prompt prices in USD. Above 100K input tokens: 0.50 input/2.50 output
+      per million.'
+    field_evidence:
+      id:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      open_weight:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      gguf_path:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      ngl:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_total:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_active:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      serve_id:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id006
+        source_url: https://platform.claude.com/docs/en/models/overview
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length: *id006
+      input_price_per_1m_usd:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
   claude-sonnet-5.5:
-    verified: false
+    verified: true
     adapter: anthropic
-    base_url: TODO
-    model: TODO
-    key_env: ANTHROPIC_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.anthropic.com
+    model: claude-sonnet-5-5
+    key_env: ''
+    input_price: 2
+    output_price: 10
+    license: proprietary
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
-  openai-mini:
-    verified: false
+    sha256: null
+    ctx: 1000000
+    ngl: null
+    license_url: null
+    runtime_verified: false
+    notes: Parameters undisclosed. No hosted inference called. Standard uncached short-prompt
+      prices in USD.
+    field_evidence:
+      id:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      open_weight:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      gguf_path:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      ngl:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_total:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_active:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: false
+        note: null
+      serve_id:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id007
+        source_url: https://platform.claude.com/docs/en/models/overview
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length: *id007
+      input_price_per_1m_usd:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://platform.claude.com/docs/en/about-claude/pricing
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+  gpt-6-luna:
+    verified: true
     adapter: openai
-    base_url: TODO
-    model: TODO
-    key_env: OPENAI_API_KEY
-    input_price: TODO
-    output_price: TODO
-    license: TODO
-    model_file: TODO
-    quantization: TODO
-    runtime_version: TODO
+    base_url: https://api.openai.com/v1
+    model: gpt-6-luna
+    key_env: ''
+    input_price: 0.1
+    output_price: 0.5
+    license: proprietary
+    model_file: null
+    quantization: null
+    runtime_version: null
     server_pid: null
     output_mode: prompt
     max_input_tokens: 262144
     max_output_tokens: 8192
+    sha256: null
+    ctx: 1050000
+    ngl: null
+    license_url: null
+    runtime_verified: false
+    notes: Parameters undisclosed. No hosted inference called. Standard uncached short-prompt
+      prices in USD.
+    field_evidence:
+      id:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      official_name:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      kind:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      hf_repo:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      open_weight:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      gguf_path:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      sha256:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      quant:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      ngl:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_total:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      params_active:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      license:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      license_url:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: false
+        note: null
+      serve_id:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      base_url:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      ctx: &id008
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      context_length: *id008
+      input_price_per_1m_usd:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      output_price_per_1m_usd:
+        source_url: https://developers.openai.com/api/docs/models/gpt-6-luna
+        date: '2026-10-28'
+        verified: true
+        note: null
+      notes:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
+      runtime_verified:
+        source_url: file:///F:/projects/finance-models-data/bench/report.py
+        date: '2026-10-28'
+        verified: true
+        note: Locally derived registry metadata
