@@ -224,4 +224,12 @@ gpt-6-luna-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as 
 
 gpt-6-luna-openrouter: actual spend / unresolved holds: {"actual_usd": "0.1999263675", "unknown_attempts": 1, "held_usd": "0.003294125"}
 
+gemma-4-26b-a4b-openrouter: key remaining before model $9.375959974; endpoint deepinfra/fp8; cap $2.38.
+
+gemma-4-26b-a4b-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.00334008.
+
+gpt-oss-20b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as local models.
+
+gpt-oss-20b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.157386114", "unknown_attempts": 0, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->
