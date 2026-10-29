@@ -137,6 +137,9 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
               'max_output_tokens':8192,'max_input_tokens':32768} if stub else yaml.safe_load(registry.read_text(encoding='utf-8-sig'))['models'][model]
     if key_file is not None: config['_key_file'] = str(key_file)
     if not stub and not config.get('verified'): raise ValueError('model registry entry is unverified')
+    if not stub and config.get('lora_file'):
+        if not local_url(config['base_url']) or not config.get('lora_sha256') or sha(Path(config['lora_file'])) != config['lora_sha256']:
+            raise ValueError('local LoRA artifact hash required')
     if not stub and config['adapter'] not in ('openai','anthropic'): raise ValueError('unknown adapter')
     if config.get('output_mode','prompt') not in ('prompt','json_schema'): raise ValueError('unknown output mode')
     if config.get('adapter')=='anthropic' and config.get('output_mode','prompt')!='prompt': raise ValueError('Anthropic requires prompt mode')

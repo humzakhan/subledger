@@ -1770,3 +1770,79 @@ models:
         date: '2026-10-28'
         verified: true
         note: Locally derived registry metadata
+
+  qwen3.5-4b-ft:
+    verified: false
+    adapter: openai
+    base_url: http://127.0.0.1:18081/v1
+    model: qwen3.5-4b-ft
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\qwen3.5-4b\Qwen3.5-4B-Q4_K_M.gguf
+    quantization: Q4_K_M
+    runtime_version: b11972
+    server_pid: null
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    sha256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+    ctx: 32768
+    ngl: 99
+    license_url: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
+    runtime_verified: false
+    notes: 'Disabled template: require conversion receipt and parity review before
+      enabling.'
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+    lora_file: REPLACE/qwen3.5-4b-adapter-f16.gguf
+    lora_sha256: null
+
+  qwen3.5-9b-ft:
+    verified: false
+    adapter: openai
+    base_url: http://127.0.0.1:18081/v1
+    model: qwen3.5-9b-ft
+    key_env: ''
+    input_price: 0
+    output_price: 0
+    license: apache-2.0
+    model_file: F:\projects\finance-models-data\models\qwen3.5-9b\Qwen3.5-9B-Q4_K_M.gguf
+    quantization: Q4_K_M
+    runtime_version: b11972
+    server_pid: null
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    sha256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+    ctx: 32768
+    ngl: 99
+    license_url: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+    runtime_verified: false
+    notes: 'Disabled template: require conversion receipt and parity review before
+      enabling.'
+    thinking_policy: disabled where supported; gpt-oss uses low reasoning effort
+    chat_template_kwargs:
+      enable_thinking: false
+    run_order_seed: 20261028
+    flash_attention: 'on'
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    request_timeout_s: 1200
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+    lora_file: REPLACE/qwen3.5-9b-adapter-f16.gguf
+    lora_sha256: null
