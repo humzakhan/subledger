@@ -305,3 +305,8 @@ hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-
 - Fresh CPU evaluation found the v4.5 logistic artifact and newer v3-lite encoder. Latest encoder cat-1k L3 0.770 (95% clustered CI 0.7188–0.8193); full 5k L3 0.7812 has unverified training-overlap caveats.
 - Saved v3.1 LightGBM matcher reproduced test F1 0.996612 and OOD F1 1.0; its existing scorer provides no CI. No training, GPU, private/real statement access or cloud inference in this task.
 - Evidence, commands, hashes and limitations: [status report](../planning/reports/2026-10-29-cat-matcher-status.md) and adjacent JSON.
+
+
+### 2026-10-29 - Saved v5.2 continuation diagnosis
+
+Windows CPU-only review of saved fictional outputs found 6/24 missing answer wrappers, 9/24 outputs with recovered descriptions at wrong transaction indices, and 14/24 with no recovered descriptions. The 700 continuation and 700 full-extraction pilot-2 user/target records match their v5.1 source records. No continuation answer cap was found; cat_full grew from 0.66% to 22.91% of chat tokens. Mix interference is a causal hypothesis, not an ablation result. Proposed next-build ablation: omit cat_full for extractor-only scope. No inference, Together calls, GPU, private reads or tests. Evidence and hashes: [diagnosis](../planning/reports/2026-10-29-v52-continuation-diagnosis.md).
