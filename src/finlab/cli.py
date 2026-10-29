@@ -43,6 +43,10 @@ app.add_typer(temporal_app, name="temporal")
 app.add_typer(format_app, name="format")
 from finlab.bench.cli import app as bench_app
 app.add_typer(bench_app, name="bench")
+from finlab.train.together import app as together_app
+train_app = typer.Typer(help="Optional explicitly approved training integrations.")
+train_app.add_typer(together_app, name="together")
+app.add_typer(train_app, name="train")
 
 
 @dataclass(frozen=True)
