@@ -190,3 +190,20 @@ Qwen3.5 full runs and shared cat-1k (250 per split) protected. No large-model ca
 Qwen3.5 full runs and shared cat-1k (250 per split) protected. No large-model cat runs. All local large-model baselines are now deferred to a future OpenRouter task; none was started. Only the two small instruct models run locally. Actual IDs, planned IDs, seeds, parent hashes and split counts are recorded under bench/subsets. Local scheduling deadlines stop new work; already queued/in-flight requests finish. The old coordinator deliberately refused its obsolete full-cat step at handoff; the 4B full run was uninterrupted.
 
 <!-- local-model-results:end -->
+
+<!-- openrouter-model-results:start -->
+
+## OpenRouter campaign
+User authorized concurrent API calls alongside local GPU runs. Hard shared cap $9; before each model/run key remaining must be >=$1. Provider and quantization pinned with fallback disabled, optional reasoning off / mandatory low, actual usage accounting, shared cat-1k IDs. Five core smoke calls and a five-row cat cache/cost probe are reused in each final set. No key contents are persisted.
+
+gpt-oss-20b-openrouter: key remaining before model $10; endpoint darkbloom/fp8; cap $0.46.
+
+deepseek-v4.1-flash-openrouter: key remaining before model $10; endpoint morph/fp8; cap $0.44.
+
+gpt-6-luna-openrouter: key remaining before model $10; endpoint openai/flex; cap $0.40.
+
+deepseek-v4.1-flash-openrouter: 5 core smoke examples; extracted JSON 20.0%; known actual smoke cost $0.000229336.
+
+deepseek-v4.1-flash-openrouter: PARTIAL, stopped on ValueError; prediction and reservation artifacts retained. No fallback provider selected.
+
+<!-- openrouter-model-results:end -->
