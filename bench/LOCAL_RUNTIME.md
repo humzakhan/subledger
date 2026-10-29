@@ -304,4 +304,8 @@ All API requests drained before account reconciliation 2: confirmed debit $4.101
 
 deepseek-v4.1-flash-openrouter cat: transport-only recovery with concurrency 1; 1000/1000 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+GLM adaptive pacing reached long gaps without eliminating provider 429s. Two separately accounted diagnostic requests observed a generic upstream 429 with no Retry-After, followed by a successful reply costing $0.000635712. Diagnostic predictions are excluded from benchmark scoring; campaign spend includes them. New admissions are paused to drain and reconcile, then GLM will resume serially with the existing 10/20-second retry backoff, without adaptive spacing; Gemma31 retains its working three-second pacing. All benchmark successes and original reservation records are preserved.
+
+gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 416/1000 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
