@@ -229,3 +229,9 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 ## 2026-10-28: bench-v1 independent review fixes
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
+
+### 2026-10-29: CPU-only fictional categorizer/matcher status
+
+- Fresh CPU evaluation found the v4.5 logistic artifact and newer v3-lite encoder. Latest encoder cat-1k L3 0.770 (95% clustered CI 0.7188–0.8193); full 5k L3 0.7812 has unverified training-overlap caveats.
+- Saved v3.1 LightGBM matcher reproduced test F1 0.996612 and OOD F1 1.0; its existing scorer provides no CI. No training, GPU, private/real statement access or cloud inference in this task.
+- Evidence, commands, hashes and limitations: [status report](../planning/reports/2026-10-29-cat-matcher-status.md) and adjacent JSON.
