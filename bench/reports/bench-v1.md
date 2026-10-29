@@ -4,6 +4,7 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
 
 | Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b-instruct | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.422 | N/A | N/A | N/A | 1.0 | 1.0 | 0.260 | 0 (unknown: 0) |
 | qwen3.5-4b-instruct | full | complete | 1000/1000 | 0 | 0.4445199514698395 | 0.5308466451397623 | 0.48768329830480095 | 0.6872521082383468 | 0.681391128409477 | 0.003934542387431263 | 0.948 | 0.993 | 6.856 | 0 (unknown: 0) |
 
 ## Recorded tokens per example
@@ -12,7 +13,76 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 
 | Model | Set | Prompt known/missing | Prompt mean / median / P95 | Completion known/missing | Completion mean / median / P95 | Total known prompt / completion |
 | --- | --- | --- | --- | --- | --- | --- |
+| qwen3.5-4b-instruct | cat-1k (subset) | 1000/0 | 11000.96 / 11000.00 / 11011.00 | 1000/0 | 19.51 / 20.00 / 24.00 | 11000956 / 19508 |
 | qwen3.5-4b-instruct | full | 1000/0 | 5630.91 / 5616.00 / 6111.00 | 1000/0 | 858.89 / 496.00 / 2829.00 | 5630913 / 858894 |
+
+## qwen3.5-4b-instruct-cat
+
+| Slice | Metric | Value | 95% CI | N |
+| --- | --- | --- | --- | --- |
+| all | l2_accuracy | 0.6530 | [0.5975855130784709, 0.704772475027747] | 1000 |
+| all | l3_accuracy | 0.4220 | [0.36528758829465185, 0.47305389221556887] | 1000 |
+| all | json_valid | 1.0000 | [1.0, 1.0] | 1000 |
+| all | l2_macro_f1 | 0.6194 | [0.5722842374428894, 0.6769291503951891] | 1000 |
+| all | l3_macro_f1 | 0.4604 | [0.41144150389201545, 0.5064353431355861] | 1000 |
+| all | strict_json_valid | 1.0000 | [1.0, 1.0] | 1000 |
+| all | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1000 |
+| joint:split=not_in_db_control | l2_accuracy | 0.8200 | [0.74822695035461, 0.8888888888888888] | 250 |
+| joint:split=not_in_db_control | l3_accuracy | 0.5040 | [0.41947565543071164, 0.6048387096774194] | 250 |
+| joint:split=not_in_db_control | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=not_in_db_control | l2_macro_f1 | 0.7356 | [0.6458974565510504, 0.850703169588381] | 250 |
+| joint:split=not_in_db_control | l3_macro_f1 | 0.5465 | [0.47008735514407785, 0.6454002031733124] | 250 |
+| joint:split=not_in_db_control | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=not_in_db_control | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=not_in_db_control | l2_accuracy | 0.8200 | [0.74822695035461, 0.8888888888888888] | 250 |
+| split=not_in_db_control | l3_accuracy | 0.5040 | [0.41947565543071164, 0.6048387096774194] | 250 |
+| split=not_in_db_control | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=not_in_db_control | l2_macro_f1 | 0.7356 | [0.6458974565510504, 0.850703169588381] | 250 |
+| split=not_in_db_control | l3_macro_f1 | 0.5465 | [0.47008735514407785, 0.6454002031733124] | 250 |
+| split=not_in_db_control | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=not_in_db_control | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_fr_qc | l2_accuracy | 0.4920 | [0.39080459770114945, 0.601593625498008] | 250 |
+| joint:split=test_fr_qc | l3_accuracy | 0.4080 | [0.31010452961672474, 0.5109170305676856] | 250 |
+| joint:split=test_fr_qc | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_fr_qc | l2_macro_f1 | 0.4671 | [0.3889413901424765, 0.5775510419685116] | 250 |
+| joint:split=test_fr_qc | l3_macro_f1 | 0.3593 | [0.29994276094276096, 0.4651278230575722] | 250 |
+| joint:split=test_fr_qc | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | l2_accuracy | 0.4920 | [0.39080459770114945, 0.601593625498008] | 250 |
+| split=test_fr_qc | l3_accuracy | 0.4080 | [0.31010452961672474, 0.5109170305676856] | 250 |
+| split=test_fr_qc | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | l2_macro_f1 | 0.4671 | [0.3889413901424765, 0.5775510419685116] | 250 |
+| split=test_fr_qc | l3_macro_f1 | 0.3593 | [0.29994276094276096, 0.4651278230575722] | 250 |
+| split=test_fr_qc | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_accuracy | 0.5600 | [0.41509433962264153, 0.70995670995671] | 250 |
+| joint:split=test_unseen_chain | l3_accuracy | 0.3280 | [0.21120689655172414, 0.4641350210970464] | 250 |
+| joint:split=test_unseen_chain | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_macro_f1 | 0.3612 | [0.29358464208190227, 0.5731134524844053] | 250 |
+| joint:split=test_unseen_chain | l3_macro_f1 | 0.3009 | [0.22944359090749777, 0.422574540798766] | 250 |
+| joint:split=test_unseen_chain | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | l2_accuracy | 0.5600 | [0.41509433962264153, 0.70995670995671] | 250 |
+| split=test_unseen_chain | l3_accuracy | 0.3280 | [0.21120689655172414, 0.4641350210970464] | 250 |
+| split=test_unseen_chain | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | l2_macro_f1 | 0.3612 | [0.29358464208190227, 0.5731134524844053] | 250 |
+| split=test_unseen_chain | l3_macro_f1 | 0.3009 | [0.22944359090749777, 0.422574540798766] | 250 |
+| split=test_unseen_chain | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_accuracy | 0.7400 | [0.6867469879518072, 0.7991967871485943] | 250 |
+| joint:split=test_unseen_city | l3_accuracy | 0.4480 | [0.391304347826087, 0.512] | 250 |
+| joint:split=test_unseen_city | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_macro_f1 | 0.7598 | [0.6688859241748819, 0.8155631169764772] | 250 |
+| joint:split=test_unseen_city | l3_macro_f1 | 0.4870 | [0.42438637323267375, 0.558438990505984] | 250 |
+| joint:split=test_unseen_city | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | l2_accuracy | 0.7400 | [0.6867469879518072, 0.7991967871485943] | 250 |
+| split=test_unseen_city | l3_accuracy | 0.4480 | [0.391304347826087, 0.512] | 250 |
+| split=test_unseen_city | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | l2_macro_f1 | 0.7598 | [0.6688859241748819, 0.8155631169764772] | 250 |
+| split=test_unseen_city | l3_macro_f1 | 0.4870 | [0.42438637323267375, 0.558438990505984] | 250 |
+| split=test_unseen_city | strict_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
 
 ## qwen3.5-4b-instruct-full
 
