@@ -57,3 +57,12 @@ Rules that apply to all fictional sets: splits are frozen per household/layout f
 ## 2026-10-27: categorizer dataset v4
 
 Derived local root `F:/projects/finance-models-data/synthetic/categorizer-v4/` (local, not in repo): 1,677,436 rows, 140,585 observed source places, 462 recognized chain components. Inputs: repaired Overture 2026-10-21.0 CA/US snapshot; catpatch3 NSI/Wikidata lookup; 272,360 crosswalked v3.1-full fictional nonmerchant rows. Overture record licenses CDLA-Permissive-2.0 / Apache-2.0 / CC0-1.0; NSI BSD-3-Clause; Wikidata CC0-1.0. Sources/hash/attribution receipts: local sources.json and licenses/. Weak labels, not reviewed transaction gold. Overall done; [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo).
+
+## 2026-10-29 — Public multilingual encoder
+
+`intfloat/multilingual-e5-small`, MIT, public model card:
+https://huggingface.co/intfloat/multilingual-e5-small . Download authorized by the
+user for the local fictional categorizer experiment. Exact resolved revision and
+artifact hashes are recorded in the experiment result manifest. The base license
+does not establish the correctness or independent human review of v4.5 labels.
+No private statement data was accessed.
