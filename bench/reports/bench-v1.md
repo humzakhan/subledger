@@ -7,8 +7,9 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
 | claude-haiku-5.5-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.771 | N/A | N/A | N/A | 0.882 | 1.0 | 0.980 | 0.224875310 (unknown: 0) |
 | claude-haiku-5.5-openrouter | core300 | complete | 300/300 | 0 | 0.7544597423232183 | 0.8140933958606038 | 0.7842765690919111 | 0.9900990099009901 | 0.9853285328532854 | 0.0 | 0.8966666666666666 | 0.97 | 3.650 | 0.3507259 (unknown: 0) |
 | deepseek-v4.1-flash-openrouter | core300 | INCOMPLETE: unranked | 2/300 | 3 | 0.0 | 0.006863506863506863 | suppressed | 0.009900990099009901 | 0.009900990099009901 | 0.0 | 0.006666666666666667 | 0.006666666666666667 | 6.010 | 0.000871853 (unknown: 5) |
-| gemma-4-26b-a4b-openrouter | cat-1k (subset) | INCOMPLETE: unranked | 283/1000 | 0 | N/A | N/A | suppressed | N/A | N/A | N/A | 0.006 | 0.283 | 1.728 | 0.25281556 (unknown: 0) |
+| gemma-4-26b-a4b-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.703 | N/A | N/A | N/A | 0.046 | 1.0 | 1.211 | 0.89320642 (unknown: 0) |
 | gemma-4-26b-a4b-openrouter | core300 | complete | 300/300 | 0 | 0.7621174160966548 | 0.7833997550830294 | 0.7727585855898421 | 0.6386138613861386 | 0.6506750675067506 | 0.0005642633228840126 | 0.5966666666666667 | 0.99 | 9.757 | 0.19672160 (unknown: 0) |
+| gemma-4-31b-openrouter | core300 | INCOMPLETE: unranked | 10/300 | 0 | 0.0 | 0.03900411374222817 | suppressed | 0.039603960396039604 | 0.03861386138613861 | 0.0 | 0.013333333333333334 | 0.03333333333333333 | 11.491 | 0.01075462 (unknown: 0) |
 | gpt-6-luna-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.831 | N/A | N/A | N/A | 1.0 | 1.0 | 2.688 | 0.0693233550 (unknown: 0) |
 | gpt-6-luna-openrouter | core300 | complete | 300/300 | 0 | 0.8465398076351758 | 0.8566066942668769 | 0.8515732509510263 | 0.9801980198019802 | 0.9734473447344735 | 0.00033112582781456954 | 0.9966666666666667 | 0.9966666666666667 | 14.270 | 0.1306030125 (unknown: 1) |
 | gpt-oss-120b-openrouter | cat-1k (subset) | INCOMPLETE: unranked | 994/1000 | 6 | N/A | N/A | suppressed | N/A | N/A | N/A | 0.994 | 0.994 | 4.032 | 0.36502941 (unknown: 35) |
@@ -17,8 +18,8 @@ Stub runs are plumbing evidence only and are excluded below. Empty leaderboard m
 | gpt-oss-20b-openrouter | core300 | complete | 300/300 | 0 | 0.7924976672527178 | 0.8148381212695252 | 0.8036678942611215 | 0.759000900090009 | 0.7522502250225023 | 6.789327177676691e-05 | 1.0 | 1.0 | 12.136 | 0.032906664 (unknown: 0) |
 | qwen3.5-4b-instruct | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.422 | N/A | N/A | N/A | 1.0 | 1.0 | 0.260 | 0 (unknown: 0) |
 | qwen3.5-4b-instruct | full | complete | 1000/1000 | 0 | 0.4445199514698395 | 0.5308466451397623 | 0.48768329830480095 | 0.6872521082383468 | 0.681391128409477 | 0.003934542387431263 | 0.948 | 0.993 | 6.856 | 0 (unknown: 0) |
-| qwen3.5-9b-instruct | full | INCOMPLETE: unranked | 144/1000 | 0 | 0.12429796944188681 | 0.10327618458735215 | suppressed | 0.14339109751953788 | 0.13782473048528093 | 0.001192368839427663 | 0.139 | 0.141 | 13.412 | 0 (unknown: 0) |
-| qwen3.8-27b-openrouter | core300 | INCOMPLETE: unranked | 122/300 | 0 | 0.35282390124310775 | 0.3312123436499772 | suppressed | 0.36633663366336633 | 0.36354635463546353 | 0.0006060606060606061 | 0.4033333333333333 | 0.4033333333333333 | 15.103 | 0.137392232 (unknown: 0) |
+| qwen3.5-9b-instruct | full | INCOMPLETE: unranked | 149/1000 | 0 | 0.12792281681673418 | 0.10556956505271257 | suppressed | 0.14644920149507307 | 0.14088283446081612 | 0.0011312217194570137 | 0.144 | 0.146 | 13.907 | 0 (unknown: 0) |
+| qwen3.8-27b-openrouter | core300 | INCOMPLETE: unranked | 195/300 | 0 | 0.590120012976553 | 0.5088978834275353 | suppressed | 0.6039603960396039 | 0.6011701170117012 | 0.0003883495145631068 | 0.6466666666666666 | 0.6466666666666666 | 13.540 | 0.209425164 (unknown: 0) |
 
 ## Recorded tokens per example
 
@@ -29,8 +30,9 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 | claude-haiku-5.5-openrouter | cat-1k (subset) | 1000/0 | 19347.35 / 19347.00 / 19363.00 | 1000/0 | 35.89 / 34.00 / 42.00 | 19347345 / 35888 |
 | claude-haiku-5.5-openrouter | core300 | 300/0 | 6674.45 / 6658.50 / 7161.00 | 300/0 | 1003.28 / 594.00 / 3538.00 | 2002334 / 300985 |
 | deepseek-v4.1-flash-openrouter | core300 | 2/3 | 4793.50 / 4793.50 / 4864.00 | 2/3 | 587.50 / 587.50 / 1135.00 | 9587 / 1175 |
-| gemma-4-26b-a4b-openrouter | cat-1k (subset) | 283/0 | 12638.86 / 12639.00 / 12647.00 | 283/0 | 25.36 / 25.00 / 30.00 | 3576796 / 7176 |
+| gemma-4-26b-a4b-openrouter | cat-1k (subset) | 1000/0 | 12638.33 / 12638.00 / 12648.00 | 1000/0 | 25.07 / 25.00 / 30.00 | 12638328 / 25069 |
 | gemma-4-26b-a4b-openrouter | core300 | 300/0 | 5764.55 / 5756.50 / 6249.00 | 300/0 | 741.82 / 262.00 / 2798.00 | 1729366 / 222547 |
+| gemma-4-31b-openrouter | core300 | 10/0 | 5729.30 / 5730.00 / 6230.00 | 10/0 | 683.40 / 341.50 / 2485.00 | 57293 / 6834 |
 | gpt-6-luna-openrouter | cat-1k (subset) | 1000/0 | 11459.51 / 11459.00 / 11467.00 | 1000/0 | 22.54 / 23.00 / 27.00 | 11459506 / 22535 |
 | gpt-6-luna-openrouter | core300 | 300/0 | 4703.03 / 4699.50 / 5044.00 | 300/0 | 567.15 / 275.00 / 2104.00 | 1410908 / 170145 |
 | gpt-oss-120b-openrouter | cat-1k (subset) | 994/6 | 11523.52 / 11523.00 / 11531.00 | 994/6 | 119.60 / 114.00 / 171.00 | 11454379 / 118878 |
@@ -39,8 +41,8 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 | gpt-oss-20b-openrouter | core300 | 300/0 | 4771.39 / 4764.00 / 5108.00 | 300/0 | 644.05 / 231.00 / 2472.00 | 1431417 / 193215 |
 | qwen3.5-4b-instruct | cat-1k (subset) | 1000/0 | 11000.96 / 11000.00 / 11011.00 | 1000/0 | 19.51 / 20.00 / 24.00 | 11000956 / 19508 |
 | qwen3.5-4b-instruct | full | 1000/0 | 5630.91 / 5616.00 / 6111.00 | 1000/0 | 858.89 / 496.00 / 2829.00 | 5630913 / 858894 |
-| qwen3.5-9b-instruct | full | 144/0 | 5633.93 / 5619.50 / 6118.00 | 144/0 | 1183.72 / 531.00 / 3900.00 | 811286 / 170455 |
-| qwen3.8-27b-openrouter | core300 | 122/0 | 5630.23 / 5609.50 / 6113.00 | 122/0 | 832.07 / 529.00 / 2773.00 | 686888 / 101512 |
+| qwen3.5-9b-instruct | full | 149/0 | 5637.59 / 5620.00 / 6118.00 | 149/0 | 1228.36 / 550.00 / 4026.00 | 840001 / 183026 |
+| qwen3.8-27b-openrouter | core300 | 195/0 | 5623.21 / 5616.00 / 6115.00 | 195/0 | 792.60 / 528.00 / 2773.00 | 1096526 / 154557 |
 
 ## OpenRouter campaign spend
 
@@ -50,12 +52,13 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | 0.575601210 | 0 | 0 |
 | deepseek-v4.1-flash-openrouter | 0.000871853 | 13 | 0.054533388 |
-| gemma-4-26b-a4b-openrouter | 0.75053587 | 6 | 0.03869681 |
+| gemma-4-26b-a4b-openrouter | 1.08992802 | 0 | 0 |
+| gemma-4-31b-openrouter | 0.05870140 | 6 | 0.03477748 |
 | gpt-6-luna-openrouter | 0.1999263675 | 1 | 0.003294125 |
 | gpt-oss-120b-openrouter | 0.44660982 | 56 | 0.17154570 |
 | gpt-oss-20b-openrouter | 0.157386114 | 0 | 0 |
-| qwen3.8-27b-openrouter | 0.141743617 | 6 | 0.072631482 |
-| TOTAL | 2.2726748515 | | |
+| qwen3.8-27b-openrouter | 0.209999975 | 5 | 0.060523323 |
+| TOTAL | 2.7390247595 | | |
 
 ## claude-haiku-5.5-openrouter-cat
 
@@ -2393,13 +2396,13 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 
 | Slice | Metric | Value | 95% CI | N |
 | --- | --- | --- | --- | --- |
-| all | l2_accuracy | 0.1650 | [0.13347022587268995, 0.20689655172413793] | 1000 |
-| all | l3_accuracy | 0.2240 | [0.18719211822660098, 0.27111984282907664] | 1000 |
-| all | json_valid | 0.2820 | [0.23736892278360344, 0.33264675592173015] | 1000 |
-| all | l2_macro_f1 | 0.1700 | [0.1318121723944518, 0.2110572099204033] | 1000 |
-| all | l3_macro_f1 | 0.2508 | [0.20581438703568053, 0.30681115925345087] | 1000 |
-| all | strict_json_valid | 0.0060 | [0.0010330578512396695, 0.012182741116751269] | 1000 |
-| all | extracted_json_valid | 0.2830 | [0.23869801084990958, 0.3333333333333333] | 1000 |
+| all | l2_accuracy | 0.5130 | [0.4581231079717457, 0.5674325674325674] | 1000 |
+| all | l3_accuracy | 0.7030 | [0.6518867924528302, 0.751004016064257] | 1000 |
+| all | json_valid | 0.9910 | [0.9816779170684667, 0.9979838709677419] | 1000 |
+| all | l2_macro_f1 | 0.5887 | [0.5306802327278227, 0.6493349647597337] | 1000 |
+| all | l3_macro_f1 | 0.7017 | [0.6641819742324037, 0.7668994373067242] | 1000 |
+| all | strict_json_valid | 0.0460 | [0.027292576419213975, 0.0698869475847893] | 1000 |
+| all | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1000 |
 | joint:split=not_in_db_control | l2_accuracy | 0.5760 | [0.5021097046413502, 0.6627450980392157] | 250 |
 | joint:split=not_in_db_control | l3_accuracy | 0.7840 | [0.72, 0.8470588235294118] | 250 |
 | joint:split=not_in_db_control | json_valid | 0.9960 | [0.9873417721518988, 1.0] | 250 |
@@ -2414,48 +2417,48 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | split=not_in_db_control | l3_macro_f1 | 0.7719 | [0.6903839421590832, 0.8596692072119767] | 250 |
 | split=not_in_db_control | strict_json_valid | 0.0240 | [0.004201680672268907, 0.05240174672489083] | 250 |
 | split=not_in_db_control | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
-| joint:split=test_fr_qc | l2_accuracy | 0.0840 | [0.03802281368821293, 0.14644351464435146] | 250 |
-| joint:split=test_fr_qc | l3_accuracy | 0.1120 | [0.049429657794676805, 0.183206106870229] | 250 |
-| joint:split=test_fr_qc | json_valid | 0.1320 | [0.06792452830188679, 0.20754716981132076] | 250 |
-| joint:split=test_fr_qc | l2_macro_f1 | 0.1930 | [0.10034602076124567, 0.26632326007326007] | 250 |
-| joint:split=test_fr_qc | l3_macro_f1 | 0.1590 | [0.08921448921448921, 0.24591503267973855] | 250 |
-| joint:split=test_fr_qc | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_fr_qc | extracted_json_valid | 0.1320 | [0.06792452830188679, 0.20754716981132076] | 250 |
-| split=test_fr_qc | l2_accuracy | 0.0840 | [0.03802281368821293, 0.14644351464435146] | 250 |
-| split=test_fr_qc | l3_accuracy | 0.1120 | [0.049429657794676805, 0.183206106870229] | 250 |
-| split=test_fr_qc | json_valid | 0.1320 | [0.06792452830188679, 0.20754716981132076] | 250 |
-| split=test_fr_qc | l2_macro_f1 | 0.1930 | [0.10034602076124567, 0.26632326007326007] | 250 |
-| split=test_fr_qc | l3_macro_f1 | 0.1590 | [0.08921448921448921, 0.24591503267973855] | 250 |
-| split=test_fr_qc | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_fr_qc | extracted_json_valid | 0.1320 | [0.06792452830188679, 0.20754716981132076] | 250 |
-| joint:split=test_unseen_chain | l2_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | l3_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | l2_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | l3_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_chain | extracted_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | l2_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | l3_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | l2_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | l3_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_chain | extracted_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | l2_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | l3_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | l2_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | l3_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| joint:split=test_unseen_city | extracted_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | l2_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | l3_accuracy | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | l2_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | l3_macro_f1 | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | strict_json_valid | 0.0000 | [0.0, 0.0] | 250 |
-| split=test_unseen_city | extracted_json_valid | 0.0000 | [0.0, 0.0] | 250 |
+| joint:split=test_fr_qc | l2_accuracy | 0.4240 | [0.33079847908745247, 0.5201612903225806] | 250 |
+| joint:split=test_fr_qc | l3_accuracy | 0.6480 | [0.5538461538461539, 0.7470355731225297] | 250 |
+| joint:split=test_fr_qc | json_valid | 0.9960 | [0.9880952380952381, 1.0] | 250 |
+| joint:split=test_fr_qc | l2_macro_f1 | 0.4162 | [0.32933806744548433, 0.5287962506280186] | 250 |
+| joint:split=test_fr_qc | l3_macro_f1 | 0.6157 | [0.5558083216906746, 0.7480841194024924] | 250 |
+| joint:split=test_fr_qc | strict_json_valid | 0.0280 | [0.0, 0.05904059040590406] | 250 |
+| joint:split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | l2_accuracy | 0.4240 | [0.33079847908745247, 0.5201612903225806] | 250 |
+| split=test_fr_qc | l3_accuracy | 0.6480 | [0.5538461538461539, 0.7470355731225297] | 250 |
+| split=test_fr_qc | json_valid | 0.9960 | [0.9880952380952381, 1.0] | 250 |
+| split=test_fr_qc | l2_macro_f1 | 0.4162 | [0.32933806744548433, 0.5287962506280186] | 250 |
+| split=test_fr_qc | l3_macro_f1 | 0.6157 | [0.5558083216906746, 0.7480841194024924] | 250 |
+| split=test_fr_qc | strict_json_valid | 0.0280 | [0.0, 0.05904059040590406] | 250 |
+| split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_accuracy | 0.3920 | [0.2620967741935484, 0.5187713310580204] | 250 |
+| joint:split=test_unseen_chain | l3_accuracy | 0.5480 | [0.39, 0.6951219512195121] | 250 |
+| joint:split=test_unseen_chain | json_valid | 0.9800 | [0.9501915708812261, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_macro_f1 | 0.2408 | [0.18415993211173934, 0.35548545681524407] | 250 |
+| joint:split=test_unseen_chain | l3_macro_f1 | 0.4327 | [0.3238998813417418, 0.6102037881338249] | 250 |
+| joint:split=test_unseen_chain | strict_json_valid | 0.1200 | [0.04609929078014184, 0.1940928270042194] | 250 |
+| joint:split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | l2_accuracy | 0.3920 | [0.2620967741935484, 0.5187713310580204] | 250 |
+| split=test_unseen_chain | l3_accuracy | 0.5480 | [0.39, 0.6951219512195121] | 250 |
+| split=test_unseen_chain | json_valid | 0.9800 | [0.9501915708812261, 1.0] | 250 |
+| split=test_unseen_chain | l2_macro_f1 | 0.2408 | [0.18415993211173934, 0.35548545681524407] | 250 |
+| split=test_unseen_chain | l3_macro_f1 | 0.4327 | [0.3238998813417418, 0.6102037881338249] | 250 |
+| split=test_unseen_chain | strict_json_valid | 0.1200 | [0.04609929078014184, 0.1940928270042194] | 250 |
+| split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_accuracy | 0.6600 | [0.592741935483871, 0.7246963562753036] | 250 |
+| joint:split=test_unseen_city | l3_accuracy | 0.8320 | [0.7808764940239044, 0.8779527559055118] | 250 |
+| joint:split=test_unseen_city | json_valid | 0.9920 | [0.979757085020243, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_macro_f1 | 0.7291 | [0.6451989725428898, 0.7827229272275712] | 250 |
+| joint:split=test_unseen_city | l3_macro_f1 | 0.8211 | [0.7602334902604274, 0.8813086302270154] | 250 |
+| joint:split=test_unseen_city | strict_json_valid | 0.0120 | [0.0, 0.024390243902439025] | 250 |
+| joint:split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | l2_accuracy | 0.6600 | [0.592741935483871, 0.7246963562753036] | 250 |
+| split=test_unseen_city | l3_accuracy | 0.8320 | [0.7808764940239044, 0.8779527559055118] | 250 |
+| split=test_unseen_city | json_valid | 0.9920 | [0.979757085020243, 1.0] | 250 |
+| split=test_unseen_city | l2_macro_f1 | 0.7291 | [0.6451989725428898, 0.7827229272275712] | 250 |
+| split=test_unseen_city | l3_macro_f1 | 0.8211 | [0.7602334902604274, 0.8813086302270154] | 250 |
+| split=test_unseen_city | strict_json_valid | 0.0120 | [0.0, 0.024390243902439025] | 250 |
+| split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
 
 ## gemma-4-26b-a4b-openrouter-core300
 
@@ -3588,6 +3591,1138 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0172 | [0.0, 0.034482758620689655] | 2 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.6667 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 3 |
+
+## gemma-4-31b-openrouter-core300
+
+| Slice | Metric | Value | 95% CI | N |
+| --- | --- | --- | --- | --- |
+| all | json_valid | 0.0333 | [0.013157894736842105, 0.05405405405405406] | 300 |
+| all | field_exact | 0.0257 | [0.008916649033073496, 0.04377104377104377] | 300 |
+| all | abstention_correct | 0.0067 | [0.0, 0.020134228187919462] | 149 |
+| all | row_recall | 0.0396 | [0.0, 0.07920792079207921] | 101 |
+| all | row_precision | 0.0386 | [0.0, 0.07745098039215687] | 101 |
+| all | answer_reason_exact | 0.0000 | [0.0, 0.0] | 148 |
+| all | balance_roll_pass | 0.0000 | [0.0, 0.0] | 39 |
+| all | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| all | strict_json_valid | 0.0133 | [0.003278688524590164, 0.026936026936026935] | 300 |
+| all | extracted_json_valid | 0.0333 | [0.013157894736842105, 0.05405405405405406] | 300 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| format=pdf | json_valid | 0.0250 | [0.0, 0.05] | 120 |
+| format=pdf | field_exact | 0.0250 | [0.0, 0.05] | 120 |
+| format=pdf | abstention_correct | 0.0000 | [0.0, 0.0] | 58 |
+| format=pdf | row_recall | 0.0000 | [0.0, 0.0] | 42 |
+| format=pdf | row_precision | 0.0000 | [0.0, 0.0] | 42 |
+| format=pdf | balance_roll_pass | 0.0000 | [0.0, 0.0] | 21 |
+| format=pdf | answer_reason_exact | 0.0000 | [0.0, 0.0] | 58 |
+| format=pdf | hallucination_rate | N/A | None | 0 |
+| format=pdf | strict_json_valid | 0.0167 | [0.0, 0.04032258064516129] | 120 |
+| format=pdf | extracted_json_valid | 0.0250 | [0.0, 0.05] | 120 |
+| task=summary_only | json_valid | 0.0200 | [0.0, 0.06] | 50 |
+| task=summary_only | field_exact | 0.0200 | [0.0, 0.06] | 50 |
+| task=summary_only | abstention_correct | 0.0208 | [0.0, 0.0625] | 48 |
+| task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 50 |
+| task=summary_only | extracted_json_valid | 0.0200 | [0.0, 0.06] | 50 |
+| language=FR | json_valid | 0.0315 | [0.0078125, 0.064] | 127 |
+| language=FR | field_exact | 0.0243 | [0.002338790511192783, 0.05210956385979049] | 127 |
+| language=FR | abstention_correct | 0.0000 | [0.0, 0.0] | 64 |
+| language=FR | row_recall | 0.0476 | [0.0, 0.11904761904761904] | 42 |
+| language=FR | row_precision | 0.0452 | [0.0, 0.11428571428571428] | 42 |
+| language=FR | answer_reason_exact | 0.0000 | [0.0, 0.0] | 64 |
+| language=FR | balance_roll_pass | 0.0000 | [0.0, 0.0] | 14 |
+| language=FR | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| language=FR | strict_json_valid | 0.0079 | [0.0, 0.023809523809523808] | 127 |
+| language=FR | extracted_json_valid | 0.0315 | [0.0078125, 0.064] | 127 |
+| layout=3 | json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| layout=3 | field_exact | 0.0000 | [0.0, 0.0] | 12 |
+| layout=3 | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| layout=3 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=3 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=3 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
+| layout=3 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=3 | hallucination_rate | N/A | None | 0 |
+| layout=3 | strict_json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| layout=3 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| split=test | json_valid | 0.0000 | [0.0, 0.0] | 102 |
+| split=test | field_exact | 0.0000 | [0.0, 0.0] | 102 |
+| split=test | abstention_correct | 0.0000 | [0.0, 0.0] | 50 |
+| split=test | row_recall | 0.0000 | [0.0, 0.0] | 36 |
+| split=test | row_precision | 0.0000 | [0.0, 0.0] | 36 |
+| split=test | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
+| split=test | balance_roll_pass | 0.0000 | [0.0, 0.0] | 16 |
+| split=test | hallucination_rate | N/A | None | 0 |
+| split=test | strict_json_valid | 0.0000 | [0.0, 0.0] | 102 |
+| split=test | extracted_json_valid | 0.0000 | [0.0, 0.0] | 102 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| task=continuation | json_valid | 0.0588 | [0.0, 0.13725490196078433] | 51 |
+| task=continuation | field_exact | 0.0182 | [0.0, 0.0427040503591672] | 51 |
+| task=continuation | row_recall | 0.0600 | [0.02, 0.14] | 50 |
+| task=continuation | row_precision | 0.0600 | [0.02, 0.14] | 50 |
+| task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 51 |
+| task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 51 |
+| task=continuation | extracted_json_valid | 0.0588 | [0.0, 0.13725490196078433] | 51 |
+| layout=9 | json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=9 | field_exact | 0.0000 | [0.0, 0.0] | 11 |
+| layout=9 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=9 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=9 | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| layout=9 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
+| layout=9 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=9 | hallucination_rate | N/A | None | 0 |
+| layout=9 | strict_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=9 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| format=csv | json_valid | 0.0097 | [0.0, 0.0380952380952381] | 103 |
+| format=csv | field_exact | 0.0097 | [0.0, 0.0380952380952381] | 103 |
+| format=csv | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
+| format=csv | abstention_correct | 0.0185 | [0.0, 0.05660377358490566] | 54 |
+| format=csv | row_recall | 0.0000 | [0.0, 0.0] | 36 |
+| format=csv | row_precision | 0.0000 | [0.0, 0.0] | 36 |
+| format=csv | balance_roll_pass | 0.0000 | [0.0, 0.0] | 18 |
+| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| format=csv | strict_json_valid | 0.0000 | [0.0, 0.0] | 103 |
+| format=csv | extracted_json_valid | 0.0097 | [0.0, 0.0380952380952381] | 103 |
+| task=qa | json_valid | 0.0309 | [0.0, 0.07216494845360824] | 97 |
+| task=qa | field_exact | 0.0309 | [0.0, 0.07216494845360824] | 97 |
+| task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 97 |
+| task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| task=qa | hallucination_rate | N/A | None | 0 |
+| task=qa | strict_json_valid | 0.0309 | [0.0, 0.07216494845360824] | 97 |
+| task=qa | extracted_json_valid | 0.0309 | [0.0, 0.07216494845360824] | 97 |
+| language=EN | json_valid | 0.0347 | [0.011363636363636364, 0.06470588235294118] | 173 |
+| language=EN | field_exact | 0.0268 | [0.005847953216374269, 0.052406657669815566] | 173 |
+| language=EN | answer_reason_exact | 0.0000 | [0.0, 0.0] | 84 |
+| language=EN | row_recall | 0.0339 | [0.0, 0.08620689655172414] | 59 |
+| language=EN | row_precision | 0.0339 | [0.0, 0.08620689655172414] | 59 |
+| language=EN | abstention_correct | 0.0118 | [0.0, 0.03571428571428571] | 85 |
+| language=EN | balance_roll_pass | 0.0000 | [0.0, 0.0] | 25 |
+| language=EN | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| language=EN | strict_json_valid | 0.0173 | [0.0, 0.03977272727272727] | 173 |
+| language=EN | extracted_json_valid | 0.0347 | [0.011363636363636364, 0.06470588235294118] | 173 |
+| layout=5 | json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| layout=5 | field_exact | 0.0000 | [0.0, 0.0] | 12 |
+| layout=5 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
+| layout=5 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=5 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=5 | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| layout=5 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=5 | hallucination_rate | N/A | None | 0 |
+| layout=5 | strict_json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| layout=5 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 12 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| format=capture | json_valid | 0.0779 | [0.02531645569620253, 0.14666666666666667] | 77 |
+| format=capture | field_exact | 0.0483 | [0.010588235294117647, 0.09584154910504629] | 77 |
+| format=capture | row_recall | 0.1739 | [0.043478260869565216, 0.34782608695652173] | 23 |
+| format=capture | row_precision | 0.1696 | [0.0391304347826087, 0.3391304347826087] | 23 |
+| format=capture | abstention_correct | 0.0000 | [0.0, 0.0] | 37 |
+| format=capture | answer_reason_exact | 0.0000 | [0.0, 0.0] | 41 |
+| format=capture | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| format=capture | strict_json_valid | 0.0260 | [0.0, 0.06578947368421052] | 77 |
+| format=capture | extracted_json_valid | 0.0779 | [0.02531645569620253, 0.14666666666666667] | 77 |
+| task=full_extraction | json_valid | 0.0196 | [0.0, 0.058823529411764705] | 51 |
+| task=full_extraction | field_exact | 0.0156 | [0.0, 0.046712802768166084] | 51 |
+| task=full_extraction | row_recall | 0.0196 | [0.0, 0.058823529411764705] | 51 |
+| task=full_extraction | row_precision | 0.0176 | [0.0, 0.052941176470588235] | 51 |
+| task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 49 |
+| task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 39 |
+| task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 51 |
+| task=full_extraction | extracted_json_valid | 0.0196 | [0.0, 0.058823529411764705] | 51 |
+| layout=8 | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| layout=8 | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| layout=8 | row_recall | 0.0000 | [0.0, 0.0] | 2 |
+| layout=8 | row_precision | 0.0000 | [0.0, 0.0] | 2 |
+| layout=8 | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| layout=8 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
+| layout=8 | hallucination_rate | N/A | None | 0 |
+| layout=8 | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| layout=8 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=10 | json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=10 | field_exact | 0.0000 | [0.0, 0.0] | 11 |
+| layout=10 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=10 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=10 | abstention_correct | 0.0000 | [0.0, 0.0] | 4 |
+| layout=10 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
+| layout=10 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=10 | hallucination_rate | N/A | None | 0 |
+| layout=10 | strict_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=10 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=7 | json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| layout=7 | field_exact | 0.0000 | [0.0, 0.0] | 10 |
+| layout=7 | abstention_correct | 0.0000 | [0.0, 0.0] | 5 |
+| layout=7 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
+| layout=7 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=7 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=7 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=7 | hallucination_rate | N/A | None | 0 |
+| layout=7 | strict_json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| layout=7 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=2 | json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| layout=2 | field_exact | 0.0000 | [0.0, 0.0] | 10 |
+| layout=2 | abstention_correct | 0.0000 | [0.0, 0.0] | 4 |
+| layout=2 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=2 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=2 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=2 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
+| layout=2 | hallucination_rate | N/A | None | 0 |
+| layout=2 | strict_json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| layout=2 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 10 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=4 | json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=4 | field_exact | 0.0000 | [0.0, 0.0] | 11 |
+| layout=4 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=4 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=4 | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| layout=4 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| layout=4 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
+| layout=4 | hallucination_rate | N/A | None | 0 |
+| layout=4 | strict_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=4 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=11 | json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=11 | field_exact | 0.0000 | [0.0, 0.0] | 11 |
+| layout=11 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
+| layout=11 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
+| layout=11 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
+| layout=11 | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| layout=11 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
+| layout=11 | hallucination_rate | N/A | None | 0 |
+| layout=11 | strict_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| layout=11 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 11 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| task=reconciliation | json_valid | 0.0392 | [0.0, 0.09803921568627451] | 51 |
+| task=reconciliation | field_exact | 0.0392 | [0.0, 0.09803921568627451] | 51 |
+| task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 51 |
+| task=reconciliation | hallucination_rate | N/A | None | 0 |
+| task=reconciliation | strict_json_valid | 0.0196 | [0.0, 0.058823529411764705] | 51 |
+| task=reconciliation | extracted_json_valid | 0.0392 | [0.0, 0.09803921568627451] | 51 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=11|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| layout=6 | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| layout=6 | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| layout=6 | row_recall | 0.0000 | [0.0, 0.0] | 2 |
+| layout=6 | row_precision | 0.0000 | [0.0, 0.0] | 2 |
+| layout=6 | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| layout=6 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| layout=6 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
+| layout=6 | hallucination_rate | N/A | None | 0 |
+| layout=6 | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| layout=6 | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=8|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=8|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=7|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=8|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.0769 | [0.0, 0.23076923076923078] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.0769 | [0.0, 0.23076923076923078] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.0769 | [0.0, 0.23076923076923078] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0769 | [0.0, 0.23076923076923078] | 13 |
+| layout=0 | json_valid | 0.0412 | [0.0, 0.08163265306122448] | 97 |
+| layout=0 | field_exact | 0.0318 | [0.0, 0.06318179061284257] | 97 |
+| layout=0 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
+| layout=0 | row_recall | 0.0625 | [0.0, 0.15625] | 32 |
+| layout=0 | row_precision | 0.0594 | [0.0, 0.15] | 32 |
+| layout=0 | abstention_correct | 0.0000 | [0.0, 0.0] | 48 |
+| layout=0 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 9 |
+| layout=0 | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| layout=0 | strict_json_valid | 0.0103 | [0.0, 0.030612244897959183] | 97 |
+| layout=0 | extracted_json_valid | 0.0412 | [0.0, 0.08163265306122448] | 97 |
+| split=test_unseen_layout | json_valid | 0.0505 | [0.02030456852791878, 0.07881773399014778] | 198 |
+| split=test_unseen_layout | field_exact | 0.0390 | [0.01709699346958973, 0.06575115509494854] | 198 |
+| split=test_unseen_layout | answer_reason_exact | 0.0000 | [0.0, 0.0] | 99 |
+| split=test_unseen_layout | row_recall | 0.0615 | [0.015151515151515152, 0.125] | 65 |
+| split=test_unseen_layout | row_precision | 0.0600 | [0.013846153846153847, 0.12153846153846154] | 65 |
+| split=test_unseen_layout | abstention_correct | 0.0101 | [0.0, 0.04] | 99 |
+| split=test_unseen_layout | balance_roll_pass | 0.0000 | [0.0, 0.0] | 23 |
+| split=test_unseen_layout | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| split=test_unseen_layout | strict_json_valid | 0.0202 | [0.0049261083743842365, 0.041237113402061855] | 198 |
+| split=test_unseen_layout | extracted_json_valid | 0.0505 | [0.02030456852791878, 0.07881773399014778] | 198 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| layout=1 | json_valid | 0.0594 | [0.019801980198019802, 0.1188118811881188] | 101 |
+| layout=1 | field_exact | 0.0460 | [0.013074384361513074, 0.09100050276520864] | 101 |
+| layout=1 | row_recall | 0.0606 | [0.0, 0.15151515151515152] | 33 |
+| layout=1 | row_precision | 0.0606 | [0.0, 0.15151515151515152] | 33 |
+| layout=1 | abstention_correct | 0.0196 | [0.0, 0.06] | 51 |
+| layout=1 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 14 |
+| layout=1 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 50 |
+| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| layout=1 | strict_json_valid | 0.0297 | [0.0, 0.06862745098039216] | 101 |
+| layout=1 | extracted_json_valid | 0.0594 | [0.019801980198019802, 0.1188118811881188] | 101 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.0769 | [0.0, 0.3076923076923077] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.0769 | [0.0, 0.3076923076923077] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.0769 | [0.0, 0.3076923076923077] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0769 | [0.0, 0.3076923076923077] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 13 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0411 | [0.0, 0.1232876712328767] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.3333 | [0.0, 1.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.3333 | [0.0, 1.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.1667 | [0.0, 0.5] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.1667 | [0.0, 0.5] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.1667 | [0.0, 0.5] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.1134 | [0.0, 0.34033613445378147] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.1286 | [0.0, 0.38571428571428573] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.6667 | [0.0, 1.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.2137 | [0.0, 0.32051282051282054] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.6667 | [0.0, 1.0] | 3 |
 
 ## gpt-6-luna-openrouter-cat
 
@@ -8745,16 +9880,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 
 | Slice | Metric | Value | 95% CI | N |
 | --- | --- | --- | --- | --- |
-| all | json_valid | 0.1410 | [0.11909448818897637, 0.1606425702811245] | 1000 |
-| all | field_exact | 0.1103 | [0.09251751599803662, 0.1273717801537968] | 1000 |
-| all | row_recall | 0.1434 | [0.10670731707317073, 0.18451178451178452] | 327 |
-| all | row_precision | 0.1378 | [0.1014655760054533, 0.17650403405120385] | 327 |
-| all | abstention_correct | 0.0831 | [0.058801093716286786, 0.10992717130629613] | 486 |
-| all | balance_roll_pass | 0.2119 | [0.1440677966101695, 0.2796610169491525] | 118 |
+| all | json_valid | 0.1460 | [0.12424242424242424, 0.16584402764067127] | 1000 |
+| all | field_exact | 0.1131 | [0.09487196359089421, 0.1310262021439444] | 1000 |
+| all | row_recall | 0.1464 | [0.11008861622358555, 0.18932527693857] | 327 |
+| all | row_precision | 0.1409 | [0.10350127037243602, 0.18205823668786633] | 327 |
+| all | abstention_correct | 0.0893 | [0.06638382382867677, 0.11583776072412436] | 486 |
+| all | balance_roll_pass | 0.2203 | [0.15254237288135594, 0.288135593220339] | 118 |
 | all | answer_reason_exact | 0.0099 | [0.0019646365422396855, 0.01996007984031936] | 505 |
-| all | hallucination_rate | 0.0012 | [0.0, 0.0036261079774375505] | 74 |
-| all | strict_json_valid | 0.1390 | [0.11741682974559686, 0.15976331360946747] | 1000 |
-| all | extracted_json_valid | 0.1410 | [0.11909448818897637, 0.1606425702811245] | 1000 |
+| all | hallucination_rate | 0.0011 | [0.0, 0.004467609828741624] | 78 |
+| all | strict_json_valid | 0.1440 | [0.12222222222222222, 0.16449348044132397] | 1000 |
+| all | extracted_json_valid | 0.1460 | [0.12424242424242424, 0.16584402764067127] | 1000 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 3 |
@@ -8764,35 +9899,35 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
-| format=pdf | json_valid | 0.1225 | [0.09090909090909091, 0.15517241379310345] | 400 |
-| format=pdf | field_exact | 0.1037 | [0.07505781457243065, 0.13689950228481587] | 400 |
-| format=pdf | row_recall | 0.1136 | [0.06060606060606061, 0.17557251908396945] | 132 |
-| format=pdf | row_precision | 0.1136 | [0.06060606060606061, 0.17557251908396945] | 132 |
-| format=pdf | abstention_correct | 0.1022 | [0.060109289617486336, 0.14754098360655737] | 186 |
-| format=pdf | balance_roll_pass | 0.2121 | [0.12121212121212122, 0.3181818181818182] | 66 |
+| format=pdf | json_valid | 0.1275 | [0.09620253164556962, 0.16169154228855723] | 400 |
+| format=pdf | field_exact | 0.1070 | [0.07843561143702762, 0.13895771353581865] | 400 |
+| format=pdf | row_recall | 0.1212 | [0.06870229007633588, 0.183206106870229] | 132 |
+| format=pdf | row_precision | 0.1212 | [0.06870229007633588, 0.183206106870229] | 132 |
+| format=pdf | abstention_correct | 0.1129 | [0.06914893617021277, 0.16129032258064516] | 186 |
+| format=pdf | balance_roll_pass | 0.2273 | [0.13636363636363635, 0.3484848484848485] | 66 |
 | format=pdf | answer_reason_exact | 0.0050 | [0.0, 0.018779342723004695] | 202 |
-| format=pdf | hallucination_rate | 0.0000 | [0.0, 0.0] | 28 |
-| format=pdf | strict_json_valid | 0.1175 | [0.08641975308641975, 0.15211970074812967] | 400 |
-| format=pdf | extracted_json_valid | 0.1225 | [0.09090909090909091, 0.15517241379310345] | 400 |
-| task=full_extraction | json_valid | 0.2121 | [0.15151515151515152, 0.2727272727272727] | 165 |
-| task=full_extraction | field_exact | 0.1985 | [0.14045244158056405, 0.2563410087987042] | 165 |
-| task=full_extraction | row_recall | 0.2005 | [0.13414634146341464, 0.255420054200542] | 164 |
-| task=full_extraction | row_precision | 0.1925 | [0.1299889135254989, 0.24944567627494457] | 164 |
-| task=full_extraction | abstention_correct | 0.1574 | [0.10448295589805023, 0.2167939502845163] | 159 |
-| task=full_extraction | balance_roll_pass | 0.2119 | [0.1440677966101695, 0.2796610169491525] | 118 |
-| task=full_extraction | hallucination_rate | 0.0025 | [0.0, 0.0075630252100840345] | 35 |
-| task=full_extraction | strict_json_valid | 0.2121 | [0.15151515151515152, 0.2727272727272727] | 165 |
-| task=full_extraction | extracted_json_valid | 0.2121 | [0.15151515151515152, 0.2727272727272727] | 165 |
-| language=FR | json_valid | 0.1442 | [0.11337868480725624, 0.18040089086859687] | 437 |
-| language=FR | field_exact | 0.1124 | [0.08643528906242505, 0.14568851776748634] | 437 |
-| language=FR | row_recall | 0.1520 | [0.09090909090909091, 0.2104851330203443] | 144 |
-| language=FR | row_precision | 0.1460 | [0.08601398601398601, 0.20300940438871473] | 144 |
-| language=FR | abstention_correct | 0.0788 | [0.042321802935010484, 0.11320754716981132] | 214 |
-| language=FR | balance_roll_pass | 0.1915 | [0.0851063829787234, 0.2978723404255319] | 47 |
+| format=pdf | hallucination_rate | 0.0000 | [0.0, 0.0] | 30 |
+| format=pdf | strict_json_valid | 0.1225 | [0.09135802469135802, 0.1571072319201995] | 400 |
+| format=pdf | extracted_json_valid | 0.1275 | [0.09620253164556962, 0.16169154228855723] | 400 |
+| task=full_extraction | json_valid | 0.2182 | [0.15757575757575756, 0.28484848484848485] | 165 |
+| task=full_extraction | field_exact | 0.2045 | [0.14576956991139103, 0.2667021023265987] | 165 |
+| task=full_extraction | row_recall | 0.2066 | [0.14566395663956638, 0.2676151761517615] | 164 |
+| task=full_extraction | row_precision | 0.1986 | [0.1376940133037694, 0.25543853165804387] | 164 |
+| task=full_extraction | abstention_correct | 0.1637 | [0.11213437156833383, 0.2216837146082429] | 159 |
+| task=full_extraction | balance_roll_pass | 0.2203 | [0.15254237288135594, 0.288135593220339] | 118 |
+| task=full_extraction | hallucination_rate | 0.0025 | [0.0, 0.007352941176470589] | 36 |
+| task=full_extraction | strict_json_valid | 0.2182 | [0.15757575757575756, 0.28484848484848485] | 165 |
+| task=full_extraction | extracted_json_valid | 0.2182 | [0.15757575757575756, 0.28484848484848485] | 165 |
+| language=FR | json_valid | 0.1510 | [0.11832946635730858, 0.18834080717488788] | 437 |
+| language=FR | field_exact | 0.1176 | [0.08988071546896292, 0.15169948564093844] | 437 |
+| language=FR | row_recall | 0.1590 | [0.09859154929577464, 0.2237871674491393] | 144 |
+| language=FR | row_precision | 0.1529 | [0.09606879606879606, 0.21354100445009536] | 144 |
+| language=FR | abstention_correct | 0.0881 | [0.050847602010392706, 0.12465219075795998] | 214 |
+| language=FR | balance_roll_pass | 0.2128 | [0.10638297872340426, 0.3404255319148936] | 47 |
 | language=FR | answer_reason_exact | 0.0045 | [0.0, 0.013953488372093023] | 221 |
-| language=FR | hallucination_rate | 0.0000 | [0.0, 0.0] | 29 |
-| language=FR | strict_json_valid | 0.1396 | [0.10904872389791183, 0.17475728155339806] | 437 |
-| language=FR | extracted_json_valid | 0.1442 | [0.11337868480725624, 0.18040089086859687] | 437 |
+| language=FR | hallucination_rate | 0.0000 | [0.0, 0.0] | 31 |
+| language=FR | strict_json_valid | 0.1465 | [0.11403508771929824, 0.18385650224215247] | 437 |
+| language=FR | extracted_json_valid | 0.1510 | [0.11832946635730858, 0.18834080717488788] | 437 |
 | layout=3 | json_valid | 0.2632 | [0.14705882352941177, 0.3888888888888889] | 38 |
 | layout=3 | field_exact | 0.2105 | [0.10256410256410256, 0.3333333333333333] | 38 |
 | layout=3 | row_recall | 0.0000 | [0.0, 0.0] | 12 |
@@ -8803,28 +9938,28 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | layout=3 | hallucination_rate | N/A | None | 0 |
 | layout=3 | strict_json_valid | 0.2105 | [0.10256410256410256, 0.3333333333333333] | 38 |
 | layout=3 | extracted_json_valid | 0.2632 | [0.14705882352941177, 0.3888888888888889] | 38 |
-| split=test | json_valid | 0.1548 | [0.1168091168091168, 0.1945288753799392] | 336 |
-| split=test | field_exact | 0.1243 | [0.09238342339410131, 0.157336441792453] | 336 |
+| split=test | json_valid | 0.1607 | [0.12232415902140673, 0.19756838905775076] | 336 |
+| split=test | field_exact | 0.1279 | [0.09617863841062312, 0.16097833891784835] | 336 |
 | split=test | row_recall | 0.1000 | [0.045454545454545456, 0.1588785046728972] | 110 |
 | split=test | row_precision | 0.0868 | [0.03956228956228956, 0.13763763763763764] | 110 |
 | split=test | abstention_correct | 0.0480 | [0.01670297748729121, 0.08457183297947629] | 156 |
 | split=test | balance_roll_pass | 0.1220 | [0.024390243902439025, 0.21951219512195122] | 41 |
 | split=test | answer_reason_exact | 0.0117 | [0.0, 0.02976190476190476] | 171 |
-| split=test | hallucination_rate | 0.0042 | [0.0, 0.013931888544891642] | 21 |
-| split=test | strict_json_valid | 0.1488 | [0.11176470588235295, 0.18618618618618618] | 336 |
-| split=test | extracted_json_valid | 0.1548 | [0.1168091168091168, 0.1945288753799392] | 336 |
+| split=test | hallucination_rate | 0.0040 | [0.0, 0.01323529411764706] | 22 |
+| split=test | strict_json_valid | 0.1548 | [0.11869436201780416, 0.18991097922848665] | 336 |
+| split=test | extracted_json_valid | 0.1607 | [0.12232415902140673, 0.19756838905775076] | 336 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
-| task=summary_only | json_valid | 0.1152 | [0.06666666666666667, 0.16363636363636364] | 165 |
-| task=summary_only | field_exact | 0.0721 | [0.037570122550833224, 0.10677300696768297] | 165 |
-| task=summary_only | abstention_correct | 0.0949 | [0.05063291139240506, 0.14556962025316456] | 158 |
-| task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 19 |
-| task=summary_only | strict_json_valid | 0.1152 | [0.06666666666666667, 0.16363636363636364] | 165 |
-| task=summary_only | extracted_json_valid | 0.1152 | [0.06666666666666667, 0.16363636363636364] | 165 |
+| task=summary_only | json_valid | 0.1333 | [0.08484848484848485, 0.18181818181818182] | 165 |
+| task=summary_only | field_exact | 0.0766 | [0.042081238020852806, 0.11098708197821816] | 165 |
+| task=summary_only | abstention_correct | 0.1076 | [0.06329113924050633, 0.15822784810126583] | 158 |
+| task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 22 |
+| task=summary_only | strict_json_valid | 0.1333 | [0.08484848484848485, 0.18181818181818182] | 165 |
+| task=summary_only | extracted_json_valid | 0.1333 | [0.08484848484848485, 0.18181818181818182] | 165 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 3 |
@@ -8871,26 +10006,26 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| format=csv | json_valid | 0.1397 | [0.09803921568627451, 0.18006430868167203] | 315 |
-| format=csv | field_exact | 0.1054 | [0.07288081915398595, 0.1398244032044224] | 315 |
+| format=csv | json_valid | 0.1460 | [0.10526315789473684, 0.1848184818481848] | 315 |
+| format=csv | field_exact | 0.1093 | [0.07636478174825245, 0.14299947276331185] | 315 |
 | format=csv | row_recall | 0.1731 | [0.1111111111111111, 0.24271844660194175] | 104 |
 | format=csv | row_precision | 0.1731 | [0.1111111111111111, 0.24271844660194175] | 104 |
 | format=csv | abstention_correct | 0.0962 | [0.05161290322580645, 0.15] | 156 |
 | format=csv | answer_reason_exact | 0.0063 | [0.0, 0.023121387283236993] | 159 |
 | format=csv | balance_roll_pass | 0.2115 | [0.09615384615384616, 0.3269230769230769] | 52 |
-| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 23 |
-| format=csv | strict_json_valid | 0.1397 | [0.09803921568627451, 0.18006430868167203] | 315 |
-| format=csv | extracted_json_valid | 0.1397 | [0.09803921568627451, 0.18006430868167203] | 315 |
-| language=EN | json_valid | 0.1385 | [0.10771992818671454, 0.16757741347905283] | 563 |
-| language=EN | field_exact | 0.1088 | [0.08294317247357669, 0.13243981947558564] | 563 |
+| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 24 |
+| format=csv | strict_json_valid | 0.1460 | [0.10526315789473684, 0.1848184818481848] | 315 |
+| format=csv | extracted_json_valid | 0.1460 | [0.10526315789473684, 0.1848184818481848] | 315 |
+| language=EN | json_valid | 0.1421 | [0.11051693404634581, 0.17077464788732394] | 563 |
+| language=EN | field_exact | 0.1096 | [0.08315977467436073, 0.13385862044580035] | 563 |
 | language=EN | row_recall | 0.1366 | [0.09239130434782608, 0.18181818181818182] | 183 |
 | language=EN | row_precision | 0.1314 | [0.08717004297114794, 0.17569133962576586] | 183 |
-| language=EN | abstention_correct | 0.0865 | [0.056668423827095415, 0.11932953328390179] | 272 |
+| language=EN | abstention_correct | 0.0902 | [0.05986059860598606, 0.12300600387213709] | 272 |
 | language=EN | answer_reason_exact | 0.0141 | [0.0034482758620689655, 0.02877697841726619] | 284 |
 | language=EN | balance_roll_pass | 0.2254 | [0.1267605633802817, 0.3380281690140845] | 71 |
-| language=EN | hallucination_rate | 0.0020 | [0.0, 0.006016042780748664] | 45 |
-| language=EN | strict_json_valid | 0.1385 | [0.10771992818671454, 0.16757741347905283] | 563 |
-| language=EN | extracted_json_valid | 0.1385 | [0.10771992818671454, 0.16757741347905283] | 563 |
+| language=EN | hallucination_rate | 0.0019 | [0.0, 0.005882352941176471] | 47 |
+| language=EN | strict_json_valid | 0.1421 | [0.11051693404634581, 0.17077464788732394] | 563 |
+| language=EN | extracted_json_valid | 0.1421 | [0.11051693404634581, 0.17077464788732394] | 563 |
 | layout=7 | json_valid | 0.1333 | [0.03571428571428571, 0.25] | 30 |
 | layout=7 | field_exact | 0.0977 | [0.0, 0.1963216641298833] | 30 |
 | layout=7 | row_recall | 0.1000 | [0.0, 0.3333333333333333] | 10 |
@@ -8913,13 +10048,13 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| task=qa | json_valid | 0.1265 | [0.09037900874635568, 0.16167664670658682] | 340 |
-| task=qa | field_exact | 0.1088 | [0.07507507507507508, 0.14035087719298245] | 340 |
+| task=qa | json_valid | 0.1294 | [0.093841642228739, 0.16470588235294117] | 340 |
+| task=qa | field_exact | 0.1118 | [0.07894736842105263, 0.1440922190201729] | 340 |
 | task=qa | answer_reason_exact | 0.0147 | [0.0029940119760479044, 0.02727272727272727] | 340 |
 | task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 4 |
 | task=qa | hallucination_rate | N/A | None | 0 |
-| task=qa | strict_json_valid | 0.1206 | [0.0855457227138643, 0.15476190476190477] | 340 |
-| task=qa | extracted_json_valid | 0.1265 | [0.09037900874635568, 0.16167664670658682] | 340 |
+| task=qa | strict_json_valid | 0.1235 | [0.08849557522123894, 0.15757575757575756] | 340 |
+| task=qa | extracted_json_valid | 0.1294 | [0.093841642228739, 0.16470588235294117] | 340 |
 | layout=5 | json_valid | 0.1351 | [0.04878048780487805, 0.25] | 37 |
 | layout=5 | field_exact | 0.1153 | [0.029411764705882353, 0.22857142857142856] | 37 |
 | layout=5 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 19 |
@@ -8938,15 +10073,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | hallucination_rate | 0.0882 | [0.08823529411764706, 0.08823529411764706] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| format=capture | json_valid | 0.1684 | [0.1314878892733564, 0.2127659574468085] | 285 |
-| format=capture | field_exact | 0.1250 | [0.09640897887075378, 0.16263363569710457] | 285 |
+| format=capture | json_valid | 0.1719 | [0.13405797101449277, 0.2198581560283688] | 285 |
+| format=capture | field_exact | 0.1258 | [0.09640897887075378, 0.16366838939930417] | 285 |
 | format=capture | row_recall | 0.1526 | [0.07692307692307693, 0.22341696535244923] | 91 |
 | format=capture | row_precision | 0.1326 | [0.06709486166007905, 0.19846335697399528] | 91 |
-| format=capture | abstention_correct | 0.0443 | [0.02049401203019485, 0.07663993095027578] | 144 |
+| format=capture | abstention_correct | 0.0513 | [0.023160313921183485, 0.08629226338422694] | 144 |
 | format=capture | answer_reason_exact | 0.0208 | [0.0, 0.043478260869565216] | 144 |
-| format=capture | hallucination_rate | 0.0038 | [0.0, 0.012032085561497327] | 23 |
-| format=capture | strict_json_valid | 0.1684 | [0.1314878892733564, 0.2127659574468085] | 285 |
-| format=capture | extracted_json_valid | 0.1684 | [0.1314878892733564, 0.2127659574468085] | 285 |
+| format=capture | hallucination_rate | 0.0037 | [0.0, 0.011508951406649617] | 24 |
+| format=capture | strict_json_valid | 0.1719 | [0.13405797101449277, 0.2198581560283688] | 285 |
+| format=capture | extracted_json_valid | 0.1719 | [0.13405797101449277, 0.2198581560283688] | 285 |
 | layout=8 | json_valid | 0.1714 | [0.05555555555555555, 0.3235294117647059] | 35 |
 | layout=8 | field_exact | 0.1354 | [0.029411764705882353, 0.28322843391336544] | 35 |
 | layout=8 | row_recall | 0.1667 | [0.0, 0.4166666666666667] | 12 |
@@ -8994,16 +10129,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=11|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=11|split=test|task=qa | strict_json_valid | 0.2000 | [0.0, 0.6] | 5 |
 | joint:format=csv|language=EN|layout=11|split=test|task=qa | extracted_json_valid | 0.2000 | [0.0, 0.6] | 5 |
-| layout=11 | json_valid | 0.1515 | [0.03225806451612903, 0.30303030303030304] | 33 |
-| layout=11 | field_exact | 0.0956 | [0.029945144989392776, 0.1980794643326563] | 33 |
+| layout=11 | json_valid | 0.1818 | [0.06060606060606061, 0.34210526315789475] | 33 |
+| layout=11 | field_exact | 0.1022 | [0.033498571619742484, 0.20511006813745367] | 33 |
 | layout=11 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 18 |
 | layout=11 | row_recall | 0.3000 | [0.0, 0.6] | 10 |
 | layout=11 | row_precision | 0.2778 | [0.0, 0.5308641975308642] | 10 |
 | layout=11 | abstention_correct | 0.0000 | [0.0, 0.0] | 15 |
 | layout=11 | balance_roll_pass | 0.2500 | [0.0, 0.75] | 4 |
-| layout=11 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
-| layout=11 | strict_json_valid | 0.1515 | [0.03225806451612903, 0.30303030303030304] | 33 |
-| layout=11 | extracted_json_valid | 0.1515 | [0.03225806451612903, 0.30303030303030304] | 33 |
+| layout=11 | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| layout=11 | strict_json_valid | 0.1818 | [0.06060606060606061, 0.34210526315789475] | 33 |
+| layout=11 | extracted_json_valid | 0.1818 | [0.06060606060606061, 0.34210526315789475] | 33 |
 | joint:format=capture|language=EN|layout=10|split=test|task=qa | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=10|split=test|task=qa | field_exact | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.3333 | [0.0, 1.0] | 3 |
@@ -9088,16 +10223,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=FR|layout=6|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=6|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=FR|layout=6|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| layout=6 | json_valid | 0.1250 | [0.027777777777777776, 0.26666666666666666] | 32 |
-| layout=6 | field_exact | 0.0954 | [0.0037926675094816687, 0.22751926919783044] | 32 |
+| layout=6 | json_valid | 0.1562 | [0.04878048780487805, 0.32142857142857145] | 32 |
+| layout=6 | field_exact | 0.1267 | [0.029411764705882353, 0.28761061946902655] | 32 |
 | layout=6 | row_recall | 0.1000 | [0.0, 0.3] | 10 |
 | layout=6 | row_precision | 0.0500 | [0.0, 0.15] | 10 |
 | layout=6 | abstention_correct | 0.0000 | [0.0, 0.0] | 11 |
 | layout=6 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 4 |
 | layout=6 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 17 |
 | layout=6 | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| layout=6 | strict_json_valid | 0.1250 | [0.027777777777777776, 0.26666666666666666] | 32 |
-| layout=6 | extracted_json_valid | 0.1250 | [0.027777777777777776, 0.26666666666666666] | 32 |
+| layout=6 | strict_json_valid | 0.1562 | [0.04878048780487805, 0.32142857142857145] | 32 |
+| layout=6 | extracted_json_valid | 0.1562 | [0.04878048780487805, 0.32142857142857145] | 32 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
@@ -9408,12 +10543,12 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=FR|layout=6|split=test|task=qa | json_valid | 0.2000 | [0.0, 0.6] | 5 |
-| joint:format=csv|language=FR|layout=6|split=test|task=qa | field_exact | 0.2000 | [0.0, 0.6] | 5 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | json_valid | 0.4000 | [0.0, 0.8] | 5 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | field_exact | 0.4000 | [0.0, 0.8] | 5 |
 | joint:format=csv|language=FR|layout=6|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
 | joint:format=csv|language=FR|layout=6|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.2000 | [0.0, 0.6] | 5 |
-| joint:format=csv|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.2000 | [0.0, 0.6] | 5 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.4000 | [0.0, 0.8] | 5 |
+| joint:format=csv|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.4000 | [0.0, 0.8] | 5 |
 | joint:format=capture|language=EN|layout=11|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=11|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -9980,38 +11115,38 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=4|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=4|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=4|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | json_valid | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | field_exact | 0.1090 | [0.0, 0.21794871794871795] | 2 |
 | joint:format=csv|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
-| layout=0 | json_valid | 0.1295 | [0.09785932721712538, 0.166189111747851] | 332 |
-| layout=0 | field_exact | 0.1007 | [0.07402843326807687, 0.13112334172341222] | 332 |
+| layout=0 | json_valid | 0.1355 | [0.10416666666666667, 0.1751592356687898] | 332 |
+| layout=0 | field_exact | 0.1046 | [0.07678117383081622, 0.1346869513683769] | 332 |
 | layout=0 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 167 |
-| layout=0 | row_recall | 0.1808 | [0.1111111111111111, 0.25663716814159293] | 110 |
-| layout=0 | row_precision | 0.1774 | [0.10942760942760943, 0.2506255212677231] | 110 |
-| layout=0 | abstention_correct | 0.0961 | [0.05749120160884867, 0.1397457963723024] | 165 |
-| layout=0 | balance_roll_pass | 0.2727 | [0.12121212121212122, 0.42424242424242425] | 33 |
-| layout=0 | hallucination_rate | 0.0000 | [0.0, 0.0] | 25 |
-| layout=0 | strict_json_valid | 0.1295 | [0.09785932721712538, 0.166189111747851] | 332 |
-| layout=0 | extracted_json_valid | 0.1295 | [0.09785932721712538, 0.166189111747851] | 332 |
-| split=test_unseen_layout | json_valid | 0.1340 | [0.10993975903614457, 0.16390977443609023] | 664 |
-| split=test_unseen_layout | field_exact | 0.1033 | [0.08226940239433987, 0.12871426056113355] | 664 |
+| layout=0 | row_recall | 0.1899 | [0.11408730158730158, 0.2641509433962264] | 110 |
+| layout=0 | row_precision | 0.1865 | [0.11160714285714286, 0.26181818181818184] | 110 |
+| layout=0 | abstention_correct | 0.1082 | [0.06925590749120161, 0.15113448242282598] | 165 |
+| layout=0 | balance_roll_pass | 0.3030 | [0.15151515151515152, 0.45454545454545453] | 33 |
+| layout=0 | hallucination_rate | 0.0000 | [0.0, 0.0] | 27 |
+| layout=0 | strict_json_valid | 0.1355 | [0.10416666666666667, 0.1751592356687898] | 332 |
+| layout=0 | extracted_json_valid | 0.1355 | [0.10416666666666667, 0.1751592356687898] | 332 |
+| split=test_unseen_layout | json_valid | 0.1386 | [0.11398176291793313, 0.16899224806201552] | 664 |
+| split=test_unseen_layout | field_exact | 0.1056 | [0.08353928421468064, 0.13035894915765583] | 664 |
 | split=test_unseen_layout | answer_reason_exact | 0.0090 | [0.0, 0.021341463414634148] | 334 |
-| split=test_unseen_layout | row_recall | 0.1654 | [0.12391193036354327, 0.21967380224260957] | 217 |
-| split=test_unseen_layout | row_precision | 0.1637 | [0.12228739002932551, 0.2175385934819897] | 217 |
-| split=test_unseen_layout | abstention_correct | 0.0997 | [0.06939169898728723, 0.13353938678267804] | 330 |
-| split=test_unseen_layout | balance_roll_pass | 0.2597 | [0.16883116883116883, 0.36363636363636365] | 77 |
-| split=test_unseen_layout | hallucination_rate | 0.0000 | [0.0, 0.0] | 53 |
-| split=test_unseen_layout | strict_json_valid | 0.1340 | [0.10993975903614457, 0.16390977443609023] | 664 |
-| split=test_unseen_layout | extracted_json_valid | 0.1340 | [0.10993975903614457, 0.16390977443609023] | 664 |
+| split=test_unseen_layout | row_recall | 0.1700 | [0.12962962962962962, 0.22426095820591233] | 217 |
+| split=test_unseen_layout | row_precision | 0.1683 | [0.12837837837837837, 0.2225604670558799] | 217 |
+| split=test_unseen_layout | abstention_correct | 0.1088 | [0.07645901780500865, 0.14184827697849006] | 330 |
+| split=test_unseen_layout | balance_roll_pass | 0.2727 | [0.16883116883116883, 0.36363636363636365] | 77 |
+| split=test_unseen_layout | hallucination_rate | 0.0000 | [0.0, 0.0] | 56 |
+| split=test_unseen_layout | strict_json_valid | 0.1386 | [0.11398176291793313, 0.16899224806201552] | 664 |
+| split=test_unseen_layout | extracted_json_valid | 0.1386 | [0.11398176291793313, 0.16899224806201552] | 664 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.0889 | [0.022222222222222223, 0.17391304347826086] | 45 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.0889 | [0.022222222222222223, 0.17391304347826086] | 45 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 45 |
@@ -10034,16 +11169,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.1364 | [0.0, 0.3181818181818182] | 22 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.1364 | [0.0, 0.3181818181818182] | 22 |
-| layout=1 | json_valid | 0.1386 | [0.1, 0.17888563049853373] | 332 |
-| layout=1 | field_exact | 0.1059 | [0.07392944357703275, 0.1426969803890383] | 332 |
+| layout=1 | json_valid | 0.1416 | [0.1023391812865497, 0.17888563049853373] | 332 |
+| layout=1 | field_exact | 0.1066 | [0.07471188173610319, 0.1426969803890383] | 332 |
 | layout=1 | row_recall | 0.1495 | [0.08490566037735849, 0.21100917431192662] | 107 |
 | layout=1 | row_precision | 0.1495 | [0.08490566037735849, 0.21100917431192662] | 107 |
-| layout=1 | abstention_correct | 0.1033 | [0.05664390756302521, 0.14705882352941177] | 165 |
+| layout=1 | abstention_correct | 0.1094 | [0.06418219461697723, 0.1527285613040397] | 165 |
 | layout=1 | answer_reason_exact | 0.0180 | [0.0, 0.03773584905660377] | 167 |
 | layout=1 | balance_roll_pass | 0.2500 | [0.13636363636363635, 0.38636363636363635] | 44 |
-| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 28 |
-| layout=1 | strict_json_valid | 0.1386 | [0.1, 0.17888563049853373] | 332 |
-| layout=1 | extracted_json_valid | 0.1386 | [0.1, 0.17888563049853373] | 332 |
+| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 29 |
+| layout=1 | strict_json_valid | 0.1416 | [0.1023391812865497, 0.17888563049853373] | 332 |
+| layout=1 | extracted_json_valid | 0.1416 | [0.1023391812865497, 0.17888563049853373] | 332 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.3636 | [0.09090909090909091, 0.6363636363636364] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.3636 | [0.09090909090909091, 0.6363636363636364] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.3636 | [0.09090909090909091, 0.6363636363636364] | 11 |
@@ -10163,18 +11298,18 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.0444 | [0.0, 0.1276595744680851] | 45 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.0444 | [0.0, 0.1276595744680851] | 45 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 11 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 11 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 11 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 11 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 11 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.0455 | [0.0, 0.13636363636363635] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0133 | [0.0, 0.03982300884955752] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0455 | [0.0, 0.13636363636363635] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0455 | [0.0, 0.13636363636363635] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0455 | [0.0, 0.13636363636363635] | 22 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.0909 | [0.0, 0.2727272727272727] | 11 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.0210 | [0.0, 0.06293706293706294] | 11 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0909 | [0.0, 0.2727272727272727] | 11 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0909 | [0.0, 0.2727272727272727] | 11 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0909 | [0.0, 0.2727272727272727] | 11 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0265 | [0.0, 0.06637168141592921] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.0909 | [0.0, 0.22727272727272727] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.2727 | [0.0, 0.5454545454545454] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.0779 | [0.0, 0.15584415584415584] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.2727 | [0.0, 0.5454545454545454] | 11 |
@@ -10199,15 +11334,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.0909 | [0.0, 0.22727272727272727] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.2267 | [0.08974358974358974, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.2273 | [0.09090909090909091, 0.4090909090909091] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.2721 | [0.09090909090909091, 0.45396270396270394] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.2727 | [0.09090909090909091, 0.45454545454545453] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.0455 | [0.0, 0.13636363636363635] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0175 | [0.0, 0.05244755244755245] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.0455 | [0.0, 0.13636363636363635] | 22 |
@@ -10229,137 +11364,137 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 
 | Slice | Metric | Value | 95% CI | N |
 | --- | --- | --- | --- | --- |
-| all | json_valid | 0.4000 | [0.34812286689419797, 0.4521452145214521] | 300 |
-| all | field_exact | 0.3386 | [0.2885659731527481, 0.3824736569735072] | 300 |
-| all | abstention_correct | 0.2648 | [0.19191253951527923, 0.3342859601248863] | 149 |
-| all | row_recall | 0.3663 | [0.27, 0.46938775510204084] | 101 |
-| all | row_precision | 0.3635 | [0.26990291262135924, 0.46549165120593694] | 101 |
+| all | json_valid | 0.6433 | [0.5878378378378378, 0.694078947368421] | 300 |
+| all | field_exact | 0.5365 | [0.48077463779748547, 0.591498460908821] | 300 |
+| all | abstention_correct | 0.4018 | [0.3218419312169312, 0.48637218045112784] | 149 |
+| all | row_recall | 0.6040 | [0.5, 0.7029702970297029] | 101 |
+| all | row_precision | 0.6012 | [0.5, 0.6975697569756976] | 101 |
+| all | hallucination_rate | 0.0004 | [0.0, 0.001188118811881188] | 103 |
 | all | answer_reason_exact | 0.0000 | [0.0, 0.0] | 148 |
-| all | hallucination_rate | 0.0006 | [0.0, 0.0018461538461538461] | 66 |
-| all | balance_roll_pass | 0.4615 | [0.3076923076923077, 0.6153846153846154] | 39 |
-| all | strict_json_valid | 0.4033 | [0.35517241379310344, 0.45544554455445546] | 300 |
-| all | extracted_json_valid | 0.4033 | [0.35517241379310344, 0.45544554455445546] | 300 |
+| all | balance_roll_pass | 0.7436 | [0.6153846153846154, 0.8717948717948718] | 39 |
+| all | strict_json_valid | 0.6467 | [0.5953177257525084, 0.6986754966887417] | 300 |
+| all | extracted_json_valid | 0.6467 | [0.5953177257525084, 0.6986754966887417] | 300 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| format=pdf | json_valid | 0.3417 | [0.2542372881355932, 0.4180327868852459] | 120 |
-| format=pdf | field_exact | 0.2893 | [0.20998262539126672, 0.3646172577127099] | 120 |
-| format=pdf | abstention_correct | 0.2069 | [0.10526315789473684, 0.3157894736842105] | 58 |
-| format=pdf | row_recall | 0.2619 | [0.13953488372093023, 0.3953488372093023] | 42 |
-| format=pdf | row_precision | 0.2619 | [0.13953488372093023, 0.3953488372093023] | 42 |
-| format=pdf | hallucination_rate | 0.0000 | [0.0, 0.0] | 22 |
-| format=pdf | balance_roll_pass | 0.3333 | [0.14285714285714285, 0.5238095238095238] | 21 |
+| format=pdf | json_valid | 0.6167 | [0.528, 0.7] | 120 |
+| format=pdf | field_exact | 0.5195 | [0.43006003133630627, 0.6064705514941038] | 120 |
+| format=pdf | abstention_correct | 0.3621 | [0.24561403508771928, 0.4915254237288136] | 58 |
+| format=pdf | row_recall | 0.4286 | [0.2926829268292683, 0.5853658536585366] | 42 |
+| format=pdf | row_precision | 0.4286 | [0.2926829268292683, 0.5853658536585366] | 42 |
+| format=pdf | hallucination_rate | 0.0000 | [0.0, 0.0] | 37 |
+| format=pdf | balance_roll_pass | 0.5714 | [0.3333333333333333, 0.8095238095238095] | 21 |
 | format=pdf | answer_reason_exact | 0.0000 | [0.0, 0.0] | 58 |
-| format=pdf | strict_json_valid | 0.3417 | [0.2542372881355932, 0.4180327868852459] | 120 |
-| format=pdf | extracted_json_valid | 0.3417 | [0.2542372881355932, 0.4180327868852459] | 120 |
-| task=summary_only | json_valid | 0.4600 | [0.32, 0.62] | 50 |
-| task=summary_only | field_exact | 0.4567 | [0.31777777777777777, 0.6155555555555555] | 50 |
-| task=summary_only | abstention_correct | 0.4489 | [0.3055555555555556, 0.5877976190476191] | 48 |
-| task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 23 |
-| task=summary_only | strict_json_valid | 0.4600 | [0.32, 0.62] | 50 |
-| task=summary_only | extracted_json_valid | 0.4600 | [0.32, 0.62] | 50 |
-| language=FR | json_valid | 0.3858 | [0.304, 0.47244094488188976] | 127 |
-| language=FR | field_exact | 0.3215 | [0.25513776687041184, 0.40139707810696906] | 127 |
-| language=FR | abstention_correct | 0.2408 | [0.1416877993801071, 0.336996336996337] | 64 |
-| language=FR | row_recall | 0.5000 | [0.34146341463414637, 0.6521739130434783] | 42 |
-| language=FR | row_precision | 0.4976 | [0.33902439024390246, 0.65] | 42 |
+| format=pdf | strict_json_valid | 0.6167 | [0.528, 0.7] | 120 |
+| format=pdf | extracted_json_valid | 0.6167 | [0.528, 0.7] | 120 |
+| task=summary_only | json_valid | 0.6600 | [0.52, 0.8] | 50 |
+| task=summary_only | field_exact | 0.6567 | [0.5166666666666667, 0.7988888888888889] | 50 |
+| task=summary_only | abstention_correct | 0.6572 | [0.5262896825396826, 0.7822420634920635] | 48 |
+| task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 33 |
+| task=summary_only | strict_json_valid | 0.6600 | [0.52, 0.8] | 50 |
+| task=summary_only | extracted_json_valid | 0.6600 | [0.52, 0.8] | 50 |
+| language=FR | json_valid | 0.6299 | [0.5590551181102362, 0.712] | 127 |
+| language=FR | field_exact | 0.5206 | [0.4492871999219014, 0.6071662106581317] | 127 |
+| language=FR | abstention_correct | 0.3566 | [0.25113775113775116, 0.47043010752688175] | 64 |
+| language=FR | row_recall | 0.7143 | [0.5476190476190477, 0.8333333333333334] | 42 |
+| language=FR | row_precision | 0.7119 | [0.5476190476190477, 0.8333333333333334] | 42 |
+| language=FR | hallucination_rate | 0.0010 | [0.0, 0.002926829268292683] | 42 |
 | language=FR | answer_reason_exact | 0.0000 | [0.0, 0.0] | 64 |
-| language=FR | balance_roll_pass | 0.5714 | [0.35714285714285715, 0.7857142857142857] | 14 |
-| language=FR | hallucination_rate | 0.0014 | [0.0, 0.005517241379310345] | 28 |
-| language=FR | strict_json_valid | 0.3858 | [0.304, 0.47244094488188976] | 127 |
-| language=FR | extracted_json_valid | 0.3858 | [0.304, 0.47244094488188976] | 127 |
-| layout=3 | json_valid | 0.3333 | [0.09090909090909091, 0.6153846153846154] | 12 |
-| layout=3 | field_exact | 0.2745 | [0.026737967914438502, 0.5333333333333333] | 12 |
-| layout=3 | abstention_correct | 0.2857 | [0.0, 0.6666666666666666] | 7 |
-| layout=3 | row_recall | 0.5000 | [0.0, 1.0] | 4 |
-| layout=3 | row_precision | 0.5000 | [0.0, 1.0] | 4 |
+| language=FR | balance_roll_pass | 0.7857 | [0.5, 0.9285714285714286] | 14 |
+| language=FR | strict_json_valid | 0.6299 | [0.5590551181102362, 0.712] | 127 |
+| language=FR | extracted_json_valid | 0.6299 | [0.5590551181102362, 0.712] | 127 |
+| layout=3 | json_valid | 0.5000 | [0.18181818181818182, 0.7692307692307693] | 12 |
+| layout=3 | field_exact | 0.3578 | [0.09090909090909091, 0.6323529411764706] | 12 |
+| layout=3 | abstention_correct | 0.4286 | [0.0, 0.7777777777777778] | 7 |
+| layout=3 | row_recall | 0.7500 | [0.25, 1.0] | 4 |
+| layout=3 | row_precision | 0.7500 | [0.25, 1.0] | 4 |
 | layout=3 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
-| layout=3 | balance_roll_pass | 0.5000 | [0.0, 1.0] | 2 |
-| layout=3 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
-| layout=3 | strict_json_valid | 0.3333 | [0.09090909090909091, 0.6153846153846154] | 12 |
-| layout=3 | extracted_json_valid | 0.3333 | [0.09090909090909091, 0.6153846153846154] | 12 |
-| split=test | json_valid | 0.3922 | [0.30097087378640774, 0.48514851485148514] | 102 |
-| split=test | field_exact | 0.3528 | [0.2656046612533317, 0.43761909817709593] | 102 |
-| split=test | abstention_correct | 0.2343 | [0.11204481792717087, 0.37735849056603776] | 50 |
-| split=test | row_recall | 0.3333 | [0.19444444444444445, 0.4864864864864865] | 36 |
-| split=test | row_precision | 0.3283 | [0.19444444444444445, 0.48157248157248156] | 36 |
+| layout=3 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
+| layout=3 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| layout=3 | strict_json_valid | 0.5000 | [0.18181818181818182, 0.7692307692307693] | 12 |
+| layout=3 | extracted_json_valid | 0.5000 | [0.18181818181818182, 0.7692307692307693] | 12 |
+| split=test | json_valid | 0.6765 | [0.5816326530612245, 0.7647058823529411] | 102 |
+| split=test | field_exact | 0.5901 | [0.5050910744565251, 0.6756608565442116] | 102 |
+| split=test | abstention_correct | 0.4143 | [0.2692307692307692, 0.5462184873949579] | 50 |
+| split=test | row_recall | 0.6389 | [0.47058823529411764, 0.7837837837837838] | 36 |
+| split=test | row_precision | 0.6338 | [0.46524064171123, 0.7788697788697788] | 36 |
+| split=test | hallucination_rate | 0.0000 | [0.0, 0.0] | 35 |
 | split=test | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
-| split=test | hallucination_rate | 0.0000 | [0.0, 0.0] | 20 |
-| split=test | balance_roll_pass | 0.4375 | [0.1875, 0.6875] | 16 |
-| split=test | strict_json_valid | 0.3922 | [0.30097087378640774, 0.48514851485148514] | 102 |
-| split=test | extracted_json_valid | 0.3922 | [0.30097087378640774, 0.48514851485148514] | 102 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| split=test | balance_roll_pass | 0.8750 | [0.6875, 1.0] | 16 |
+| split=test | strict_json_valid | 0.6765 | [0.5816326530612245, 0.7647058823529411] | 102 |
+| split=test | extracted_json_valid | 0.6765 | [0.5816326530612245, 0.7647058823529411] | 102 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | field_exact | 0.1429 | [0.14285714285714285, 0.14285714285714285] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| task=continuation | json_valid | 0.3725 | [0.2549019607843137, 0.49019607843137253] | 51 |
-| task=continuation | field_exact | 0.0891 | [0.05589287943456069, 0.12467966190101326] | 51 |
-| task=continuation | row_recall | 0.3200 | [0.2, 0.44] | 50 |
-| task=continuation | row_precision | 0.3200 | [0.2, 0.44] | 50 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| task=continuation | json_valid | 0.6667 | [0.5294117647058824, 0.7843137254901961] | 51 |
+| task=continuation | field_exact | 0.1631 | [0.12238583798689019, 0.20310947833944226] | 51 |
+| task=continuation | row_recall | 0.5800 | [0.44, 0.72] | 50 |
+| task=continuation | row_precision | 0.5800 | [0.44, 0.72] | 50 |
 | task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 51 |
-| task=continuation | hallucination_rate | 0.0021 | [0.0, 0.008421052631578947] | 19 |
-| task=continuation | strict_json_valid | 0.3725 | [0.2549019607843137, 0.49019607843137253] | 51 |
-| task=continuation | extracted_json_valid | 0.3725 | [0.2549019607843137, 0.49019607843137253] | 51 |
-| layout=9 | json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
-| layout=9 | field_exact | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
+| task=continuation | hallucination_rate | 0.0012 | [0.0, 0.0035294117647058825] | 34 |
+| task=continuation | strict_json_valid | 0.6667 | [0.5294117647058824, 0.7843137254901961] | 51 |
+| task=continuation | extracted_json_valid | 0.6667 | [0.5294117647058824, 0.7843137254901961] | 51 |
+| layout=9 | json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
+| layout=9 | field_exact | 0.5584 | [0.2857142857142857, 0.8181818181818182] | 11 |
 | layout=9 | row_recall | 0.2500 | [0.0, 0.75] | 4 |
 | layout=9 | row_precision | 0.2500 | [0.0, 0.75] | 4 |
 | layout=9 | abstention_correct | 0.3333 | [0.0, 0.8333333333333334] | 6 |
+| layout=9 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
 | layout=9 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
 | layout=9 | balance_roll_pass | 0.5000 | [0.0, 1.0] | 2 |
-| layout=9 | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| layout=9 | strict_json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
-| layout=9 | extracted_json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
+| layout=9 | strict_json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
+| layout=9 | extracted_json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | field_exact | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| format=csv | json_valid | 0.4563 | [0.37, 0.5428571428571428] | 103 |
-| format=csv | field_exact | 0.4232 | [0.3304552590266876, 0.5140573597675256] | 103 |
+| format=csv | json_valid | 0.7379 | [0.6568627450980392, 0.8207547169811321] | 103 |
+| format=csv | field_exact | 0.6497 | [0.5608204620938428, 0.7335503300869028] | 103 |
 | format=csv | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
-| format=csv | abstention_correct | 0.4074 | [0.2641509433962264, 0.5344827586206896] | 54 |
-| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 27 |
-| format=csv | row_recall | 0.4444 | [0.2857142857142857, 0.6] | 36 |
-| format=csv | row_precision | 0.4444 | [0.2857142857142857, 0.6] | 36 |
-| format=csv | balance_roll_pass | 0.6111 | [0.3888888888888889, 0.8333333333333334] | 18 |
-| format=csv | strict_json_valid | 0.4563 | [0.37, 0.5428571428571428] | 103 |
-| format=csv | extracted_json_valid | 0.4563 | [0.37, 0.5428571428571428] | 103 |
-| task=qa | json_valid | 0.3814 | [0.29, 0.4845360824742268] | 97 |
-| task=qa | field_exact | 0.3814 | [0.29, 0.4845360824742268] | 97 |
+| format=csv | abstention_correct | 0.5741 | [0.4339622641509434, 0.7037037037037037] | 54 |
+| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 44 |
+| format=csv | row_recall | 0.8333 | [0.7058823529411765, 0.9459459459459459] | 36 |
+| format=csv | row_precision | 0.8333 | [0.7058823529411765, 0.9459459459459459] | 36 |
+| format=csv | balance_roll_pass | 0.9444 | [0.8333333333333334, 1.0] | 18 |
+| format=csv | strict_json_valid | 0.7379 | [0.6568627450980392, 0.8207547169811321] | 103 |
+| format=csv | extracted_json_valid | 0.7379 | [0.6568627450980392, 0.8207547169811321] | 103 |
+| task=qa | json_valid | 0.6082 | [0.5104166666666666, 0.7010309278350515] | 97 |
+| task=qa | field_exact | 0.5979 | [0.5051546391752577, 0.6875] | 97 |
 | task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 97 |
 | task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
 | task=qa | hallucination_rate | N/A | None | 0 |
-| task=qa | strict_json_valid | 0.3814 | [0.29, 0.4845360824742268] | 97 |
-| task=qa | extracted_json_valid | 0.3814 | [0.29, 0.4845360824742268] | 97 |
-| language=EN | json_valid | 0.4104 | [0.3430232558139535, 0.48295454545454547] | 173 |
-| language=EN | field_exact | 0.3511 | [0.2884320450315296, 0.4193138269952656] | 173 |
+| task=qa | strict_json_valid | 0.6082 | [0.5104166666666666, 0.7010309278350515] | 97 |
+| task=qa | extracted_json_valid | 0.6082 | [0.5104166666666666, 0.7010309278350515] | 97 |
+| language=EN | json_valid | 0.6532 | [0.5808383233532934, 0.7177914110429447] | 173 |
+| language=EN | field_exact | 0.5482 | [0.47605059023875046, 0.6134624321570333] | 173 |
 | language=EN | answer_reason_exact | 0.0000 | [0.0, 0.0] | 84 |
-| language=EN | row_recall | 0.2712 | [0.16666666666666666, 0.3898305084745763] | 59 |
-| language=EN | row_precision | 0.2681 | [0.16363636363636364, 0.3898305084745763] | 59 |
-| language=EN | abstention_correct | 0.2829 | [0.20056022408963586, 0.3786295005807201] | 85 |
-| language=EN | hallucination_rate | 0.0000 | [0.0, 0.0] | 38 |
-| language=EN | balance_roll_pass | 0.4000 | [0.2, 0.6] | 25 |
-| language=EN | strict_json_valid | 0.4162 | [0.34615384615384615, 0.48295454545454547] | 173 |
-| language=EN | extracted_json_valid | 0.4162 | [0.34615384615384615, 0.48295454545454547] | 173 |
-| layout=5 | json_valid | 0.3333 | [0.09090909090909091, 0.5833333333333334] | 12 |
-| layout=5 | field_exact | 0.3095 | [0.09090909090909091, 0.5595238095238095] | 12 |
+| language=EN | row_recall | 0.5254 | [0.38333333333333336, 0.6557377049180327] | 59 |
+| language=EN | row_precision | 0.5223 | [0.38333333333333336, 0.6551724137931034] | 59 |
+| language=EN | abstention_correct | 0.4359 | [0.34509803921568627, 0.5470653377630121] | 85 |
+| language=EN | hallucination_rate | 0.0000 | [0.0, 0.0] | 61 |
+| language=EN | balance_roll_pass | 0.7200 | [0.52, 0.88] | 25 |
+| language=EN | strict_json_valid | 0.6590 | [0.5828571428571429, 0.7209302325581395] | 173 |
+| language=EN | extracted_json_valid | 0.6590 | [0.5828571428571429, 0.7209302325581395] | 173 |
+| layout=5 | json_valid | 0.6667 | [0.4166666666666667, 0.9090909090909091] | 12 |
+| layout=5 | field_exact | 0.5840 | [0.33403361344537813, 0.8340336134453782] | 12 |
 | layout=5 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
-| layout=5 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
-| layout=5 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
-| layout=5 | abstention_correct | 0.1667 | [0.0, 0.375] | 6 |
-| layout=5 | balance_roll_pass | 0.5000 | [0.0, 1.0] | 2 |
-| layout=5 | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| layout=5 | strict_json_valid | 0.3333 | [0.09090909090909091, 0.5833333333333334] | 12 |
-| layout=5 | extracted_json_valid | 0.3333 | [0.09090909090909091, 0.5833333333333334] | 12 |
+| layout=5 | row_recall | 0.5000 | [0.0, 1.0] | 4 |
+| layout=5 | row_precision | 0.5000 | [0.0, 1.0] | 4 |
+| layout=5 | abstention_correct | 0.3333 | [0.0, 0.6666666666666666] | 6 |
+| layout=5 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
+| layout=5 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| layout=5 | strict_json_valid | 0.6667 | [0.4166666666666667, 0.9090909090909091] | 12 |
+| layout=5 | extracted_json_valid | 0.6667 | [0.4166666666666667, 0.9090909090909091] | 12 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -10368,24 +11503,24 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| format=capture | json_valid | 0.4156 | [0.3026315789473684, 0.5263157894736842] | 77 |
-| format=capture | field_exact | 0.3022 | [0.2023868297989338, 0.38902982129770564] | 77 |
-| format=capture | row_recall | 0.4348 | [0.2608695652173913, 0.6086956521739131] | 23 |
-| format=capture | row_precision | 0.4225 | [0.24861660079051384, 0.6086956521739131] | 23 |
-| format=capture | abstention_correct | 0.1475 | [0.06798831798831799, 0.2621027621027621] | 37 |
+| format=capture | json_valid | 0.5584 | [0.4533333333333333, 0.6578947368421053] | 77 |
+| format=capture | field_exact | 0.4117 | [0.3173493907393368, 0.5014824032612871] | 77 |
+| format=capture | row_recall | 0.5652 | [0.391304347826087, 0.7391304347826086] | 23 |
+| format=capture | row_precision | 0.5530 | [0.37549407114624506, 0.7391304347826086] | 23 |
+| format=capture | abstention_correct | 0.2128 | [0.11152882205513785, 0.35296010296010294] | 37 |
 | format=capture | answer_reason_exact | 0.0000 | [0.0, 0.0] | 41 |
-| format=capture | hallucination_rate | 0.0024 | [0.0, 0.009411764705882354] | 17 |
-| format=capture | strict_json_valid | 0.4286 | [0.3076923076923077, 0.5384615384615384] | 77 |
-| format=capture | extracted_json_valid | 0.4286 | [0.3076923076923077, 0.5384615384615384] | 77 |
-| task=full_extraction | json_valid | 0.4706 | [0.3333333333333333, 0.6078431372549019] | 51 |
-| task=full_extraction | field_exact | 0.4352 | [0.30574133042210333, 0.5667256679576093] | 51 |
-| task=full_extraction | row_recall | 0.4118 | [0.27450980392156865, 0.5490196078431373] | 51 |
-| task=full_extraction | row_precision | 0.4062 | [0.27450980392156865, 0.5450980392156862] | 51 |
-| task=full_extraction | abstention_correct | 0.3655 | [0.23979591836734693, 0.4914965986394558] | 49 |
-| task=full_extraction | balance_roll_pass | 0.4615 | [0.3076923076923077, 0.6153846153846154] | 39 |
-| task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 24 |
-| task=full_extraction | strict_json_valid | 0.4706 | [0.3333333333333333, 0.6078431372549019] | 51 |
-| task=full_extraction | extracted_json_valid | 0.4706 | [0.3333333333333333, 0.6078431372549019] | 51 |
+| format=capture | hallucination_rate | 0.0018 | [0.0, 0.007272727272727273] | 22 |
+| format=capture | strict_json_valid | 0.5714 | [0.46153846153846156, 0.6710526315789473] | 77 |
+| format=capture | extracted_json_valid | 0.5714 | [0.46153846153846156, 0.6710526315789473] | 77 |
+| task=full_extraction | json_valid | 0.7059 | [0.5686274509803921, 0.8235294117647058] | 51 |
+| task=full_extraction | field_exact | 0.6628 | [0.53703973213573, 0.7846031323539974] | 51 |
+| task=full_extraction | row_recall | 0.6275 | [0.49019607843137253, 0.7647058823529411] | 51 |
+| task=full_extraction | row_precision | 0.6219 | [0.48627450980392156, 0.7611408199643493] | 51 |
+| task=full_extraction | abstention_correct | 0.5781 | [0.4390932197054646, 0.7157434402332361] | 49 |
+| task=full_extraction | balance_roll_pass | 0.7436 | [0.6153846153846154, 0.8717948717948718] | 39 |
+| task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 36 |
+| task=full_extraction | strict_json_valid | 0.7059 | [0.5686274509803921, 0.8235294117647058] | 51 |
+| task=full_extraction | extracted_json_valid | 0.7059 | [0.5686274509803921, 0.8235294117647058] | 51 |
 | layout=8 | json_valid | 0.5714 | [0.2857142857142857, 1.0] | 7 |
 | layout=8 | field_exact | 0.5556 | [0.2698412698412698, 0.9682539682539683] | 7 |
 | layout=8 | row_recall | 0.0000 | [0.0, 0.0] | 2 |
@@ -10395,40 +11530,40 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | layout=8 | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | layout=8 | strict_json_valid | 0.5714 | [0.2857142857142857, 1.0] | 7 |
 | layout=8 | extracted_json_valid | 0.5714 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | field_exact | 0.2941 | [0.29411764705882354, 0.29411764705882354] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| layout=10 | json_valid | 0.2727 | [0.0, 0.6] | 11 |
-| layout=10 | field_exact | 0.2727 | [0.0, 0.6] | 11 |
-| layout=10 | row_recall | 0.2500 | [0.0, 0.75] | 4 |
-| layout=10 | row_precision | 0.2500 | [0.0, 0.75] | 4 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| layout=10 | json_valid | 0.7273 | [0.45454545454545453, 0.9090909090909091] | 11 |
+| layout=10 | field_exact | 0.6631 | [0.38823529411764707, 0.9] | 11 |
+| layout=10 | row_recall | 0.7500 | [0.25, 1.0] | 4 |
+| layout=10 | row_precision | 0.7500 | [0.25, 1.0] | 4 |
 | layout=10 | abstention_correct | 0.2500 | [0.0, 0.75] | 4 |
-| layout=10 | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| layout=10 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
 | layout=10 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
-| layout=10 | balance_roll_pass | 0.5000 | [0.0, 1.0] | 2 |
-| layout=10 | strict_json_valid | 0.2727 | [0.0, 0.6] | 11 |
-| layout=10 | extracted_json_valid | 0.2727 | [0.0, 0.6] | 11 |
+| layout=10 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
+| layout=10 | strict_json_valid | 0.7273 | [0.45454545454545453, 0.9090909090909091] | 11 |
+| layout=10 | extracted_json_valid | 0.7273 | [0.45454545454545453, 0.9090909090909091] | 11 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| layout=7 | json_valid | 0.5000 | [0.125, 0.75] | 10 |
-| layout=7 | field_exact | 0.3679 | [0.11029411764705882, 0.625] | 10 |
-| layout=7 | abstention_correct | 0.4000 | [0.0, 1.0] | 5 |
-| layout=7 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| layout=7 | json_valid | 0.8000 | [0.5, 1.0] | 10 |
+| layout=7 | field_exact | 0.6679 | [0.375, 0.8681318681318682] | 10 |
+| layout=7 | abstention_correct | 0.6000 | [0.25, 1.0] | 5 |
+| layout=7 | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
 | layout=7 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
-| layout=7 | row_recall | 0.7500 | [0.5, 1.0] | 4 |
-| layout=7 | row_precision | 0.7500 | [0.5, 1.0] | 4 |
-| layout=7 | balance_roll_pass | 0.5000 | [0.0, 1.0] | 2 |
-| layout=7 | strict_json_valid | 0.5000 | [0.125, 0.75] | 10 |
-| layout=7 | extracted_json_valid | 0.5000 | [0.125, 0.75] | 10 |
+| layout=7 | row_recall | 1.0000 | [1.0, 1.0] | 4 |
+| layout=7 | row_precision | 1.0000 | [1.0, 1.0] | 4 |
+| layout=7 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
+| layout=7 | strict_json_valid | 0.8000 | [0.5, 1.0] | 10 |
+| layout=7 | extracted_json_valid | 0.8000 | [0.5, 1.0] | 10 |
 | joint:format=csv|language=FR|layout=3|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=FR|layout=3|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=FR|layout=3|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -10443,16 +11578,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=2|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| layout=2 | json_valid | 0.4000 | [0.1111111111111111, 0.6666666666666666] | 10 |
-| layout=2 | field_exact | 0.4000 | [0.1111111111111111, 0.6666666666666666] | 10 |
+| layout=2 | json_valid | 0.7000 | [0.4444444444444444, 1.0] | 10 |
+| layout=2 | field_exact | 0.6385 | [0.37606837606837606, 0.8888888888888888] | 10 |
 | layout=2 | abstention_correct | 0.5000 | [0.0, 1.0] | 4 |
-| layout=2 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
-| layout=2 | row_recall | 0.5000 | [0.0, 1.0] | 4 |
-| layout=2 | row_precision | 0.5000 | [0.0, 1.0] | 4 |
+| layout=2 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| layout=2 | row_recall | 0.7500 | [0.25, 1.0] | 4 |
+| layout=2 | row_precision | 0.7500 | [0.25, 1.0] | 4 |
 | layout=2 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
 | layout=2 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
-| layout=2 | strict_json_valid | 0.4000 | [0.1111111111111111, 0.6666666666666666] | 10 |
-| layout=2 | extracted_json_valid | 0.4000 | [0.1111111111111111, 0.6666666666666666] | 10 |
+| layout=2 | strict_json_valid | 0.7000 | [0.4444444444444444, 1.0] | 10 |
+| layout=2 | extracted_json_valid | 0.7000 | [0.4444444444444444, 1.0] | 10 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
@@ -10467,16 +11602,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| layout=4 | json_valid | 0.3636 | [0.1, 0.6363636363636364] | 11 |
-| layout=4 | field_exact | 0.2752 | [0.07534246575342465, 0.5027397260273972] | 11 |
+| layout=4 | json_valid | 0.5455 | [0.25, 0.8181818181818182] | 11 |
+| layout=4 | field_exact | 0.4570 | [0.2, 0.726027397260274] | 11 |
 | layout=4 | row_recall | 0.5000 | [0.0, 1.0] | 4 |
 | layout=4 | row_precision | 0.4545 | [0.0, 0.9090909090909092] | 4 |
-| layout=4 | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
+| layout=4 | abstention_correct | 0.1667 | [0.0, 0.5] | 6 |
 | layout=4 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
 | layout=4 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
-| layout=4 | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| layout=4 | strict_json_valid | 0.3636 | [0.1, 0.6363636363636364] | 11 |
-| layout=4 | extracted_json_valid | 0.3636 | [0.1, 0.6363636363636364] | 11 |
+| layout=4 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| layout=4 | strict_json_valid | 0.5455 | [0.25, 0.8181818181818182] | 11 |
+| layout=4 | extracted_json_valid | 0.5455 | [0.25, 0.8181818181818182] | 11 |
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10497,16 +11632,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=11|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| layout=11 | json_valid | 0.3636 | [0.1111111111111111, 0.7] | 11 |
-| layout=11 | field_exact | 0.3636 | [0.1111111111111111, 0.7] | 11 |
+| layout=11 | json_valid | 0.8182 | [0.6153846153846154, 1.0] | 11 |
+| layout=11 | field_exact | 0.7353 | [0.5534995977473853, 1.0] | 11 |
 | layout=11 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
-| layout=11 | row_recall | 0.0000 | [0.0, 0.0] | 4 |
-| layout=11 | row_precision | 0.0000 | [0.0, 0.0] | 4 |
-| layout=11 | abstention_correct | 0.1667 | [0.0, 0.5] | 6 |
-| layout=11 | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| layout=11 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 2 |
-| layout=11 | strict_json_valid | 0.3636 | [0.1111111111111111, 0.7] | 11 |
-| layout=11 | extracted_json_valid | 0.3636 | [0.1111111111111111, 0.7] | 11 |
+| layout=11 | row_recall | 0.7500 | [0.25, 1.0] | 4 |
+| layout=11 | row_precision | 0.7500 | [0.25, 1.0] | 4 |
+| layout=11 | abstention_correct | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| layout=11 | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| layout=11 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 2 |
+| layout=11 | strict_json_valid | 0.8182 | [0.6153846153846154, 1.0] | 11 |
+| layout=11 | extracted_json_valid | 0.8182 | [0.6153846153846154, 1.0] | 11 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -10523,31 +11658,31 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=4|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=capture|language=FR|layout=3|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=FR|layout=3|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=FR|layout=3|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=FR|layout=3|split=test|task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=FR|layout=3|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=FR|layout=3|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=capture|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=capture|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| task=reconciliation | json_valid | 0.3333 | [0.21568627450980393, 0.47058823529411764] | 51 |
-| task=reconciliation | field_exact | 0.2941 | [0.17647058823529413, 0.4117647058823529] | 51 |
+| task=reconciliation | json_valid | 0.6078 | [0.47058823529411764, 0.7254901960784313] | 51 |
+| task=reconciliation | field_exact | 0.5490 | [0.4117647058823529, 0.6862745098039216] | 51 |
 | task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 51 |
 | task=reconciliation | hallucination_rate | N/A | None | 0 |
-| task=reconciliation | strict_json_valid | 0.3529 | [0.21568627450980393, 0.49019607843137253] | 51 |
-| task=reconciliation | extracted_json_valid | 0.3529 | [0.21568627450980393, 0.49019607843137253] | 51 |
+| task=reconciliation | strict_json_valid | 0.6275 | [0.49019607843137253, 0.7450980392156863] | 51 |
+| task=reconciliation | extracted_json_valid | 0.6275 | [0.49019607843137253, 0.7450980392156863] | 51 |
 | joint:format=capture|language=EN|layout=11|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=11|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=11|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10560,25 +11695,25 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=2|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=2|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| layout=6 | json_valid | 0.4286 | [0.0, 0.8333333333333334] | 7 |
-| layout=6 | field_exact | 0.3407 | [0.0, 0.6538461538461539] | 7 |
-| layout=6 | row_recall | 0.5000 | [0.0, 1.0] | 2 |
-| layout=6 | row_precision | 0.5000 | [0.0, 1.0] | 2 |
-| layout=6 | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
-| layout=6 | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| layout=6 | json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| layout=6 | field_exact | 0.7692 | [0.4835164835164835, 1.0] | 7 |
+| layout=6 | row_recall | 1.0000 | [1.0, 1.0] | 2 |
+| layout=6 | row_precision | 1.0000 | [1.0, 1.0] | 2 |
+| layout=6 | abstention_correct | 0.6667 | [0.0, 1.0] | 3 |
+| layout=6 | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| layout=6 | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
 | layout=6 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
-| layout=6 | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| layout=6 | strict_json_valid | 0.4286 | [0.0, 0.8333333333333334] | 7 |
-| layout=6 | extracted_json_valid | 0.4286 | [0.0, 0.8333333333333334] | 7 |
+| layout=6 | strict_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| layout=6 | extracted_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
@@ -10597,12 +11732,12 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=4|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=4|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
@@ -10617,42 +11752,42 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=7|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=4|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=4|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=4|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=6|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=6|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=FR|layout=6|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=FR|layout=6|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=6|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=6|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=6|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=5|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=FR|layout=6|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10683,24 +11818,24 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10724,15 +11859,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=8|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=8|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=8|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10745,15 +11880,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=8|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=8|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
@@ -10772,38 +11907,38 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | field_exact | 0.0885 | [0.08849557522123894, 0.08849557522123894] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=11|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=2|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=2|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=2|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=2|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=2|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=2|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=2|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=11|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10816,20 +11951,20 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=FR|layout=9|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=FR|layout=9|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | field_exact | 0.2941 | [0.29411764705882354, 0.29411764705882354] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=5|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=5|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=5|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
@@ -10839,15 +11974,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=7|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -10876,20 +12011,20 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=8|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=8|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=10|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=EN|layout=7|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | field_exact | 0.7143 | [0.7142857142857143, 0.7142857142857143] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -10907,12 +12042,12 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=5|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=5|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=10|split=test|task=qa | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=10|split=test|task=qa | field_exact | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=10|split=test|task=qa | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=10|split=test|task=qa | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
@@ -10976,15 +12111,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=8|split=test|task=qa | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=8|split=test|task=qa | field_exact | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=pdf|language=EN|layout=8|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -11077,15 +12212,15 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=8|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | row_precision | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | balance_roll_pass | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=5|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=5|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=5|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
@@ -11098,136 +12233,136 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=FR|layout=9|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_precision | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | field_exact | 0.3846 | [0.38461538461538464, 0.38461538461538464] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=2|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=2|split=test|task=continuation | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=2|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=10|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.3077 | [0.07692307692307693, 0.6153846153846154] | 13 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.3077 | [0.07692307692307693, 0.6153846153846154] | 13 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.3077 | [0.07692307692307693, 0.6153846153846154] | 13 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.3077 | [0.07692307692307693, 0.6153846153846154] | 13 |
-| layout=0 | json_valid | 0.3814 | [0.28865979381443296, 0.4897959183673469] | 97 |
-| layout=0 | field_exact | 0.3108 | [0.231581148857705, 0.40367779962647354] | 97 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| layout=0 | json_valid | 0.6289 | [0.53125, 0.7358490566037735] | 97 |
+| layout=0 | field_exact | 0.5185 | [0.42334713826222603, 0.6313063303437871] | 97 |
 | layout=0 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 49 |
-| layout=0 | row_recall | 0.5312 | [0.3548387096774194, 0.7096774193548387] | 32 |
-| layout=0 | row_precision | 0.5281 | [0.3548387096774194, 0.7064516129032258] | 32 |
-| layout=0 | abstention_correct | 0.2377 | [0.13229678123295144, 0.3416666666666667] | 48 |
-| layout=0 | balance_roll_pass | 0.6667 | [0.3333333333333333, 1.0] | 9 |
-| layout=0 | hallucination_rate | 0.0018 | [0.0, 0.006666666666666667] | 22 |
-| layout=0 | strict_json_valid | 0.3814 | [0.28865979381443296, 0.4897959183673469] | 97 |
-| layout=0 | extracted_json_valid | 0.3814 | [0.28865979381443296, 0.4897959183673469] | 97 |
-| split=test_unseen_layout | json_valid | 0.4040 | [0.336734693877551, 0.4729064039408867] | 198 |
-| split=test_unseen_layout | field_exact | 0.3312 | [0.2734021786744206, 0.3891719194295977] | 198 |
+| layout=0 | row_recall | 0.7500 | [0.59375, 0.8787878787878788] | 32 |
+| layout=0 | row_precision | 0.7469 | [0.590625, 0.8764705882352941] | 32 |
+| layout=0 | abstention_correct | 0.3297 | [0.20904450159769308, 0.4545675413022352] | 48 |
+| layout=0 | balance_roll_pass | 0.7778 | [0.4444444444444444, 1.0] | 9 |
+| layout=0 | hallucination_rate | 0.0013 | [0.0, 0.003870967741935484] | 32 |
+| layout=0 | strict_json_valid | 0.6289 | [0.53125, 0.7358490566037735] | 97 |
+| layout=0 | extracted_json_valid | 0.6289 | [0.53125, 0.7358490566037735] | 97 |
+| split=test_unseen_layout | json_valid | 0.6263 | [0.5555555555555556, 0.6927083333333334] | 198 |
+| split=test_unseen_layout | field_exact | 0.5089 | [0.4422410046938176, 0.5713055914010264] | 198 |
 | split=test_unseen_layout | answer_reason_exact | 0.0000 | [0.0, 0.0] | 99 |
-| split=test_unseen_layout | row_recall | 0.3846 | [0.27692307692307694, 0.515625] | 65 |
-| split=test_unseen_layout | row_precision | 0.3831 | [0.27384615384615385, 0.5140625] | 65 |
-| split=test_unseen_layout | abstention_correct | 0.2802 | [0.20815295815295815, 0.3604943166798837] | 99 |
-| split=test_unseen_layout | balance_roll_pass | 0.4783 | [0.2608695652173913, 0.6521739130434783] | 23 |
-| split=test_unseen_layout | hallucination_rate | 0.0009 | [0.0, 0.0026666666666666666] | 46 |
-| split=test_unseen_layout | strict_json_valid | 0.4091 | [0.3463414634146341, 0.47738693467336685] | 198 |
-| split=test_unseen_layout | extracted_json_valid | 0.4091 | [0.3463414634146341, 0.47738693467336685] | 198 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.1020 | [0.0, 0.30612244897959184] | 7 |
+| split=test_unseen_layout | row_recall | 0.5846 | [0.45454545454545453, 0.703125] | 65 |
+| split=test_unseen_layout | row_precision | 0.5831 | [0.453125, 0.703125] | 65 |
+| split=test_unseen_layout | abstention_correct | 0.3955 | [0.3137254901960784, 0.49198250728862974] | 99 |
+| split=test_unseen_layout | balance_roll_pass | 0.6522 | [0.43478260869565216, 0.8260869565217391] | 23 |
+| split=test_unseen_layout | hallucination_rate | 0.0006 | [0.0, 0.001791044776119403] | 68 |
+| split=test_unseen_layout | strict_json_valid | 0.6313 | [0.56, 0.6938775510204082] | 198 |
+| split=test_unseen_layout | extracted_json_valid | 0.6313 | [0.56, 0.6938775510204082] | 198 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.2041 | [0.0, 0.40816326530612246] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.0000 | [0.0, 0.0] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| layout=1 | json_valid | 0.4257 | [0.32989690721649484, 0.5188679245283019] | 101 |
-| layout=1 | field_exact | 0.3508 | [0.261501021102791, 0.4379612719580201] | 101 |
-| layout=1 | row_recall | 0.2424 | [0.09090909090909091, 0.3939393939393939] | 33 |
-| layout=1 | row_precision | 0.2424 | [0.09090909090909091, 0.3939393939393939] | 33 |
-| layout=1 | abstention_correct | 0.3203 | [0.19607843137254902, 0.4444444444444444] | 51 |
-| layout=1 | balance_roll_pass | 0.3571 | [0.14285714285714285, 0.6428571428571429] | 14 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| layout=1 | json_valid | 0.6238 | [0.53, 0.71] | 101 |
+| layout=1 | field_exact | 0.4996 | [0.40566637430892594, 0.6004833432511146] | 101 |
+| layout=1 | row_recall | 0.4242 | [0.2727272727272727, 0.5757575757575758] | 33 |
+| layout=1 | row_precision | 0.4242 | [0.2727272727272727, 0.5757575757575758] | 33 |
+| layout=1 | abstention_correct | 0.4575 | [0.32, 0.5933333333333334] | 51 |
+| layout=1 | balance_roll_pass | 0.5714 | [0.35714285714285715, 0.8571428571428571] | 14 |
 | layout=1 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 50 |
-| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 24 |
-| layout=1 | strict_json_valid | 0.4356 | [0.33663366336633666, 0.5327102803738317] | 101 |
-| layout=1 | extracted_json_valid | 0.4356 | [0.33663366336633666, 0.5327102803738317] | 101 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.5385 | [0.3076923076923077, 0.8461538461538461] | 13 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.5385 | [0.3076923076923077, 0.8461538461538461] | 13 |
+| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 36 |
+| layout=1 | strict_json_valid | 0.6337 | [0.5384615384615384, 0.71875] | 101 |
+| layout=1 | extracted_json_valid | 0.6337 | [0.5384615384615384, 0.71875] | 101 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.5385 | [0.3076923076923077, 0.8461538461538461] | 13 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.5385 | [0.3076923076923077, 0.8461538461538461] | 13 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.7143 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.7143 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.2308 | [0.07692307692307693, 0.46153846153846156] | 13 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.2308 | [0.07692307692307693, 0.46153846153846156] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.6154 | [0.38461538461538464, 0.9230769230769231] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.4615 | [0.23076923076923078, 0.7692307692307693] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.4615 | [0.23076923076923078, 0.7692307692307693] | 13 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.2308 | [0.07692307692307693, 0.46153846153846156] | 13 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.2308 | [0.07692307692307693, 0.46153846153846156] | 13 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.4286 | [0.0, 0.7142857142857143] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.4615 | [0.23076923076923078, 0.7692307692307693] | 13 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4615 | [0.23076923076923078, 0.7692307692307693] | 13 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0457 | [0.0, 0.08650893985912948] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.2857 | [0.0, 0.7142857142857143] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.2857 | [0.0, 0.7142857142857143] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.4286 | [0.0, 0.7142857142857143] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.4286 | [0.0, 0.7142857142857143] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.2857 | [0.0, 0.5714285714285714] | 7 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.2857 | [0.0, 0.5714285714285714] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.3846 | [0.15384615384615385, 0.6153846153846154] | 13 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.3846 | [0.15384615384615385, 0.6153846153846154] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.4615 | [0.16666666666666666, 0.75] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.4615 | [0.16666666666666666, 0.75] | 13 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 13 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.3846 | [0.15384615384615385, 0.6153846153846154] | 13 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.3846 | [0.15384615384615385, 0.6153846153846154] | 13 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.4615 | [0.16666666666666666, 0.75] | 13 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4615 | [0.16666666666666666, 0.75] | 13 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.5714 | [0.14285714285714285, 1.0] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.5714 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.5714 | [0.14285714285714285, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_precision | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.8571 | [0.5714285714285714, 1.0] | 7 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.8571 | [0.5714285714285714, 1.0] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.1880 | [0.0, 0.5641025641025641] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.0000 | [0.0, 0.0] | 3 |
@@ -11236,79 +12371,79 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1159 | [0.0, 0.22798434442270057] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.4286 | [0.0, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.4286 | [0.0, 0.8571428571428571] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1928 | [0.11056751467710371, 0.27299412915851273] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.7143 | [0.42857142857142855, 1.0] | 7 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0133 | [0.0, 0.04] | 3 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.4286 | [0.0, 0.8571428571428571] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0489 | [0.0, 0.14677103718199608] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0080 | [0.0, 0.024] | 5 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.2377 | [0.13986416484401978, 0.33555888108668125] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.7143 | [0.42857142857142855, 1.0] | 7 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.7143 | [0.42857142857142855, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.4286 | [0.14285714285714285, 0.7142857142857143] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.2857 | [0.0, 0.5714285714285714] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.4286 | [0.14285714285714285, 0.7142857142857143] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.4286 | [0.14285714285714285, 0.7142857142857143] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.3333 | [0.0, 0.6666666666666666] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.8333 | [0.5, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.8333 | [0.5, 1.0] | 6 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 6 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.4838 | [0.15044247787610618, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.5000 | [0.16666666666666666, 0.8333333333333334] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.8333 | [0.5, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.8333 | [0.5, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.6504 | [0.31710914454277284, 0.9837758112094395] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.5000 | [0.0, 0.8333333333333334] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | balance_roll_pass | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 1.0000 | [1.0, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 1.0000 | [1.0, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 1.0000 | [1.0, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 7 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | field_exact | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | abstention_correct | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.2857 | [0.0, 0.7142857142857143] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.2857 | [0.0, 0.7142857142857143] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.7143 | [0.2857142857142857, 1.0] | 7 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.2857 | [0.0, 0.7142857142857143] | 7 |
-| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.2857 | [0.0, 0.7142857142857143] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.1349 | [0.0, 0.40476190476190477] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.1190 | [0.0, 0.35714285714285715] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.1429 | [0.0, 0.42857142857142855] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.4206 | [0.1349206349206349, 0.8412698412698413] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.4048 | [0.11904761904761905, 0.8095238095238095] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.4286 | [0.14285714285714285, 0.8571428571428571] | 7 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 1.0000 | [1.0, 1.0] | 3 |
@@ -11318,36 +12453,36 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1587 | [0.07936507936507936, 0.23809523809523808] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.6667 | [0.3333333333333333, 1.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.2381 | [0.23809523809523808, 0.23809523809523808] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 3 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0789 | [0.0, 0.2070569548445655] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.3333 | [0.0, 0.6666666666666666] | 6 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 3 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1577 | [0.029498525073746312, 0.32051282051282054] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.6667 | [0.3333333333333333, 1.0] | 6 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.3333 | [0.0, 0.6666666666666666] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.3333 | [0.0, 0.8333333333333334] | 6 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.5063 | [0.24789915966386555, 0.7668067226890757] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.5571 | [0.2571428571428572, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.2250 | [0.10204081632653061, 0.3525641025641026] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.5714 | [0.2857142857142857, 0.8571428571428571] | 7 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.5000 | [0.16666666666666666, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.5000 | [0.16666666666666666, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.5000 | [0.16666666666666666, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.5000 | [0.16666666666666666, 1.0] | 6 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.5000 | [0.16666666666666666, 1.0] | 6 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.6345 | [0.2563025210084034, 0.8928571428571429] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_precision | 0.7000 | [0.2857142857142857, 0.9857142857142858] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | abstention_correct | 0.2845 | [0.11904761904761905, 0.4075091575091575] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.7143 | [0.2857142857142857, 1.0] | 7 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.1624 | [0.0, 0.32051282051282054] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.5000 | [0.0, 1.0] | 2 |
