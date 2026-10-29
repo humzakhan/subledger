@@ -172,7 +172,7 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Links:** registration `3313cbe`; [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo).
 
 ### 2026-10-27: categorizer dataset v4 human row review: gates pass, realism not accepted
-- **What:** Orchestrator read the fixed-seed `reports/review_sample.md` (30 rows per split) after all Q1–Q8 gates passed.
+- **What:** Orchestrator read the fixed-seed `reports/review_sample.md` (30 rows per split) after all Q1â€“Q8 gates passed.
 - **Why:** Automated gates can pass on data that does not look like real statements (lesson from earlier gibberish descriptors).
 - **Outcome:** Not accepted yet. Problems found:
   - The category mix is balanced across L3, not weighted by spending, so rivers, playgrounds, courthouses and colleges are as common as groceries and fuel.
@@ -199,7 +199,7 @@ Dates marked "(file date)" come from file modification times, because the source
 
 ### 2026-10-27: categorizer v4.2 independent precision review
 - **What:** An independent Claude Sonnet reviewer read all 300 rows of the fixed-seed precision sample (read-only). The orchestrator also spot-checked 15 rows.
-- **Outcome:** R6b PASS: 7/300 = 2.3% wrong (target ≤5%), plus 18 MINOR (right L2, debatable L3). The brand path had 0 errors. v4.2 overall: R1 FAIL only (ground transport 5.64% vs 9.59%). Follow-ups: same chain gets different L3s across acceptance paths; the "FOODS" keyword catches wholesalers; amounts ignore merchant type (judged irrelevant to the descriptor-based categorizer).
+- **Outcome:** R6b PASS: 7/300 = 2.3% wrong (target â‰¤5%), plus 18 MINOR (right L2, debatable L3). The brand path had 0 errors. v4.2 overall: R1 FAIL only (ground transport 5.64% vs 9.59%). Follow-ups: same chain gets different L3s across acceptance paths; the "FOODS" keyword catches wholesalers; amounts ignore merchant type (judged irrelevant to the descriptor-based categorizer).
 - **Status:** v4.2 is the current full-scale categorizer dataset, not a pilot.
 - **Links:** `7594d15`; [v4.2 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-2.md).
 
@@ -230,6 +230,9 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
 
+## 2026-10-29: fictional categorization SFT extension
+
+Built Desktop-only llm-v5-cat-sft: 1,497 train chats / 5,988 labeled rows / 16,998,123 added Qwen tokens; 187 val chats / 748 rows / 2,123,315 tokens. Connected source-group closure excludes cat-1k; zero asserted row/group overlap. Read 20 random chats for plausibility. Required training sequence length 16384; no truncation. Original v4 unchanged. No tests, training or model evaluation. Parent review pending. See planning/reports/2026-10-29-llm-cat-sft-export.md.
 ### 2026-10-29: Local FT evaluation tooling
 - **What:** Added guarded dry-run adapter conversion, disabled FT registry templates,
   local LoRA server launcher, headline CI and matched paired comparison command.
@@ -243,3 +246,21 @@ Re-froze bench-v1 before any model/API run; archived previous echo-only artifact
   [spec](../planning/plans/2026-10-29-local-eval-plan.md).
 
 2026-10-29: Local CPU categorizer fit and exact cat-1k evaluation completed on Humza-Desktop. 120k TRAIN sample after 118,488 exclusions; zero retained declared ID/group overlap. L3 .702 (95% clustered CI .651140-.758097), below .79. Single fixed fit; no private reads, tests or holdout tuning. See planning/plans/2026-10-29-local-categorizer-checkpoint.md and bench/reports/local-categorizer-cat-1k.json. READY label review uses relaxed 10% minor bar; fictional evidence only.
+## 2026-10-29: multi-turn SFT documentation gate blocked
+
+Together's reasoning fine-tuning docs list Qwen3.5-4B/9B and state that only the last assistant message trains by default. Stopped before modifying the exporter or producing data, per the user's explicit gate. No new runtime, leakage or sample-inspection results. See planning/reports/2026-10-29-llm-cat-sft-multiturn-blocker.md.
+
+
+## 2026-10-29: single-turn categorization SFT round 3
+
+Parent authorized desktop export/tokenizer execution. Built fictional llm-v5.1-cat-sft: 28,000 compact + 300 full training chats, 7,464,904 added train tokens; 3,531 validation chats, 927,277 added val tokens. Added leakage assertions passed after five closure passes. Base and added data have zero multi-assistant examples (0% estimated assistant-content token loss). Completed turns render an empty think block under both settings; Together missing-reasoning templating remains undocumented. No tests, suites, inference or private reads. Independent parent review pending; FIRE AND FLOWER source-label concern retained. See [round-3 report](../planning/reports/2026-10-29-llm-cat-sft-export.md).
+
+## 2026-10-29: Together v5.1 preflight
+
+Added explicit v4/v5.1 source choice, live v4 lineage and shuffled message-hash binding,
+bounded combined exports and proportional deterministic cat pilot. Desktop offline
+preflight: 39,409,053 train / 4,907,696 val tokens; context 16,384, max 11,045.
+Pilot 2,220 rows / 3,336,633 tokens (222 cat, two full). Quote USD4 pilot,
+USD45.20308398/full model. Pilot-4b and full-9b launch dry-runs completed.
+No tests/suites, key or private reads, paid calls or uploads. Parent review pending.
+See [evidence and configs](../planning/reports/2026-10-29-together-v51.md).
