@@ -153,6 +153,24 @@ explicit. See [agent discovery and use](docs/agents.md). Do not duplicate skill
 rules in each adapter, create background scouts, or treat personas as runtime
 workers. Delegate only when the user or applicable instructions request it.
 
+## Model strategy
+
+Read [model strategy](docs/models.md) before proposing model, training or
+categorizer work. It records the four models, the 9B/4B tier rule, why we
+fine-tune, and the untrained-baseline gate. Update it when a decision changes.
+
+## Plans and results
+
+Plans live in [`planning/plans/`](planning/plans/README.md). Each one is a
+`YYYY-MM-DD-<slug>.md` file copied from the template there. It is written before
+the work, with pre-registered expected outcomes that are never edited after the
+work starts. It is completed afterwards with actual results and an
+expected-vs-actual table. Commit the finished plan file to `main`, including
+failed or abandoned plans.
+
+After any experiment, direction change or new data source, append a dated entry to the
+project journal in [`notebook/`](notebook/README.md) (append-only; facts with sources, no private content).
+
 ## Review, commits, and handoff
 
 For the bootstrap the user explicitly authorized small commits on `main` and a

@@ -41,6 +41,8 @@ app.add_typer(synth_app, name="synth")
 app.add_typer(pilot_app, name="pilot")
 app.add_typer(temporal_app, name="temporal")
 app.add_typer(format_app, name="format")
+from finlab.bench.cli import app as bench_app
+app.add_typer(bench_app, name="bench")
 
 
 @dataclass(frozen=True)

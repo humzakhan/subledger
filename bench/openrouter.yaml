@@ -1,0 +1,449 @@
+campaign_cap_usd: '19.50'
+models:
+  gpt-oss-20b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-oss-20b
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.018'
+    output_price: '0.09'
+    cache_write_price: '0.018'
+    license: see verified model inventory / publisher
+    model_cap_usd: '0.46'
+    provider:
+      order:
+      - darkbloom/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 0.018
+        completion: 0.09
+        request: 0
+    quantization: fp8
+    reasoning:
+      effort: low
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: &id001
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+    planned_cost_usd:
+      core300: '.06'
+      cat: '.17'
+    route_evidence: https://openrouter.ai/api/v1/models/openai/gpt-oss-20b/endpoints
+    seed_supported: true
+  deepseek-v4.1-flash-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: deepseek/deepseek-v4.1-flash
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.044'
+    output_price: '0.383'
+    cache_write_price: '0.044'
+    license: see verified model inventory / publisher
+    model_cap_usd: '0.44'
+    provider:
+      order:
+      - morph/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 0.044
+        completion: 0.383
+        request: 0
+    quantization: fp8
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.15'
+      cat: '.07'
+    route_evidence: https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints
+    seed_supported: true
+  gpt-6-luna-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-6-luna
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.05'
+    output_price: '0.25'
+    cache_write_price: '0.0625'
+    license: see verified model inventory / publisher
+    model_cap_usd: '0.40'
+    provider:
+      order:
+      - openai/flex
+      allow_fallbacks: false
+      quantizations:
+      - unknown
+      max_price:
+        prompt: 0.05
+        completion: 0.25
+        request: 0
+    quantization: unknown
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.12'
+      cat: '.08'
+    route_evidence: https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints
+    seed_supported: true
+  gpt-oss-120b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: openai/gpt-oss-120b
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.03'
+    output_price: '0.18'
+    cache_write_price: '0.03'
+    license: see verified model inventory / publisher
+    model_cap_usd: '1.28'
+    provider:
+      order:
+      - dekallm/bf16
+      allow_fallbacks: false
+      quantizations:
+      - bf16
+      max_price:
+        prompt: 0.03
+        completion: 0.18
+        request: 0
+    quantization: bf16
+    reasoning:
+      effort: low
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.15'
+      cat: '.49'
+    route_evidence: https://openrouter.ai/api/v1/models/openai/gpt-oss-120b/endpoints
+    seed_supported: true
+  gemma-4-26b-a4b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: google/gemma-4-26b-a4b-it
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.07'
+    output_price: '0.34'
+    cache_write_price: '0.07'
+    license: see verified model inventory / publisher
+    model_cap_usd: '2.38'
+    provider:
+      order:
+      - deepinfra/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 0.07
+        completion: 0.34
+        request: 0
+    quantization: fp8
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.25'
+      cat: '.94'
+    route_evidence: https://openrouter.ai/api/v1/models/google/gemma-4-26b-a4b-it/endpoints
+    seed_supported: true
+  claude-haiku-5.5-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: anthropic/claude-haiku-5.5
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.1'
+    output_price: '0.5'
+    cache_write_price: '0.125'
+    license: see verified model inventory / publisher
+    model_cap_usd: '0.78'
+    provider:
+      order:
+      - google-vertex/global
+      allow_fallbacks: false
+      quantizations:
+      - unknown
+      max_price:
+        prompt: 0.1
+        completion: 0.5
+        request: 0
+    quantization: unknown
+    reasoning:
+      enabled: false
+    explicit_cache: true
+    output_mode: prompt
+    max_input_tokens: 98000
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.23'
+      cat: '.16'
+    route_evidence: https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints
+    seed_supported: false
+  qwen3.8-27b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: qwen/qwen3.8-27b
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.039'
+    output_price: '1.25'
+    cache_write_price: '0.039'
+    license: see verified model inventory / publisher
+    model_cap_usd: '1.06'
+    provider:
+      order:
+      - chutes/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 0.039
+        completion: 1.25
+        request: 0
+    quantization: fp8
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.43'
+      cat: '.10'
+    route_evidence: https://openrouter.ai/api/v1/models/qwen/qwen3.8-27b/endpoints
+    seed_supported: true
+  gemma-4-31b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: google/gemma-4-31b-it
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.14'
+    output_price: '0.4'
+    cache_write_price: '0.14'
+    license: see verified model inventory / publisher
+    model_cap_usd: '4.54'
+    provider:
+      order:
+      - crusoe/bf16
+      allow_fallbacks: false
+      quantizations:
+      - bf16
+      max_price:
+        prompt: 0.14
+        completion: 0.4
+        request: 0
+    quantization: bf16
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.41'
+      cat: '1.86'
+    route_evidence: https://openrouter.ai/api/v1/models/google/gemma-4-31b-it/endpoints
+    seed_supported: true
+  glm-5.3-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: z-ai/glm-5.3
+    key_env: OPENROUTER_API_KEY
+    input_price: '0.28'
+    output_price: '0.88'
+    cache_write_price: '0.28'
+    license: see verified model inventory / publisher
+    model_cap_usd: '3.64'
+    provider:
+      order:
+      - baidu/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 0.28
+        completion: 0.88
+        request: 0
+    quantization: fp8
+    reasoning:
+      effort: low
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    subsets:
+      cat: *id001
+    planned_cost_usd:
+      core300: '.63'
+      cat: '1.19'
+    route_evidence: https://openrouter.ai/api/v1/models/z-ai/glm-5.3/endpoints
+    seed_supported: false
+  claude-sonnet-5.5-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: anthropic/claude-sonnet-5.5
+    key_env: OPENROUTER_API_KEY
+    input_price: '2'
+    output_price: '10'
+    cache_write_price: '2.5'
+    license: see verified model inventory / publisher
+    model_cap_usd: '12.12'
+    provider:
+      order:
+      - google-vertex/global
+      allow_fallbacks: false
+      quantizations:
+      - unknown
+      max_price:
+        prompt: 2
+        completion: 10
+        request: 0
+    quantization: unknown
+    reasoning:
+      effort: low
+    explicit_cache: true
+    output_mode: prompt
+    max_input_tokens: 98000
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '6.06'
+    route_evidence: https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints
+    seed_supported: false
+    cache_shared_fewshot: true
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+  qwen3.8-2.4t-a95b-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: qwen/qwen3.8-2.4t-a95b
+    key_env: OPENROUTER_API_KEY
+    input_price: '2'
+    output_price: '6'
+    cache_write_price: '2'
+    license: see verified model inventory / publisher
+    model_cap_usd: '8.30'
+    provider:
+      order:
+      - siliconflow/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 2
+        completion: 6
+        request: 0
+    quantization: fp8
+    reasoning:
+      effort: low
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '4.15'
+    route_evidence: https://openrouter.ai/api/v1/models/qwen/qwen3.8-2.4t-a95b/endpoints
+    seed_supported: false
+    subsets:
+      cat:
+        file: cat-1k.json
+        sha256: ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a
+  kimi-k3-openrouter:
+    verified: true
+    adapter: openai
+    openrouter: true
+    base_url: https://openrouter.ai/api/v1
+    model: moonshotai/kimi-k3
+    key_env: OPENROUTER_API_KEY
+    input_price: '1.15'
+    output_price: '14.626'
+    cache_write_price: '1.15'
+    license: see verified model inventory / publisher
+    model_cap_usd: '11.58'
+    provider:
+      order:
+      - morph/fp8
+      allow_fallbacks: false
+      quantizations:
+      - fp8
+      max_price:
+        prompt: 1.15
+        completion: 14.626
+        request: 0
+    quantization: fp8
+    reasoning:
+      enabled: false
+    explicit_cache: false
+    output_mode: prompt
+    max_input_tokens: 262144
+    max_output_tokens: 8192
+    run_order_seed: 20261028
+    planned_cost_usd:
+      core300: '5.79'
+    route_evidence: https://openrouter.ai/api/v1/models/moonshotai/kimi-k3/endpoints
+    seed_supported: true
+balance_floor_usd: '0.50'
