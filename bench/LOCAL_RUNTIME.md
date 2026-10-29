@@ -319,4 +319,6 @@ Observed timing showed adaptive intervals accumulating to 60 seconds after inter
 
 glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 606/1000 unique examples, 1 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+gemma-4-31b-openrouter: serial cat recovery finished with 419/1000 successful responses; same frozen subset, route, sampling and token cap. Missing-cost requests retain original reservations and are not treated as free.
+
 <!-- openrouter-model-results:end -->
