@@ -113,7 +113,7 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
 
 
 async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
-                  concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False, key_file: Path | None = None) -> dict:
+                  concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False, key_file: Path | None = None, min_interval_s: float = 0) -> dict:
     import httpx
     import yaml
     verify(root)
@@ -130,6 +130,8 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     if config.get('output_mode','prompt') not in ('prompt','json_schema'): raise ValueError('unknown output mode')
     if config.get('adapter')=='anthropic' and config.get('output_mode','prompt')!='prompt': raise ValueError('Anthropic requires prompt mode')
     if limit is not None and limit < 1: raise ValueError('limit must be positive')
+    if not isinstance(min_interval_s, (int,float)) or not math.isfinite(min_interval_s) or not 0 <= min_interval_s <= 60:
+        raise ValueError('request spacing must be finite and in 0..60 seconds')
     selected_data, _ = select_rows(root, name, config)
     stop_before = config.get('stop_before_epoch')
     if stop_before is not None and (
@@ -173,7 +175,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             model_path = Path(config['model_file'])
             identity['model_sha256'] = sha(model_path)
         meta = guard(run_dir/f'{model}-{name}.meta.json')
-        dump(guard(run_dir/f'{model}-{name}.session.json'), {'http_timeout_s':timeout_s,'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
+        dump(guard(run_dir/f'{model}-{name}.session.json'), {'min_interval_s':min_interval_s,'http_timeout_s':timeout_s,'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
         if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
         done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
@@ -187,6 +189,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             validate(config)
             if config['base_url'].rstrip('/') != BASE_URL: raise ValueError('invalid OpenRouter base URL')
             campaign = Budget(root)
+        current_interval = float(min_interval_s)
+        last_request = 0.0
+        success_streak = 0
+        rate_lock = asyncio.Lock()
         budget_stop = asyncio.Event()
         budget_lock = asyncio.Lock()
         output_lock = asyncio.Lock()
@@ -194,7 +200,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         count = 0
 
         async def worker(client: httpx.AsyncClient) -> None:
-            nonlocal spent,count
+            nonlocal spent,count,current_interval,last_request,success_streak
             while True:
                 row = await queue.get()
                 if row is None: return
@@ -215,6 +221,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                 attempts = []
                 result = {}
                 for attempt in range(3):
+                    if current_interval > 0:
+                        async with rate_lock:
+                            await asyncio.sleep(max(0,last_request+current_interval-time.monotonic()))
+                            last_request=time.monotonic()
                     reservation_id = None
                     async with budget_lock:
                         if campaign is not None:
@@ -238,11 +248,18 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                             if cost is None: budget_stop.set()
                         else:
                             cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
+                        if router and current_interval > min_interval_s:
+                            success_streak+=1
+                            if success_streak>=20:
+                                current_interval=max(min_interval_s,current_interval*.9);success_streak=0
+                        result['request_spacing_s']=current_interval
                         attempts.append({'attempt':attempt,'cost_usd':str(cost) if cost is not None else None,'status':'ok','latency_s':time.perf_counter()-tick})
                         break
                     except httpx.HTTPStatusError as exc:
                         if 400 <= exc.response.status_code < 500 and exc.response.status_code != 429:
                             raise ValueError('non-retryable HTTP client error; run aborted') from None
+                        if router and min_interval_s > 0 and exc.response.status_code==429:
+                            current_interval=min(60,max(min_interval_s,current_interval*1.5));success_streak=0
                         delay = _retry_delay(exc.response.headers.get('Retry-After',''), attempt, exc.response.status_code==429)
                         attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','http_status':exc.response.status_code,'retry_delay_s':delay if attempt<2 else None,'latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(delay)
@@ -296,5 +313,5 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
 
 def run(model: str, name: str, root: Path = DEFAULT, registry: Path = Path('bench/models.yaml'),
         cap: str = '1', concurrency: int | None = None, limit: int | None = None,
-        stub: bool = False, retry_errors: bool = False, key_file: Path | None = None) -> dict:
-    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub,retry_errors,key_file))
+        stub: bool = False, retry_errors: bool = False, key_file: Path | None = None, min_interval_s: float = 0) -> dict:
+    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub,retry_errors,key_file,min_interval_s))

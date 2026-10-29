@@ -32,9 +32,9 @@ def sanity(root: Path = DEFAULT) -> None:
 @safe
 def run(model: str = typer.Option(...), set: str = typer.Option(...), root: Path = DEFAULT,
         registry: Path = Path('bench/models.yaml'), usd_cap: str = '1', concurrency: int | None = None,
-        limit: int | None = None, stub: bool = False, retry_errors: bool = False, key_file: Path | None = None) -> None:
+        limit: int | None = None, stub: bool = False, retry_errors: bool = False, key_file: Path | None = None, min_interval_s: float = 0) -> None:
     from .run import run as action
-    typer.echo(action(model,set,root,registry,usd_cap,concurrency,limit,stub,retry_errors,key_file))
+    typer.echo(action(model,set,root,registry,usd_cap,concurrency,limit,stub,retry_errors,key_file,min_interval_s))
 
 @app.command()
 @safe
