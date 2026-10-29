@@ -206,4 +206,22 @@ deepseek-v4.1-flash-openrouter: 5 core smoke examples; extracted JSON 20.0%; kno
 
 deepseek-v4.1-flash-openrouter: PARTIAL, stopped on ValueError; prediction and reservation artifacts retained. No fallback provider selected.
 
+gpt-oss-120b-openrouter: key remaining before model $10; endpoint dekallm/bf16; cap $1.28.
+
+gpt-6-luna-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.0023038125.
+
+gpt-oss-120b-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.00138888.
+
+gpt-oss-20b-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.000750492.
+
+gpt-oss-20b-openrouter: core300 attempted 300/300.
+
+gpt-6-luna-openrouter: core300 attempted 300/300.
+
+gpt-oss-120b-openrouter: core300 attempted 300/300.
+
+gpt-6-luna-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as local models.
+
+gpt-6-luna-openrouter: actual spend / unresolved holds: {"actual_usd": "0.1999263675", "unknown_attempts": 1, "held_usd": "0.003294125"}
+
 <!-- openrouter-model-results:end -->
