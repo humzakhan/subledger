@@ -89,4 +89,4 @@ After all API runs are quiescent, stable authenticated key-usage snapshots may c
 
 OpenRouter requests default to a bounded 600-second HTTP timeout so long structured replies are not cut off by the generic 180-second cloud default. The effective timeout and concurrency are session metadata; output/reasoning token caps and routing remain unchanged.
 
-`--min-interval-s` optionally spaces request starts (0..60 seconds). For paced OpenRouter runs, a 429 raises the interval by 1.5x; 20 successful replies reduce it by 10% toward the initial interval. Retry-After is honored (numeric or HTTP date), with a 10/20-second default on 429. Timing settings are session metadata and do not change prompts or sampling.
+`--min-interval-s` optionally spaces request starts (0..60 seconds). Spacing stays fixed; capacity-related 429s do not accumulate extra spacing. Retry-After is honored (numeric or HTTP date), with a 10/20-second default on 429. Timing settings are session metadata and do not change prompts or sampling.
