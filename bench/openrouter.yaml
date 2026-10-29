@@ -369,6 +369,7 @@ models:
       core300: '6.06'
     route_evidence: https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints
     seed_supported: false
+    cache_shared_fewshot: true
   qwen3.8-2.4t-a95b-openrouter:
     verified: true
     adapter: openai

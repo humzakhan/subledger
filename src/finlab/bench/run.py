@@ -82,6 +82,9 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
             if config.get('explicit_cache'):
                 body['messages'] = [dict(m) for m in msgs]
                 body['messages'][0]['content'] = [{'type':'text','text':msgs[0]['content'],'cache_control':{'type':'ephemeral'}}]
+                if config.get('cache_shared_fewshot') and len(msgs)>2:
+                    boundary=len(msgs)-2
+                    body['messages'][boundary]['content'] = [{'type':'text','text':msgs[boundary]['content'],'cache_control':{'type':'ephemeral'}}]
         if local_url(config['base_url']):
             # Explicit local template policy is included in the stable run identity.
             if 'chat_template_kwargs' in config:

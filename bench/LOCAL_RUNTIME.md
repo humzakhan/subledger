@@ -326,4 +326,6 @@ glm-5.3-openrouter: fixed-spacing recovery 1000/1000 successful responses; worke
 ## User-approved budget increase ? 2026-10-29
 The key now has a $15 limit; authenticated receipt budget-raise-receipt.json recorded $5.506746042 usage and $9.493253958 remaining. New total campaign cap $14.50, remaining-balance floor $0.50, replacing the old $9/$1 policy. Keep original attempts and checkpoints. Finish all original nine models; then Sonnet 5.5 core300, then Qwen3.8 2.4T A95B core300 while the cap permits. Both additional routes were refreshed from the public endpoint API; provider, quantization and prices match the planning report. Mandatory reasoning low, Sonnet explicit system-prefix caching, no additional cat runs.
 
+Sonnet cache setup before its first request: core system/schema alone is 1,083 UTF-8 bytes; full fixed system+few-shot prefix is 12,581 bytes. Earlier Haiku core usage showed no cached tokens. Add an opt-in cache breakpoint after the last shared assistant example for Sonnet only, retaining every text and role and keeping the varying final case outside the boundary. Configuration records the cache policy. Existing nine-model request configurations and results are untouched.
+
 <!-- openrouter-model-results:end -->
