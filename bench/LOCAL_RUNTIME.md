@@ -302,4 +302,6 @@ glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 231/1000 uni
 ## Paced transport recovery
 All API requests drained before account reconciliation 2: confirmed debit $4.101045651. Original unknown-cost attempts and reservations remain intact. Resume only transport errors or missing rows, serial per model, up to three models concurrently. Gemma31 and GLM use adaptive pacing starting at three seconds. Successful malformed JSON remains unchanged. Same frozen subset IDs and model settings, original per-model caps and global $9 cap.
 
+deepseek-v4.1-flash-openrouter cat: transport-only recovery with concurrency 1; 1000/1000 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
