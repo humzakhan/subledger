@@ -3,25 +3,53 @@ from pathlib import Path
 from .common import DEFAULT, REPO, guard, read, verify
 
 
+TIERS = (
+    ('Ours - local instruct baselines', ('qwen3.5-4b-instruct','qwen3.5-9b-instruct')),
+    ('Size peers - dense <=35B or small-active MoE', ('gpt-oss-20b-openrouter','gpt-oss-120b-openrouter','gemma-4-26b-a4b-openrouter','gemma-4-31b-openrouter','qwen3.8-27b-openrouter')),
+    ('Popular closed models - official OpenRouter results', ('gpt-6-luna-openrouter','claude-haiku-5.5-openrouter','claude-sonnet-5.5-openrouter')),
+    ('Large references - not size peers', ('deepseek-v4.1-flash-openrouter','glm-5.3-openrouter')),
+    ('Frontier-scale references - not peers', ('qwen3.8-2.4t-a95b-openrouter','kimi-k3-openrouter')),
+)
+
+def _tier(model: str) -> tuple[int, int]:
+    for index, (_, models) in enumerate(TIERS):
+        if model in models: return index, models.index(model)
+    return len(TIERS), 0
+
+
 def report(root: Path = DEFAULT) -> dict:
     manifest = verify(root)
     scores = read(guard(root/'scores.json')) if (root/'scores.json').exists() else {}
-    lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Full and core300 have different case mixes; compare models on matching sets. Cat uses the same frozen, seeded, stratified 1,000-row subset for every model. Mean seconds/example sums recorded attempt durations (including retries and configured pacing), divided by unique attempted examples; it is not wall-clock throughput under concurrency.', '',
-        '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |',
+    lines = ['# bench-v1', '',
+        'Use core300 rows for matched extraction comparisons. The local core300 rows reuse existing full-run predictions on exactly the frozen core300 IDs: scoring only, with no new inference. Their tokens and latency come from those full-run examples. Full local results are retained. Cat uses the same seeded, stratified 1,000-row subset (250 per split) for every model.', '',
+        'Popular closed-model results are official OpenRouter comparisons. DeepSeek and GLM are large references; Qwen 2.4T is a frontier-scale reference, not a peer. The cancelled Qwen cat run is partial. Kimi and the proposed additional small peers were not run. API inference and balance polling stopped at the final user wrap-up instruction.', '',
+        'Mean seconds/example sums recorded attempt durations, including retries and pacing, divided by unique attempted examples; it is not concurrent wall-clock throughput. Partial runs are unranked; diagnostic rates retain the requested-set denominator.', '']
+    header = ['| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |',
         '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
-    for key,result in sorted(scores.items()):
-        if read(guard(root/'runs'/(key+'.meta.json')))['stub']: continue
+    current_tier = None
+    ordered = sorted(scores.items(), key=lambda item: (_tier(item[1]['model']), {'core300':0,'full':1,'cat':2}.get(item[1]['set'],3), item[0]))
+    for key,result in ordered:
+        source = result.get('source_run',key)
+        if read(guard(root/'runs'/(source+'.meta.json')))['stub']: continue
+        tier = _tier(result['model'])[0]
+        if tier!=current_tier:
+            lines.extend(['', '## '+(TIERS[tier][0] if tier<len(TIERS) else 'Other results'), '', *header])
+            current_tier = tier
         all_metrics = result['slices']['all']
         complete = result['completed']==result['total']
         ranked = complete and not result.get('partial', False)
-        status = 'PARTIAL subset: unranked' if result.get('partial') else ('complete' if complete else 'INCOMPLETE: unranked')
+        status = 'PARTIAL subset: unranked' if result.get('partial') else ('complete' if complete else 'PARTIAL run: unranked')
         def split_score(split: str):
             return result['slices'].get('split='+split,{}).get('field_exact',{}).get('value','N/A')
         headline = result['headline_split_macro'] if result['set']!='cat' else all_metrics['l3_accuracy']['value']
         diagnostic = ' | '.join(str(all_metrics.get(k, {}).get('value', 'N/A')) for k in ('row_recall','row_precision','hallucination_rate','strict_json_valid','extracted_json_valid'))
-        lines.append(f"| {result['model']} | {result.get('label', result['set'])} | {status} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if ranked else 'suppressed'} | {diagnostic} | {result['latency_s']:.3f} | {result['cost_usd']} (unknown: {result.get('unknown_cost_examples', 0)}) |")
+        model_label = result['model'] + (' - reference (frontier-scale), not a peer' if _tier(result['model'])[0]==4 else '')
+        lines.append(f"| {model_label} | {result.get('label', result['set'])} | {status} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if ranked else 'suppressed'} | {diagnostic} | {result['latency_s']:.3f} | {result['cost_usd']} (unknown: {result.get('unknown_cost_examples', 0)}) |")
         details.extend(['',f"## {key}",'','| Slice | Metric | Value | 95% CI | N |','| --- | --- | --- | --- | --- |'])
+        if result.get('derived_from'):
+            provenance=result['derived_from']
+            details.extend(['', 'Scoring-only source `'+provenance['run']+'`; prediction SHA256 `'+provenance['prediction_sha256']+'`; core300 SHA256 `'+provenance['selection_sha256']+'`. No new inference.'])
         for slice_name,metrics in result['slices'].items():
             for metric,entry in metrics.items():
                 value = f"{entry['value']:.4f}" if entry['value'] is not None else 'N/A'
@@ -31,13 +59,14 @@ def report(root: Path = DEFAULT) -> dict:
         '| Model | Set | Prompt known/missing | Prompt mean / median / P95 | Completion known/missing | Completion mean / median / P95 | Total known prompt / completion |',
         '| --- | --- | --- | --- | --- | --- | --- |'])
     for key, result in sorted(scores.items()):
-        if read(guard(root/'runs'/(key+'.meta.json')))['stub']: continue
+        if read(guard(root/'runs'/(result.get('source_run',key)+'.meta.json')))['stub']: continue
         usage = result.get('token_usage', {})
         prompt, completion = usage.get('tokens_in', {}), usage.get('tokens_out', {})
         def usage_summary(entry: dict) -> str:
             return ' / '.join(f'{entry[k]:.2f}' if entry.get(k) is not None else 'N/A'
                               for k in ('mean', 'median', 'p95'))
-        lines.append(f"| {result['model']} | {result.get('label', result['set'])} | {prompt.get('known_examples', 0)}/{prompt.get('missing_examples', 0)} | {usage_summary(prompt)} | {completion.get('known_examples', 0)}/{completion.get('missing_examples', 0)} | {usage_summary(completion)} | {prompt.get('total', 'N/A')} / {completion.get('total', 'N/A')} |")
+        model_label = result['model'] + (' - reference (frontier-scale), not a peer' if _tier(result['model'])[0]==4 else '')
+        lines.append(f"| {model_label} | {result.get('label', result['set'])} | {prompt.get('known_examples', 0)}/{prompt.get('missing_examples', 0)} | {usage_summary(prompt)} | {completion.get('known_examples', 0)}/{completion.get('missing_examples', 0)} | {usage_summary(completion)} | {prompt.get('total', 'N/A')} / {completion.get('total', 'N/A')} |")
     if (root/'openrouter-budget.sqlite').exists():
         from .openrouter import Budget, CAMPAIGN_CAP
         spend = Budget(root).summary()

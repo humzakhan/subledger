@@ -232,27 +232,43 @@ def score(root: Path = DEFAULT) -> dict:
         data, selection = select_rows(root, name, identity.get('config', {}))
         if not set(predictions) <= {row['id'] for row in data}:
             raise ValueError('predictions contain IDs outside the recorded subset')
-        buckets = defaultdict(list)
-        for row in data:
-            pred = predictions.get(row['id'],{}).get('prediction',{})
-            if not isinstance(pred,dict): pred = {}
-            if set(pred)!=set(row['gold']) or not metrics(row,pred)['json_valid']: pred = {}
-            buckets['all'].append((row,pred))
-            buckets['joint:'+'|'.join(f'{k}={v}' for k,v in sorted(row['slice'].items()))].append((row,pred))
-            for k,v in row['slice'].items(): buckets[f'{k}={v}'].append((row,pred))
-        slices = {k:summarize(v) for k,v in buckets.items()}
-        for label,items in buckets.items():
-            for metric in ('strict_json_valid','extracted_json_valid'):
-                slices[label][metric] = interval([float(predictions.get(r['id'],{}).get(metric,False)) for r,p in items], [r['group'] for r,p in items])
-        split_values = [slices[k]['field_exact']['value'] for k in ('split=test','split=test_unseen_layout') if k in slices]
-        outputs[path.stem] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
-            'errors':sum(bool(r.get('error')) for r in predictions.values()),
-            'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
-            'total':len(data), **selection, 'latency_s':sum(r['latency_s'] for r in records)/len(predictions),
-            'token_usage': {field: _token_stats(list(predictions.values()), field)
-                            for field in ('tokens_in', 'tokens_out', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')},
-            'cost_usd':str(sum((Decimal(a['cost_usd']) for r in records for a in r.get('attempts', []) if a.get('cost_usd') is not None), Decimal(0))),
-            'unknown_cost_examples':sum(r.get('cost_usd') is None for r in records),
-            'slices':slices}
+        views = [(path.stem, name, records, data, selection)]
+        if name=='full' and records[0]['model'] in ('qwen3.5-4b-instruct','qwen3.5-9b-instruct'):
+            core, core_selection = select_rows(root, 'core300', {})
+            full_by_id = {row['id']:row for row in data}
+            if any(row['id'] not in full_by_id or any(row[k]!=full_by_id[row['id']][k] for k in ('input','gold','slice','group')) for row in core):
+                raise ValueError('core300 is not an identical subset of the full source run')
+            core_ids = {row['id'] for row in core}
+            reused = [record for record in records if record['id'] in core_ids]
+            if reused:
+                views.append((records[0]['model']+'-core300-matched','core300',reused,core,{**core_selection,'label':'core300 (matched from full)'}))
+        for result_key, name, records, data, selection in views:
+            predictions = {record['id']:record for record in records}
+            buckets = defaultdict(list)
+            for row in data:
+                pred = predictions.get(row['id'],{}).get('prediction',{})
+                if not isinstance(pred,dict): pred = {}
+                if set(pred)!=set(row['gold']) or not metrics(row,pred)['json_valid']: pred = {}
+                buckets['all'].append((row,pred))
+                buckets['joint:'+'|'.join(f'{k}={v}' for k,v in sorted(row['slice'].items()))].append((row,pred))
+                for k,v in row['slice'].items(): buckets[f'{k}={v}'].append((row,pred))
+            slices = {k:summarize(v) for k,v in buckets.items()}
+            for label,items in buckets.items():
+                for metric in ('strict_json_valid','extracted_json_valid'):
+                    slices[label][metric] = interval([float(predictions.get(r['id'],{}).get(metric,False)) for r,p in items], [r['group'] for r,p in items])
+            split_values = [slices[k]['field_exact']['value'] for k in ('split=test','split=test_unseen_layout') if k in slices]
+            outputs[result_key] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
+                'errors':sum(bool(r.get('error')) for r in predictions.values()),
+                'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
+                'total':len(data), **selection, 'latency_s':sum(r['latency_s'] for r in records)/len(predictions),
+                'token_usage': {field: _token_stats(list(predictions.values()), field)
+                                for field in ('tokens_in', 'tokens_out', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')},
+                'cost_usd':str(sum((Decimal(a['cost_usd']) for r in records for a in r.get('attempts', []) if a.get('cost_usd') is not None), Decimal(0))),
+                'unknown_cost_examples':sum(r.get('cost_usd') is None for r in records),
+                'slices':slices}
+            if result_key!=path.stem:
+                outputs[result_key]['source_run'] = path.stem
+                outputs[result_key]['derived_from'] = {'run':path.stem,'prediction_sha256':sha(path),
+                    'selection_sha256':sha(root/'core300.jsonl'),'method':'filter existing full predictions by frozen core300 IDs','new_inference':False}
     dump(guard(root/'scores.json'),outputs)
     return {'scored':list(outputs)}
