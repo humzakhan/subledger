@@ -1,6 +1,6 @@
 # bench-v1
 
-Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.
+Stub runs are plumbing evidence only and are excluded below. Full and core300 have different case mixes; compare models on matching sets. Cat uses the same frozen, seeded, stratified 1,000-row subset for every model. Mean seconds/example sums recorded attempt durations (including retries and configured pacing), divided by unique attempted examples; it is not wall-clock throughput under concurrency.
 
 | Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -61,16 +61,16 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | Model | Actual USD | Unresolved attempts | Reserved USD for unresolved attempts |
 | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | 0.575601210 | 0 | 0 |
-| deepseek-v4.1-flash-openrouter | 0.132202262 | 14 | 0.005613656 |
+| deepseek-v4.1-flash-openrouter | 0.135499018 | 14 | 0.005615328 |
 | gemma-4-26b-a4b-openrouter | 1.08992802 | 0 | 0 |
-| gemma-4-31b-openrouter | 0.70517210 | 393 | 0 |
-| glm-5.3-openrouter | 0.443256568 | 260 | 0.10689192 |
+| gemma-4-31b-openrouter | 0.73189970 | 394 | 0.01031862 |
+| glm-5.3-openrouter | 0.443908960 | 261 | 0.12827400 |
 | gpt-6-luna-openrouter | 0.1999263675 | 1 | 0 |
 | gpt-oss-120b-openrouter | 0.44882295 | 56 | 0 |
 | gpt-oss-20b-openrouter | 0.157386114 | 0 | 0 |
 | qwen3.8-27b-openrouter | 0.431738119 | 0 | 0 |
-| TOTAL returned usage | 4.1840337105 | | |
-Last quiescent key debit: $4.101045651. Global admission exposure (including subsequent pending attempts): $4.296538969. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
+| TOTAL returned usage | 4.2147104585 | | |
+Last quiescent key debit: $4.101045651. Global admission exposure (including subsequent pending attempts): $4.358918089. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
 
 ## claude-haiku-5.5-openrouter-cat
 

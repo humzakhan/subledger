@@ -6,7 +6,7 @@ from .common import DEFAULT, REPO, guard, read, verify
 def report(root: Path = DEFAULT) -> dict:
     manifest = verify(root)
     scores = read(guard(root/'scores.json')) if (root/'scores.json').exists() else {}
-    lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.', '',
+    lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Full and core300 have different case mixes; compare models on matching sets. Cat uses the same frozen, seeded, stratified 1,000-row subset for every model. Mean seconds/example sums recorded attempt durations (including retries and configured pacing), divided by unique attempted examples; it is not wall-clock throughput under concurrency.', '',
         '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |',
         '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
