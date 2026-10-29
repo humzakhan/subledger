@@ -229,3 +229,15 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 ## 2026-10-28: bench-v1 independent review fixes
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
+
+### 2026-10-29: Local FT evaluation tooling
+- **What:** Added guarded dry-run adapter conversion, disabled FT registry templates,
+  local LoRA server launcher, headline CI and matched paired comparison command.
+- **Outcome:** Existing synthetic core300 4B vs 9B extraction delta +0.256577
+  (clustered 95% CI +0.204257 to +0.314393); cat-1k L3 delta +0.114000
+  (+0.069540 to +0.172032). Both 9B must targets fail. No inference, private
+  reads, new tests or full suites. Converter execution remains unverified.
+- **Links:** [commands and limitations](../bench/FT_EVAL.md),
+  [core300 output](../bench/ft-eval-core300-example.md),
+  [cat output](../bench/ft-eval-cat-example.md),
+  [spec](../planning/plans/2026-10-29-local-eval-plan.md).
