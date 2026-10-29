@@ -74,3 +74,13 @@ One cold request per setting, full frozen core300 prompt pack, row test:2333; 4,
 | gpt-oss-20b | 13.54 / 12.62 | 461.88 / 21.39 | -ngl 99 --n-cpu-moe 16 |
 | gemma-4-26b-a4b | 3.48 / 5.54 | 316.48 / 22.45 | -ngl 99 --n-cpu-moe 24 |
 | qwen3.8-27b | 20.08 / 1.84 | 427.60 / 4.12 | -ngl 40 |
+
+qwen3.5-4b-instruct full: smoke 20 examples, extracted JSON 100.0%; estimated 1.31h at 4.71s/example. Seeded random order 20261028; frozen files untouched. Command: ["F:/projects/finance-models-data/runtime/llama.cpp/b11972/llama-server.exe", "-m", "F:\\projects\\finance-models-data\\models\\qwen3.5-4b\\Qwen3.5-4B-Q4_K_M.gguf", "-c", "32768", "--host", "127.0.0.1", "--port", "18081", "--parallel", "1", "-t", "12", "--jinja", "--no-warmup", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--chat-template-kwargs", "{\"enable_thinking\":false}", "-ngl", "99"]
+
+## OpenRouter readiness: source inspection only
+The OpenAI adapter posts to base_url.rstrip('/') + '/chat/completions', sends the configured model ID and uses Bearer credentials from key_env for non-loopback HTTPS endpoints. Thus https://openrouter.ai/api/v1 targets the correct route. No OpenRouter request or paid API call was made. Future setup needs verified OpenRouter model slugs/prices/context/output-mode support and a configured key environment variable outside git. The optional provider routing object is not currently forwarded by the request builder; supporting it requires a small code change, not just a registry value. It was deliberately not built in this task.
+
+Only qwen3.5-4b-instruct and qwen3.5-9b-instruct full plus shared cat-1k run locally. The three large-model baseline runs were skipped before starting; their local tuning measurements remain tuning evidence only.
+
+## Revised eight-hour remaining budget
+Qwen3.5 full runs and shared cat-1k (250 per split) protected. No large-model cat runs. All local large-model baselines are now deferred to a future OpenRouter task; none was started. Only the two small instruct models run locally. Actual IDs, planned IDs, seeds, parent hashes and split counts are recorded under bench/subsets. Local scheduling deadlines stop new work; already queued/in-flight requests finish. The old coordinator deliberately refused its obsolete full-cat step at handoff; the 4B full run was uninterrupted.
