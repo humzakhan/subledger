@@ -57,9 +57,13 @@ def _lighting(img: Image.Image, rng: random.Random) -> Image.Image:
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
 
 
-def scan_pdf(src: Path, dst: Path, seed: int, kind: str | None = None) -> dict:
+def scan_pdf(src: Path, dst: Path, seed: int, kind: str | None = None, *,
+             max_pages: int = 32, max_pixels_page: int = MAX_PIXELS_PAGE,
+             max_pixels_total: int = 48_000_000) -> dict:
     rng = random.Random(seed)
     kind = kind or rng.choices([k for k, _ in KINDS], [w for _, w in KINDS])[0]
+    if kind not in {k for k, _ in KINDS}:
+        raise ValueError('unsupported capture kind')
     params: dict = {"kind": kind, "dpi": rng.choice([110, 130, 150, 150, 200]), "quality": rng.choice([35, 50, 65, 75, 85])}
     if kind in ("scan", "rotated"):
         params.update({"angle": round(rng.uniform(-1.4, 1.4), 2), "blur": rng.choice([0, 0, .4, .7, 1.0]),
@@ -78,14 +82,26 @@ def scan_pdf(src: Path, dst: Path, seed: int, kind: str | None = None) -> dict:
     pages = []
     eff_dpi = float(params["dpi"])
     try:
+        if not 1 <= len(doc) <= max_pages:
+            raise ValueError('capture page bound')
+        pixel_budget = min(max_pixels_page, max_pixels_total // len(doc))
+        params['pages'] = []
         for i in range(len(doc)):
             page = doc[i]
             w, h = page.get_size()
             scale = params["dpi"] / 72
-            if w * h * scale * scale > MAX_PIXELS_PAGE:
-                scale = (MAX_PIXELS_PAGE / (w * h)) ** .5
+            if w * h * scale * scale > pixel_budget:
+                # Leave room for PDFium rounding each raster dimension upward.
+                scale = ((pixel_budget - 10_000) / (w * h)) ** .5
             eff_dpi = min(eff_dpi, scale * 72)
-            img = page.render(scale=scale).to_pil().convert("RGB")
+            bitmap = page.render(scale=scale)
+            try:
+                img = bitmap.to_pil().convert("RGB")
+            finally:
+                bitmap.close()
+                page.close()
+            if img.width * img.height > pixel_budget:
+                raise ValueError('capture pixel bound')
             if params.get("grey"):
                 img = img.convert("L")
             fill = 255 if img.mode == "L" else (255, 255, 255)
@@ -113,9 +129,20 @@ def scan_pdf(src: Path, dst: Path, seed: int, kind: str | None = None) -> dict:
                 img = Image.fromarray(arr).resize((img.width, img.height), Image.NEAREST)
             buf = io.BytesIO()
             img.save(buf, "JPEG", quality=params["quality"]) if kind != "fax" else img.convert("1").save(buf, "PNG")
-            pages.append(Image.open(io.BytesIO(buf.getvalue())))
+            with Image.open(io.BytesIO(buf.getvalue())) as encoded:
+                pages.append(encoded.copy())
+            params['pages'].append({'width': img.width, 'height': img.height,
+                                    'effective_dpi': scale * 72})
+            img.close()
+            buf.close()
     finally:
         doc.close()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    pages[0].save(dst, "PDF", save_all=True, append_images=pages[1:], resolution=eff_dpi)
+    try:
+        pages[0].save(dst, "PDF", save_all=True, append_images=pages[1:], resolution=eff_dpi)
+    finally:
+        for image in pages:
+            image.close()
+    params.update(seed=seed, effective_dpi=eff_dpi, max_pixels_page=pixel_budget,
+                  max_pixels_total=max_pixels_total)
     return params

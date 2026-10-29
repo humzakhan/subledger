@@ -348,7 +348,8 @@ def present(t: dict, fam: dict, style: dict) -> dict:
     acct_print = mask_account(t["account_number"], rng)
     F("account_number", acct_print)
     currency_note = None
-    names = {"CAD": ("Canadian dollars (CAD)", "dollars canadiens ($ CA)"), "USD": ("US dollars (USD)", "dollars américains ($ US)")}
+    names = {"CAD": ("Canadian dollars (CAD)", "dollars canadiens ($ CA)"), "USD": ("US dollars (USD)", "dollars américains ($ US)"),
+             "MXN": ("Mexican pesos (MXN)", "pesos mexicains (MXN)")}
     if cdisp == "header":
         en, fr = names[t["currency"]]
         currency_note = (f"Tous les montants sont en {fr}" if fam["language"] == "fr" else
@@ -481,7 +482,8 @@ def present(t: dict, fam: dict, style: dict) -> dict:
             fx = r["fx"]
             amt = Decimal(fx["amount"])
             frfmt = fam["amount_style"].startswith("fr")
-            oa = f"{amt:,.0f}" if fx["currency"] == "JPY" else f"{amt:,.2f}"
+            minor = {"JPY": 0, "KWD": 3}.get(fx["currency"], 2)
+            oa = f"{amt:,.{minor}f}"
             if frfmt:
                 oa = oa.replace(",", "\u00a0").replace(".", ",")
             rate = fx["rate"].rstrip("0")
@@ -694,6 +696,23 @@ def present_ledger(t: dict, fam: dict, style: dict) -> dict:
     body = []
     for r in v["rows"]:
         cells = dict(r["cells"])
+        if fam.get('lossless_ledger'):
+            # Pilot truth round trips require the complete descriptor, including
+            # FX continuations. The legacy truncated print-out stays available.
+            description = cells.get('desc', '')
+            if cells.get('fxcol'):
+                description += ' ' + cells['fxcol']
+            parts = textwrap.wrap(' '.join(description.upper().split()), widths['desc'],
+                                  break_long_words=False, break_on_hyphens=False) or ['']
+            if any(len(part) > widths['desc'] for part in parts):
+                raise ValueError('ledger descriptor token exceeds column')
+            cells = {c: cells.get(c, '') for c in cols}
+            cells['desc'] = parts[0]
+            r['cells'] = dict(cells, desc='\n'.join(parts))
+            r['printed']['description'] = ' '.join(parts)
+            lines_out = [line(cells)] + [line({'desc': part}) for part in parts[1:]]
+            body.append(('\n'.join(lines_out), r))
+            continue
         desc0 = cells.get("desc", "").split("\n")[0]
         if cells.get("fxcol"):  # no foreign-currency column in the print-out: keep FX evidence inline
             desc0 = f"{desc0} {cells['fxcol']}"
@@ -726,13 +745,20 @@ def present_ledger(t: dict, fam: dict, style: dict) -> dict:
     if v.get("currency_note"):
         first += wrap(v["currency_note"])
     first.append("")
-    for lab, val, _ in v["summary"] + v["extra"]:
+    summary_spans = []
+    for lab, val, field_key in v["summary"] + v["extra"]:
         room = W - len(val) - 4
         lab = lab.upper()[:max(8, room)]
+        label_line = len(first)
         first.append(f"{lab} {'.' * max(2, W - len(lab) - len(val) - 2)} {val}"[:W] if len(lab) + len(val) + 4 <= W
                      else f"{lab}"[:W])
         if len(lab) + len(val) + 4 > W:
             first.append(val.rjust(W))
+        value_line = len(first)-1
+        summary_spans.append({'key': 'a0.'+field_key,
+            'label': {'page': 1, 'line': label_line, 'start': 0, 'end': len(lab), 'text': lab},
+            'value': {'page': 1, 'line': value_line, 'start': len(first[value_line])-len(val),
+                      'end': len(first[value_line]), 'text': val}})
     first += ["", header, rule]
     cont = [f"{inst['name'].upper()}  {v['account_print']}"[:W], header, rule]
     pages, cur, page_no = [], list(first), 1
@@ -740,7 +766,7 @@ def present_ledger(t: dict, fam: dict, style: dict) -> dict:
     carry_lab, brought_lab = label(lf, "carried"), label(lf, "brought")
     fields = dict(v["fields"])
     for i, (ln, r) in enumerate(body):
-        if len(cur) >= per_page - 2 and i > 0:
+        if len(cur) + ln.count('\n') >= per_page - 2 and i > 0:
             if has_bal:
                 prev = body[i - 1][1]["cells"].get("balance", "")
                 cur.append(line({"desc": carry_lab, "balance": prev}))
@@ -751,10 +777,10 @@ def present_ledger(t: dict, fam: dict, style: dict) -> dict:
             if has_bal:
                 cur.append(line({"desc": brought_lab, "balance": prev}))
                 fields[f"brought_{page_no}"] = prev
-        cur.append(ln)
+        cur.extend(ln.split('\n'))
     if not body:
         cur.append("AUCUNE OPÉRATION" if fr else "NO ACTIVITY")
     pages.append(cur)
-    v.update({"ledger_pages": pages, "fields": fields, "columns": cols, "ledger_font": style["font_mono"], "ledger_size": fs,
+    v.update({"ledger_pages": pages, "ledger_summary_spans": summary_spans, "fields": fields, "columns": cols, "ledger_font": style["font_mono"], "ledger_size": fs,
               "ledger_lh": round(lh, 2)})
     return v
