@@ -229,3 +229,14 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 ## 2026-10-28: bench-v1 independent review fixes
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
+
+## 2026-10-29 — v5.2 local task rebalance
+
+Built a fictional Together candidate from the full 48,304-row v5.1 training pool:
+16,400 train rows (400 full-taxonomy cats, 4,000 compact cats, 6,400 scalars,
+5,600 field maps) and 1,000 validation rows. Local train/val tokens: 26,115,114 /
+1,802,138. Two-epoch USD0.34/M projection: USD18.98373136 per model; pilot-ratio
+projection USD15.81068483. Exact quotes deferred; uploads prohibited. Two
+read-only Opus reviews caught token-count and provenance issues before final
+publication. CPU assembly only; no model-quality claim. Source, limitations,
+hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
