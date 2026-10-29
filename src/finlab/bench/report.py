@@ -1,4 +1,4 @@
-﻿"""Markdown leaderboard with source caveats and complete slice tables."""
+"""Markdown leaderboard with source caveats and complete slice tables."""
 from pathlib import Path
 from .common import DEFAULT, REPO, guard, read, verify
 
@@ -8,7 +8,7 @@ def report(root: Path = DEFAULT) -> dict:
     scores = read(guard(root/'scores.json')) if (root/'scores.json').exists() else {}
     lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.', '',
         '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Mean seconds/example | USD |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
     for key,result in sorted(scores.items()):
         if read(guard(root/'runs'/(key+'.meta.json')))['stub']: continue

@@ -3,7 +3,7 @@
 Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.
 
 | Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Mean seconds/example | USD |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 ## Frozen strata
 
