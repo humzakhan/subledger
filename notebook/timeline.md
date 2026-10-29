@@ -300,3 +300,8 @@ projection USD15.81068483. Exact quotes deferred; uploads prohibited. Two
 read-only Opus reviews caught token-count and provenance issues before final
 publication. CPU assembly only; no model-quality claim. Source, limitations,
 hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
+### 2026-10-29: CPU-only fictional categorizer/matcher status
+
+- Fresh CPU evaluation found the v4.5 logistic artifact and newer v3-lite encoder. Latest encoder cat-1k L3 0.770 (95% clustered CI 0.7188–0.8193); full 5k L3 0.7812 has unverified training-overlap caveats.
+- Saved v3.1 LightGBM matcher reproduced test F1 0.996612 and OOD F1 1.0; its existing scorer provides no CI. No training, GPU, private/real statement access or cloud inference in this task.
+- Evidence, commands, hashes and limitations: [status report](../planning/reports/2026-10-29-cat-matcher-status.md) and adjacent JSON.
