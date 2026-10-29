@@ -290,3 +290,13 @@ independent Claude review remain unverified.
 
 ## 2026-10-29 - Categorizer v2 and cascade
 One authorized local GPU round: e5-base L3 .753 [.7039,.7992], below .79. Validation retained v1 (.8285 vs .816833). Frozen threshold .5106868147850037 yields 86.8% holdout coverage, 82.8341% covered accuracy, 132 deferred IDs. Fictional only; no tests/full suites. See [report](../bench/reports/categorizer-encoder-v2-cat-1k.md) and [plan](../planning/plans/2026-10-29-categorizer-v2.md).
+## 2026-10-29 — v5.2 local task rebalance
+
+Built a fictional Together candidate from the full 48,304-row v5.1 training pool:
+16,400 train rows (400 full-taxonomy cats, 4,000 compact cats, 6,400 scalars,
+5,600 field maps) and 1,000 validation rows. Local train/val tokens: 26,115,114 /
+1,802,138. Two-epoch USD0.34/M projection: USD18.98373136 per model; pilot-ratio
+projection USD15.81068483. Exact quotes deferred; uploads prohibited. Two
+read-only Opus reviews caught token-count and provenance issues before final
+publication. CPU assembly only; no model-quality claim. Source, limitations,
+hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
