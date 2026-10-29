@@ -321,4 +321,6 @@ glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 606/1000 uni
 
 gemma-4-31b-openrouter: serial cat recovery finished with 419/1000 successful responses; same frozen subset, route, sampling and token cap. Missing-cost requests retain original reservations and are not treated as free.
 
+glm-5.3-openrouter: fixed-spacing recovery 1000/1000 successful responses; workers 1, minimum interval 0s, unchanged 10/20-second 429 backoff. Same frozen subset, model/provider/quantization, sampling and token cap. Unknown costs keep their original reservations; successful malformed JSON never retried.
+
 <!-- openrouter-model-results:end -->
