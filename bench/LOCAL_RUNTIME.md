@@ -289,4 +289,6 @@ glm-5.3-openrouter core300: transport-only recovery with concurrency 1; 300/300 
 
 Follow-up transport recovery completed GPT-OSS-120B cat-1k: all 1,000 examples now have returned responses and zero outstanding transport errors. Four remaining GLM core300 transport errors also recovered; all 300 core examples now have returned responses. These retries retained the original provider, quantization, prompt, seed/reasoning policy and token cap; successful malformed JSON was not retried.
 
+gemma-4-31b-openrouter core300: transport-only recovery with concurrency 1; 300/300 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
