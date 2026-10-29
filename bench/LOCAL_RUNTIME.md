@@ -310,4 +310,9 @@ gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 416/1000
 
 glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 231/1000 unique examples, 7 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+## Serial recovery after rate diagnostics
+Quiescent key reconciliation is recorded before this run. GLM uses serial requests and the existing 10/20-second default 429 retry delays, without adaptive spacing. Gemma31 keeps three-second initial spacing. Retry only transport errors or missing rows; preserve successful malformed JSON, all original costs and reservations, the same pinned route and frozen cat IDs. Original per-model caps and the global $9 cap remain in force.
+
+gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 417/1000 unique examples, 1 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
