@@ -130,7 +130,7 @@ Kimi own API: official July 22 announcement publishes $3 input/$15 output per mi
 
 
 ## Benchmark identity correction
-The installed Qwen3.5 no-suffix GGUFs are post-trained instruct weights. Bench IDs are qwen3.5-4b-instruct and qwen3.5-9b-instruct; no pretrained Base weights were downloaded. Qwen3.8 has no 4B–9B model, so the small baselines remain Qwen3.5. Local requests disable thinking via enable_thinking=false where supported; gpt-oss uses low reasoning effort. Tuning in progress; old smoke rates above are not tuned results.
+The installed Qwen3.5 no-suffix GGUFs are post-trained instruct weights. Bench IDs are qwen3.5-4b-instruct and qwen3.5-9b-instruct; no pretrained Base weights were downloaded. Qwen3.8 has no 4B–9B model, so the small baselines remain Qwen3.5. Local requests disable thinking via enable_thinking=false where supported; gpt-oss uses low reasoning effort. The tuned measurements below supersede the old smoke rates for runtime selection.
 
 
 
