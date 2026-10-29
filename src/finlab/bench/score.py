@@ -1,4 +1,4 @@
-﻿"""Deterministic field/row scoring; source labels are not human gold."""
+"""Deterministic field/row scoring; source labels are not human gold."""
 from __future__ import annotations
 
 import random
@@ -7,9 +7,9 @@ import unicodedata
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
-from .common import DEFAULT, SEED, guard, dump, read, rows, sha, verify
+from .common import DEFAULT, SEED, guard, dump, read, rows, sha, verify, select_rows, prediction_rows
 
 
 def norm(value: str) -> str:
@@ -202,6 +202,16 @@ def sanity(root: Path = DEFAULT) -> dict:
     return result
 
 
+def _token_stats(records: list[dict], field: str) -> dict:
+    values = sorted(r[field] for r in records if isinstance(r.get(field), int)
+                    and not isinstance(r[field], bool) and r[field] >= 0)
+    return {'known_examples': len(values), 'missing_examples': len(records) - len(values),
+            'total': sum(values), 'mean': mean(values) if values else None,
+            'median': median(values) if values else None,
+            'p95': values[(95 * len(values) + 99) // 100 - 1] if values else None,
+            'min': min(values) if values else None, 'max': max(values) if values else None}
+
+
 def score(root: Path = DEFAULT) -> dict:
     verify(root)
     if not (root/'sanity.json').exists(): sanity(root)
@@ -209,7 +219,7 @@ def score(root: Path = DEFAULT) -> dict:
     for path in sorted(guard(root/'runs').glob('*.jsonl')):
         path = guard(path)
         if path.name.endswith('.cost.jsonl'): continue
-        records = list(rows(path))
+        records = list(prediction_rows(path))
         if not records: continue
         name = records[0]['set']
         predictions = {r['id']:r for r in records}
@@ -219,7 +229,9 @@ def score(root: Path = DEFAULT) -> dict:
         identity = read(guard(path.with_suffix('.meta.json')))
         if identity['manifest_sha256'] != sha(root/'manifest.json'):
             raise ValueError('run manifest mismatch')
-        data = list(rows(guard(root/(name+'.jsonl'))))
+        data, selection = select_rows(root, name, identity.get('config', {}))
+        if not set(predictions) <= {row['id'] for row in data}:
+            raise ValueError('predictions contain IDs outside the recorded subset')
         buckets = defaultdict(list)
         for row in data:
             pred = predictions.get(row['id'],{}).get('prediction',{})
@@ -236,8 +248,11 @@ def score(root: Path = DEFAULT) -> dict:
         outputs[path.stem] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
             'errors':sum(bool(r.get('error')) for r in predictions.values()),
             'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
-            'total':len(data),'latency_s':mean(r['latency_s'] for r in records),
-            'cost_usd':str(sum(Decimal(r['cost_usd']) for r in records)),
+            'total':len(data), **selection, 'latency_s':mean(r['latency_s'] for r in records),
+            'token_usage': {field: _token_stats(list(predictions.values()), field)
+                            for field in ('tokens_in', 'tokens_out', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')},
+            'cost_usd':str(sum((Decimal(a['cost_usd']) for r in records for a in r.get('attempts', []) if a.get('cost_usd') is not None), Decimal(0))),
+            'unknown_cost_examples':sum(r.get('cost_usd') is None for r in records),
             'slices':slices}
     dump(guard(root/'scores.json'),outputs)
     return {'scored':list(outputs)}

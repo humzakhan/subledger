@@ -1,4 +1,4 @@
-﻿"""Lazy benchmark CLI bindings."""
+"""Lazy benchmark CLI bindings."""
 from pathlib import Path
 from functools import wraps
 import typer
@@ -32,9 +32,9 @@ def sanity(root: Path = DEFAULT) -> None:
 @safe
 def run(model: str = typer.Option(...), set: str = typer.Option(...), root: Path = DEFAULT,
         registry: Path = Path('bench/models.yaml'), usd_cap: str = '1', concurrency: int | None = None,
-        limit: int | None = None, stub: bool = False, retry_errors: bool = False) -> None:
+        limit: int | None = None, stub: bool = False, retry_errors: bool = False, key_file: Path | None = None) -> None:
     from .run import run as action
-    typer.echo(action(model,set,root,registry,usd_cap,concurrency,limit,stub,retry_errors))
+    typer.echo(action(model,set,root,registry,usd_cap,concurrency,limit,stub,retry_errors,key_file))
 
 @app.command()
 @safe

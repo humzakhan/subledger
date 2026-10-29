@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import math
 import os
 import platform
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .output import extract
-from .common import DEFAULT, SEED, dump, guard, read, rows, sha, verify
+from .common import DEFAULT, SEED, dump, guard, read, rows, sha, verify, select_rows
 
 
 def local_url(url: str) -> bool:
@@ -34,10 +35,24 @@ def messages(pack: dict, row: dict) -> list[dict]:
     return result
 
 
+def _retry_delay(value: str, attempt: int) -> float:
+    try:
+        delay = float(value)
+        if not math.isfinite(delay): raise ValueError()
+    except ValueError: delay = 2**attempt
+    return min(60, max(2**attempt, delay))
+
+
 async def request(client: object, config: dict, msgs: list, schema: dict) -> dict:
     import httpx
     headers = {}
-    key = os.environ.get(config.get('key_env',''), '')
+    router = config.get('openrouter', False)
+    if router:
+        from .openrouter import BASE_URL, credential
+        if config['base_url'].rstrip('/') != BASE_URL: raise ValueError('invalid OpenRouter base URL')
+        key = credential(config)
+    else:
+        key = os.environ.get(config.get('key_env',''), '')
     if not local_url(config['base_url']) and not key:
         raise ValueError('configured API key environment variable is missing')
     mode = config.get('output_mode','prompt')
@@ -51,6 +66,15 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
         if key: headers['Authorization'] = 'Bearer '+key
         body = {'model':config['model'],'messages':msgs,'temperature':0,'seed':SEED,
                 'max_tokens':config['max_output_tokens']}
+        if router:
+            if not config.get('seed_supported', True): body.pop('seed', None)
+            body['provider'] = config['provider']
+            body['reasoning'] = config['reasoning']
+            body['usage'] = {'include': True}
+            body['session_id'] = 'finlab-bench-v1-'+config['model']
+            if config.get('explicit_cache'):
+                body['messages'] = [dict(m) for m in msgs]
+                body['messages'][0]['content'] = [{'type':'text','text':msgs[0]['content'],'cache_control':{'type':'ephemeral'}}]
         if local_url(config['base_url']):
             # Explicit local template policy is included in the stable run identity.
             if 'chat_template_kwargs' in config:
@@ -62,20 +86,27 @@ async def request(client: object, config: dict, msgs: list, schema: dict) -> dic
         endpoint = '/chat/completions'
     response = await client.post(config['base_url'].rstrip('/')+endpoint, json=body, headers=headers)
     response.raise_for_status()
-    data = response.json()
+    data = response.json(parse_float=Decimal)
+    billing = {}
+    if router:
+        from .openrouter import accounting
+        billing = await accounting(client, config, data)
     if config['adapter'] == 'anthropic':
         content = ''.join(c.get('text','') for c in data['content'])
         ti, to = data['usage']['input_tokens'], data['usage']['output_tokens']
     else:
-        content = data['choices'][0]['message']['content']
-        ti, to = data['usage']['prompt_tokens'], data['usage']['completion_tokens']
-    finish = data.get('stop_reason') if config['adapter']=='anthropic' else data['choices'][0].get('finish_reason')
+        content = (data.get('choices') or [{}])[0].get('message', {}).get('content')
+        ti, to = data.get('usage', {}).get('prompt_tokens'), data.get('usage', {}).get('completion_tokens')
+    finish = data.get('stop_reason') if config['adapter']=='anthropic' else (data.get('choices') or [{}])[0].get('finish_reason')
+    invalid_content = content is not None and not isinstance(content, str)
+    if invalid_content: content = None
     return {**extract(content or ''), 'finish_reason':finish,'raw_output':content,'tokens_in':ti,'tokens_out':to,
-            'mode':mode,'ttft_s':None,'seed_supported':config['adapter']!='anthropic'}
+            'mode':mode,'ttft_s':None,'seed_supported':config.get('seed_supported', config['adapter']!='anthropic'), **billing,
+            'transport_error': bool(router and (not data.get('choices') or invalid_content))}
 
 
 async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
-                  concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False) -> dict:
+                  concurrency: int | None, limit: int | None, stub: bool, retry_errors: bool = False, key_file: Path | None = None) -> dict:
     import httpx
     import yaml
     verify(root)
@@ -86,11 +117,19 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,100}', model): raise ValueError('unsafe model id')
     config = {'adapter':'stub','base_url':'http://127.0.0.1','input_price':0,'output_price':0,
               'max_output_tokens':8192,'max_input_tokens':32768} if stub else yaml.safe_load(registry.read_text(encoding='utf-8-sig'))['models'][model]
+    if key_file is not None: config['_key_file'] = str(key_file)
     if not stub and not config.get('verified'): raise ValueError('model registry entry is unverified')
     if not stub and config['adapter'] not in ('openai','anthropic'): raise ValueError('unknown adapter')
     if config.get('output_mode','prompt') not in ('prompt','json_schema'): raise ValueError('unknown output mode')
     if config.get('adapter')=='anthropic' and config.get('output_mode','prompt')!='prompt': raise ValueError('Anthropic requires prompt mode')
     if limit is not None and limit < 1: raise ValueError('limit must be positive')
+    selected_data, _ = select_rows(root, name, config)
+    stop_before = config.get('stop_before_epoch')
+    if stop_before is not None and (
+        not isinstance(stop_before, (int, float)) or not math.isfinite(stop_before)
+        or stop_before <= 0 or not local_url(config['base_url'])
+    ):
+        raise ValueError('scheduling deadline must be a finite positive local timestamp')
     local = local_url(config['base_url'])
     timeout_s = config.get('request_timeout_s', 180)
     if not isinstance(timeout_s, int) or not 1 <= timeout_s <= 1800:
@@ -117,7 +156,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     os.close(fd)
     try:
         pack = read(root/'prompt.json')
-        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','prompt_assembly_version':'bench-prompt-2','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url')},'python':platform.python_version(),
+        identity = {'model':model,'set':name,'extractor_version':'bench-json-1','prompt_assembly_version':'bench-prompt-2','config':{k:v for k,v in config.items() if k not in ('server_pid','model_file','key_env','base_url','stop_before_epoch','_key_file')},'python':platform.python_version(),
                     'platform':platform.platform(),'manifest_sha256':sha(root/'manifest.json'),
                     'stub':stub,'seed':SEED,'temperature':0,'runtime_version':config.get('runtime_version'),
                     'quantization':config.get('quantization'),'model_sha256':None}
@@ -127,13 +166,21 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             model_path = Path(config['model_file'])
             identity['model_sha256'] = sha(model_path)
         meta = guard(run_dir/f'{model}-{name}.meta.json')
-        dump(guard(run_dir/f'{model}-{name}.session.json'), {'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
+        dump(guard(run_dir/f'{model}-{name}.session.json'), {'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
         if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
         done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
         ledger = guard(run_dir/f'{model}-{name}.cost.jsonl')
         # Reservations are conservative and persist across crashes/retries. Never refund unknown usage.
         spent = sum((Decimal(r['reserved_usd']) for r in rows(ledger)), Decimal('0')) if ledger.exists() else Decimal('0')
+        router = config.get('openrouter', False)
+        campaign = None
+        if router:
+            from .openrouter import Budget, BASE_URL, validate
+            validate(config)
+            if config['base_url'].rstrip('/') != BASE_URL: raise ValueError('invalid OpenRouter base URL')
+            campaign = Budget(root)
+        budget_stop = asyncio.Event()
         budget_lock = asyncio.Lock()
         output_lock = asyncio.Lock()
         queue = asyncio.Queue(maxsize=workers*2)
@@ -144,6 +191,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             while True:
                 row = await queue.get()
                 if row is None: return
+                if budget_stop.is_set(): continue
                 msgs = messages(pack,row)
                 # UTF-8 byte count is a conservative upper bound for supported byte-tokenizers.
                 prompt_bound = sum(len(m['content'].encode())+32 for m in msgs)
@@ -151,37 +199,55 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                     schema = pack['cat_schema'] if name=='cat' else pack['schema']
                     prompt_bound += len(json.dumps(schema).encode())+128
                 reserve = (Decimal(prompt_bound)*prices[0]+Decimal(config['max_output_tokens'])*prices[1])/Decimal(1_000_000)
+                if router:
+                    input_bound = max(prices[0], Decimal(str(config.get('cache_write_price', prices[0]))))
+                    reserve = ((Decimal(prompt_bound)+1024)*input_bound+(Decimal(config['max_output_tokens'])+1024)*prices[1])/Decimal(1_000_000)
                 if prompt_bound>config['max_input_tokens']:
                     raise ValueError('input exceeds reserved token bound')
                 start = time.perf_counter()
                 attempts = []
                 result = {}
                 for attempt in range(3):
+                    reservation_id = None
                     async with budget_lock:
-                        if spent+reserve > cap_value: raise ValueError('hard run budget exhausted before call')
+                        if campaign is not None:
+                            from .openrouter import BudgetExhausted
+                            try:
+                                reservation_id = campaign.reserve(model,name,row['id'],attempt,reserve,Decimal(str(config['model_cap_usd'])))
+                            except BudgetExhausted:
+                                budget_stop.set(); break
+                        elif spent+reserve > cap_value: raise ValueError('hard run budget exhausted before call')
                         spent += reserve
                         with ledger.open('a',encoding='utf-8') as out:
-                            out.write(json.dumps({'id':row['id'],'attempt':attempt,'reserved_usd':str(reserve),'prompt_token_bound':prompt_bound})+'\n')
+                            out.write(json.dumps({'id':row['id'],'attempt':attempt,'reserved_usd':str(reserve),'reservation_id':reservation_id,'prompt_token_bound':prompt_bound})+'\n')
                             out.flush(); os.fsync(out.fileno())
                     tick = time.perf_counter()
                     try:
                         result = {**extract(json.dumps(row['gold'])), 'finish_reason':'stop','tokens_in':0,'tokens_out':0,'mode':'stub',
                                   'ttft_s':None} if stub else await request(client,config,msgs,pack['cat_schema'] if name=='cat' else pack['schema'])
-                        cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
-                        attempts.append({'attempt':attempt,'cost_usd':str(cost),'status':'ok','latency_s':time.perf_counter()-tick})
+                        if campaign is not None:
+                            cost = Decimal(result['api_cost_usd']) if result.get('api_cost_usd') is not None else None
+                            campaign.settle(reservation_id,result.get('api_cost_usd'),result.get('generation_id'))
+                            if cost is None: budget_stop.set()
+                        else:
+                            cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
+                        attempts.append({'attempt':attempt,'cost_usd':str(cost) if cost is not None else None,'status':'ok','latency_s':time.perf_counter()-tick})
                         break
                     except httpx.HTTPStatusError as exc:
                         if 400 <= exc.response.status_code < 500 and exc.response.status_code != 429:
                             raise ValueError('non-retryable HTTP client error; run aborted') from None
                         attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
-                        if attempt<2: await asyncio.sleep(2**attempt)
+                        if attempt<2: await asyncio.sleep(_retry_delay(exc.response.headers.get('Retry-After','1'), attempt))
                     except (httpx.HTTPError,KeyError,ValueError,TypeError):
                         attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(2**attempt)
+                if not attempts: continue
                 record = {'id':row['id'],'model':model,'set':name,'prediction':{},'cost_usd':'0',**result,
-                          'latency_s':time.perf_counter()-start,'attempts':attempts,'error':not bool(result),
+                          'latency_s':time.perf_counter()-start,'attempts':attempts,'error':not bool(result) or bool(result.get('transport_error')),
                           'reserved_usd':str(reserve*len(attempts))}
                 record['cost_usd'] = str(sum((Decimal(a['cost_usd']) if a['cost_usd'] is not None else reserve for a in attempts),Decimal('0')))
+                if campaign is not None and any(a['cost_usd'] is None for a in attempts): record['cost_usd'] = None
+                record['cost_source'] = 'openrouter_actual' if router else 'token_rate_estimate'
                 async with output_lock:
                     with path.open('a',encoding='utf-8') as out:
                         out.write(json.dumps(record,ensure_ascii=False)+'\n'); out.flush(); os.fsync(out.fileno())
@@ -189,12 +255,13 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
 
         async def producer() -> None:
             selected = 0
-            source = rows(guard(root/(name+'.jsonl')))
-            if 'run_order_seed' in config:
+            source = iter(selected_data)
+            if 'run_order_seed' in config and name not in config.get('subsets', {}):
                 # Sets are frozen and bounded (at most 5,000 benchmark examples).
                 source = list(source)
                 random.Random(config['run_order_seed']).shuffle(source)
             for row in source:
+                if budget_stop.is_set() or (stop_before is not None and time.time() >= stop_before): break
                 if row['id'] in done: continue
                 if limit is not None and selected>=limit: break
                 await queue.put(row); selected += 1
@@ -205,6 +272,10 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         if sampler: sampler.start()
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=False) as client:
+                if campaign is not None:
+                    from .openrouter import key_balance
+                    if await key_balance(client, config) < Decimal('1'):
+                        raise ValueError('OpenRouter remaining key limit is below one dollar')
                 async with asyncio.TaskGroup() as group:
                     group.create_task(producer())
                     for _ in range(workers): group.create_task(worker(client))
@@ -217,5 +288,5 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
 
 def run(model: str, name: str, root: Path = DEFAULT, registry: Path = Path('bench/models.yaml'),
         cap: str = '1', concurrency: int | None = None, limit: int | None = None,
-        stub: bool = False, retry_errors: bool = False) -> dict:
-    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub,retry_errors))
+        stub: bool = False, retry_errors: bool = False, key_file: Path | None = None) -> dict:
+    return asyncio.run(execute(model,name,root,registry,cap,concurrency,limit,stub,retry_errors,key_file))
