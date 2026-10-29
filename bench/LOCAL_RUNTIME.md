@@ -282,4 +282,9 @@ qwen3.8-27b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as
 
 qwen3.8-27b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.431738119", "unknown_attempts": 0, "held_usd": "0"}
 
+## Pinned-route recovery after account reconciliation
+The first API phase became quiescent. Three authenticated account snapshots agreed on $3.485482994 usage versus $3.4854833125 returned usage (billing-rounding difference only). Receipt account-reconciliation-1.json and its ledger-prefix hash are retained in the data root. Global admission now uses that confirmed debit for the completed prefix; all original reservations and unresolved individual attempt costs remain. No limits were reset. Remaining transport errors and missing examples are retried at concurrency 1 per provider, up to three models concurrently; successful malformed JSON is never retried for accuracy. Original per-model caps and the $9 campaign cap remain in force. Previously deferred cat-1k runs can fit the confirmed remaining budget, so they are restored after extraction recovery.
+
+glm-5.3-openrouter core300: transport-only recovery with concurrency 1; 300/300 unique examples, 4 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
