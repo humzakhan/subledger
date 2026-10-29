@@ -345,4 +345,11 @@ Fresh workers use the approved $14.50 global cap and $0.50 balance floor. Curren
 
 gemma-4-31b-openrouter: expanded campaign checkpoint {"phase": "cat", "status": "complete", "completed": 1000}. Current spend {"actual_usd": "2.11457236", "unknown_attempts": 755, "held_usd": "0.03096538"}
 
+## Expanded campaign execution
+Fresh workers use the approved $14.50 global cap and $0.50 balance floor. Current Gemma transport recovery uses eight workers, fixed three-second start spacing, and a revised model admission ceiling of $14.50 within the same unchanged shared campaign ceiling. This operational revision avoids the obsolete model reservation ceiling stopping recovery; it does not create a new budget. Original nine models finish before extra core-only reference models. All old attempts, IDs, successful malformed JSON, provider pins and token caps remain unchanged.
+
+claude-sonnet-5.5-openrouter: cached tokens in smoke [0, 5991, 0, 0, 0]; cache writes [5991, 0, 5991, 5991, 5991]. 5 smoke responses; extracted JSON 100.0%; returned usage cost $0.1172691; mandatory reasoning low and total output cap 8192. Shared system-prefix caching enabled explicitly for Sonnet.
+
+claude-sonnet-5.5-openrouter: expanded campaign checkpoint {"phase": "core300", "status": "complete", "completed": 300}. Current spend {"actual_usd": "3.5703636", "unknown_attempts": 0, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->
