@@ -264,3 +264,25 @@ Pilot 2,220 rows / 3,336,633 tokens (222 cat, two full). Quote USD4 pilot,
 USD45.20308398/full model. Pilot-4b and full-9b launch dry-runs completed.
 No tests/suites, key or private reads, paid calls or uploads. Parent review pending.
 See [evidence and configs](../planning/reports/2026-10-29-together-v51.md).
+
+## 2026-10-29 — Multilingual encoder experiment started
+
+On explicitly authorized Humza-Desktop, trained only fictional v4.5 descriptors.
+The experiment reuses the v0 reservoir and exclusions; sampled-ID SHA256 matches
+`c7b7d8ca81444d37c6c607ded8c9115635f6498cd5cabae333fdbb403bb9c6d1`.
+Pre-registration: [encoder plan](../planning/plans/2026-10-29-categorizer-encoder.md).
+The targeted [gas/apparel audit](../bench/reports/categorizer-encoder-gas-audit.md)
+finds incidental char features, a Tom Thumb gold ambiguity, and incomplete
+semantic alias isolation; no demonstrated train-side label repair was made.
+Final measured outcomes will be appended after the single frozen cat-1k score.
+
+## 2026-10-29 — Encoder cat-1k outcome: below target
+
+The validation-selected 75% multilingual-e5-small / 25% v0 blend scored .7450
+L3, clustered CI [.6905,.7948], versus v0 .7020; target >=.79 failed. CPU
+58.79 rows/s, GPU 2787.50 rows/s. Fit 365.71 seconds; wall 434.67 seconds;
+energy estimated 42.65 Wh, not metered. Fictional data only. No tests/full suites.
+Source: [report](../bench/reports/categorizer-encoder-cat-1k.md), adjacent JSON,
+and [completed plan](../planning/plans/2026-10-29-categorizer-encoder.md).
+The held-out score was not used for subsequent tuning. Private accuracy and
+independent Claude review remain unverified.
