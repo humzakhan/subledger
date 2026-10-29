@@ -293,4 +293,6 @@ gemma-4-31b-openrouter core300: transport-only recovery with concurrency 1; 300/
 
 deepseek-v4.1-flash-openrouter core300: transport-only recovery with concurrency 1; 300/300 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 179/1000 unique examples, 10 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->
