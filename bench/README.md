@@ -29,11 +29,11 @@ finlab bench score
 finlab bench report
 ```
 
-A model/set log is resumed only with an identical registry/runtime/file identity.
-Use distinct model IDs for distinct configurations. Failed calls are completed misses.
+A model/set log is resumed only with an identical stable registry/runtime/file identity; server PID, endpoint, key environment name and file location are session metadata. Model file hash remains in the stable identity.
+Use distinct model IDs for distinct configurations. Retryable exhausted calls are error rows and score as misses; --retry-errors retries them on resume. Non-429 4xx abort without persisting an error prediction row. Successful malformed outputs are parse misses.
 A crash may leave a lock or truncated JSONL: inspect it before manual recovery.
 Never delete cost reservations when resuming. The hard cap counts conservative
-maximum token reservations for every attempt, including failures with unknown billing;
+prompt-specific UTF-8 byte token upper bounds plus maximum output token reservations for every attempt, including failures with unknown billing;
 actual returned usage is separately logged. Providers with non-token charges or
 non-byte tokenizers require a separate verified billing bound before use. No prompt
 caching discounts are assumed. Shared settings: temperature 0, seed 20261028,
@@ -48,8 +48,8 @@ penalizes extra paths. Parse/shape failures and missing predictions score zero o
 accuracy. Metrics are macro averages over eligible examples. Balance roll is
 opening plus signed transactions equals closing, eligible only where gold has all
 needed data; no missing amounts are inferred. Hallucination measures unsupported normalized value
-lexemes; an empty field-map prediction receives rate 1. Lower error rates are better.
-Scalar answers can be calculated, so substring hallucination does not apply to them.
+lexemes; no emitted non-null values gives an unavailable (null) rate; invalid JSON is excluded. Lower error rates are better.
+Scalar answers use strict canonical Decimal parsing (-?(0|[1-9][0-9]*)(.[0-9]+)? with a literal decimal point); finite numeric strings compare by Decimal value, other answers compare exactly. answer_reason is scored separately. Scalar substring hallucination does not apply.
 Intervals cluster statement derivatives/repeated merchants, not independent rows.
 Categorizer macro-F1 averages gold-supported labels, missing labels are misses.
 
@@ -58,11 +58,17 @@ The committed manifest records all joint strata (format/language/layout/split/ta
 source hashes, seed and nested subset counts. Sampling is proportional largest
 remainder, not equal-sized strata; unseen-layout share is explicit in split counts.
 Core cannot cover every full joint stratum at 300 rows; zero-quota strata are omitted.
-Categorizer is equal by requested split. Two fixed extraction examples come from
-train and are used for every model, including categorizer runs. The pack does not
-contain a complete category taxonomy; improving that requires a new benchmark version.
+Categorizer is equal by requested split. Two fixed extraction examples come from train, both from one EN PDF layout. Categorizer runs use no few-shots and receive the complete L2/L3 taxonomy from categorizer-v4.5 contracts; schema enums contain every identifier.
 Do not compare stub accuracy to model results; report excludes stub runs.
 
 No real/private statements may enter these commands. Resolved paths and private path
 segments are rejected before any provider request. Frozen input hashes are verified
 at run/score/report time. Do not modify a frozen set in place.
+
+Output extraction is identical across providers (bench-json-1): remove complete <think> blocks, strip Markdown fences, scan the first balanced JSON object respecting quoted strings/escapes, then parse strict JSON. Do not search later objects if the first object is malformed. Strict-JSON-valid measures the original response as one JSON object, before cleanup; extracted validity and schema validity are separate. finish_reason is recorded. All prompts request output only the JSON.
+
+Leaderboard headline extraction accuracy is the unweighted mean of test and test_unseen_layout field exact scores. Both split columns are shown. Unseen evidence covers two layout families only. Incomplete runs are marked unranked and their headline is suppressed.
+
+bench-v1 was re-frozen following independent review before any model/API run; only an earlier three-example echo plumbing run existed and was archived under the Tier A benchmark root.
+
+The registry input limit is a conservative UTF-8-byte token bound (262144), not a claim that the server has that context configured. Verify actual server context fits the full taxonomy prompt before a cat run. Per-call reservations include the complete assembled prompt including schema/taxonomy/shots and a 32-token/message framing bound. Re-verification is required for endpoints whose tokenizer/framing cannot satisfy this byte bound.

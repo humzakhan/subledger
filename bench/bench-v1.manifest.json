@@ -2,6 +2,7 @@
   "version": "bench-v1",
   "contract": "llm-v4-field-map-1",
   "seed": 20261028,
+  "refreeze_note": "Re-frozen before any model/API run following independent review; previous three-example echo-only plumbing run archived.",
   "sources": {
     "F:\\projects\\finance-models-data\\synthetic\\llm-v4-full\\RELEASE_READY.json": "f6197a3e236ac0b6c93ab9f43ef42775b1c79ce0092cac10e9701496865cdda5",
     "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\RELEASE_READY.json": "cd4be7c7f20967e61e4eadcd8a5a0de3043b71aa6722b49e72e4b1d4577e4ed6",
@@ -28,13 +29,14 @@
     "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\data\\test_unseen_chain\\00000.jsonl": "d2899d7528f92ec605d61d56bcc156edc24cfffb6154a7b7bdea45db3f581d9e",
     "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\data\\test_fr_qc\\00000.jsonl": "5d00bbdb9fe2a0ffad5553510abb6a020404840ae436be0f2278c996564e804e",
     "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\data\\not_in_db_control\\00000.jsonl": "b2d1cc983fd43a4504f105ef334f32a36cfbe451f02a3f958d7410235b3ffdfa",
-    "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\data\\not_in_db_control\\00001.jsonl": "6a75ed7e10eaaab0cbb816484ec3cb1d881a5becebaf85ebc9c044d6669b1d86"
+    "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\data\\not_in_db_control\\00001.jsonl": "6a75ed7e10eaaab0cbb816484ec3cb1d881a5becebaf85ebc9c044d6669b1d86",
+    "F:\\projects\\finance-models-data\\synthetic\\categorizer-v4.5\\contracts\\taxonomy_v2.json": "339b3f13807194399d100c5e309902700d9d4ccad12a1557d130b07fcdd441cc"
   },
   "files": {
     "cat.jsonl": "a9467b499da744a4dfbecdbef7dea1635fad8dbcb58319d694fb6b73725ac029",
     "core300.jsonl": "b1c2e7bda1f87242a0dd40553c667269054d22f15f9d88db0a4c24a36295e4e1",
     "full.jsonl": "25f7d2e53b9541079bd81923fbce9083a8d3088a7f43b201bfd3b45c32f3f228",
-    "prompt.json": "dd387672efc17a9ad6391e358b9c3d4e579843730a76790f007ac7dbd4130ef2"
+    "prompt.json": "526ac5e55f0dc8fa5d16ca4faa8b2e54580b287a8aaf9252c98dde91008d6de9"
   },
   "counts": {
     "full": {
