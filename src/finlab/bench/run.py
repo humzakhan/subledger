@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import re
+import random
 import time
 from decimal import Decimal
 from pathlib import Path
@@ -91,6 +92,11 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
     if config.get('adapter')=='anthropic' and config.get('output_mode','prompt')!='prompt': raise ValueError('Anthropic requires prompt mode')
     if limit is not None and limit < 1: raise ValueError('limit must be positive')
     local = local_url(config['base_url'])
+    timeout_s = config.get('request_timeout_s', 180)
+    if not isinstance(timeout_s, int) or not 1 <= timeout_s <= 1800:
+        raise ValueError('request timeout must be an integer in 1..1800 seconds')
+    if not local and timeout_s != 180:
+        raise ValueError('custom timeouts are local-only')
     if not local:
         guard(root/name)
         if urlparse(config['base_url']).scheme != 'https': raise ValueError('cloud endpoints require HTTPS')
@@ -183,7 +189,12 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
 
         async def producer() -> None:
             selected = 0
-            for row in rows(guard(root/(name+'.jsonl'))):
+            source = rows(guard(root/(name+'.jsonl')))
+            if 'run_order_seed' in config:
+                # Sets are frozen and bounded (at most 5,000 benchmark examples).
+                source = list(source)
+                random.Random(config['run_order_seed']).shuffle(source)
+            for row in source:
                 if row['id'] in done: continue
                 if limit is not None and selected>=limit: break
                 await queue.put(row); selected += 1
@@ -193,7 +204,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         sampler = Sampler(config.get('server_pid')) if local and not stub else None
         if sampler: sampler.start()
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(180), follow_redirects=False) as client:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=False) as client:
                 async with asyncio.TaskGroup() as group:
                     group.create_task(producer())
                     for _ in range(workers): group.create_task(worker(client))

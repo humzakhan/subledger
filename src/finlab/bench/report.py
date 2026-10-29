@@ -7,8 +7,8 @@ def report(root: Path = DEFAULT) -> dict:
     manifest = verify(root)
     scores = read(guard(root/'scores.json')) if (root/'scores.json').exists() else {}
     lines = ['# bench-v1', '', 'Stub runs are plumbing evidence only and are excluded below. Empty leaderboard means no production results.', '',
-        '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Mean seconds/example | USD |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+        '| Model | Set | Status | Completed | Errors | Test | Unseen layout | Headline split macro / cat L3 | Row recall | Row precision | Hallucination | Strict JSON | Extracted JSON | Mean seconds/example | USD |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     details = []
     for key,result in sorted(scores.items()):
         if read(guard(root/'runs'/(key+'.meta.json')))['stub']: continue
@@ -17,7 +17,8 @@ def report(root: Path = DEFAULT) -> dict:
         def split_score(split: str):
             return result['slices'].get('split='+split,{}).get('field_exact',{}).get('value','N/A')
         headline = result['headline_split_macro'] if result['set']!='cat' else all_metrics['l3_accuracy']['value']
-        lines.append(f"| {result['model']} | {result['set']} | {'complete' if complete else 'INCOMPLETE: unranked'} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if complete else 'suppressed'} | {result['latency_s']:.3f} | {result['cost_usd']} |")
+        diagnostic = ' | '.join(str(all_metrics.get(k, {}).get('value', 'N/A')) for k in ('row_recall','row_precision','hallucination_rate','strict_json_valid','extracted_json_valid'))
+        lines.append(f"| {result['model']} | {result['set']} | {'complete' if complete else 'INCOMPLETE: unranked'} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if complete else 'suppressed'} | {diagnostic} | {result['latency_s']:.3f} | {result['cost_usd']} |")
         details.extend(['',f"## {key}",'','| Slice | Metric | Value | 95% CI | N |','| --- | --- | --- | --- | --- |'])
         for slice_name,metrics in result['slices'].items():
             for metric,entry in metrics.items():
@@ -40,7 +41,7 @@ def report(root: Path = DEFAULT) -> dict:
         'Null-everywhere baseline is reported above; hallucination is unavailable when no non-null values are emitted, including invalid JSON. Strict JSON validity is separate from extracted-object schema validity. '
         'Non-streaming adapters cannot measure time to first token. Anthropic has no seed setting. '
         'Provider schema support is configured explicitly; prompt mode uses the same schema in the prompt. '
-        'No model IDs, prices or licenses have been verified here.'])
+        'Registry identity/license/price evidence is recorded in bench/models.yaml; hosted endpoints were not called. Local tuning and run caveats are in bench/LOCAL_RUNTIME.md.'])
     path = REPO / 'bench/reports/bench-v1.md'
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return {'report':str(path)}
