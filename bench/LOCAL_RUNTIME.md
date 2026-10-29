@@ -366,4 +366,17 @@ claude-sonnet-5.5-openrouter cat: 5 smoke responses, parsed JSON 100.0%, returne
 
 claude-sonnet-5.5-openrouter: expanded campaign checkpoint {"phase": "cat", "status": "complete", "completed": 1000}. Current spend {"actual_usd": "6.1232488", "unknown_attempts": 46, "held_usd": "0"}
 
+qwen3.8-2.4t-a95b-openrouter cat: 5 smoke responses, parsed JSON 100.0%, returned cost $0.041510, cached tokens [0, 10496, 10496, 10496, 10496]; same frozen prompt/IDs and recorded reasoning policy.
+
+qwen3.8-2.4t-a95b-openrouter: expanded campaign checkpoint {"phase": "cat", "status": "partial: bounded-request admission", "completed": 582}. Current spend {"actual_usd": "6.166778", "unknown_attempts": 0, "held_usd": "0"}
+
+kimi-k3-openrouter core300: 0 smoke responses, parsed JSON 0.0%, returned cost $0, cached tokens []; same frozen prompt/IDs and recorded reasoning policy.
+
+kimi-k3-openrouter: expanded campaign checkpoint {"phase": "core300", "status": "partial: smoke or bounded admission", "completed": 0}. Current spend {}
+
+## Final user wrap-up
+API inference and balance polls stopped. Retain Qwen2.4T core300 and its cancelled cat partial (582/1000 successful) as frontier-scale references, not peers. Kimi and all newly proposed small-peer additions were not run. GPT-6 Luna, Haiku5.5 and Sonnet5.5 completed OpenRouter results are official in the Popular closed models tier. Local4B/9B matched core300 rows are derived by scoring existing full predictions only. Last confirmed debit $18.416837722; recorded returned usage $18.4168380405, a sub-micro-dollar billing-rounding difference. Original unknown-cost attempts remain unchanged. No llama-server is running. Final stop receipt retained in data root.
+
+Final matched-set scoring completed: {"qwen3.5-4b-instruct": {"completed": 300, "total": 300, "headline_macro": 0.4899422677616324, "source": {"run": "qwen3.5-4b-instruct-full", "prediction_sha256": "ffb0ad1cb3b8de2f2fae6b4fa385a24b6f15a74627479f25ab4c80b3ec38ba9f", "selection_sha256": "b1c2e7bda1f87242a0dd40553c667269054d22f15f9d88db0a4c24a36295e4e1", "method": "filter existing full predictions by frozen core300 IDs", "new_inference": false}}, "qwen3.5-9b-instruct": {"completed": 300, "total": 300, "headline_macro": 0.746519434601999, "source": {"run": "qwen3.5-9b-instruct-full", "prediction_sha256": "44a6c9918c7b9f786e6ce5723a105e9b923720224094a49e8d8fb35174154957", "selection_sha256": "b1c2e7bda1f87242a0dd40553c667269054d22f15f9d88db0a4c24a36295e4e1", "method": "filter existing full predictions by frozen core300 IDs", "new_inference": false}}}. Official closed tier retained; frontier Qwen cat partial. Last settled key debit $18.416837722; recorded returned usage $18.4168380405. No further API calls or polling.
+
 <!-- openrouter-model-results:end -->
