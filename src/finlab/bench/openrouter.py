@@ -9,7 +9,7 @@ from pathlib import Path
 from .common import guard
 BASE_URL = 'https://openrouter.ai/api/v1'
 SCALE = Decimal(10**12)
-CAMPAIGN_CAP = Decimal('14.50')
+CAMPAIGN_CAP = Decimal('19.50')
 BALANCE_FLOOR = Decimal('0.50')
 class BudgetExhausted(ValueError):
     pass
