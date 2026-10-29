@@ -27,7 +27,13 @@ small metadata files extracted from the same job's merged export. Their config,
 tokenizer, vocab, merges and weight index must be byte-identical to the pinned
 base, and tokenizer_config must match apart from `chat_template`. For the 4B pilot
 (ft-699ec7f1-e0c3) these files match Qwen/Qwen3.5-4B@851bf6e. The only template
-difference is a dropped multi-step-tool `raise_exception` guard. The registered no-suffix instruct GGUFs must
+difference is a dropped multi-step-tool `raise_exception` guard. Together's adapter export
+re-serializes config/tokenizer with transformers 5.13 (a different pre-tokenizer
+regex, plus 7 audio/TTS added tokens; shared token IDs are identical), so those
+copies are not byte-compared. Mirror mode instead requires
+`together_preview_token_parity_sha256`: the hash of evidence showing that the local
+GGUF tokenizer reproduces Together preview input_ids exactly
+(training/together-v51-20261029/together-preview-train-top3.json). The registered no-suffix instruct GGUFs must
 not be confused with the distinct -Base models.
 
 Dry-run prints the command and proposed receipt, without writing files. Execute
