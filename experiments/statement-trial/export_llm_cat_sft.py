@@ -2,8 +2,7 @@
 
 Run with the cached research Python environment, PYTHONPATH=src, and --tokenizer
 pointing to its local 4B tokenizer. Output is exclusive and never overwrites v4.
-The benchmark scores one {l2,l3} object; batching wraps those identical objects
-in an ordered JSON array paired with an ordered array of benchmark input objects.
+Single-turn benchmark inputs and {l2,l3} outputs; compact and full prompts.
 """
 from __future__ import annotations
 
@@ -16,12 +15,15 @@ import random
 import unicodedata
 
 from finlab.bench.common import read, rows, sha, dump, write_rows, REPO
-from finlab.bench.run import messages
 
 SYNTH = Path('F:/projects/finance-models-data/synthetic')
 BENCH = Path('F:/projects/finance-models-data/bench/bench-v1')
 FIELDS = ('descriptor', 'amount', 'currency', 'sign', 'date', 'account_type', 'country', 'language')
 SEED = 20261029
+FT_CAT_SYSTEM_COMPACT = (
+    'Categorize the financial transaction. Return only a JSON object with '
+    'exactly the keys "l2" and "l3", using the learned taxonomy labels.'
+)
 
 
 def safe(path: Path, root: Path) -> Path:
@@ -52,7 +54,7 @@ def keys(row: dict) -> set[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tokenizer', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=SYNTH / 'llm-v5-cat-sft')
+    parser.add_argument('--output', type=Path, default=SYNTH / 'llm-v5.1-cat-sft')
     args = parser.parse_args()
     output = safe(args.output, SYNTH)
     if output.exists():
@@ -119,10 +121,12 @@ def main() -> None:
 
     samples: dict[str, list[dict]] = {}
     exclusions: dict[str, dict] = {}
-    for split, target in (('train', 6000), ('val', 748)):
+    for split, target in (('train', 28300), ('val', 3531)):
         rng = random.Random(SEED + (split == 'val'))
-        selected: list[dict] = []
+        buckets: dict[str, list[dict]] = {}
+        populations: Counter[str] = Counter()
         eligible = excluded = 0
+        # Bounded per-leaf reservoirs, followed by round-robin allocation.
         for path in shards:
             if path.parent.name != split:
                 continue
@@ -133,14 +137,24 @@ def main() -> None:
                     excluded += 1
                     continue
                 eligible += 1
-                index = rng.randrange(eligible)
-                if len(selected) < target:
-                    selected.append(row)
-                elif index < target:
-                    selected[index] = row
-        if len(selected) != target:
-            raise ValueError(f'insufficient eligible {split}: {eligible}')
-        rng.shuffle(selected)
+                leaf = row['l3']
+                populations[leaf] += 1
+                bucket = buckets.setdefault(leaf, [])
+                index = rng.randrange(populations[leaf])
+                if len(bucket) < 400:
+                    bucket.append(row)
+                elif index < 400:
+                    bucket[index] = row
+        selected = []
+        leaves = sorted(buckets)
+        rng.shuffle(leaves)
+        while len(selected) < target:
+            before = len(selected)
+            for leaf in leaves:
+                if buckets[leaf] and len(selected) < target:
+                    selected.append(buckets[leaf].pop())
+            if len(selected) == before:
+                raise ValueError('insufficient stratified reservoir')
         samples[split] = selected
         exclusions[split] = {'eligible': eligible, 'excluded': excluded}
     train_keys = set().union(*(keys(r) for r in samples['train']))
@@ -157,46 +171,63 @@ def main() -> None:
                                                add_generation_prompt=False, enable_thinking=False)
         return len(encoded['input_ids'] if hasattr(encoded, 'keys') else encoded)
 
+    def audit(items: list[dict]) -> dict:
+        multiple = total = lost = 0
+        for item in items:
+            assistants = [m for m in item['messages'] if m['role'] == 'assistant']
+            multiple += len(assistants) > 1
+            sizes = [len(tokenizer.encode(m['content'], add_special_tokens=False)) for m in assistants]
+            total += sum(sizes)
+            lost += sum(sizes[:-1])
+        return {'examples': len(items), 'multi_assistant_examples': multiple,
+                'assistant_content_tokens': total, 'lost_assistant_content_tokens': lost,
+                'lost_share': lost / total if total else 0}
+
     records: dict[str, list[dict]] = {}
     summaries: dict[str, dict] = {}
     sidecars: dict[str, list[dict]] = {}
+    audits = {}
     preview = []
     for split in ('train', 'val'):
-        added = []
-        provenance = []
-        lengths = []
-        for start in range(0, len(samples[split]) - 3, 4):
-            batch = samples[split][start:start + 4]
-            for row in batch:
-                if row['l3'] not in taxonomy['l3'] or taxonomy['l3'][row['l3']]['l2'] != row['l2']:
-                    raise ValueError('invalid taxonomy leaf/parent')
-            item = {'messages': messages(pack, {'gold': batch[0], 'input': json.dumps(
-                [{k: r.get(k) for k in FIELDS} for r in batch], ensure_ascii=False)})}
-            # Exact taxonomy prefix, with explicit array-wrapper instruction.
-            item['messages'][-1]['content'] = ('Categorize each transaction in order. Return a JSON array of '
-                'objects, each with l2 and l3, one object per transaction.\n' + item['messages'][-1]['content'])
-            item['messages'].append({'role': 'assistant', 'content': json.dumps(
-                [{'l2': r['l2'], 'l3': r['l3']} for r in batch], ensure_ascii=False)})
+        added, provenance, lengths = [], [], []
+        variant_stats = {}
+        full_count = 300 if split == 'train' else 37
+        # Round-robin order gives the small FULL slice broad L3 coverage.
+        for index, row in enumerate(samples[split]):
+            variant = 'full' if index < full_count else 'compact'
+            if row['l3'] not in taxonomy['l3'] or taxonomy['l3'][row['l3']]['l2'] != row['l2']:
+                raise ValueError('invalid taxonomy leaf/parent')
+            item = {'messages': [
+                {'role': 'system', 'content': pack['cat_system'] if variant == 'full' else FT_CAT_SYSTEM_COMPACT},
+                {'role': 'user', 'content': json.dumps({k: row.get(k) for k in FIELDS}, ensure_ascii=False)},
+                {'role': 'assistant', 'content': json.dumps({'l2': row['l2'], 'l3': row['l3']}, ensure_ascii=False)}]}
             size = length(item)
             if size >= 16000:
-                raise ValueError('example exceeds 16000 token bound; never truncate')
-            if split == 'train' and sum(lengths) + size > 17_000_000:
-                break
-            if split == 'val' and len(added) >= round(len(records['train']) * 2496 / 20004):
-                break
+                raise ValueError('example exceeds token bound')
+            if sum(lengths) + size > (10_000_000 if split == 'train' else 1_247_751):
+                raise ValueError('added token budget exceeded')
             added.append(item)
             lengths.append(size)
-            provenance.append({'ids': [r['id'] for r in batch], 'source_split': split,
-                               'tokens': size, 'identity_keys': sorted(set().union(*(keys(r) for r in batch)))})
+            stat = variant_stats.setdefault(variant, {'examples': 0, 'tokens': 0, 'max_tokens': 0, 'l3_counts': {}})
+            stat['examples'] += 1
+            stat['tokens'] += size
+            stat['max_tokens'] = max(stat['max_tokens'], size)
+            stat['l3_counts'][row['l3']] = stat['l3_counts'].get(row['l3'], 0) + 1
+            provenance.append({'ids': [row['id']], 'source_split': split, 'variant': variant,
+                               'tokens': size, 'identity_keys': sorted(keys(row))})
         if split == 'train':
-            # Keep the added count separately before originals are mixed below.
-            records['train'] = added
             preview = random.Random(SEED + 20).sample(added, 20)
-        summaries[split] = {'categorization_examples': len(added), 'labeled_rows': len(added) * 4,
-                            'added_tokens': sum(lengths), 'added_max_tokens': max(lengths)}
+        summaries[split] = {'categorization_examples': len(added), 'labeled_rows': len(added),
+                            'added_tokens': sum(lengths), 'added_max_tokens': max(lengths),
+                            'variants': variant_stats}
         sidecars[split] = provenance
         records[split] = added
-
+        audits[split] = {'added': audit(added)}
+    tails = {}
+    for name, kwargs in (('thinking_disabled', {'enable_thinking': False}), ('default_no_reasoning', {})):
+        rendered = tokenizer.apply_chat_template(preview[0]['messages'], tokenize=False,
+                                                add_generation_prompt=False, **kwargs)
+        tails[name] = rendered[rendered.rfind('<|im_start|>assistant'):]
     all_keys = {s: set().union(*(set(r['identity_keys']) for r in sidecars[s])) for s in sidecars}
     if all_keys['train'] & all_keys['val'] or any(v & banned for v in all_keys.values()):
         raise ValueError('nonzero identity overlap')
@@ -221,6 +252,8 @@ def main() -> None:
             else:
                 raise ValueError('unknown original task instruction: ' + instruction)
             task_counts[task] += 1
+        audits[split]['base'] = audit(originals)
+        audits[split]['combined'] = audit(originals + records[split])
         original_lengths = [length(r) for r in originals]
         summaries[split].update(original_examples=len(originals), original_tokens=sum(original_lengths),
             total_tokens=sum(original_lengths) + summaries[split]['added_tokens'],
@@ -237,7 +270,7 @@ def main() -> None:
         write_rows(output / f'{split}.jsonl', records[split])
         write_rows(output / f'{split}-categorization-provenance.jsonl', sidecars[split])
     write_rows(output / 'eyeball-20.jsonl', preview)
-    manifest = {'version': 'llm-v5-cat-sft-1', 'status': 'BUILT_PENDING_PARENT_REVIEW',
+    manifest = {'version': 'llm-v5.1-cat-sft-1', 'assistant_audit': audits, 'rendered_tails': tails, 'compact_system': FT_CAT_SYSTEM_COMPACT, 'status': 'BUILT_PENDING_PARENT_REVIEW',
         'seed': SEED, 'generator_sha256': sha(Path(__file__)), 'inputs': inputs,
         'tokenizer': {'model': 'Qwen/Qwen3.5-4B', 'local_files': tokenizer_hashes,
                       'method': 'apply_chat_template, enable_thinking=False, add_generation_prompt=False'},
@@ -246,11 +279,11 @@ def main() -> None:
                     'benchmark_row_overlap': 0, 'benchmark_correlation_key_overlap': 0,
                     'added_train_val_key_overlap': 0},
         'required_training_max_seq_length': 16384, 'never_truncate': True,
-        'batch_shape': 'ordered input array -> ordered array of benchmark {l2,l3} objects',
+        'batch_shape': 'single transaction -> single {l2,l3} object',
         'original_ready': ready, 'original_export_status': old_manifest['status'],
         'gaps': ['Original READY supersedes stale review-pending export status; known v4 defects retained.',
                  'No fine-tuning or model-quality evaluation. Parent owns independent review.',
-                 'Exact benchmark system prefix; array wrapper added in user instruction for batching.',
+                 'FULL uses exact benchmark system; COMPACT requires separate bench registry variant.',
                  'No test/unseen-layout files copied; continue using immutable v4 holdouts.'],
         'files': {p.name: sha(p) for p in output.iterdir() if p.is_file()}}
     dump(output / 'manifest.json', manifest)
