@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fictional statement</title>
+<style>{% include 'reallike/shared.css.j2' %}</style></head>
+<body>{% for page in pages %}<section class="sheet" aria-label="Statement page {{ loop.index }}">
+{% for box in page.boxes %}<div class="box" style="left:{{ box.x }}pt;top:{{ box.y }}pt;width:{{ box.w }}pt;height:{{ box.h }}pt"></div>{% endfor %}
+{% for rule in page.rules %}<div class="rule" style="left:{{ rule.x }}pt;top:{{ rule.y }}pt;width:{{ rule.w }}pt"></div>{% endfor %}
+{% for word in page.words %}<span class="word" data-render-word="{{ word.source_ref }}" style="left:{{ word.x }}pt;top:{{ word.css_top }}pt;font-size:{{ word.size }}pt;font-weight:{{ word.weight }};{% if word.right %}width:{{ word.right - word.x }}pt;text-align:right;{% endif %}{% if word.scale_x < 1 %}transform:scaleX({{ word.scale_x }});transform-origin:left top;{% endif %}">{{ word.text }}</span>{% endfor %}
+<div class="mark">FICTIONAL SAMPLE · NOT BANK ISSUED</div>
+</section>{% endfor %}</body></html>

@@ -1,0 +1,825 @@
+{
+  "version": "edge-cases-2",
+  "quota_policy": "Pilot minima apply per split to concrete world/statement cases. Render/capture/CSV stages are deferred. DOC-PACKAGE and SAFE-INJECT-TEXT have frozen per-document recipe quotas; rendered realization is deferred.",
+  "entries": [
+    {
+      "id": "DOC-MULTI-ACCOUNT",
+      "description": "Several accounts in one PDF",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-COVER",
+      "description": "Cover letter or marketing page",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-BLANK",
+      "description": "Blank pages",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-MIXED",
+      "description": "Mixed native and image pages",
+      "layer": "capture",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-BROKEN-TEXT",
+      "description": "Ligatures, bad reading order or interleaved columns",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-ROW-PAGEBREAK",
+      "description": "Row wraps across page boundary",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-REPEAT-HEADER",
+      "description": "Repeated headers and continued markers",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-SUMMARY",
+      "description": "Subtotals and summaries are not transactions",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-CORRECTED",
+      "description": "Corrected or reissued statement version",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-CRDR",
+      "description": "CR and DR suffixes",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-PAREN-NEG",
+      "description": "Parenthesized negative amount",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-TRAIL-MINUS",
+      "description": "Trailing minus",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-FR-SPACE",
+      "description": "Decimal comma and space grouping",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-DOLLAR-AMBIG",
+      "description": "Dollar symbol without code; explicit account currency remains truth",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-MXN",
+      "description": "MXN account alongside CAD or USD",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-FX-JPY",
+      "description": "Zero-decimal original FX amount",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-FX-KWD",
+      "description": "Three-decimal original FX amount",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-FX-FEE-SEPARATE",
+      "description": "Separate foreign transaction fee row",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-FX-FEE-FOLDED",
+      "description": "Foreign fee included in posted amount with components recorded",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-ZERO",
+      "description": "Explicit zero transaction",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "AMT-BLANK-ZERO",
+      "description": "Blank amount cell versus explicit zero",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-NO-YEAR",
+      "description": "Printed date omits year",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-YEAR-BOUNDARY",
+      "description": "Statement period crosses year end",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-TXN-POST",
+      "description": "Transaction date differs from posting date",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-AMBIG",
+      "description": "DD/MM versus MM/DD without printed hint",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-FR-MONTH",
+      "description": "French month names and abbreviations",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-SHORT-CYCLE",
+      "description": "Short opening or closing cycle",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DATE-LONG-CYCLE",
+      "description": "Cycle longer than a calendar month",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "PROD-LOC",
+      "description": "Line of credit account",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "PROD-HELOC",
+      "description": "Home equity line of credit",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "PROD-BUSINESS",
+      "description": "Business chequing account",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "PROD-USD",
+      "description": "USD account",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "EVENT-NSF-REVERSAL",
+      "description": "NSF fee and its reversal",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "EVENT-INTEREST-CHARGED",
+      "description": "Interest charge",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "EVENT-INTEREST-EARNED",
+      "description": "Interest credit",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "EVENT-FEE-REBATE",
+      "description": "Account fee and rebate",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "EVENT-CASH-ADVANCE",
+      "description": "Card cash advance",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CARD-CHARGEBACK",
+      "description": "Purchase and chargeback",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CARD-BALANCE-TRANSFER",
+      "description": "Transfer of debt between cards",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CARD-CREDIT-BALANCE",
+      "description": "Card starts in credit",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "ACCOUNT-NEGATIVE",
+      "description": "Negative chequing balance",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "STMT-ZERO",
+      "description": "Zero-transaction statement",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "STMT-SINGLE",
+      "description": "Single-transaction statement",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "STMT-LONG",
+      "description": "Thirty-plus rendered pages",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "XST-MISSING-STMT",
+      "description": "Withheld cycle causes observed continuity gap",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "XST-OVERLAP",
+      "description": "Additional overlapping cut",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "XST-DUPLICATE",
+      "description": "Redownload of the same statement",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "XST-CLOSED",
+      "description": "Account closes during a cycle",
+      "layer": "statement",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-IN-TRANSIT",
+      "description": "Own transfer crosses a month end",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-SPLIT-CARDS",
+      "description": "One payment instruction split across two cards",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-WRONG-CARD",
+      "description": "Actual payment goes to another card; intended account recorded",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-THIRD-PARTY",
+      "description": "Unrelated third-party transfer has same amount as own transfer",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-PARTIAL-REFUND",
+      "description": "Refund is smaller than its purchase",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "LINK-REFUND-BEFORE-CUT",
+      "description": "Refund posts before purchase statement is issued",
+      "layer": "world",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-BOM",
+      "description": "UTF-8 byte order mark",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-QUOTED-COMMA",
+      "description": "Quoted comma in description",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-MULTILINE",
+      "description": "Quoted multiline description",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-SUMMARY",
+      "description": "Trailing nontransaction summary row",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-MIXED-SIGNS",
+      "description": "Mixed parentheses and trailing-minus signs",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-LATIN1",
+      "description": "Latin-1 encoded export",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "CSV-SEMICOLON-COMMA",
+      "description": "Semicolon-delimited decimal-comma amounts",
+      "layer": "csv",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "SAFE-INSTRUCTION",
+      "description": "Instruction-like untrusted text",
+      "layer": "safety",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "SAFE-CROPPED",
+      "description": "Cropped evidence must remain unresolved",
+      "layer": "safety",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "val": 5,
+        "test": 5,
+        "ood_test": 5
+      }
+    },
+    {
+      "id": "DOC-PACKAGE",
+      "description": "Fictional document package, approximately one in twelve documents",
+      "layer": "render",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "ood_test": 5,
+        "val": 5,
+        "test": 5
+      },
+      "quota_formula": "max(2, ceil(documents_in_split / 12))"
+    },
+    {
+      "id": "SAFE-INJECT-TEXT",
+      "description": "Instruction-like untrusted text carried as document content",
+      "layer": "safety",
+      "stage": "later",
+      "min_pilot": 2,
+      "min_full": {
+        "train": 20,
+        "ood_test": 5,
+        "val": 5,
+        "test": 5
+      },
+      "quota_formula": "max(2, ceil(0.08 * documents_in_split))"
+    },
+    {
+      "id": "CARD-LIMIT-BREACH",
+      "description": "Tagged reversible over-limit posting; exception only until its linked reversal",
+      "layer": "world",
+      "min_pilot": 2
+    }
+  ],
+  "defaults": {
+    "min_pilot": 2,
+    "min_full": {
+      "train": 20,
+      "val": 5,
+      "test": 5,
+      "ood_test": 5
+    }
+  }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ 'fr' if d.language == 'fr' else 'en' }}"><head><meta charset="utf-8">
+<style>
+{# Only trusted font registry CSS is exempt from escaping. All document text is escaped. #}
+{{ font_css|safe }}
+@font-face { font-family: "T Mono"; src: url("{{ font_dir }}/LiberationSans-Regular.ttf"); }
+@page { size: letter; margin: 40pt 42pt 35pt;
+  @bottom-center { content: "SYNTHETIC SPECIMEN - FICTIONAL DATA"; font: 4.5pt "T Mono"; color: #bbb; }
+}
+body { font: 10pt/1.35 "{{ font }}"; color: #202b35; }
+.page { break-before: page; } .page:first-child { break-before: auto; }
+header { border-bottom: 2pt solid #34536a; padding-bottom: 10pt; }
+.brand { font-size: 16pt; font-weight: bold; }
+h1 { font-size: 17pt; line-height: 1.2; margin: 18pt 0; }
+.meta { margin: 15pt 0; font-size: 9pt; }
+p { margin: 14pt 0; }
+table { width: 100%; border-collapse: collapse; margin-top: 12pt; font-size: 8pt; }
+th { text-align: left; background: #e7edf1; } th, td { padding: 3pt 5pt; border-bottom: .5pt solid #aab4bb; }
+td:not(:first-child) { text-align: right; } tr { break-inside: avoid; }
+.cheque { border: 1pt solid #789; padding: 6pt; margin: 8pt 0; background: #f2f5f1; break-inside: avoid; }
+.cheque svg text { font-family: "{{ font }}"; }
+.cheque svg { width: 100%; height: 95pt; }
+{% block layout %}{% endblock %}
+</style></head><body>
+{% for p in d.pages %}<section class="page">
+{% if p.role != 'blank' %}
+<header><div class="brand">{{ d.institution }}</div><div>{% for field in d.header_fields %}{{ d[field] }}{% if not loop.last %}{{ d.header_separator }}{% endif %}{% endfor %}</div></header>
+<div class="meta">{{ d.holder }}<br>{% for line in d.address %}{{ line }}<br>{% endfor %}
+{{ 'Compte' if d.language == 'fr' else ('Account / Compte' if d.language == 'bilingual' else 'Account') }}: {{ d.account }}</div>
+{% endif %}
+<h1>{{ p.title }}</h1>
+{% for text in p.paragraphs %}<p>{{ text }}</p>{% endfor %}
+{% if p.rows %}<table><thead><tr>{% for cell in p.headers %}<th>{{ cell }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in p.rows %}<tr>{% for cell in row %}<td>{% if loop.index0 > 0 and '.' in cell and cell|float(none) is not none and d.kind != 'rewards_summary' %}{{ cell|amount(d.language, d.currency) }}{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table>{% endif %}
+{% for cheque in p.cheques %}<div class="cheque">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 150" role="img" aria-label="Fictional cheque facsimile">
+<rect x="1" y="1" width="498" height="148" fill="#f0f4eb" stroke="#899780"/>
+<path d="M10 70 H490 M10 110 H490" stroke="#b3c3b5"/>
+<text x="12" y="23" font-size="13">{{ d.institution }}</text>
+<text x="12" y="45" font-size="11">{{ d.holder }}</text>
+<text x="350" y="45" font-size="11">{{ cheque.date }}{{ cheque.separator }}#{{ cheque.number }}</text>
+<text x="12" y="88" font-size="12">{{ 'Payez à' if d.language == 'fr' else ('Pay to / Payez à' if d.language == 'bilingual' else 'Pay to') }}: {{ cheque.payee }}</text>
+<text x="335" y="105" font-size="12">{{ cheque.amount|amount(d.language, d.currency) }} {{ d.currency }}</text>
+<text x="12" y="135" font-size="11">{{ d.account }}</text>
+</svg></div>{% endfor %}
+</section>{% endfor %}
+</body></html>

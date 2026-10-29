@@ -1,0 +1,96 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilot review â€” final-pass synthetic world</title>
+<style>
+:root{--ink:#182333;--muted:#59697d;--line:#d8e0e9;--panel:#f4f7fb;--blue:#285f9e;--teal:#168477;--green:#28734d;--amber:#a35b00;--red:#a23a3a}
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:var(--ink);font:15px/1.52 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:24px auto;padding:30px;background:white;border:1px solid var(--line);border-radius:16px}
+h1{line-height:1.18;margin:0 0 8px;font-size:2rem}h2{margin:28px 0 8px;font-size:1.32rem;border-bottom:1px solid var(--line);padding-bottom:5px}h3{font-size:1.02rem;margin:16px 0 5px}
+p{margin:7px 0}.muted{color:var(--muted)}table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:.9rem}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:#eef3f9}.pass{color:var(--green);font-weight:700}.fail{color:var(--red);font-weight:700}.blocked{color:var(--amber);font-weight:700}
+.callout{padding:11px 14px;background:var(--panel);border-left:4px solid var(--blue);border-radius:6px;margin:12px 0}
+svg{display:block;width:100%;height:auto;margin:12px 0 18px;background:#fbfcfe;border:1px solid var(--line);border-radius:9px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111b28;color:#eaf0f7;padding:13px;border-radius:8px;font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(max-width:700px){main{margin:0;padding:18px;border:0;border-radius:0}table{font-size:.8rem}td,th{padding:5px}}
+</style></head><body><main>
+<h1>Pilot review â€” final-pass synthetic world</h1>
+<p class="muted"><strong>What changed:</strong> Prior r7 is invalid because its descriptors were gibberish; this review covers the newly published final-pass world.</p>
+<h2>What was built</h2>
+<p>24 households, 144 accounts, 65,691 transactions, 4,293 cuts, and 3,963 statement truths. Verification passed with zero round-trip failures; Gate 5 was 809/809 exact.</p>
+<table><thead><tr><th>Rendered artifact</th><th>Count</th></tr></thead><tbody>
+<tr><td>PDF</td><td>3,414</td></tr><tr><td>Capture</td><td>1,204</td></tr><tr><td>CSV</td><td>4,285</td></tr><tr><td>Package</td><td>652</td></tr></tbody></table>
+<svg viewBox="0 0 720 195" role="img" aria-label="Final-pass render counts">
+<text x="16" y="24" font-size="15" font-weight="700" fill="#182333">Renders by artifact type</text>
+<g font-size="13" fill="#182333"><text x="12" y="60">PDF</text><text x="12" y="94">Capture</text><text x="12" y="128">CSV</text><text x="12" y="162">Package</text></g>
+<g fill="#285f9e"><rect x="95" y="44" width="375" height="22" rx="4"/><rect x="95" y="78" width="132" height="22" rx="4"/><rect x="95" y="112" width="471" height="22" rx="4"/><rect x="95" y="146" width="72" height="22" rx="4"/></g>
+<g font-size="13" fill="#182333"><text x="479" y="60">3,414</text><text x="236" y="94">1,204</text><text x="575" y="128">4,285</text><text x="176" y="162">652</text></g></svg>
+<table><thead><tr><th>Task</th><th>Train</th><th>Val</th><th>Test</th><th>OOD</th><th>Total</th></tr></thead><tbody>
+<tr><td>LLM</td><td>2,000</td><td>128</td><td>269</td><td>197</td><td>2,594</td></tr>
+<tr><td>Categorizer</td><td>49,771</td><td>4,803</td><td>7,524</td><td>3,593</td><td>65,691</td></tr>
+<tr><td>Matcher</td><td>3,425</td><td>419</td><td>612</td><td>689</td><td>5,145</td></tr></tbody></table>
+<p>Private tasks-mix (train): LLM 3,065; categorizer 7,140; matcher 106 (26 linked positives, 40 hard negatives, 40 easy negatives); self-pairs 0; negative maximum gap 10 days. Variants: 145 used, 20 skipped; leakage guard 165/165.</p>
+<h2>Pilot gates 1â€“8</h2>
+<p>The plan defines gates in Â§6 and orders the work in Â§8.</p>
+<table><thead><tr><th>Gate</th><th>Status</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>1. Truth integrity</td><td class="blocked">Blocked</td><td>World/render verification passed; human rendered-text judging remains deferred.</td></tr>
+<tr><td>2. Coverage</td><td class="pass">Pass</td><td>World verifier and published coverage checks passed.</td></tr>
+<tr><td>3. Split hygiene</td><td class="pass">Pass</td><td>Household, merchant, descriptor, matcher-split, and retained-row guards passed.</td></tr>
+<tr><td>4. Realism</td><td class="fail">Marginal / fail</td><td>Published with â€œmarginal: 4 real accounts / 17 comparison groupsâ€; shape JS unresolved.</td></tr>
+<tr><td>5. Extractor transfer</td><td class="pass">Pass</td><td>809/809 statements exact; no field mismatches or unassigned words.</td></tr>
+<tr><td>6. Model smoke</td><td class="blocked">Blocked</td><td>Existing smoke used the earlier world; retraining is pending.</td></tr>
+<tr><td>7. Real holdout usefulness</td><td class="blocked">Blocked</td><td>Owner review needed for <code>real-v1/labels/review.csv</code> and <code>review_holdout.csv</code>.</td></tr>
+<tr><td>8. End to end</td><td class="blocked">Blocked</td><td>Holdout processing depends on reviewed labels and Gate 7.</td></tr></tbody></table>
+<h2>Realism</h2>
+<p>The deterministic suite passed <strong>32/32 gates</strong>; none failed or were unevaluable. Descriptor plausibility passed over 65,691 transactions. The tight hard-negative gate passed over 4,098 pairs with a 10-day maximum gap.</p>
+<table><thead><tr><th>Calibrated Gate 4</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><td>Account-month AUC</td><td>0.735</td><td>0.752</td></tr><tr><td>Row-shape AUC</td><td>0.752</td><td>0.721</td></tr>
+<tr><td>Shape JS â€” credit card</td><td>0.619</td><td>0.674</td></tr><tr><td>Shape JS â€” chequing</td><td>0.697</td><td>0.740</td></tr></tbody></table>
+<div class="callout">Published as marginal: 4 real accounts / 17 comparison groups. The report clarifies that the calibrated subset itself has 8 comparison groups. Shape JS remains unresolved.</div>
+<h2>Smoke results</h2>
+<p>The LLM smoke was trained on the earlier, invalid r7 descriptor world. Its scores are not current-world evidence; retraining on final-pass tasks is pending.</p>
+<table><thead><tr><th>Categorizer benchmark</th><th>Accuracy</th><th>Examples</th></tr></thead><tbody>
+<tr><td>Overall test</td><td>98.48%</td><td>7,524</td></tr><tr><td>Held-out merchants</td><td>76.17%</td><td>449</td></tr></tbody></table>
+<p>Matcher test overall: precision 98.75%, recall 98.75%, F1 98.75%, hard-negative FPR 0.34%.</p>
+<table><thead><tr><th>Matcher test scenario</th><th>P</th><th>R</th><th>F1</th><th>Hard-negative FPR</th></tr></thead><tbody>
+<tr><td>Ordinary transfer (36 positives)</td><td>97.30%</td><td>100%</td><td>98.63%</td><td>1.09%</td></tr>
+<tr><td>Delayed payment (18)</td><td>100%</td><td>100%</td><td>100%</td><td>0%</td></tr><tr><td>Same-amount candidates (18)</td><td>100%</td><td>100%</td><td>100%</td><td>0%</td></tr>
+<tr><td>Converted FX (2)</td><td>100%</td><td>50%</td><td>66.67%</td><td>Not evaluable</td></tr>
+<tr><td>Partial refund (6)</td><td>100%</td><td>100%</td><td>100%</td><td>0%</td></tr></tbody></table>
+<h2>Known weaknesses and full-build fixes</h2>
+<ul>
+<li>Remove household-ID tokens such as <code>H00044</code>, present in about 0.7% of descriptors.</li>
+<li>Make reference numbers appended to bank boilerplate realistic; this occurs in about 5% of descriptors, e.g. â€œPAYROLL #6743â€ and â€œPAYMENT THANK YOU 5â€.</li>
+<li>Descriptor-shape JS remains unresolved at 0.67/0.74.</li>
+<li>Gate 4 is marginal on a small real sample: four real accounts inform the comparison. FX recall is 50% on two test positives.</li>
+<li>Retrain and reevaluate the LLM on final-pass tasks.</li>
+</ul>
+<h2>Proposed full-build recipe</h2>
+<p>Plan ceiling: 1,000 households; about 80,000 statements; at most 10,000 rendered PDFs; about 990 real-anchored variants; up to 20,000 LLM examples, 3 million categorizer rows, and 300,000 matcher pairs. Scaling pilot transactions across 80,000 truths gives about 1.33 million transaction rows.</p>
+<p>Verification took 359 seconds for 3,963 truths; linear scaling to 80,000 is about 2 hours for verification only. Pilot render output was about 380 MB. At a 10,000-PDF cap and the pilot mix, document storage estimates to about 1.1 GB; scaling all truths at pilot artifact rate gives about 7.7 GB, before tasks, checkpoints, and temporary files.</p>
+<p>Before scale-up, remove household IDs, make reference suffixes realistic, and reduce descriptor-shape JS.</p>
+<h2>Decisions for the owner</h2>
+<ol><li>Review both label files locally so Gate 7 can proceed.</li><li>Accept a marginal Gate 4 (AUC â‰ˆ 0.75 on small real n) to start the full build?</li><li>Set the descriptor-shape JS target to apply after the listed fixes are measured.</li></ol>
+<h2>Fictional samples from the final-pass world</h2>
+<h3>Ledger row</h3><pre>2021-07-06 | 2021-07-06 | LARCH COFFEE MONTRÃ‰AL QC | -35.35 CAD | purchase</pre>
+<h3>LLM task excerpt â€” first 15 lines</h3><pre>Extract all visible metadata, summary fields and complete transactions.
+Page 1 excerpt; only this excerpt is available.
+Printed header context for interpreting row dates only:
+&lt;date_context&gt;
+Identifiant Compte Date comptable Date opÃ©ration Devise LibellÃ© Montant
+&lt;/date_context&gt;
+&lt;document&gt;
+Identifiant  Compte      Date comptable  Date opÃ©ration  Devise  LibellÃ©                           Montant
+h00036-t0002728 h00036-a0 10/01/2020     10/01/2020      CAD     PRODUCT ACCOUNT FEE                -4,00
+h00036-t0002743 h00036-a0 10/01/2020     10/01/2020      CAD     PAIE4386                           2230,79
+h00036-t0002768 h00036-a0 10/01/2020     10/01/2020      CAD     SQ *CLOVE COFFEE 5692 OTTAWA       -0,73
+h00036-t0002841 h00036-a0 10/01/2020     10/01/2020      CAD     9217-5807 QUEBEC INC               -4,99
+h00036-t0002783 h00036-a0 10/02/2020     10/01/2020      CAD     SNOWBERRY 2498 REGINA SK            -1,65
+h00036-t0002798 h00036-a0 10/02/2020     10/02/2020      CAD     CEDAR THEATRE                       -9,59
+h00036-t0002874 h00036-a0 10/02/2020     10/01/2020      CAD     ASPEN MARKET VANCOUVER BC           -1,90
+</pre>
+<h3>Matcher hard-negative pair â€” 3 calendar days apart</h3><pre>DEBIT  -4.39 USD  2020-09-28  FOXHOLLOW#1522 TORO
+CREDIT +4.11 USD  2020-09-25  PAYMENT THANK YOU
+Label: negative; hardness: hard; date gap: 3 days</pre>
+<p class="muted">Pilot results come from final_pass_handoff.json and linked reports; recipe ceilings come from V3_PLAN_REAL.md; descriptor rates are as supplied. Samples are from the newly published synthetic/v3-pilot world. Current-world LLM retraining is pending.</p>
+</main></body></html>
+
+

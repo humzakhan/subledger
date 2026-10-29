@@ -124,21 +124,21 @@ h2 { font: bold {{ (S.base_size * 1.3)|round(1) }}pt "{{ S.font_head }}"; margin
 {% endif %}
 
 {# ---------------- summary ---------------- #}
-{% macro sumtable(items) %}<table class="sum">{% for lab, val, key in items %}<tr class="{{ 'last' if loop.last and key in ('closing','new_balance') }}"><td>{{ lab }}</td><td class="num">{{ val }}</td></tr>{% endfor %}</table>{% endmacro %}
-{% macro extrabox(vv) %}{% if vv.extra %}<div class="box"><table class="sum">{% for lab, val, key in vv.extra %}<tr><td>{{ lab }}</td><td class="num">{% if key in ('minimum',) %}<b>{{ val }}</b>{% else %}{{ val }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}{% endmacro %}
+{% macro sumtable(items, scope) %}<table class="sum">{% for lab, val, key in items %}<tr class="{{ 'last' if loop.last and key in ('closing','new_balance') }}"><td data-summary-field="{{ scope }}.{{ key }}" data-summary-part="label">{{ lab }}</td><td class="num" data-summary-field="{{ scope }}.{{ key }}" data-summary-part="value">{{ val }}</td></tr>{% endfor %}</table>{% endmacro %}
+{% macro extrabox(vv) %}{% if vv.extra %}<div class="box"><table class="sum">{% for lab, val, key in vv.extra %}<tr><td data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="label">{{ lab }}</td><td class="num" data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="value">{% if key in ('minimum',) %}<b>{{ val }}</b>{% else %}{{ val }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}{% endmacro %}
 {% macro msgbox() %}<div class="msg"><b>{{ msg_title }}</b><br>{{ msg_body }}</div>{% endmacro %}
 {% macro summary_block(vv) %}
 {% if f.summary == 'formula' and vv.summary|length <= 6 %}
-  <div class="formula">{% for lab, val, key in vv.summary %}{% if not loop.first %}<div class="op">{{ '=' if loop.last else ('−' if key in ('payments','credits') else '+') }}</div>{% endif %}<div class="fb"><div class="fl">{{ lab }}</div><div class="fv">{{ val }}</div></div>{% endfor %}</div>
+  <div class="formula">{% for lab, val, key in vv.summary %}{% if not loop.first %}<div class="op">{{ '=' if loop.last else ('−' if key in ('payments','credits') else '+') }}</div>{% endif %}<div class="fb"><div class="fl" data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="label">{{ lab }}</div><div class="fv" data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="value">{{ val }}</div></div>{% endfor %}</div>
   {{ extrabox(vv) }}
 {% elif f.summary == 'grid' %}
-  <div class="grid">{% for lab, val, key in vv.summary + vv.extra %}<div class="tile"><div class="l">{{ lab }}</div><div class="v">{{ val }}</div></div>{% endfor %}</div>
+  <div class="grid">{% for lab, val, key in vv.summary + vv.extra %}<div class="tile"><div class="l" data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="label">{{ lab }}</div><div class="v" data-summary-field="{{ vv.get('summary_scope', 'a0') }}.{{ key }}" data-summary-part="value">{{ val }}</div></div>{% endfor %}</div>
 {% elif f.summary == 'sidebar' %}
-  <div class="cols2"><div>{{ sumtable(vv.summary) }}</div><div>{% if vv.extra %}{{ extrabox(vv) }}{% else %}{{ msgbox() }}{% endif %}</div></div>
+  <div class="cols2"><div>{{ sumtable(vv.summary, vv.get('summary_scope', 'a0')) }}</div><div>{% if vv.extra %}{{ extrabox(vv) }}{% else %}{{ msgbox() }}{% endif %}</div></div>
 {% elif f.summary == 'boxed' %}
-  <div class="box">{{ sumtable(vv.summary) }}</div>{% if vv.extra %}<div style="margin-top:6pt">{{ extrabox(vv) }}</div>{% endif %}
+  <div class="box">{{ sumtable(vv.summary, vv.get('summary_scope', 'a0')) }}</div>{% if vv.extra %}<div style="margin-top:6pt">{{ extrabox(vv) }}</div>{% endif %}
 {% else %}
-  <div class="cols2"><div>{{ sumtable(vv.summary) }}</div>{% if vv.extra %}<div>{{ extrabox(vv) }}</div>{% endif %}</div>
+  <div class="cols2"><div>{{ sumtable(vv.summary, vv.get('summary_scope', 'a0')) }}</div>{% if vv.extra %}<div>{{ extrabox(vv) }}</div>{% endif %}</div>
 {% endif %}
 {% endmacro %}
 {% macro activity(vv) %}

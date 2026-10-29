@@ -1,0 +1,2625 @@
+version: catpatch1-lexicon-1
+provenance: Authored from general public knowledge, before probe inspection. Canonical
+  categories are modeling conventions, not claims of item-level purchase knowledge.
+  Country sets are illustrative, not exhaustive. No statement data or internet collector
+  used.
+brands:
+- canonical_name: LOBLAWS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - LOBLAWS
+- canonical_name: NO FRILLS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - NO FRILLS
+- canonical_name: REAL CANADIAN SUPERSTORE
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - REAL CANADIAN SUPERSTORE
+- canonical_name: METRO
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - METRO
+- canonical_name: IGA
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - IGA
+- canonical_name: SUPER C
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - SUPER C
+- canonical_name: MAXI
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - MAXI
+- canonical_name: PROVIGO
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - PROVIGO
+- canonical_name: SOBEYS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - SOBEYS
+- canonical_name: SAFEWAY
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - SAFEWAY
+- canonical_name: FRESHCO
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - FRESHCO
+- canonical_name: FOOD BASICS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - FOOD BASICS
+- canonical_name: LONGOS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - LONGOS
+- canonical_name: WHOLE FOODS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - WHOLE FOODS
+- canonical_name: TRADER JOES
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - TRADER JOES
+- canonical_name: KROGER
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - KROGER
+- canonical_name: ALDI
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - ALDI
+- canonical_name: PUBLIX
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - PUBLIX
+- canonical_name: SORIANA
+  category: groceries
+  countries:
+  - MX
+  spellings:
+  - SORIANA
+- canonical_name: CHEDRAUI
+  category: groceries
+  countries:
+  - MX
+  spellings:
+  - CHEDRAUI
+- canonical_name: LA COMER
+  category: groceries
+  countries:
+  - MX
+  spellings:
+  - LA COMER
+- canonical_name: HEB
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - HEB
+- canonical_name: FOOD LION
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - FOOD LION
+- canonical_name: WINCO
+  category: groceries
+  countries:
+  - US
+  spellings:
+  - WINCO
+- canonical_name: SAVE ON FOODS
+  category: groceries
+  countries:
+  - CA
+  spellings:
+  - SAVE ON FOODS
+- canonical_name: TIM HORTONS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - TIM HORTONS
+  - TIMHORTONS
+- canonical_name: STARBUCKS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - STARBUCKS
+- canonical_name: MCDONALDS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - MCDONALDS
+  - MCDONALD'S
+- canonical_name: BURGER KING
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - BURGER KING
+- canonical_name: WENDYS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - WENDYS
+- canonical_name: A AND W
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - A AND W
+- canonical_name: HARVEYS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - HARVEYS
+- canonical_name: SWISS CHALET
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - SWISS CHALET
+- canonical_name: ST HUBERT
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - ST HUBERT
+- canonical_name: LA BELLE PROVINCE
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - LA BELLE PROVINCE
+- canonical_name: SECOND CUP
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - SECOND CUP
+- canonical_name: VAN HOUTTE
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - VAN HOUTTE
+- canonical_name: CAFE DEPOT
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - CAFE DEPOT
+- canonical_name: DUNKIN
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - DUNKIN
+- canonical_name: SUBWAY
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - SUBWAY
+- canonical_name: PIZZA HUT
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - PIZZA HUT
+- canonical_name: DOMINOS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - DOMINOS
+- canonical_name: LITTLE CAESARS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - LITTLE CAESARS
+- canonical_name: TACO BELL
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - TACO BELL
+- canonical_name: CHIPOTLE
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - CHIPOTLE
+- canonical_name: PANERA BREAD
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - PANERA BREAD
+- canonical_name: CHICK FIL A
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - CHICK FIL A
+- canonical_name: POPEYES
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - POPEYES
+- canonical_name: EL POLLO LOCO
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - EL POLLO LOCO
+- canonical_name: VIPS
+  category: dining_coffee
+  countries:
+  - MX
+  spellings:
+  - VIPS
+- canonical_name: SANBORNS
+  category: dining_coffee
+  countries:
+  - MX
+  spellings:
+  - SANBORNS
+- canonical_name: SHAKE SHACK
+  category: dining_coffee
+  countries:
+  - US
+  spellings:
+  - SHAKE SHACK
+- canonical_name: FIVE GUYS
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - FIVE GUYS
+- canonical_name: DAIRY QUEEN
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - DAIRY QUEEN
+- canonical_name: BOSTON PIZZA
+  category: dining_coffee
+  countries:
+  - CA
+  spellings:
+  - BOSTON PIZZA
+- canonical_name: SHELL
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - SHELL
+- canonical_name: ESSO
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - ESSO
+- canonical_name: PETRO CANADA
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - PETRO CANADA
+- canonical_name: ULTRAMAR
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - ULTRAMAR
+- canonical_name: COUCHE TARD
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - COUCHE TARD
+- canonical_name: IRVING
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - IRVING
+- canonical_name: FAS GAS
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - FAS GAS
+- canonical_name: PIONEER
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - PIONEER
+- canonical_name: CHEVRON
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - CHEVRON
+- canonical_name: TEXACO
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - TEXACO
+- canonical_name: SUNOCO
+  category: fuel
+  countries:
+  - US
+  spellings:
+  - SUNOCO
+- canonical_name: EXXON
+  category: fuel
+  countries:
+  - US
+  spellings:
+  - EXXON
+- canonical_name: MOBIL
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - MOBIL
+- canonical_name: VALERO
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - VALERO
+- canonical_name: MARATHON
+  category: fuel
+  countries:
+  - US
+  spellings:
+  - MARATHON
+- canonical_name: PHILLIPS 66
+  category: fuel
+  countries:
+  - US
+  spellings:
+  - PHILLIPS 66
+- canonical_name: CITGO
+  category: fuel
+  countries:
+  - US
+  spellings:
+  - CITGO
+- canonical_name: PEMEX
+  category: fuel
+  countries:
+  - MX
+  spellings:
+  - PEMEX
+- canonical_name: OXXO GAS
+  category: fuel
+  countries:
+  - MX
+  spellings:
+  - OXXO GAS
+- canonical_name: GULF
+  category: fuel
+  countries:
+  - CA
+  spellings:
+  - GULF
+- canonical_name: WALMART
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - WALMART
+- canonical_name: COSTCO
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - COSTCO
+  - COSTCO WHOLESALE
+- canonical_name: AMAZON
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - AMAZON
+  - AMZN MKTP
+- canonical_name: CANADIAN TIRE
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - CANADIAN TIRE
+- canonical_name: DOLLARAMA
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - DOLLARAMA
+- canonical_name: GIANT TIGER
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - GIANT TIGER
+- canonical_name: SIMONS
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - SIMONS
+- canonical_name: WINNERS
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - WINNERS
+- canonical_name: MARSHALLS
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - MARSHALLS
+- canonical_name: HOMESENSE
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - HOMESENSE
+- canonical_name: HUDSONS BAY
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - HUDSONS BAY
+- canonical_name: INDIGO
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - INDIGO
+- canonical_name: BEST BUY
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - BEST BUY
+- canonical_name: HOME DEPOT
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - HOME DEPOT
+- canonical_name: RONA
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - RONA
+- canonical_name: LOWES
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - LOWES
+- canonical_name: IKEA
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - IKEA
+- canonical_name: TARGET
+  category: shopping_retail
+  countries:
+  - US
+  spellings:
+  - TARGET
+- canonical_name: MACYS
+  category: shopping_retail
+  countries:
+  - US
+  spellings:
+  - MACYS
+- canonical_name: NORDSTROM
+  category: shopping_retail
+  countries:
+  - US
+  spellings:
+  - NORDSTROM
+- canonical_name: LIVERPOOL
+  category: shopping_retail
+  countries:
+  - MX
+  spellings:
+  - LIVERPOOL
+- canonical_name: EL PALACIO DE HIERRO
+  category: shopping_retail
+  countries:
+  - MX
+  spellings:
+  - EL PALACIO DE HIERRO
+- canonical_name: COPPEL
+  category: shopping_retail
+  countries:
+  - MX
+  spellings:
+  - COPPEL
+- canonical_name: ELEKTRA
+  category: shopping_retail
+  countries:
+  - MX
+  spellings:
+  - ELEKTRA
+- canonical_name: OXXO
+  category: shopping_retail
+  countries:
+  - MX
+  spellings:
+  - OXXO
+- canonical_name: SAQ
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - SAQ
+- canonical_name: LCBO
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - LCBO
+- canonical_name: SEPHORA
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - SEPHORA
+- canonical_name: SPORT CHEK
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - SPORT CHEK
+- canonical_name: BUREAU EN GROS
+  category: shopping_retail
+  countries:
+  - CA
+  spellings:
+  - BUREAU EN GROS
+- canonical_name: PHARMAPRIX
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - PHARMAPRIX
+- canonical_name: SHOPPERS DRUG MART
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - SHOPPERS DRUG MART
+- canonical_name: JEAN COUTU
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - JEAN COUTU
+- canonical_name: BRUNET
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - BRUNET
+- canonical_name: FAMILIPRIX
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - FAMILIPRIX
+- canonical_name: UNIPRIX
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - UNIPRIX
+- canonical_name: REXALL
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - REXALL
+- canonical_name: LONDON DRUGS
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - LONDON DRUGS
+- canonical_name: LAWTONS DRUGS
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - LAWTONS DRUGS
+- canonical_name: GUARDIAN PHARMACY
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - GUARDIAN PHARMACY
+- canonical_name: MEDICINE SHOPPE
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - MEDICINE SHOPPE
+- canonical_name: CVS
+  category: health_pharmacy
+  countries:
+  - US
+  spellings:
+  - CVS
+- canonical_name: WALGREENS
+  category: health_pharmacy
+  countries:
+  - US
+  spellings:
+  - WALGREENS
+- canonical_name: RITE AID
+  category: health_pharmacy
+  countries:
+  - US
+  spellings:
+  - RITE AID
+- canonical_name: FARMACIAS GUADALAJARA
+  category: health_pharmacy
+  countries:
+  - MX
+  spellings:
+  - FARMACIAS GUADALAJARA
+- canonical_name: FARMACIAS DEL AHORRO
+  category: health_pharmacy
+  countries:
+  - MX
+  spellings:
+  - FARMACIAS DEL AHORRO
+- canonical_name: FARMACIAS SIMILARES
+  category: health_pharmacy
+  countries:
+  - MX
+  spellings:
+  - FARMACIAS SIMILARES
+- canonical_name: FARMACIAS BENAVIDES
+  category: health_pharmacy
+  countries:
+  - MX
+  spellings:
+  - FARMACIAS BENAVIDES
+- canonical_name: DYNACARE
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - DYNACARE
+- canonical_name: LIFELABS
+  category: health_pharmacy
+  countries:
+  - CA
+  spellings:
+  - LIFELABS
+- canonical_name: UBER
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - UBER
+- canonical_name: LYFT
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - LYFT
+- canonical_name: STM
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - STM
+- canonical_name: STL
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - STL
+- canonical_name: RTC QUEBEC
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - RTC QUEBEC
+- canonical_name: EXO
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - EXO
+- canonical_name: TTC
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - TTC
+- canonical_name: GO TRANSIT
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - GO TRANSIT
+- canonical_name: PRESTO
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - PRESTO
+- canonical_name: OC TRANSPO
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - OC TRANSPO
+- canonical_name: TRANSLINK
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - TRANSLINK
+- canonical_name: COMPASS CARD
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - COMPASS CARD
+- canonical_name: MTA
+  category: transportation
+  countries:
+  - US
+  spellings:
+  - MTA
+- canonical_name: BART
+  category: transportation
+  countries:
+  - US
+  spellings:
+  - BART
+- canonical_name: CTA VENTRA
+  category: transportation
+  countries:
+  - US
+  spellings:
+  - CTA VENTRA
+- canonical_name: MBTA
+  category: transportation
+  countries:
+  - US
+  spellings:
+  - MBTA
+- canonical_name: WMATA
+  category: transportation
+  countries:
+  - US
+  spellings:
+  - WMATA
+- canonical_name: INDIGO PARKING
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - INDIGO PARKING
+- canonical_name: IMPARK
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - IMPARK
+- canonical_name: EASYPARK
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - EASYPARK
+- canonical_name: ESTACIONAMIENTOS PARE
+  category: transportation
+  countries:
+  - MX
+  spellings:
+  - ESTACIONAMIENTOS PARE
+- canonical_name: CABIFY
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - CABIFY
+- canonical_name: DIDI
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - DIDI
+- canonical_name: TAXI DIAMOND
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - TAXI DIAMOND
+- canonical_name: TAXI COOP
+  category: transportation
+  countries:
+  - CA
+  spellings:
+  - TAXI COOP
+- canonical_name: CAPREIT
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - CAPREIT
+- canonical_name: BOARDWALK
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - BOARDWALK
+- canonical_name: MAINSTREET EQUITY
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - MAINSTREET EQUITY
+- canonical_name: INTERRENT
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - INTERRENT
+- canonical_name: KILLAM APARTMENTS
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - KILLAM APARTMENTS
+- canonical_name: MINTO APARTMENTS
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - MINTO APARTMENTS
+- canonical_name: SKYLINE LIVING
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - SKYLINE LIVING
+- canonical_name: HAZELVIEW PROPERTIES
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - HAZELVIEW PROPERTIES
+- canonical_name: HOMESTEAD LAND
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - HOMESTEAD LAND
+- canonical_name: CLV GROUP
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - CLV GROUP
+- canonical_name: GWL REALTY ADVISORS
+  category: housing
+  countries:
+  - CA
+  spellings:
+  - GWL REALTY ADVISORS
+- canonical_name: EQUITY RESIDENTIAL
+  category: housing
+  countries:
+  - US
+  spellings:
+  - EQUITY RESIDENTIAL
+- canonical_name: AVALONBAY
+  category: housing
+  countries:
+  - US
+  spellings:
+  - AVALONBAY
+- canonical_name: GREYSTAR
+  category: housing
+  countries:
+  - US
+  spellings:
+  - GREYSTAR
+- canonical_name: CAMDEN PROPERTY
+  category: housing
+  countries:
+  - US
+  spellings:
+  - CAMDEN PROPERTY
+- canonical_name: UDR APARTMENTS
+  category: housing
+  countries:
+  - US
+  spellings:
+  - UDR APARTMENTS
+- canonical_name: ESSEX PROPERTY
+  category: housing
+  countries:
+  - US
+  spellings:
+  - ESSEX PROPERTY
+- canonical_name: INVITATION HOMES
+  category: housing
+  countries:
+  - US
+  spellings:
+  - INVITATION HOMES
+- canonical_name: AMERICAN HOMES 4 RENT
+  category: housing
+  countries:
+  - US
+  spellings:
+  - AMERICAN HOMES 4 RENT
+- canonical_name: VIVANUNCIOS
+  category: housing
+  countries:
+  - MX
+  spellings:
+  - VIVANUNCIOS
+- canonical_name: HYDRO QUEBEC
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - HYDRO QUEBEC
+- canonical_name: HYDRO ONE
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - HYDRO ONE
+- canonical_name: TORONTO HYDRO
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - TORONTO HYDRO
+- canonical_name: BC HYDRO
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - BC HYDRO
+- canonical_name: ENBRIDGE
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - ENBRIDGE
+- canonical_name: ENERGIR
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - ENERGIR
+- canonical_name: FORTISBC
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - FORTISBC
+- canonical_name: MANITOBA HYDRO
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - MANITOBA HYDRO
+- canonical_name: SASKPOWER
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - SASKPOWER
+- canonical_name: BELL
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - BELL
+- canonical_name: ROGERS
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - ROGERS
+- canonical_name: TELUS
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - TELUS
+- canonical_name: VIDEOTRON
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - VIDEOTRON
+- canonical_name: FIZZ
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - FIZZ
+- canonical_name: KOODO
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - KOODO
+- canonical_name: FIDO
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - FIDO
+- canonical_name: VIRGIN PLUS
+  category: utilities_telecom
+  countries:
+  - CA
+  spellings:
+  - VIRGIN PLUS
+- canonical_name: ATT
+  category: utilities_telecom
+  countries:
+  - US
+  spellings:
+  - ATT
+- canonical_name: VERIZON
+  category: utilities_telecom
+  countries:
+  - US
+  spellings:
+  - VERIZON
+- canonical_name: TMOBILE
+  category: utilities_telecom
+  countries:
+  - US
+  spellings:
+  - TMOBILE
+- canonical_name: COMCAST
+  category: utilities_telecom
+  countries:
+  - US
+  spellings:
+  - COMCAST
+- canonical_name: TELMEX
+  category: utilities_telecom
+  countries:
+  - MX
+  spellings:
+  - TELMEX
+- canonical_name: TELCEL
+  category: utilities_telecom
+  countries:
+  - MX
+  spellings:
+  - TELCEL
+- canonical_name: IZZI
+  category: utilities_telecom
+  countries:
+  - MX
+  spellings:
+  - IZZI
+- canonical_name: CFE
+  category: utilities_telecom
+  countries:
+  - MX
+  spellings:
+  - CFE
+- canonical_name: NETFLIX
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - NETFLIX
+- canonical_name: SPOTIFY
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - SPOTIFY
+- canonical_name: ADOBE
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - ADOBE
+- canonical_name: MICROSOFT
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - MICROSOFT
+- canonical_name: GOOGLE WORKSPACE
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - GOOGLE WORKSPACE
+- canonical_name: APPLE ICLOUD
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - APPLE ICLOUD
+- canonical_name: DROPBOX
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - DROPBOX
+- canonical_name: NOTION
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - NOTION
+- canonical_name: GITHUB
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - GITHUB
+- canonical_name: OPENAI
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - OPENAI
+- canonical_name: ZOOM
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - ZOOM
+- canonical_name: SLACK
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - SLACK
+- canonical_name: CANVA
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - CANVA
+- canonical_name: INTUIT
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - INTUIT
+- canonical_name: QUICKBOOKS
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - QUICKBOOKS
+- canonical_name: NORTON
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - NORTON
+- canonical_name: MCAFEE
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - MCAFEE
+- canonical_name: DUOLINGO
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - DUOLINGO
+- canonical_name: DISNEY PLUS
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - DISNEY PLUS
+- canonical_name: PARAMOUNT PLUS
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - PARAMOUNT PLUS
+- canonical_name: CRUNCHYROLL
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - CRUNCHYROLL
+- canonical_name: HULU
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - HULU
+- canonical_name: DEEZER
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - DEEZER
+- canonical_name: YOUTUBE PREMIUM
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - YOUTUBE PREMIUM
+- canonical_name: MUBI
+  category: subscriptions_software
+  countries:
+  - US
+  spellings:
+  - MUBI
+- canonical_name: CINEPLEX
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - CINEPLEX
+- canonical_name: CINEMA GUZZO
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - CINEMA GUZZO
+- canonical_name: CINEMAS BEAUBIEN
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - CINEMAS BEAUBIEN
+- canonical_name: LANDMARK CINEMAS
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - LANDMARK CINEMAS
+- canonical_name: AMC THEATRES
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - AMC THEATRES
+- canonical_name: REGAL CINEMAS
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - REGAL CINEMAS
+- canonical_name: CINEMARK
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - CINEMARK
+- canonical_name: CINEPOLIS
+  category: entertainment
+  countries:
+  - MX
+  spellings:
+  - CINEPOLIS
+- canonical_name: CINEMEX
+  category: entertainment
+  countries:
+  - MX
+  spellings:
+  - CINEMEX
+- canonical_name: TICKETMASTER
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - TICKETMASTER
+- canonical_name: EVENKO
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - EVENKO
+- canonical_name: LIVE NATION
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - LIVE NATION
+- canonical_name: STUBHUB
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - STUBHUB
+- canonical_name: SIX FLAGS
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - SIX FLAGS
+- canonical_name: CEDAR POINT
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - CEDAR POINT
+- canonical_name: CANADAS WONDERLAND
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - CANADAS WONDERLAND
+- canonical_name: LA RONDE
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - LA RONDE
+- canonical_name: DAVE AND BUSTERS
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - DAVE AND BUSTERS
+- canonical_name: REC ROOM
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - REC ROOM
+- canonical_name: BOWLMOR
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - BOWLMOR
+- canonical_name: TOPGOLF
+  category: entertainment
+  countries:
+  - US
+  spellings:
+  - TOPGOLF
+- canonical_name: STEAM
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - STEAM
+- canonical_name: PLAYSTATION
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - PLAYSTATION
+- canonical_name: NINTENDO
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - NINTENDO
+- canonical_name: XBOX
+  category: entertainment
+  countries:
+  - CA
+  spellings:
+  - XBOX
+- canonical_name: AIR CANADA
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - AIR CANADA
+- canonical_name: WESTJET
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - WESTJET
+- canonical_name: AIR TRANSAT
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - AIR TRANSAT
+- canonical_name: PORTER AIRLINES
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - PORTER AIRLINES
+- canonical_name: FLAIR AIRLINES
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - FLAIR AIRLINES
+- canonical_name: UNITED AIRLINES
+  category: travel
+  countries:
+  - US
+  spellings:
+  - UNITED AIRLINES
+- canonical_name: DELTA AIR LINES
+  category: travel
+  countries:
+  - US
+  spellings:
+  - DELTA AIR LINES
+- canonical_name: AMERICAN AIRLINES
+  category: travel
+  countries:
+  - US
+  spellings:
+  - AMERICAN AIRLINES
+- canonical_name: SOUTHWEST AIRLINES
+  category: travel
+  countries:
+  - US
+  spellings:
+  - SOUTHWEST AIRLINES
+- canonical_name: AEROMEXICO
+  category: travel
+  countries:
+  - MX
+  spellings:
+  - AEROMEXICO
+- canonical_name: VOLARIS
+  category: travel
+  countries:
+  - MX
+  spellings:
+  - VOLARIS
+- canonical_name: VIVA AEROBUS
+  category: travel
+  countries:
+  - MX
+  spellings:
+  - VIVA AEROBUS
+- canonical_name: MARRIOTT
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - MARRIOTT
+- canonical_name: HILTON
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - HILTON
+- canonical_name: HYATT
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - HYATT
+- canonical_name: FAIRMONT
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - FAIRMONT
+- canonical_name: BEST WESTERN
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - BEST WESTERN
+- canonical_name: HOLIDAY INN
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - HOLIDAY INN
+- canonical_name: WYNDHAM
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - WYNDHAM
+- canonical_name: CHOICE HOTELS
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - CHOICE HOTELS
+- canonical_name: AIRBNB
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - AIRBNB
+- canonical_name: EXPEDIA
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - EXPEDIA
+- canonical_name: BOOKING COM
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - BOOKING COM
+- canonical_name: HERTZ
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - HERTZ
+- canonical_name: AVIS
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - AVIS
+- canonical_name: ENTERPRISE
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - ENTERPRISE
+- canonical_name: NATIONAL CAR RENTAL
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - NATIONAL CAR RENTAL
+- canonical_name: VIA RAIL
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - VIA RAIL
+- canonical_name: AMTRAK
+  category: travel
+  countries:
+  - US
+  spellings:
+  - AMTRAK
+- canonical_name: BUDGET CAR RENTAL
+  category: travel
+  countries:
+  - CA
+  spellings:
+  - BUDGET CAR RENTAL
+- canonical_name: GREAT CLIPS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - GREAT CLIPS
+- canonical_name: FIRST CHOICE HAIRCUTTERS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - FIRST CHOICE HAIRCUTTERS
+- canonical_name: CHATTERS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - CHATTERS
+- canonical_name: MAGICUTS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - MAGICUTS
+- canonical_name: TRADE SECRETS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - TRADE SECRETS
+- canonical_name: TOMMY GUNS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - TOMMY GUNS
+- canonical_name: SPORT CLIPS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - SPORT CLIPS
+- canonical_name: SUPERCUTS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - SUPERCUTS
+- canonical_name: FANTASTIC SAMS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - FANTASTIC SAMS
+- canonical_name: SMARTSTYLE
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - SMARTSTYLE
+- canonical_name: REGIS SALONS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - REGIS SALONS
+- canonical_name: JCPENNEY SALON
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - JCPENNEY SALON
+- canonical_name: ULTRACUTS
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - ULTRACUTS
+- canonical_name: ROOSTERS MENS GROOMING
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - ROOSTERS MENS GROOMING
+- canonical_name: HAND AND STONE
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - HAND AND STONE
+- canonical_name: MASSAGE ENVY
+  category: personal_care
+  countries:
+  - US
+  spellings:
+  - MASSAGE ENVY
+- canonical_name: EUROPEAN WAX CENTER
+  category: personal_care
+  countries:
+  - US
+  spellings:
+  - EUROPEAN WAX CENTER
+- canonical_name: SUGARING NYC
+  category: personal_care
+  countries:
+  - US
+  spellings:
+  - SUGARING NYC
+- canonical_name: NAILS FOR YOU
+  category: personal_care
+  countries:
+  - CA
+  spellings:
+  - NAILS FOR YOU
+- canonical_name: NAIL GARDEN
+  category: personal_care
+  countries:
+  - US
+  spellings:
+  - NAIL GARDEN
+- canonical_name: UNIVERSITE LAVAL
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITE LAVAL
+- canonical_name: UNIVERSITE DE MONTREAL
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITE DE MONTREAL
+- canonical_name: MCGILL UNIVERSITY
+  category: education
+  countries:
+  - CA
+  spellings:
+  - MCGILL UNIVERSITY
+- canonical_name: CONCORDIA UNIVERSITY
+  category: education
+  countries:
+  - CA
+  spellings:
+  - CONCORDIA UNIVERSITY
+- canonical_name: UQAM
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UQAM
+- canonical_name: UNIVERSITY OF TORONTO
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITY OF TORONTO
+- canonical_name: UNIVERSITY OF OTTAWA
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITY OF OTTAWA
+- canonical_name: UBC
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UBC
+- canonical_name: UNIVERSITY OF ALBERTA
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITY OF ALBERTA
+- canonical_name: UNIVERSITY OF WATERLOO
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UNIVERSITY OF WATERLOO
+- canonical_name: ATHABASCA UNIVERSITY
+  category: education
+  countries:
+  - CA
+  spellings:
+  - ATHABASCA UNIVERSITY
+- canonical_name: SYLVAN LEARNING
+  category: education
+  countries:
+  - CA
+  spellings:
+  - SYLVAN LEARNING
+- canonical_name: KUMON
+  category: education
+  countries:
+  - CA
+  spellings:
+  - KUMON
+- canonical_name: MATHNASIUM
+  category: education
+  countries:
+  - CA
+  spellings:
+  - MATHNASIUM
+- canonical_name: COURSERA
+  category: education
+  countries:
+  - CA
+  spellings:
+  - COURSERA
+- canonical_name: UDEMY
+  category: education
+  countries:
+  - CA
+  spellings:
+  - UDEMY
+- canonical_name: EDX
+  category: education
+  countries:
+  - CA
+  spellings:
+  - EDX
+- canonical_name: LINKEDIN LEARNING
+  category: education
+  countries:
+  - CA
+  spellings:
+  - LINKEDIN LEARNING
+- canonical_name: PLURALSIGHT
+  category: education
+  countries:
+  - CA
+  spellings:
+  - PLURALSIGHT
+- canonical_name: TEC DE MONTERREY
+  category: education
+  countries:
+  - MX
+  spellings:
+  - TEC DE MONTERREY
+- canonical_name: INTACT
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - INTACT
+- canonical_name: BELAIRDIRECT
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - BELAIRDIRECT
+- canonical_name: DESJARDINS ASSURANCES
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - DESJARDINS ASSURANCES
+- canonical_name: BENEVA
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - BENEVA
+- canonical_name: IA FINANCIAL
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - IA FINANCIAL
+- canonical_name: MANULIFE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - MANULIFE
+- canonical_name: SUN LIFE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - SUN LIFE
+- canonical_name: CANADA LIFE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - CANADA LIFE
+- canonical_name: COOPERATORS
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - COOPERATORS
+- canonical_name: WAWANESA
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - WAWANESA
+- canonical_name: ECONOMICAL INSURANCE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - ECONOMICAL INSURANCE
+- canonical_name: TD INSURANCE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - TD INSURANCE
+- canonical_name: AVIVA
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - AVIVA
+- canonical_name: ALLSTATE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - ALLSTATE
+- canonical_name: STATE FARM
+  category: insurance
+  countries:
+  - US
+  spellings:
+  - STATE FARM
+- canonical_name: GEICO
+  category: insurance
+  countries:
+  - US
+  spellings:
+  - GEICO
+- canonical_name: PROGRESSIVE
+  category: insurance
+  countries:
+  - US
+  spellings:
+  - PROGRESSIVE
+- canonical_name: LIBERTY MUTUAL
+  category: insurance
+  countries:
+  - US
+  spellings:
+  - LIBERTY MUTUAL
+- canonical_name: QUALITAS
+  category: insurance
+  countries:
+  - MX
+  spellings:
+  - QUALITAS
+- canonical_name: GNP SEGUROS
+  category: insurance
+  countries:
+  - MX
+  spellings:
+  - GNP SEGUROS
+- canonical_name: AXA MEXICO
+  category: insurance
+  countries:
+  - MX
+  spellings:
+  - AXA MEXICO
+- canonical_name: MAPFRE
+  category: insurance
+  countries:
+  - CA
+  spellings:
+  - MAPFRE
+- canonical_name: CANADIAN RED CROSS
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - CANADIAN RED CROSS
+- canonical_name: CROIX ROUGE
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - CROIX ROUGE
+- canonical_name: CENTRAIDE
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - CENTRAIDE
+- canonical_name: UNITED WAY
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - UNITED WAY
+- canonical_name: SALVATION ARMY
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - SALVATION ARMY
+- canonical_name: ARMEE DU SALUT
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - ARMEE DU SALUT
+- canonical_name: UNICEF
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - UNICEF
+- canonical_name: OXFAM
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - OXFAM
+- canonical_name: WORLD VISION
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - WORLD VISION
+- canonical_name: FOOD BANKS CANADA
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - FOOD BANKS CANADA
+- canonical_name: MOISSON MONTREAL
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - MOISSON MONTREAL
+- canonical_name: HEART AND STROKE
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - HEART AND STROKE
+- canonical_name: CANADIAN CANCER SOCIETY
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - CANADIAN CANCER SOCIETY
+- canonical_name: DOCTORS WITHOUT BORDERS
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - DOCTORS WITHOUT BORDERS
+- canonical_name: MEDECINS SANS FRONTIERES
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - MEDECINS SANS FRONTIERES
+- canonical_name: HABITAT FOR HUMANITY
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - HABITAT FOR HUMANITY
+- canonical_name: GOODWILL
+  category: gifts_donations
+  countries:
+  - CA
+  spellings:
+  - GOODWILL
+- canonical_name: FEEDING AMERICA
+  category: gifts_donations
+  countries:
+  - US
+  spellings:
+  - FEEDING AMERICA
+- canonical_name: CRUZ ROJA MEXICANA
+  category: gifts_donations
+  countries:
+  - MX
+  spellings:
+  - CRUZ ROJA MEXICANA
+- canonical_name: TELETON
+  category: gifts_donations
+  countries:
+  - MX
+  spellings:
+  - TELETON
+- canonical_name: HR BLOCK
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - HR BLOCK
+- canonical_name: LIBERTY TAX
+  category: professional_services
+  countries:
+  - US
+  spellings:
+  - LIBERTY TAX
+- canonical_name: JACKSON HEWITT
+  category: professional_services
+  countries:
+  - US
+  spellings:
+  - JACKSON HEWITT
+- canonical_name: DELOITTE
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - DELOITTE
+- canonical_name: PWC
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - PWC
+- canonical_name: KPMG
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - KPMG
+- canonical_name: ERNST AND YOUNG
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - ERNST AND YOUNG
+- canonical_name: BDO
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - BDO
+- canonical_name: MNP
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - MNP
+- canonical_name: GRANT THORNTON
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - GRANT THORNTON
+- canonical_name: RAYMOND CHABOT GRANT THORNTON
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - RAYMOND CHABOT GRANT THORNTON
+- canonical_name: RSM
+  category: professional_services
+  countries:
+  - US
+  spellings:
+  - RSM
+- canonical_name: FORVIS MAZARS
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - FORVIS MAZARS
+- canonical_name: BAKER TILLY
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - BAKER TILLY
+- canonical_name: DENTONS
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - DENTONS
+- canonical_name: GOWLING WLG
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - GOWLING WLG
+- canonical_name: NORTON ROSE FULBRIGHT
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - NORTON ROSE FULBRIGHT
+- canonical_name: MCCARTHY TETRAULT
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - MCCARTHY TETRAULT
+- canonical_name: STIKEMAN ELLIOTT
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - STIKEMAN ELLIOTT
+- canonical_name: FASKEN
+  category: professional_services
+  countries:
+  - CA
+  spellings:
+  - FASKEN
+- canonical_name: UHAUL
+  category: other
+  countries:
+  - CA
+  spellings:
+  - UHAUL
+- canonical_name: PUBLIC STORAGE
+  category: other
+  countries:
+  - CA
+  spellings:
+  - PUBLIC STORAGE
+- canonical_name: STORAGE MART
+  category: other
+  countries:
+  - CA
+  spellings:
+  - STORAGE MART
+- canonical_name: ACCESS STORAGE
+  category: other
+  countries:
+  - CA
+  spellings:
+  - ACCESS STORAGE
+- canonical_name: DEPOTIUM
+  category: other
+  countries:
+  - CA
+  spellings:
+  - DEPOTIUM
+- canonical_name: EXTRA SPACE STORAGE
+  category: other
+  countries:
+  - US
+  spellings:
+  - EXTRA SPACE STORAGE
+- canonical_name: CUBESMART
+  category: other
+  countries:
+  - US
+  spellings:
+  - CUBESMART
+- canonical_name: SAFESTORE
+  category: other
+  countries:
+  - CA
+  spellings:
+  - SAFESTORE
+- canonical_name: PODS
+  category: other
+  countries:
+  - US
+  spellings:
+  - PODS
+- canonical_name: GOT JUNK
+  category: other
+  countries:
+  - CA
+  spellings:
+  - GOT JUNK
+- canonical_name: RENT A CENTER
+  category: other
+  countries:
+  - US
+  spellings:
+  - RENT A CENTER
+- canonical_name: AARONS
+  category: other
+  countries:
+  - US
+  spellings:
+  - AARONS
+- canonical_name: UNIFORMES CADUCEO
+  category: other
+  countries:
+  - MX
+  spellings:
+  - UNIFORMES CADUCEO
+- canonical_name: CINTAS
+  category: other
+  countries:
+  - CA
+  spellings:
+  - CINTAS
+- canonical_name: UNIFIRST
+  category: other
+  countries:
+  - CA
+  spellings:
+  - UNIFIRST
+- canonical_name: ARAMARK
+  category: other
+  countries:
+  - CA
+  spellings:
+  - ARAMARK
+- canonical_name: ALSCO
+  category: other
+  countries:
+  - CA
+  spellings:
+  - ALSCO
+- canonical_name: STERICYCLE
+  category: other
+  countries:
+  - CA
+  spellings:
+  - STERICYCLE
+- canonical_name: IRON MOUNTAIN
+  category: other
+  countries:
+  - CA
+  spellings:
+  - IRON MOUNTAIN
+- canonical_name: RECALL
+  category: other
+  countries:
+  - CA
+  spellings:
+  - RECALL
+cues:
+  groceries:
+  - GROCERY
+  - MARKET
+  - EPICERIE
+  - SUPERMARCHE
+  - SUPERMERCADO
+  - ABARROTES
+  - FRUTERIA
+  - PRODUCE
+  - BUTCHER
+  - BOUCHERIE
+  - PANTRY
+  - ALIMENTATION
+  dining_coffee:
+  - CAFE
+  - COFFEE
+  - BISTRO
+  - PIZZERIA
+  - SUSHI
+  - GRILL
+  - BOULANGERIE
+  - TAQUERIA
+  - RESTAURANT
+  - DINER
+  - CANTINA
+  - BAKERY
+  - BRASSERIE
+  - PIZZA
+  - TACOS
+  fuel:
+  - FUEL
+  - GAS
+  - ESSENCE
+  - GASOLINE
+  - GASOLINERA
+  - DIESEL
+  - PETROLE
+  - CARBURANT
+  - PETROL
+  - STATION SERVICE
+  shopping_retail:
+  - RETAIL
+  - BOUTIQUE
+  - OUTFITTERS
+  - CLOTHING
+  - TIENDA
+  - VETEMENTS
+  - LIBRAIRIE
+  - FERRETERIA
+  - HARDWARE
+  - ELECTRONICS
+  - BOOKSTORE
+  - ZAPATERIA
+  health_pharmacy:
+  - PHARMACY
+  - PHARMACIE
+  - FARMACIA
+  - DENTAL
+  - DENTISTE
+  - DENTISTA
+  - CLINIC
+  - CLINIQUE
+  - CLINICA
+  - OPTOMETRY
+  - MEDICAL
+  - LABORATOIRE
+  transportation:
+  - TAXI
+  - TRANSIT
+  - PARKING
+  - STATIONNEMENT
+  - ESTACIONAMIENTO
+  - AUTOBUS
+  - METROBUS
+  - PEAGE
+  - TOLL
+  - AUTOPARTAGE
+  - AUTO REPAIR
+  - MECANIQUE
+  housing:
+  - RENT
+  - LOYER
+  - RENTA
+  - APARTMENTS
+  - LOGEMENTS
+  - INMOBILIARIA
+  - PROPERTY
+  - MORTGAGE
+  - HYPOTHEQUE
+  - ARRENDAMIENTO
+  - HOUSING
+  - RESIDENCES
+  utilities_telecom:
+  - ELECTRIC
+  - ELECTRICITE
+  - ELECTRICIDAD
+  - TELECOM
+  - INTERNET
+  - MOBILE
+  - TELEPHONE
+  - HYDRO
+  - ENERGY
+  - ENERGIE
+  - WATER
+  - AQUEDUC
+  subscriptions_software:
+  - SOFTWARE
+  - LOGICIEL
+  - SUBSCRIPTION
+  - ABONNEMENT
+  - SUSCRIPCION
+  - STREAMING
+  - CLOUD
+  - HOSTING
+  - ANTIVIRUS
+  - SAAS
+  - PLATFORM
+  - APPS
+  entertainment:
+  - CINEMA
+  - THEATRE
+  - ARCADE
+  - BOWLING
+  - CONCERT
+  - DIVERTISSEMENT
+  - ENTRETENIMIENTO
+  - TEATRO
+  - CINE
+  - AMUSEMENT
+  - BILLIARDS
+  - MUSEUM
+  travel:
+  - HOTEL
+  - MOTEL
+  - AUBERGE
+  - AIRLINES
+  - AEROLINEAS
+  - VOYAGES
+  - TRAVEL
+  - RESORT
+  - HOSTAL
+  - CAR RENTAL
+  - AVIATION
+  - CRUISES
+  personal_care:
+  - SALON
+  - BARBER
+  - COIFFURE
+  - SPA
+  - PELUQUERIA
+  - ESTETICA
+  - MANICURE
+  - NAILS
+  - GROOMING
+  - MASSAGE
+  - BEAUTY
+  - COIFFEUR
+  education:
+  - SCHOOL
+  - ECOLE
+  - ESCUELA
+  - UNIVERSITY
+  - UNIVERSITE
+  - UNIVERSIDAD
+  - TUITION
+  - TUTORING
+  - ACADEMY
+  - ACADEMIE
+  - COURS
+  - COLEGIO
+  insurance:
+  - INSURANCE
+  - ASSURANCE
+  - SEGUROS
+  - COVERAGE
+  - POLICY
+  - ASSUREUR
+  - ASEGURADORA
+  - MUTUELLE
+  - INDEMNITY
+  - UNDERWRITERS
+  gifts_donations:
+  - CHARITY
+  - DONATION
+  - FONDATION
+  - FOUNDATION
+  - FUNDACION
+  - DONATIVO
+  - FOOD BANK
+  - CHARITABLE
+  - RELIEF
+  - BENEVOLAT
+  - SECOURS
+  - HOSPICE
+  professional_services:
+  - ACCOUNTING
+  - COMPTABILITE
+  - CONTABILIDAD
+  - LEGAL
+  - AVOCAT
+  - ABOGADO
+  - NOTAIRE
+  - NOTARIO
+  - CONSULTING
+  - CONSEIL
+  - AUDIT
+  - FISCALISTE
+  other:
+  - STORAGE
+  - ENTREPOSAGE
+  - ALMACENAJE
+  - LOCKERS
+  - CONSIGNES
+  - SHREDDING
+  - DECHIQUETAGE
+  - UNIFORMS
+  - UNIFORMES
+  - RELOCATION
+  - MOVING
+  - DEMENAGEMENT
+ambiguous_brands:
+  WALMART: shopping_retail
+  COSTCO: shopping_retail
+  AMAZON: shopping_retail
+  OXXO: shopping_retail
+  COUCHE TARD: fuel
+  SAQ: shopping_retail
+  LCBO: shopping_retail
+  SANBORNS: dining_coffee
+  SEPHORA: shopping_retail
+  VIVANUNCIOS: housing
+  UHAUL: other
