@@ -63,3 +63,27 @@ validation. It is updated with the final bootstrap review results before handoff
 Metadata/syntax review cannot establish successful native-library loading, CLI behavior,
 OCR accuracy, cross-platform execution, or application correctness. Those require
 approved isolated checks when execution becomes available.
+
+## 2026-10-29 Windows v5.2 dataset authoring review
+
+Scope: `experiments/v52/build.py`, `experiments/v52/report.py` and the
+v5.2 plan. Two read-only Claude Code Opus 5.5 medium reviews were requested.
+The first found a Transformers BatchEncoding length bug, schema holes,
+incomplete split guards, and ambiguous cost calibration. The second confirmed
+those original findings addressed and identified missing code provenance,
+prefix-count wording, and statement namespace evidence. Final source changes
+record and freeze the builder hash, compare the source/benchmark split-table
+hashes, and count bare taxonomy text without invoking a user-required chat
+template. Smaller guards check sidecar cardinality and terminal assistant shape.
+
+Review one: <t3-thread://v2/a10f403c-ab3e-4232-9384-8aea0c4ac54f/thread:delegated-task:command%3Amcp%3Aabc3c6b8-0e32-410b-891d-ac48d07b309f%3Adelegate-task%3A6eeee16a-f43a-479f-916b-c9ddbd517955>
+
+Review two: <t3-thread://v2/a10f403c-ab3e-4232-9384-8aea0c4ac54f/thread:delegated-task:command%3Amcp%3Aabc3c6b8-0e32-410b-891d-ac48d07b309f%3Adelegate-task%3Adfd95515-d59f-434e-8fc5-57d1245dd019>
+
+Final small provenance/wording fixes were inspected by the author after the
+second review. Neither independent reviewer executed code or reviewed row content.
+The user explicitly authorized CPU dataset assembly on this Windows desktop;
+the OVH execution restriction was not treated as lifted on OVH. No new tests,
+lint/type/test suite, GPU, inference, private-data access, uploads or Together
+jobs. Final build results and exact unverified limitations are recorded in
+[the v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
