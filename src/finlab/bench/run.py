@@ -191,7 +191,6 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             campaign = Budget(root)
         current_interval = float(min_interval_s)
         last_request = 0.0
-        success_streak = 0
         rate_lock = asyncio.Lock()
         budget_stop = asyncio.Event()
         budget_lock = asyncio.Lock()
@@ -200,7 +199,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
         count = 0
 
         async def worker(client: httpx.AsyncClient) -> None:
-            nonlocal spent,count,current_interval,last_request,success_streak
+            nonlocal spent,count,last_request
             while True:
                 row = await queue.get()
                 if row is None: return
@@ -248,18 +247,12 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
                             if cost is None: budget_stop.set()
                         else:
                             cost = (Decimal(result['tokens_in'])*prices[0]+Decimal(result['tokens_out'])*prices[1])/Decimal(1_000_000)
-                        if router and current_interval > min_interval_s:
-                            success_streak+=1
-                            if success_streak>=20:
-                                current_interval=max(min_interval_s,current_interval*.9);success_streak=0
                         result['request_spacing_s']=current_interval
                         attempts.append({'attempt':attempt,'cost_usd':str(cost) if cost is not None else None,'status':'ok','latency_s':time.perf_counter()-tick})
                         break
                     except httpx.HTTPStatusError as exc:
                         if 400 <= exc.response.status_code < 500 and exc.response.status_code != 429:
                             raise ValueError('non-retryable HTTP client error; run aborted') from None
-                        if router and min_interval_s > 0 and exc.response.status_code==429:
-                            current_interval=min(60,max(min_interval_s,current_interval*1.5));success_streak=0
                         delay = _retry_delay(exc.response.headers.get('Retry-After',''), attempt, exc.response.status_code==429)
                         attempts.append({'attempt':attempt,'cost_usd':None,'status':'failed_reserved','http_status':exc.response.status_code,'retry_delay_s':delay if attempt<2 else None,'latency_s':time.perf_counter()-tick})
                         if attempt<2: await asyncio.sleep(delay)
