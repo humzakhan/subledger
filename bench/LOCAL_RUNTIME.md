@@ -359,4 +359,11 @@ qwen3.8-2.4t-a95b-openrouter: expanded campaign checkpoint {"phase": "core300", 
 ## Second user-approved budget increase
 The key now has a $20 limit; budget-raise-2-receipt.json records $12.808910522 spent and $7.191089478 remaining. New shared cap $19.50, floor $0.50. Completed core300 outputs are reused. Remaining order: Sonnet cat-1k, Qwen3.8 2.4T A95B cat-1k, Kimi K3 core300. Kimi Morph FP8 endpoint/prices refreshed; optional reasoning off. Same seed and frozen cat subset, no additional cat sampling. Budget-limited runs remain partial and unranked.
 
+## Final budget extension execution
+Approved shared cap $19.50 and $0.50 balance floor. Reuse all completed core300 results. Sonnet cat-1k then Qwen2.4T cat-1k use eight workers, the identical committed seed20261028 subset, existing routing/quantization, mandatory reasoning low and 8192 total output cap. Their expanded per-model admission ceiling is the same $19.50 global ceiling; no separate budget is created. Kimi core300 follows on Morph FP8 with optional reasoning disabled, six workers, original recommended $11.58 model cap within the same $19.50 campaign cap. Unknown costs/reservations remain intact; accounting receipts are quiescent. Budget-limited results are partial/unranked.
+
+claude-sonnet-5.5-openrouter cat: 5 smoke responses, parsed JSON 100.0%, returned cost $0.0586412, cached tokens [0, 19248, 19248, 19248, 19248]; same frozen prompt/IDs and recorded reasoning policy.
+
+claude-sonnet-5.5-openrouter: expanded campaign checkpoint {"phase": "cat", "status": "complete", "completed": 1000}. Current spend {"actual_usd": "6.1232488", "unknown_attempts": 46, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->

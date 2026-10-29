@@ -6,6 +6,7 @@ Stub runs are plumbing evidence only and are excluded below. Full and core300 ha
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.771 | N/A | N/A | N/A | 0.882 | 1.0 | 0.980 | 0.224875310 (unknown: 0) |
 | claude-haiku-5.5-openrouter | core300 | complete | 300/300 | 0 | 0.7544597423232183 | 0.8140933958606038 | 0.7842765690919111 | 0.9900990099009901 | 0.9853285328532854 | 0.0 | 0.8966666666666666 | 0.97 | 3.650 | 0.3507259 (unknown: 0) |
+| claude-sonnet-5.5-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.861 | N/A | N/A | N/A | 0.951 | 1.0 | 1.551 | 2.5528852 (unknown: 41) |
 | claude-sonnet-5.5-openrouter | core300 | complete | 300/300 | 0 | 0.8689151277910071 | 0.8574752903810021 | 0.8631952090860047 | 1.0 | 0.9932493249324933 | 0.0 | 0.8633333333333333 | 1.0 | 5.313 | 3.5703636 (unknown: 0) |
 | deepseek-v4.1-flash-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.781 | N/A | N/A | N/A | 1.0 | 1.0 | 1.121 | 0.075643669 (unknown: 0) |
 | deepseek-v4.1-flash-openrouter | core300 | complete | 300/300 | 0 | 0.8644893312775359 | 0.8694951420261234 | 0.8669922366518297 | 1.0 | 0.9932493249324933 | 0.0005921052631578948 | 1.0 | 1.0 | 2.864 | 0.096080327 (unknown: 5) |
@@ -37,6 +38,7 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | cat-1k (subset) | 1000/0 | 19347.35 / 19347.00 / 19363.00 | 1000/0 | 35.89 / 34.00 / 42.00 | 19347345 / 35888 |
 | claude-haiku-5.5-openrouter | core300 | 300/0 | 6674.45 / 6658.50 / 7161.00 | 300/0 | 1003.28 / 594.00 / 3538.00 | 2002334 / 300985 |
+| claude-sonnet-5.5-openrouter | cat-1k (subset) | 1000/0 | 19348.35 / 19348.00 / 19364.00 | 1000/0 | 38.12 / 34.00 / 67.00 | 19348345 / 38120 |
 | claude-sonnet-5.5-openrouter | core300 | 300/0 | 6671.45 / 6655.50 / 7158.00 | 300/0 | 950.99 / 509.00 / 3378.00 | 2001434 / 285296 |
 | deepseek-v4.1-flash-openrouter | cat-1k (subset) | 1000/0 | 12558.98 / 12559.00 / 12568.00 | 1000/0 | 21.36 / 22.00 / 26.00 | 12558976 / 21355 |
 | deepseek-v4.1-flash-openrouter | core300 | 300/0 | 4924.87 / 4917.00 / 5265.00 | 300/0 | 681.10 / 347.00 / 2593.00 | 1477460 / 204329 |
@@ -62,12 +64,12 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 
 ## OpenRouter campaign spend
 
-Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is $14.50 including pending/unknown exposure.
+Actual returned usage costs; unresolved attempts retain their full reservation. The shared admission cap is $19.50 including pending/unknown exposure.
 
 | Model | Actual USD | Unresolved attempts | Reserved USD for unresolved attempts |
 | --- | --- | --- | --- |
 | claude-haiku-5.5-openrouter | 0.575601210 | 0 | 0 |
-| claude-sonnet-5.5-openrouter | 3.5703636 | 0 | 0 |
+| claude-sonnet-5.5-openrouter | 6.1232488 | 46 | 0 |
 | deepseek-v4.1-flash-openrouter | 0.171723996 | 13 | 0 |
 | gemma-4-26b-a4b-openrouter | 1.08992802 | 0 | 0 |
 | gemma-4-31b-openrouter | 2.11457236 | 755 | 0 |
@@ -75,10 +77,10 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | gpt-6-luna-openrouter | 0.1999263675 | 1 | 0 |
 | gpt-oss-120b-openrouter | 0.44882295 | 56 | 0 |
 | gpt-oss-20b-openrouter | 0.157386114 | 0 | 0 |
-| qwen3.8-2.4t-a95b-openrouter | 3.111736 | 0 | 0 |
+| qwen3.8-2.4t-a95b-openrouter | 3.675898 | 8 | 1.200434 |
 | qwen3.8-27b-openrouter | 0.431738119 | 0 | 0 |
-| TOTAL returned usage | 12.8089108405 | | |
-Last quiescent key debit: $12.808910522. Global admission exposure (including subsequent pending attempts): $12.808910523. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
+| TOTAL returned usage | 15.9259580405 | | |
+Last quiescent key debit: $15.361795722. Global admission exposure (including subsequent pending attempts): $17.126391723. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
 
 ## claude-haiku-5.5-openrouter-cat
 
@@ -1279,6 +1281,74 @@ Last quiescent key debit: $12.808910522. Global admission exposure (including su
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 3 |
+
+## claude-sonnet-5.5-openrouter-cat
+
+| Slice | Metric | Value | 95% CI | N |
+| --- | --- | --- | --- | --- |
+| all | l2_accuracy | 0.9250 | [0.8976076555023923, 0.949050949050949] | 1000 |
+| all | l3_accuracy | 0.8610 | [0.8226950354609929, 0.8985042735042735] | 1000 |
+| all | json_valid | 1.0000 | [1.0, 1.0] | 1000 |
+| all | l2_macro_f1 | 0.9345 | [0.8962000994411602, 0.9565305918253132] | 1000 |
+| all | l3_macro_f1 | 0.8320 | [0.7903921579913534, 0.8770441181201689] | 1000 |
+| all | strict_json_valid | 0.9510 | [0.9307025986525506, 0.9712460063897763] | 1000 |
+| all | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1000 |
+| joint:split=not_in_db_control | l2_accuracy | 0.9160 | [0.865546218487395, 0.9541984732824428] | 250 |
+| joint:split=not_in_db_control | l3_accuracy | 0.8520 | [0.7848101265822784, 0.9104477611940298] | 250 |
+| joint:split=not_in_db_control | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=not_in_db_control | l2_macro_f1 | 0.8550 | [0.7574959808484797, 0.9342243913260496] | 250 |
+| joint:split=not_in_db_control | l3_macro_f1 | 0.7375 | [0.6323479416664439, 0.84381757682508] | 250 |
+| joint:split=not_in_db_control | strict_json_valid | 0.9640 | [0.9367088607594937, 0.9873949579831933] | 250 |
+| joint:split=not_in_db_control | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=not_in_db_control | l2_accuracy | 0.9160 | [0.865546218487395, 0.9541984732824428] | 250 |
+| split=not_in_db_control | l3_accuracy | 0.8520 | [0.7848101265822784, 0.9104477611940298] | 250 |
+| split=not_in_db_control | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=not_in_db_control | l2_macro_f1 | 0.8550 | [0.7574959808484797, 0.9342243913260496] | 250 |
+| split=not_in_db_control | l3_macro_f1 | 0.7375 | [0.6323479416664439, 0.84381757682508] | 250 |
+| split=not_in_db_control | strict_json_valid | 0.9640 | [0.9367088607594937, 0.9873949579831933] | 250 |
+| split=not_in_db_control | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_fr_qc | l2_accuracy | 0.8960 | [0.8223140495867769, 0.9615384615384616] | 250 |
+| joint:split=test_fr_qc | l3_accuracy | 0.8720 | [0.7975708502024291, 0.9404761904761905] | 250 |
+| joint:split=test_fr_qc | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_fr_qc | l2_macro_f1 | 0.9199 | [0.806784004044278, 0.9722222222222222] | 250 |
+| joint:split=test_fr_qc | l3_macro_f1 | 0.8219 | [0.7283448190227851, 0.9320701754385965] | 250 |
+| joint:split=test_fr_qc | strict_json_valid | 0.9440 | [0.902127659574468, 0.9769230769230769] | 250 |
+| joint:split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | l2_accuracy | 0.8960 | [0.8223140495867769, 0.9615384615384616] | 250 |
+| split=test_fr_qc | l3_accuracy | 0.8720 | [0.7975708502024291, 0.9404761904761905] | 250 |
+| split=test_fr_qc | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_fr_qc | l2_macro_f1 | 0.9199 | [0.806784004044278, 0.9722222222222222] | 250 |
+| split=test_fr_qc | l3_macro_f1 | 0.8219 | [0.7283448190227851, 0.9320701754385965] | 250 |
+| split=test_fr_qc | strict_json_valid | 0.9440 | [0.902127659574468, 0.9769230769230769] | 250 |
+| split=test_fr_qc | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_accuracy | 0.9000 | [0.825, 0.9619771863117871] | 250 |
+| joint:split=test_unseen_chain | l3_accuracy | 0.7880 | [0.6698113207547169, 0.8888888888888888] | 250 |
+| joint:split=test_unseen_chain | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_chain | l2_macro_f1 | 0.7736 | [0.6894668724117713, 0.9584663254039948] | 250 |
+| joint:split=test_unseen_chain | l3_macro_f1 | 0.6796 | [0.6000260553068673, 0.8417485638893264] | 250 |
+| joint:split=test_unseen_chain | strict_json_valid | 0.9040 | [0.8369098712446352, 0.9626865671641791] | 250 |
+| joint:split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | l2_accuracy | 0.9000 | [0.825, 0.9619771863117871] | 250 |
+| split=test_unseen_chain | l3_accuracy | 0.7880 | [0.6698113207547169, 0.8888888888888888] | 250 |
+| split=test_unseen_chain | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_chain | l2_macro_f1 | 0.7736 | [0.6894668724117713, 0.9584663254039948] | 250 |
+| split=test_unseen_chain | l3_macro_f1 | 0.6796 | [0.6000260553068673, 0.8417485638893264] | 250 |
+| split=test_unseen_chain | strict_json_valid | 0.9040 | [0.8369098712446352, 0.9626865671641791] | 250 |
+| split=test_unseen_chain | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_accuracy | 0.9880 | [0.9717741935483871, 1.0] | 250 |
+| joint:split=test_unseen_city | l3_accuracy | 0.9320 | [0.8983739837398373, 0.9598393574297188] | 250 |
+| joint:split=test_unseen_city | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| joint:split=test_unseen_city | l2_macro_f1 | 0.9918 | [0.9592857142857143, 1.0] | 250 |
+| joint:split=test_unseen_city | l3_macro_f1 | 0.9041 | [0.876784874062551, 0.9460661428692119] | 250 |
+| joint:split=test_unseen_city | strict_json_valid | 0.9920 | [0.9836734693877551, 1.0] | 250 |
+| joint:split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | l2_accuracy | 0.9880 | [0.9717741935483871, 1.0] | 250 |
+| split=test_unseen_city | l3_accuracy | 0.9320 | [0.8983739837398373, 0.9598393574297188] | 250 |
+| split=test_unseen_city | json_valid | 1.0000 | [1.0, 1.0] | 250 |
+| split=test_unseen_city | l2_macro_f1 | 0.9918 | [0.9592857142857143, 1.0] | 250 |
+| split=test_unseen_city | l3_macro_f1 | 0.9041 | [0.876784874062551, 0.9460661428692119] | 250 |
+| split=test_unseen_city | strict_json_valid | 0.9920 | [0.9836734693877551, 1.0] | 250 |
+| split=test_unseen_city | extracted_json_valid | 1.0000 | [1.0, 1.0] | 250 |
 
 ## claude-sonnet-5.5-openrouter-core300
 
