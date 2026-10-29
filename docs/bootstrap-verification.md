@@ -63,3 +63,15 @@ validation. It is updated with the final bootstrap review results before handoff
 Metadata/syntax review cannot establish successful native-library loading, CLI behavior,
 OCR accuracy, cross-platform execution, or application correctness. Those require
 approved isolated checks when execution becomes available.
+
+## 2026-10-29 — Local encoder implementation child
+
+Concrete source review covered shared v0 loader extraction, bounded encoder fit,
+validation-only selection, hash-bound local v0 loading, exact scorer reuse and
+artifact packaging. Local user-authorized GPU training and final scoring ran on
+Humza-Desktop, not OVH. No tests/full suites. Detailed measured results and gaps:
+[encoder report](../bench/reports/categorizer-encoder-cat-1k.md). Independent
+Claude review was not performed: this implementation child's instructions prohibit
+further delegation unless the task requests it. This entry does not claim that
+review requirement is satisfied. Post-run packaging code has syntax/source review
+only; offline artifact reload remains unverified.
