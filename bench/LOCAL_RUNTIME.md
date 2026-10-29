@@ -308,4 +308,6 @@ GLM adaptive pacing reached long gaps without eliminating provider 429s. Two sep
 
 gemma-4-31b-openrouter cat: transport-only recovery with concurrency 1; 416/1000 unique examples, 0 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
 
+glm-5.3-openrouter cat: transport-only recovery with concurrency 1; 231/1000 unique examples, 7 outstanding errors. Existing successful outputs, including malformed JSON, were retained. Same model/provider/quantization/seed/reasoning/output cap. Original attempts remain in the journal.
+
 <!-- openrouter-model-results:end -->

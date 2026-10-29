@@ -12,7 +12,7 @@ Stub runs are plumbing evidence only and are excluded below. Full and core300 ha
 | gemma-4-26b-a4b-openrouter | core300 | complete | 300/300 | 0 | 0.7621174160966548 | 0.7833997550830294 | 0.7727585855898421 | 0.6386138613861386 | 0.6506750675067506 | 0.0005642633228840126 | 0.5966666666666667 | 0.99 | 9.757 | 0.19672160 (unknown: 0) |
 | gemma-4-31b-openrouter | cat-1k (subset) | INCOMPLETE: unranked | 416/1000 | 0 | N/A | N/A | suppressed | N/A | N/A | N/A | 0.0 | 0.416 | 3.178 | 0.74124452 (unknown: 58) |
 | gemma-4-31b-openrouter | core300 | complete | 300/300 | 0 | 0.8560036572995887 | 0.8541123317534124 | 0.8550579945265006 | 1.0 | 0.9932493249324933 | 0.0008189655172413793 | 0.34 | 1.0 | 11.806 | 0.33279924 (unknown: 144) |
-| glm-5.3-openrouter | cat-1k (subset) | INCOMPLETE: unranked | 224/1000 | 7 | N/A | N/A | suppressed | N/A | N/A | N/A | 0.223 | 0.224 | 6.412 | 0.151273408 (unknown: 80) |
+| glm-5.3-openrouter | cat-1k (subset) | INCOMPLETE: unranked | 224/1000 | 7 | N/A | N/A | suppressed | N/A | N/A | N/A | 0.223 | 0.224 | 7.188 | 0.151273408 (unknown: 81) |
 | glm-5.3-openrouter | core300 | complete | 300/300 | 0 | 0.852924595542239 | 0.867461155996427 | 0.860192875769333 | 1.0 | 0.9932493249324933 | 0.0011082995951417006 | 1.0 | 1.0 | 7.918 | 0.295840792 (unknown: 23) |
 | gpt-6-luna-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.831 | N/A | N/A | N/A | 1.0 | 1.0 | 2.688 | 0.0693233550 (unknown: 0) |
 | gpt-6-luna-openrouter | core300 | complete | 300/300 | 0 | 0.8465398076351758 | 0.8566066942668769 | 0.8515732509510263 | 0.9801980198019802 | 0.9734473447344735 | 0.00033112582781456954 | 0.9966666666666667 | 0.9966666666666667 | 14.270 | 0.1306030125 (unknown: 1) |
@@ -22,7 +22,7 @@ Stub runs are plumbing evidence only and are excluded below. Full and core300 ha
 | gpt-oss-20b-openrouter | core300 | complete | 300/300 | 0 | 0.7924976672527178 | 0.8148381212695252 | 0.8036678942611215 | 0.759000900090009 | 0.7522502250225023 | 6.789327177676691e-05 | 1.0 | 1.0 | 12.136 | 0.032906664 (unknown: 0) |
 | qwen3.5-4b-instruct | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.422 | N/A | N/A | N/A | 1.0 | 1.0 | 0.260 | 0 (unknown: 0) |
 | qwen3.5-4b-instruct | full | complete | 1000/1000 | 0 | 0.4445199514698395 | 0.5308466451397623 | 0.48768329830480095 | 0.6872521082383468 | 0.681391128409477 | 0.003934542387431263 | 0.948 | 0.993 | 6.856 | 0 (unknown: 0) |
-| qwen3.5-9b-instruct | full | INCOMPLETE: unranked | 477/1000 | 0 | 0.37321090499022136 | 0.3429475420095443 | suppressed | 0.4274955209588237 | 0.42010885393912917 | 0.0009180963504589218 | 0.463 | 0.468 | 13.228 | 0 (unknown: 0) |
+| qwen3.5-9b-instruct | full | INCOMPLETE: unranked | 490/1000 | 0 | 0.38120177257013005 | 0.3509988973987806 | suppressed | 0.44278604083649953 | 0.435399373816805 | 0.0008876201230577958 | 0.476 | 0.481 | 13.066 | 0 (unknown: 0) |
 | qwen3.8-27b-openrouter | cat-1k (subset) | complete | 1000/1000 | 0 | N/A | N/A | 0.732 | N/A | N/A | N/A | 0.604 | 0.998 | 3.524 | 0.131986914 (unknown: 0) |
 | qwen3.8-27b-openrouter | core300 | complete | 300/300 | 0 | 0.8275292188436557 | 0.8188780055782948 | 0.8232036122109753 | 0.8217821782178217 | 0.815031503150315 | 0.0005960264900662252 | 0.9966666666666667 | 0.9966666666666667 | 12.372 | 0.299751205 (unknown: 0) |
 
@@ -50,7 +50,7 @@ Endpoint-reported usage from returned responses, including malformed JSON. Unkno
 | gpt-oss-20b-openrouter | core300 | 300/0 | 4771.39 / 4764.00 / 5108.00 | 300/0 | 644.05 / 231.00 / 2472.00 | 1431417 / 193215 |
 | qwen3.5-4b-instruct | cat-1k (subset) | 1000/0 | 11000.96 / 11000.00 / 11011.00 | 1000/0 | 19.51 / 20.00 / 24.00 | 11000956 / 19508 |
 | qwen3.5-4b-instruct | full | 1000/0 | 5630.91 / 5616.00 / 6111.00 | 1000/0 | 858.89 / 496.00 / 2829.00 | 5630913 / 858894 |
-| qwen3.5-9b-instruct | full | 477/0 | 5631.41 / 5612.00 / 6111.00 | 477/0 | 1181.43 / 380.00 / 4026.00 | 2686182 / 563544 |
+| qwen3.5-9b-instruct | full | 490/0 | 5629.08 / 5612.00 / 6111.00 | 490/0 | 1168.12 / 383.50 / 4024.00 | 2758248 / 572380 |
 | qwen3.8-27b-openrouter | cat-1k (subset) | 1000/0 | 11000.96 / 11000.00 / 11011.00 | 1000/0 | 31.12 / 32.00 / 37.00 | 11000956 / 31119 |
 | qwen3.8-27b-openrouter | core300 | 300/0 | 5628.32 / 5621.50 / 6115.00 | 300/0 | 733.81 / 374.00 / 2773.00 | 1688495 / 220142 |
 
@@ -63,14 +63,14 @@ Actual returned usage costs; unresolved attempts retain their full reservation. 
 | claude-haiku-5.5-openrouter | 0.575601210 | 0 | 0 |
 | deepseek-v4.1-flash-openrouter | 0.171723996 | 13 | 0 |
 | gemma-4-26b-a4b-openrouter | 1.08992802 | 0 | 0 |
-| gemma-4-31b-openrouter | 1.07404376 | 395 | 0 |
-| glm-5.3-openrouter | 0.447749912 | 272 | 0 |
+| gemma-4-31b-openrouter | 1.07404376 | 396 | 0.01031918 |
+| glm-5.3-openrouter | 0.456590144 | 277 | 0.10688632 |
 | gpt-6-luna-openrouter | 0.1999263675 | 1 | 0 |
 | gpt-oss-120b-openrouter | 0.44882295 | 56 | 0 |
 | gpt-oss-20b-openrouter | 0.157386114 | 0 | 0 |
 | qwen3.8-27b-openrouter | 0.431738119 | 0 | 0 |
-| TOTAL returned usage | 4.5969204485 | | |
-Last quiescent key debit: $4.59692013. Global admission exposure (including subsequent pending attempts): $4.596920131. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
+| TOTAL returned usage | 4.6057606805 | | |
+Last quiescent key debit: $4.59692013. Global admission exposure (including subsequent pending attempts): $4.722965863. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.
 
 ## claude-haiku-5.5-openrouter-cat
 
@@ -11228,16 +11228,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 
 | Slice | Metric | Value | 95% CI | N |
 | --- | --- | --- | --- | --- |
-| all | json_valid | 0.4660 | [0.43259557344064387, 0.5040899795501023] | 1000 |
-| all | field_exact | 0.3531 | [0.3229591128561074, 0.38458773582468] | 1000 |
-| all | row_recall | 0.4275 | [0.3729274729274729, 0.48864957264957265] | 327 |
-| all | row_precision | 0.4201 | [0.3642322141164734, 0.4798342708522349] | 327 |
-| all | abstention_correct | 0.2453 | [0.21082419765250585, 0.28951422933433957] | 486 |
+| all | json_valid | 0.4790 | [0.4444444444444444, 0.5146484375] | 1000 |
+| all | field_exact | 0.3611 | [0.33036807303748006, 0.3922559747166319] | 1000 |
+| all | row_recall | 0.4428 | [0.3852299429338704, 0.5044368456602499] | 327 |
+| all | row_precision | 0.4354 | [0.37737286659700453, 0.49715542703823956] | 327 |
+| all | abstention_correct | 0.2494 | [0.21285259521842875, 0.29072114934449805] | 486 |
 | all | balance_roll_pass | 0.5678 | [0.4830508474576271, 0.6610169491525424] | 118 |
 | all | answer_reason_exact | 0.0297 | [0.015968063872255488, 0.04743083003952569] | 505 |
-| all | hallucination_rate | 0.0009 | [0.00016647022370195754, 0.0017996294977134374] | 233 |
-| all | strict_json_valid | 0.4630 | [0.4297029702970297, 0.5004887585532747] | 1000 |
-| all | extracted_json_valid | 0.4680 | [0.43333333333333335, 0.5064039408866995] | 1000 |
+| all | hallucination_rate | 0.0009 | [0.00012711309687200427, 0.0020168635330791913] | 241 |
+| all | strict_json_valid | 0.4760 | [0.4421157684630739, 0.5112474437627812] | 1000 |
+| all | extracted_json_valid | 0.4810 | [0.44610778443113774, 0.5171370967741935] | 1000 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | field_exact | 0.3284 | [0.0, 0.9852941176470589] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | row_recall | 0.3333 | [0.0, 1.0] | 3 |
@@ -11247,16 +11247,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| format=pdf | json_valid | 0.4675 | [0.4166666666666667, 0.525] | 400 |
-| format=pdf | field_exact | 0.3755 | [0.3323176350173811, 0.42842478248119664] | 400 |
-| format=pdf | row_recall | 0.4281 | [0.3482587064676617, 0.5113461538461539] | 132 |
-| format=pdf | row_precision | 0.4281 | [0.3482587064676617, 0.5113461538461539] | 132 |
-| format=pdf | abstention_correct | 0.2849 | [0.21195652173913043, 0.3548387096774194] | 186 |
+| format=pdf | json_valid | 0.4800 | [0.43007915567282323, 0.5380710659898477] | 400 |
+| format=pdf | field_exact | 0.3845 | [0.3384942037407832, 0.4409177796938753] | 400 |
+| format=pdf | row_recall | 0.4356 | [0.35384615384615387, 0.5153846153846153] | 132 |
+| format=pdf | row_precision | 0.4356 | [0.35384615384615387, 0.5153846153846153] | 132 |
+| format=pdf | abstention_correct | 0.2903 | [0.21739130434782608, 0.3617021276595745] | 186 |
 | format=pdf | balance_roll_pass | 0.6061 | [0.48484848484848486, 0.7121212121212122] | 66 |
 | format=pdf | answer_reason_exact | 0.0446 | [0.01990049751243781, 0.07389162561576355] | 202 |
-| format=pdf | hallucination_rate | 0.0009 | [0.0, 0.0021554076175924917] | 95 |
-| format=pdf | strict_json_valid | 0.4625 | [0.4125, 0.5185185185185185] | 400 |
-| format=pdf | extracted_json_valid | 0.4675 | [0.4166666666666667, 0.525] | 400 |
+| format=pdf | hallucination_rate | 0.0009 | [0.0, 0.0021708716003705332] | 98 |
+| format=pdf | strict_json_valid | 0.4750 | [0.42482100238663484, 0.5306666666666666] | 400 |
+| format=pdf | extracted_json_valid | 0.4800 | [0.43007915567282323, 0.5380710659898477] | 400 |
 | task=full_extraction | json_valid | 0.5455 | [0.47878787878787876, 0.6242424242424243] | 165 |
 | task=full_extraction | field_exact | 0.5147 | [0.44715445198555454, 0.5861720667558808] | 165 |
 | task=full_extraction | row_recall | 0.5130 | [0.43994364375461936, 0.5889019770879527] | 164 |
@@ -11266,16 +11266,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | task=full_extraction | hallucination_rate | 0.0015 | [0.00010787486515641854, 0.0038649872030797217] | 90 |
 | task=full_extraction | strict_json_valid | 0.5455 | [0.47878787878787876, 0.6242424242424243] | 165 |
 | task=full_extraction | extracted_json_valid | 0.5515 | [0.48484848484848486, 0.6242424242424243] | 165 |
-| language=FR | json_valid | 0.4416 | [0.39436619718309857, 0.487964989059081] | 437 |
-| language=FR | field_exact | 0.3385 | [0.2930085633774897, 0.3805261795099339] | 437 |
-| language=FR | row_recall | 0.4245 | [0.3442737231469626, 0.5001075899843506] | 144 |
-| language=FR | row_precision | 0.4175 | [0.33968942901234567, 0.4944405444405444] | 144 |
-| language=FR | abstention_correct | 0.2167 | [0.16787614900822448, 0.26609565256354245] | 214 |
+| language=FR | json_valid | 0.4622 | [0.4160919540229885, 0.5070093457943925] | 437 |
+| language=FR | field_exact | 0.3511 | [0.3063635734335912, 0.39330208446706577] | 437 |
+| language=FR | row_recall | 0.4523 | [0.3684966216216216, 0.5245207355242566] | 144 |
+| language=FR | row_precision | 0.4453 | [0.36111683924183924, 0.5183898847631242] | 144 |
+| language=FR | abstention_correct | 0.2261 | [0.17600537463551164, 0.27985712045345074] | 214 |
 | language=FR | balance_roll_pass | 0.5532 | [0.40425531914893614, 0.7021276595744681] | 47 |
 | language=FR | answer_reason_exact | 0.0181 | [0.0044444444444444444, 0.03686635944700461] | 221 |
-| language=FR | hallucination_rate | 0.0005 | [0.0, 0.0011068943706514865] | 91 |
-| language=FR | strict_json_valid | 0.4348 | [0.3860045146726862, 0.4815668202764977] | 437 |
-| language=FR | extracted_json_valid | 0.4416 | [0.39436619718309857, 0.487964989059081] | 437 |
+| language=FR | hallucination_rate | 0.0005 | [0.0, 0.0009994288977727014] | 97 |
+| language=FR | strict_json_valid | 0.4554 | [0.40848214285714285, 0.5033112582781457] | 437 |
+| language=FR | extracted_json_valid | 0.4622 | [0.4160919540229885, 0.5070093457943925] | 437 |
 | layout=3 | json_valid | 0.4474 | [0.2857142857142857, 0.6097560975609756] | 38 |
 | layout=3 | field_exact | 0.3559 | [0.202270523594053, 0.5056757348139017] | 38 |
 | layout=3 | row_recall | 0.3333 | [0.07692307692307693, 0.6363636363636364] | 12 |
@@ -11286,28 +11286,28 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | layout=3 | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
 | layout=3 | strict_json_valid | 0.3947 | [0.22857142857142856, 0.5588235294117647] | 38 |
 | layout=3 | extracted_json_valid | 0.4474 | [0.2857142857142857, 0.6097560975609756] | 38 |
-| split=test | json_valid | 0.4851 | [0.4314868804664723, 0.5351681957186545] | 336 |
-| split=test | field_exact | 0.3732 | [0.3218646885290647, 0.421465756489242] | 336 |
-| split=test | row_recall | 0.3942 | [0.305952380952381, 0.4696969696969697] | 110 |
-| split=test | row_precision | 0.3747 | [0.2879256545923213, 0.44841269841269843] | 110 |
-| split=test | abstention_correct | 0.1398 | [0.0881445170660857, 0.19665264702180207] | 156 |
+| split=test | json_valid | 0.4970 | [0.44410876132930516, 0.5520231213872833] | 336 |
+| split=test | field_exact | 0.3812 | [0.32861779797851653, 0.43198908450593804] | 336 |
+| split=test | row_recall | 0.4124 | [0.3190031152647975, 0.4962962962962963] | 110 |
+| split=test | row_precision | 0.3929 | [0.30504106485414895, 0.46749906472128694] | 110 |
+| split=test | abstention_correct | 0.1462 | [0.09570273256982118, 0.20589176746213358] | 156 |
 | split=test | balance_roll_pass | 0.4634 | [0.3170731707317073, 0.6097560975609756] | 41 |
 | split=test | answer_reason_exact | 0.0351 | [0.011627906976744186, 0.0650887573964497] | 171 |
-| split=test | hallucination_rate | 0.0027 | [0.0002807017543859649, 0.005971479500891266] | 75 |
-| split=test | strict_json_valid | 0.4792 | [0.4254658385093168, 0.5292397660818714] | 336 |
-| split=test | extracted_json_valid | 0.4851 | [0.4314868804664723, 0.5351681957186545] | 336 |
+| split=test | hallucination_rate | 0.0026 | [0.000445632798573975, 0.005341651812240048] | 78 |
+| split=test | strict_json_valid | 0.4911 | [0.4353932584269663, 0.5446428571428571] | 336 |
+| split=test | extracted_json_valid | 0.4970 | [0.44410876132930516, 0.5520231213872833] | 336 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | strict_json_valid | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=summary_only | extracted_json_valid | 0.0000 | [0.0, 0.0] | 3 |
-| task=summary_only | json_valid | 0.4121 | [0.3393939393939394, 0.47878787878787876] | 165 |
-| task=summary_only | field_exact | 0.1944 | [0.1493266175979945, 0.23755901642501417] | 165 |
-| task=summary_only | abstention_correct | 0.3551 | [0.2890295358649789, 0.43103275065300384] | 158 |
-| task=summary_only | hallucination_rate | 0.0003 | [0.0, 0.001238390092879257] | 68 |
-| task=summary_only | strict_json_valid | 0.4121 | [0.3393939393939394, 0.47878787878787876] | 165 |
-| task=summary_only | extracted_json_valid | 0.4182 | [0.34545454545454546, 0.48484848484848486] | 165 |
+| task=summary_only | json_valid | 0.4242 | [0.3515151515151515, 0.4909090909090909] | 165 |
+| task=summary_only | field_exact | 0.2022 | [0.15467989687403313, 0.24510174621132813] | 165 |
+| task=summary_only | abstention_correct | 0.3677 | [0.3066104078762307, 0.44826200522403054] | 158 |
+| task=summary_only | hallucination_rate | 0.0003 | [0.0, 0.0009022556390977444] | 70 |
+| task=summary_only | strict_json_valid | 0.4242 | [0.3515151515151515, 0.4909090909090909] | 165 |
+| task=summary_only | extracted_json_valid | 0.4303 | [0.3575757575757576, 0.503030303030303] | 165 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | field_exact | 0.0177 | [0.0, 0.05309734513274336] | 3 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | row_recall | 0.0000 | [0.0, 0.0] | 3 |
@@ -11316,36 +11316,36 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| task=continuation | json_valid | 0.4545 | [0.3878787878787879, 0.5272727272727272] | 165 |
-| task=continuation | field_exact | 0.1038 | [0.08461986030247423, 0.124373703987347] | 165 |
-| task=continuation | row_recall | 0.3415 | [0.26993865030674846, 0.4171779141104294] | 163 |
-| task=continuation | row_precision | 0.3372 | [0.2668711656441718, 0.41083844580777096] | 163 |
+| task=continuation | json_valid | 0.4909 | [0.41818181818181815, 0.5636363636363636] | 165 |
+| task=continuation | field_exact | 0.1144 | [0.09341269960357122, 0.13510058249851664] | 165 |
+| task=continuation | row_recall | 0.3722 | [0.3006134969325153, 0.44785276073619634] | 163 |
+| task=continuation | row_precision | 0.3679 | [0.2985685071574642, 0.44171779141104295] | 163 |
 | task=continuation | abstention_correct | 0.0041 | [0.0, 0.010405148191788272] | 165 |
-| task=continuation | hallucination_rate | 0.0008 | [0.0, 0.0024242424242424242] | 75 |
-| task=continuation | strict_json_valid | 0.4545 | [0.3878787878787879, 0.5272727272727272] | 165 |
-| task=continuation | extracted_json_valid | 0.4545 | [0.3878787878787879, 0.5272727272727272] | 165 |
-| layout=9 | json_valid | 0.5429 | [0.375, 0.6666666666666666] | 35 |
-| layout=9 | field_exact | 0.3742 | [0.2423645661440719, 0.5308526757284965] | 35 |
-| layout=9 | row_recall | 0.0833 | [0.0, 0.21428571428571427] | 12 |
-| layout=9 | row_precision | 0.0833 | [0.0, 0.21428571428571427] | 12 |
-| layout=9 | abstention_correct | 0.2293 | [0.06785714285714285, 0.39732142857142855] | 19 |
+| task=continuation | hallucination_rate | 0.0007 | [0.0, 0.002244668911335578] | 81 |
+| task=continuation | strict_json_valid | 0.4909 | [0.41818181818181815, 0.5636363636363636] | 165 |
+| task=continuation | extracted_json_valid | 0.4909 | [0.41818181818181815, 0.5636363636363636] | 165 |
+| layout=9 | json_valid | 0.6000 | [0.42857142857142855, 0.7419354838709677] | 35 |
+| layout=9 | field_exact | 0.4125 | [0.26748062075338824, 0.5578490449724842] | 35 |
+| layout=9 | row_recall | 0.1667 | [0.0, 0.38461538461538464] | 12 |
+| layout=9 | row_precision | 0.1667 | [0.0, 0.38461538461538464] | 12 |
+| layout=9 | abstention_correct | 0.2820 | [0.11785714285714285, 0.453781512605042] | 19 |
 | layout=9 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 17 |
-| layout=9 | hallucination_rate | 0.0000 | [0.0, 0.0] | 8 |
+| layout=9 | hallucination_rate | 0.0000 | [0.0, 0.0] | 10 |
 | layout=9 | balance_roll_pass | 0.4000 | [0.0, 0.8] | 5 |
-| layout=9 | strict_json_valid | 0.5429 | [0.375, 0.6666666666666666] | 35 |
-| layout=9 | extracted_json_valid | 0.5429 | [0.375, 0.6666666666666666] | 35 |
+| layout=9 | strict_json_valid | 0.6000 | [0.42857142857142855, 0.7419354838709677] | 35 |
+| layout=9 | extracted_json_valid | 0.6000 | [0.42857142857142855, 0.7419354838709677] | 35 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | field_exact | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=pdf|language=FR|layout=3|split=test|task=reconciliation | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| task=reconciliation | json_valid | 0.4848 | [0.4, 0.5636363636363636] | 165 |
-| task=reconciliation | field_exact | 0.4788 | [0.3939393939393939, 0.5575757575757576] | 165 |
+| task=reconciliation | json_valid | 0.4909 | [0.40606060606060607, 0.5696969696969697] | 165 |
+| task=reconciliation | field_exact | 0.4848 | [0.4, 0.5636363636363636] | 165 |
 | task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 165 |
 | task=reconciliation | hallucination_rate | N/A | None | 0 |
-| task=reconciliation | strict_json_valid | 0.4848 | [0.4, 0.5636363636363636] | 165 |
-| task=reconciliation | extracted_json_valid | 0.4848 | [0.4, 0.5636363636363636] | 165 |
+| task=reconciliation | strict_json_valid | 0.4909 | [0.40606060606060607, 0.5696969696969697] | 165 |
+| task=reconciliation | extracted_json_valid | 0.4909 | [0.40606060606060607, 0.5696969696969697] | 165 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | field_exact | 0.1923 | [0.0, 0.38461538461538464] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | row_recall | 0.5000 | [0.0, 1.0] | 2 |
@@ -11354,26 +11354,26 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| format=csv | json_valid | 0.4794 | [0.41721854304635764, 0.53125] | 315 |
-| format=csv | field_exact | 0.3491 | [0.29962992582328096, 0.3987730478713343] | 315 |
-| format=csv | row_recall | 0.4808 | [0.3883495145631068, 0.5714285714285714] | 104 |
-| format=csv | row_precision | 0.4808 | [0.3883495145631068, 0.5714285714285714] | 104 |
-| format=csv | abstention_correct | 0.2778 | [0.20915032679738563, 0.3485838779956427] | 156 |
+| format=csv | json_valid | 0.4889 | [0.42628205128205127, 0.5428571428571428] | 315 |
+| format=csv | field_exact | 0.3522 | [0.30261345574204607, 0.4010968656224491] | 315 |
+| format=csv | row_recall | 0.5000 | [0.411214953271028, 0.5882352941176471] | 104 |
+| format=csv | row_precision | 0.5000 | [0.411214953271028, 0.5882352941176471] | 104 |
+| format=csv | abstention_correct | 0.2842 | [0.21333333333333335, 0.3528138528138528] | 156 |
 | format=csv | answer_reason_exact | 0.0126 | [0.0, 0.0375] | 159 |
-| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 74 |
+| format=csv | hallucination_rate | 0.0000 | [0.0, 0.0] | 77 |
 | format=csv | balance_roll_pass | 0.5192 | [0.38461538461538464, 0.6538461538461539] | 52 |
-| format=csv | strict_json_valid | 0.4794 | [0.41721854304635764, 0.53125] | 315 |
-| format=csv | extracted_json_valid | 0.4794 | [0.41721854304635764, 0.53125] | 315 |
-| language=EN | json_valid | 0.4849 | [0.44505494505494503, 0.5242369838420108] | 563 |
-| language=EN | field_exact | 0.3645 | [0.32642767496898134, 0.40360905768442396] | 563 |
-| language=EN | row_recall | 0.4299 | [0.36684303350970016, 0.510989010989011] | 183 |
-| language=EN | row_precision | 0.4221 | [0.3570963876048622, 0.5011440370556393] | 183 |
+| format=csv | strict_json_valid | 0.4889 | [0.42628205128205127, 0.5428571428571428] | 315 |
+| format=csv | extracted_json_valid | 0.4889 | [0.42628205128205127, 0.5428571428571428] | 315 |
+| language=EN | json_valid | 0.4920 | [0.45195729537366547, 0.531951640759931] | 563 |
+| language=EN | field_exact | 0.3690 | [0.3315386315676682, 0.40647236493993] | 563 |
+| language=EN | row_recall | 0.4353 | [0.3763440860215054, 0.510989010989011] | 183 |
+| language=EN | row_precision | 0.4276 | [0.3666447079490558, 0.5011440370556393] | 183 |
 | language=EN | abstention_correct | 0.2678 | [0.2188851175841057, 0.32160809010204167] | 272 |
 | language=EN | answer_reason_exact | 0.0387 | [0.017482517482517484, 0.06428571428571428] | 284 |
-| language=EN | hallucination_rate | 0.0012 | [0.0, 0.0028805326130314436] | 142 |
+| language=EN | hallucination_rate | 0.0012 | [0.0, 0.0027874701037260943] | 144 |
 | language=EN | balance_roll_pass | 0.5775 | [0.4507042253521127, 0.704225352112676] | 71 |
-| language=EN | strict_json_valid | 0.4849 | [0.44505494505494503, 0.5242369838420108] | 563 |
-| language=EN | extracted_json_valid | 0.4885 | [0.45036764705882354, 0.5316901408450704] | 563 |
+| language=EN | strict_json_valid | 0.4920 | [0.45195729537366547, 0.531951640759931] | 563 |
+| language=EN | extracted_json_valid | 0.4956 | [0.45569620253164556, 0.5370705244122965] | 563 |
 | layout=7 | json_valid | 0.4667 | [0.28, 0.6206896551724138] | 30 |
 | layout=7 | field_exact | 0.3511 | [0.21112795250726285, 0.4975221933697961] | 30 |
 | layout=7 | row_recall | 0.5000 | [0.2222222222222222, 0.7777777777777778] | 10 |
@@ -11396,13 +11396,13 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | strict_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
 | joint:format=csv|language=EN|layout=5|split=test|task=qa | extracted_json_valid | 0.6667 | [0.3333333333333333, 1.0] | 6 |
-| task=qa | json_valid | 0.4500 | [0.39244186046511625, 0.5028901734104047] | 340 |
-| task=qa | field_exact | 0.4118 | [0.3558823529411765, 0.46130952380952384] | 340 |
+| task=qa | json_valid | 0.4618 | [0.40294117647058825, 0.5103857566765578] | 340 |
+| task=qa | field_exact | 0.4235 | [0.36795252225519287, 0.4732142857142857] | 340 |
 | task=qa | answer_reason_exact | 0.0441 | [0.02359882005899705, 0.06547619047619048] | 340 |
 | task=qa | abstention_correct | 0.0000 | [0.0, 0.0] | 4 |
 | task=qa | hallucination_rate | N/A | None | 0 |
-| task=qa | strict_json_valid | 0.4412 | [0.38439306358381503, 0.4883720930232558] | 340 |
-| task=qa | extracted_json_valid | 0.4500 | [0.39244186046511625, 0.5028901734104047] | 340 |
+| task=qa | strict_json_valid | 0.4529 | [0.39589442815249265, 0.49851632047477745] | 340 |
+| task=qa | extracted_json_valid | 0.4618 | [0.40294117647058825, 0.5103857566765578] | 340 |
 | layout=5 | json_valid | 0.4324 | [0.28205128205128205, 0.5945945945945946] | 37 |
 | layout=5 | field_exact | 0.3157 | [0.1920670936002375, 0.48509266720386784] | 37 |
 | layout=5 | answer_reason_exact | 0.0000 | [0.0, 0.0] | 19 |
@@ -11421,15 +11421,15 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | hallucination_rate | 0.0882 | [0.08823529411764706, 0.08823529411764706] | 1 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
 | joint:format=capture|language=EN|layout=8|split=test|task=full_extraction | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| format=capture | json_valid | 0.4491 | [0.39372822299651566, 0.5106382978723404] | 285 |
-| format=capture | field_exact | 0.3261 | [0.27582880522844727, 0.37846858276588446] | 285 |
-| format=capture | row_recall | 0.3658 | [0.2728861650209965, 0.4585858585858586] | 91 |
-| format=capture | row_precision | 0.3392 | [0.2530710835058661, 0.43250477121444864] | 91 |
+| format=capture | json_valid | 0.4667 | [0.4136690647482014, 0.5257352941176471] | 285 |
+| format=capture | field_exact | 0.3383 | [0.29004376934845894, 0.38964132783431815] | 285 |
+| format=capture | row_recall | 0.3878 | [0.29875156054931334, 0.4800260671228413] | 91 |
+| format=capture | row_precision | 0.3612 | [0.2755181326609898, 0.45006768718108925] | 91 |
 | format=capture | abstention_correct | 0.1590 | [0.10516810872679765, 0.2177674425728059] | 144 |
 | format=capture | answer_reason_exact | 0.0278 | [0.0, 0.056338028169014086] | 144 |
-| format=capture | hallucination_rate | 0.0020 | [0.0003007518796992481, 0.0056022408963585435] | 64 |
-| format=capture | strict_json_valid | 0.4456 | [0.391156462585034, 0.506993006993007] | 285 |
-| format=capture | extracted_json_valid | 0.4561 | [0.4006734006734007, 0.5159010600706714] | 285 |
+| format=capture | hallucination_rate | 0.0020 | [0.0, 0.005100296697626419] | 66 |
+| format=capture | strict_json_valid | 0.4632 | [0.4109090909090909, 0.5209790209790209] | 285 |
+| format=capture | extracted_json_valid | 0.4737 | [0.42214532871972316, 0.5302491103202847] | 285 |
 | layout=8 | json_valid | 0.6571 | [0.48484848484848486, 0.7954545454545454] | 35 |
 | layout=8 | field_exact | 0.4713 | [0.3175508987869785, 0.6279593977058273] | 35 |
 | layout=8 | row_recall | 0.5556 | [0.25, 0.8333333333333334] | 12 |
@@ -11448,16 +11448,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=pdf|language=EN|layout=10|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=pdf|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| layout=10 | json_valid | 0.3871 | [0.21428571428571427, 0.5862068965517241] | 31 |
-| layout=10 | field_exact | 0.3367 | [0.17983193277310924, 0.49800949408923284] | 31 |
-| layout=10 | row_recall | 0.4000 | [0.1, 0.8] | 10 |
-| layout=10 | row_precision | 0.3733 | [0.1, 0.7] | 10 |
+| layout=10 | json_valid | 0.4194 | [0.24, 0.6111111111111112] | 31 |
+| layout=10 | field_exact | 0.3478 | [0.184165180195002, 0.5181545384083304] | 31 |
+| layout=10 | row_recall | 0.5000 | [0.2, 0.8] | 10 |
+| layout=10 | row_precision | 0.4733 | [0.2, 0.7733333333333333] | 10 |
 | layout=10 | abstention_correct | 0.0000 | [0.0, 0.0] | 10 |
-| layout=10 | hallucination_rate | 0.0000 | [0.0, 0.0] | 4 |
+| layout=10 | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
 | layout=10 | answer_reason_exact | 0.0625 | [0.0, 0.2] | 16 |
 | layout=10 | balance_roll_pass | 0.2500 | [0.0, 0.75] | 4 |
-| layout=10 | strict_json_valid | 0.3871 | [0.21428571428571427, 0.5862068965517241] | 31 |
-| layout=10 | extracted_json_valid | 0.3871 | [0.21428571428571427, 0.5862068965517241] | 31 |
+| layout=10 | strict_json_valid | 0.4194 | [0.24, 0.6111111111111112] | 31 |
+| layout=10 | extracted_json_valid | 0.4194 | [0.24, 0.6111111111111112] | 31 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=qa | json_valid | 0.6000 | [0.2, 1.0] | 5 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=qa | field_exact | 0.6000 | [0.2, 1.0] | 5 |
 | joint:format=pdf|language=FR|layout=9|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 5 |
@@ -11499,16 +11499,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.6000 | [0.14285714285714285, 1.0] | 5 |
 | joint:format=capture|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.6000 | [0.14285714285714285, 1.0] | 5 |
-| layout=4 | json_valid | 0.5278 | [0.36666666666666664, 0.7] | 36 |
-| layout=4 | field_exact | 0.4596 | [0.28722934158197083, 0.6193666865197538] | 36 |
+| layout=4 | json_valid | 0.5556 | [0.37142857142857144, 0.717391304347826] | 36 |
+| layout=4 | field_exact | 0.4874 | [0.2953767123287671, 0.6530503105845572] | 36 |
 | layout=4 | answer_reason_exact | 0.1111 | [0.0, 0.25] | 18 |
 | layout=4 | abstention_correct | 0.2840 | [0.11728395061728396, 0.5163398692810458] | 18 |
 | layout=4 | row_recall | 0.4167 | [0.18181818181818182, 0.6363636363636364] | 12 |
 | layout=4 | row_precision | 0.4167 | [0.18181818181818182, 0.6363636363636364] | 12 |
 | layout=4 | balance_roll_pass | 0.6667 | [0.3333333333333333, 1.0] | 3 |
 | layout=4 | hallucination_rate | 0.0000 | [0.0, 0.0] | 9 |
-| layout=4 | strict_json_valid | 0.5278 | [0.36666666666666664, 0.7] | 36 |
-| layout=4 | extracted_json_valid | 0.5278 | [0.36666666666666664, 0.7] | 36 |
+| layout=4 | strict_json_valid | 0.5556 | [0.37142857142857144, 0.717391304347826] | 36 |
+| layout=4 | extracted_json_valid | 0.5556 | [0.37142857142857144, 0.717391304347826] | 36 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | field_exact | 0.1090 | [0.0, 0.21794871794871795] | 2 |
 | joint:format=csv|language=EN|layout=7|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 2 |
@@ -11744,14 +11744,14 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | strict_json_valid | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=10|split=test|task=reconciliation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | field_exact | 0.1712 | [0.0, 0.3424657534246575] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_recall | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_precision | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | field_exact | 0.3425 | [0.3424657534246575, 0.3424657534246575] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=10|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=EN|layout=10|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=capture|language=EN|layout=10|split=test|task=reconciliation | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=10|split=test|task=reconciliation | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=10|split=test|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 1 |
@@ -11838,12 +11838,12 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=2|split=test|task=reconciliation | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | field_exact | 0.0973 | [0.0, 0.2920353982300885] | 3 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | abstention_correct | 0.3333 | [0.0, 1.0] | 3 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | strict_json_valid | 0.3333 | [0.0, 1.0] | 3 |
-| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | extracted_json_valid | 0.3333 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | json_valid | 0.6667 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | field_exact | 0.4307 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | abstention_correct | 0.6667 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | strict_json_valid | 0.6667 | [0.0, 1.0] | 3 |
+| joint:format=pdf|language=FR|layout=9|split=test|task=summary_only | extracted_json_valid | 0.6667 | [0.0, 1.0] | 3 |
 | joint:format=csv|language=EN|layout=10|split=test|task=qa | json_valid | 0.5000 | [0.0, 1.0] | 4 |
 | joint:format=csv|language=EN|layout=10|split=test|task=qa | field_exact | 0.5000 | [0.0, 1.0] | 4 |
 | joint:format=csv|language=EN|layout=10|split=test|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 4 |
@@ -12017,12 +12017,12 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | strict_json_valid | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=csv|language=FR|layout=3|split=test|task=full_extraction | extracted_json_valid | 1.0000 | [1.0, 1.0] | 2 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=qa | json_valid | 0.4000 | [0.0, 0.8] | 5 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=qa | field_exact | 0.4000 | [0.0, 0.8] | 5 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | json_valid | 0.6000 | [0.0, 1.0] | 5 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | field_exact | 0.6000 | [0.0, 1.0] | 5 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=qa | answer_reason_exact | 0.4000 | [0.0, 0.8] | 5 |
 | joint:format=pdf|language=EN|layout=4|split=test|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.4000 | [0.0, 0.8] | 5 |
-| joint:format=pdf|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.4000 | [0.0, 0.8] | 5 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | strict_json_valid | 0.6000 | [0.0, 1.0] | 5 |
+| joint:format=pdf|language=EN|layout=4|split=test|task=qa | extracted_json_valid | 0.6000 | [0.0, 1.0] | 5 |
 | joint:format=capture|language=FR|layout=6|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=FR|layout=6|split=test|task=continuation | field_exact | 0.0531 | [0.05309734513274336, 0.05309734513274336] | 1 |
 | joint:format=capture|language=FR|layout=6|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 1 |
@@ -12427,14 +12427,14 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=capture|language=EN|layout=7|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=7|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 1 |
 | joint:format=capture|language=EN|layout=7|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 1 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | field_exact | 0.1712 | [0.0, 0.3424657534246575] | 2 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_recall | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_precision | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | json_valid | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | field_exact | 0.3425 | [0.3424657534246575, 0.3424657534246575] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_recall | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | row_precision | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=csv|language=FR|layout=9|split=test|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 2 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 1 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 0.5000 | [0.0, 1.0] | 2 |
-| joint:format=csv|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 0.5000 | [0.0, 1.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | strict_json_valid | 1.0000 | [1.0, 1.0] | 2 |
+| joint:format=csv|language=FR|layout=9|split=test|task=continuation | extracted_json_valid | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=capture|language=EN|layout=5|split=test|task=summary_only | json_valid | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=summary_only | field_exact | 0.0000 | [0.0, 0.0] | 1 |
 | joint:format=capture|language=EN|layout=5|split=test|task=summary_only | abstention_correct | 0.0000 | [0.0, 0.0] | 1 |
@@ -12469,38 +12469,38 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=11|split=test|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 2 |
 | joint:format=csv|language=EN|layout=11|split=test|task=summary_only | strict_json_valid | 1.0000 | [1.0, 1.0] | 2 |
 | joint:format=csv|language=EN|layout=11|split=test|task=summary_only | extracted_json_valid | 1.0000 | [1.0, 1.0] | 2 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | json_valid | 0.4091 | [0.22727272727272727, 0.6363636363636364] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | field_exact | 0.4091 | [0.22727272727272727, 0.6363636363636364] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
-| layout=0 | json_valid | 0.4337 | [0.373134328358209, 0.4868035190615836] | 332 |
-| layout=0 | field_exact | 0.3346 | [0.2831522432700977, 0.38254059005041563] | 332 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.4091 | [0.22727272727272727, 0.6363636363636364] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.4091 | [0.22727272727272727, 0.6363636363636364] | 22 |
+| layout=0 | json_valid | 0.4548 | [0.40117994100294985, 0.5107692307692308] | 332 |
+| layout=0 | field_exact | 0.3471 | [0.2994589363842252, 0.3954327975287403] | 332 |
 | layout=0 | answer_reason_exact | 0.0120 | [0.0, 0.031446540880503145] | 167 |
-| layout=0 | row_recall | 0.4584 | [0.3717662738496072, 0.54551204004329] | 110 |
-| layout=0 | row_precision | 0.4559 | [0.37011514224816977, 0.543034114732228] | 110 |
-| layout=0 | abstention_correct | 0.2547 | [0.19038768594981612, 0.3217166514041514] | 165 |
+| layout=0 | row_recall | 0.4857 | [0.3973737373737374, 0.5670097198399086] | 110 |
+| layout=0 | row_precision | 0.4832 | [0.3933771679054698, 0.5633447304907482] | 110 |
+| layout=0 | abstention_correct | 0.2608 | [0.20061947856065504, 0.32815751683676214] | 165 |
 | layout=0 | balance_roll_pass | 0.5758 | [0.42424242424242425, 0.7272727272727273] | 33 |
-| layout=0 | hallucination_rate | 0.0001 | [0.0, 0.0005547850208044383] | 70 |
-| layout=0 | strict_json_valid | 0.4307 | [0.3677811550151976, 0.48493975903614456] | 332 |
-| layout=0 | extracted_json_valid | 0.4337 | [0.373134328358209, 0.4868035190615836] | 332 |
-| split=test_unseen_layout | json_valid | 0.4563 | [0.423963133640553, 0.49390243902439024] | 664 |
-| split=test_unseen_layout | field_exact | 0.3429 | [0.3111515780006111, 0.3774378140919456] | 664 |
+| layout=0 | hallucination_rate | 0.0001 | [0.0, 0.00040453074433656954] | 74 |
+| layout=0 | strict_json_valid | 0.4518 | [0.39751552795031053, 0.5077399380804953] | 332 |
+| layout=0 | extracted_json_valid | 0.4548 | [0.40117994100294985, 0.5107692307692308] | 332 |
+| split=test_unseen_layout | json_valid | 0.4699 | [0.4356287425149701, 0.5097159940209267] | 664 |
+| split=test_unseen_layout | field_exact | 0.3510 | [0.32086388801097665, 0.3851424257280035] | 664 |
 | split=test_unseen_layout | answer_reason_exact | 0.0269 | [0.011594202898550725, 0.047619047619047616] | 334 |
-| split=test_unseen_layout | row_recall | 0.4444 | [0.38271028037383176, 0.5188415848627116] | 217 |
-| split=test_unseen_layout | row_precision | 0.4431 | [0.3823279524214104, 0.5170158154313084] | 217 |
-| split=test_unseen_layout | abstention_correct | 0.2952 | [0.24316522170900212, 0.3451203967943224] | 330 |
+| split=test_unseen_layout | row_recall | 0.4582 | [0.3967289719626168, 0.5339512018331463] | 217 |
+| split=test_unseen_layout | row_precision | 0.4569 | [0.3963466440101954, 0.5309302515899739] | 217 |
+| split=test_unseen_layout | abstention_correct | 0.2982 | [0.24679344509852985, 0.3482163720265205] | 330 |
 | split=test_unseen_layout | balance_roll_pass | 0.6234 | [0.5064935064935064, 0.7272727272727273] | 77 |
-| split=test_unseen_layout | hallucination_rate | 0.0001 | [0.0, 0.00018791105543376134] | 158 |
-| split=test_unseen_layout | strict_json_valid | 0.4548 | [0.4221556886227545, 0.49233128834355827] | 664 |
-| split=test_unseen_layout | extracted_json_valid | 0.4593 | [0.4259541984732824, 0.4970501474926254] | 664 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.4444 | [0.3023255813953488, 0.6086956521739131] | 45 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.4444 | [0.3023255813953488, 0.6086956521739131] | 45 |
+| split=test_unseen_layout | hallucination_rate | 0.0001 | [0.0, 0.0001820388349514563] | 163 |
+| split=test_unseen_layout | strict_json_valid | 0.4684 | [0.4341317365269461, 0.508500772797527] | 664 |
+| split=test_unseen_layout | extracted_json_valid | 0.4729 | [0.43862275449101795, 0.512630014858841] | 664 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.4667 | [0.32558139534883723, 0.6222222222222222] | 45 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.4667 | [0.32558139534883723, 0.6222222222222222] | 45 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0444 | [0.0, 0.11627906976744186] | 45 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.4444 | [0.3023255813953488, 0.6086956521739131] | 45 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4444 | [0.3023255813953488, 0.6086956521739131] | 45 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.4667 | [0.32558139534883723, 0.6222222222222222] | 45 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4667 | [0.32558139534883723, 0.6222222222222222] | 45 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.5000 | [0.3181818181818182, 0.6818181818181818] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.4362 | [0.2725807633140429, 0.5986740898102703] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.4767 | [0.2953627180899908, 0.658080808080808] | 22 |
@@ -12517,16 +12517,16 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 10 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
-| layout=1 | json_valid | 0.4789 | [0.42565597667638483, 0.5368731563421829] | 332 |
-| layout=1 | field_exact | 0.3513 | [0.3017892738118345, 0.40168162093472076] | 332 |
+| layout=1 | json_valid | 0.4849 | [0.4307692307692308, 0.5441176470588235] | 332 |
+| layout=1 | field_exact | 0.3549 | [0.30496712940109044, 0.40647687300987867] | 332 |
 | layout=1 | row_recall | 0.4299 | [0.3364485981308411, 0.5233644859813084] | 107 |
 | layout=1 | row_precision | 0.4299 | [0.3364485981308411, 0.5233644859813084] | 107 |
 | layout=1 | abstention_correct | 0.3357 | [0.2608368347338936, 0.4062407571724342] | 165 |
 | layout=1 | answer_reason_exact | 0.0419 | [0.011695906432748537, 0.07738095238095238] | 167 |
 | layout=1 | balance_roll_pass | 0.6591 | [0.5, 0.7954545454545454] | 44 |
-| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 88 |
-| layout=1 | strict_json_valid | 0.4789 | [0.42565597667638483, 0.5368731563421829] | 332 |
-| layout=1 | extracted_json_valid | 0.4849 | [0.42857142857142855, 0.5420560747663551] | 332 |
+| layout=1 | hallucination_rate | 0.0000 | [0.0, 0.0] | 89 |
+| layout=1 | strict_json_valid | 0.4849 | [0.4307692307692308, 0.5441176470588235] | 332 |
+| layout=1 | extracted_json_valid | 0.4910 | [0.43636363636363634, 0.549520766773163] | 332 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | field_exact | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | row_recall | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
@@ -12536,12 +12536,12 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0000 | [0.0, 0.0] | 7 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | field_exact | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | answer_reason_exact | 0.1364 | [0.0, 0.3181818181818182] | 22 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
-| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | strict_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
+| joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=qa | extracted_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | json_valid | 0.3636 | [0.09090909090909091, 0.6363636363636364] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | field_exact | 0.2727 | [0.0, 0.5454545454545454] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | answer_reason_exact | 0.0000 | [0.0, 0.0] | 11 |
@@ -12575,14 +12575,14 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 10 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.4545 | [0.2727272727272727, 0.6818181818181818] | 22 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.5909 | [0.36363636363636365, 0.8181818181818182] | 22 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0665 | [0.03765730950465464, 0.0995455503198866] | 22 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.6364 | [0.4090909090909091, 0.8181818181818182] | 22 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.0752 | [0.043615676359039186, 0.10958390797992568] | 22 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_precision | 0.0909 | [0.0, 0.22727272727272727] | 22 |
 | joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 22 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 13 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.5909 | [0.36363636363636365, 0.8181818181818182] | 22 |
-| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.5909 | [0.36363636363636365, 0.8181818181818182] | 22 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 14 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | strict_json_valid | 0.6364 | [0.4090909090909091, 0.8181818181818182] | 22 |
+| joint:format=pdf|language=EN|layout=1|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.6364 | [0.4090909090909091, 0.8181818181818182] | 22 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1082 | [0.04329004329004329, 0.17316017316017315] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
@@ -12606,20 +12606,20 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | hallucination_rate | N/A | None | 0 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | strict_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
 | joint:format=csv|language=EN|layout=1|split=test_unseen_layout|task=reconciliation | extracted_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.2727 | [0.09090909090909091, 0.5] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0716 | [0.022727272727272728, 0.13013698630136986] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.2727 | [0.09090909090909091, 0.5] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.2727 | [0.09090909090909091, 0.5] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.0937 | [0.04478609625668449, 0.15219580983078163] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 6 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.2727 | [0.09090909090909091, 0.5] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.2727 | [0.09090909090909091, 0.5] | 22 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.3778 | [0.25, 0.5116279069767442] | 45 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.3333 | [0.20454545454545456, 0.45454545454545453] | 45 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 8 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.4000 | [0.27906976744186046, 0.5333333333333333] | 45 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.3556 | [0.23255813953488372, 0.4888888888888889] | 45 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 45 |
 | joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | hallucination_rate | N/A | None | 0 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.3556 | [0.22727272727272727, 0.4782608695652174] | 45 |
-| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.3778 | [0.25, 0.5116279069767442] | 45 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | strict_json_valid | 0.3778 | [0.2558139534883721, 0.5] | 45 |
+| joint:format=capture|language=FR|layout=0|split=test_unseen_layout|task=qa | extracted_json_valid | 0.4000 | [0.27906976744186046, 0.5333333333333333] | 45 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | json_valid | 0.4545 | [0.18181818181818182, 0.8181818181818182] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | field_exact | 0.3650 | [0.12486402486402486, 0.641025641025641] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=full_extraction | row_recall | 0.4000 | [0.1, 0.7] | 10 |
@@ -12658,12 +12658,12 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 8 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.3636 | [0.18181818181818182, 0.5909090909090909] | 22 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.1299 | [0.051948051948051945, 0.20779220779220778] | 11 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 5 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
-| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.4545 | [0.18181818181818182, 0.7272727272727273] | 11 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | json_valid | 0.5455 | [0.2727272727272727, 0.8181818181818182] | 11 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | field_exact | 0.1558 | [0.07792207792207792, 0.23376623376623376] | 11 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | abstention_correct | 0.5455 | [0.2727272727272727, 0.8181818181818182] | 11 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | hallucination_rate | 0.0000 | [0.0, 0.0] | 6 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | strict_json_valid | 0.5455 | [0.2727272727272727, 0.8181818181818182] | 11 |
+| joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=summary_only | extracted_json_valid | 0.5455 | [0.2727272727272727, 0.8181818181818182] | 11 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | json_valid | 0.5000 | [0.28, 0.75] | 22 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | field_exact | 0.4091 | [0.22727272727272727, 0.6] | 22 |
 | joint:format=csv|language=FR|layout=0|split=test_unseen_layout|task=qa | answer_reason_exact | 0.0000 | [0.0, 0.0] | 22 |
@@ -12691,14 +12691,14 @@ Last quiescent key debit: $4.59692013. Global admission exposure (including subs
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | hallucination_rate | 0.0008 | [0.0, 0.0024271844660194173] | 12 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | strict_json_valid | 0.5455 | [0.3181818181818182, 0.7272727272727273] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=full_extraction | extracted_json_valid | 0.5455 | [0.3181818181818182, 0.7272727272727273] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1075 | [0.03898756111145492, 0.17343276192833715] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | field_exact | 0.1250 | [0.05368525280029705, 0.1935453926604369] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_recall | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | row_precision | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
 | joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | abstention_correct | 0.0000 | [0.0, 0.0] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 10 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
-| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.4545 | [0.22727272727272727, 0.6818181818181818] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | hallucination_rate | 0.0000 | [0.0, 0.0] | 11 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | strict_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
+| joint:format=pdf|language=FR|layout=0|split=test_unseen_layout|task=continuation | extracted_json_valid | 0.5000 | [0.2727272727272727, 0.7272727272727273] | 22 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | json_valid | 0.6364 | [0.36363636363636365, 0.9090909090909091] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | field_exact | 0.1317 | [0.05944055944055944, 0.2097902097902098] | 11 |
 | joint:format=capture|language=EN|layout=1|split=test_unseen_layout|task=continuation | row_recall | 0.1111 | [0.0, 0.3333333333333333] | 9 |
