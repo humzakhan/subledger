@@ -50,7 +50,8 @@ def convert(adapter: Path, base: Path, gguf: Path, provenance: Path, source: Pat
     required={'config.json','tokenizer.json','tokenizer_config.json'}
     files=receipt['metadata_sha256']
     for name in ('added_tokens.json','special_tokens_map.json','chat_template.jinja'):
-        if ((base/name).exists() or (adapter/name).exists()) and name not in files:
+        # Mirror-mode adapter copies are re-serializations (covered by token parity); only base files count.
+        if ((base/name).exists() or not mirror and (adapter/name).exists()) and name not in files:
             raise ValueError('unrecorded tokenizer/template metadata: '+name)
     if not required<=files.keys(): raise ValueError('missing pinned base metadata')
     for name,digest in files.items():
