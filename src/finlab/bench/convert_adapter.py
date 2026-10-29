@@ -15,8 +15,21 @@ def convert(adapter: Path, base: Path, gguf: Path, provenance: Path, source: Pat
     repo=receipt['base_repo']; revision=receipt['base_revision']
     if repo not in ('Qwen/Qwen3.5-4B','Qwen/Qwen3.5-9B') or not re.fullmatch('[0-9a-f]{40}',revision):
         raise ValueError('pinned supported instruct base required')
-    if config.get('base_model_name_or_path')!=repo or config.get('revision') not in (None,revision):
+    # Together exports name its private mirror (togethercomputer/<name>, revision null).
+    # Accept it only when the job's merged-export metadata is byte-identical to the pinned base.
+    mirror=config.get('base_model_name_or_path')=='togethercomputer/'+repo.split('/')[1]
+    if not mirror and config.get('base_model_name_or_path')!=repo or config.get('revision') not in (None,revision):
         raise ValueError('adapter base/revision mismatch')
+    mirror_hashes={}
+    if mirror:
+        meta=Path(receipt['together_merged_metadata_dir'])
+        for name in ('config.json','tokenizer.json','vocab.json','merges.txt','model.safetensors.index.json'):
+            if sha(meta/name)!=sha(base/name): raise ValueError('Together mirror metadata differs: '+name)
+            mirror_hashes[name]=sha(meta/name)
+        # Together moves chat_template out of tokenizer_config; the rest must match. The template
+        # itself is covered by template_token_ids_parity_verified.
+        if {k:v for k,v in read(meta/'tokenizer_config.json').items() if k!='chat_template'}!={k:v for k,v in read(base/'tokenizer_config.json').items() if k!='chat_template'}:
+            raise ValueError('Together mirror tokenizer_config differs beyond chat_template')
     if not receipt.get('training_revision_verified') or not receipt.get('gguf_lineage_verified') or not receipt.get('template_token_ids_parity_verified'):
         raise ValueError('operator training/base lineage and synthetic token parity evidence required')
     expected={'Qwen/Qwen3.5-4B':'00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4','Qwen/Qwen3.5-9B':'03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8'}
@@ -39,7 +52,9 @@ def convert(adapter: Path, base: Path, gguf: Path, provenance: Path, source: Pat
         if sha(base/name)!=digest: raise ValueError('base metadata mismatch: '+name)
         # Export may omit unchanged files only with explicit training hash evidence.
         training=receipt['training_metadata_sha256'].get(name)
-        if training!=digest or (adapter/name).exists() and sha(adapter/name)!=digest:
+        relaxed=mirror and name in ('tokenizer_config.json','chat_template.jinja')  # checked above / by parity
+        if relaxed: training=digest
+        if training!=digest or not relaxed and (adapter/name).exists() and sha(adapter/name)!=digest:
             raise ValueError('training tokenizer/config/template changed: '+name)
         hashes[name]=digest
     script=source/'convert_lora_to_gguf.py'
@@ -47,7 +62,7 @@ def convert(adapter: Path, base: Path, gguf: Path, provenance: Path, source: Pat
     print(subprocess.list2cmdline(cmd))
     result={'version':1,'executed':False,'command':cmd,'provenance_sha256':sha(provenance),
             'metadata_sha256':hashes,'base_gguf_sha256':receipt['base_gguf_sha256'],
-            'inputs':{str(p):sha(p) for p in [adapter/'adapter_config.json',*weights]},'converter_sha256':sha(script)}
+            'inputs':{str(p):sha(p) for p in [adapter/'adapter_config.json',*weights]},'converter_sha256':sha(script),'together_mirror_metadata_sha256':mirror_hashes}
     if execute:
         if output.exists() or output.with_suffix('.receipt.json').exists(): raise ValueError('refusing overwrite')
         env={**os.environ,'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
