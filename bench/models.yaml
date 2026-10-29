@@ -478,6 +478,12 @@ models:
     cache_type_k: q8_0
     cache_type_v: q8_0
     request_timeout_s: 1200
+    tuning_before:
+      prompt_per_second: 13.54
+      predicted_per_second: 12.62
+      source: Previous short smoke, LOCAL_RUNTIME.md measured smoke results
+      comparison_note: Earlier smoke and tuned frozen-prompt trial have different
+        input sizes and session load; not a matched sustained-throughput comparison.
   gemma-4-26b-a4b:
     verified: true
     adapter: openai
@@ -652,6 +658,12 @@ models:
     cache_type_k: q8_0
     cache_type_v: q8_0
     request_timeout_s: 1200
+    tuning_before:
+      prompt_per_second: 3.48
+      predicted_per_second: 5.54
+      source: Previous short smoke, LOCAL_RUNTIME.md measured smoke results
+      comparison_note: Earlier smoke and tuned frozen-prompt trial have different
+        input sizes and session load; not a matched sustained-throughput comparison.
   qwen3.8-27b:
     verified: true
     adapter: openai
@@ -824,6 +836,12 @@ models:
     cache_type_k: q8_0
     cache_type_v: q8_0
     request_timeout_s: 1200
+    tuning_before:
+      prompt_per_second: 20.08
+      predicted_per_second: 1.84
+      source: Previous short smoke, LOCAL_RUNTIME.md measured smoke results
+      comparison_note: Earlier smoke and tuned frozen-prompt trial have different
+        input sizes and session load; not a matched sustained-throughput comparison.
   gpt-oss-120b:
     verified: false
     adapter: openai
