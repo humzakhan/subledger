@@ -189,6 +189,16 @@ Qwen3.5 full runs and shared cat-1k (250 per split) protected. No large-model ca
 ## Revised eight-hour remaining budget
 Qwen3.5 full runs and shared cat-1k (250 per split) protected. No large-model cat runs. All local large-model baselines are now deferred to a future OpenRouter task; none was started. Only the two small instruct models run locally. Actual IDs, planned IDs, seeds, parent hashes and split counts are recorded under bench/subsets. Local scheduling deadlines stop new work; already queued/in-flight requests finish. The old coordinator deliberately refused its obsolete full-cat step at handoff; the 4B full run was uninterrupted.
 
+qwen3.5-9b-instruct runtime command: ["F:/projects/finance-models-data/runtime/llama.cpp/b11972/llama-server.exe", "-m", "F:\\projects\\finance-models-data\\models\\qwen3.5-9b\\Qwen3.5-9B-Q4_K_M.gguf", "-c", "32768", "--host", "127.0.0.1", "--port", "18081", "--parallel", "1", "-t", "12", "--jinja", "--no-warmup", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--chat-template-kwargs", "{\"enable_thinking\":false}", "-ngl", "99"]
+
+qwen3.5-9b-instruct full: smoke/observed 20 responses, extracted JSON 100.0%; target 1000; UTC 2026-10-29T03:14:55.444207+00:00
+
+qwen3.5-9b-instruct full: attempted 1000/1000; split counts {'test_unseen_layout': 664, 'test': 336}; mean 12.13s/example; IDs in bench/subsets/qwen3.5-9b-instruct-full-completed.json.
+
+qwen3.5-9b-instruct cat: smoke/observed 20 responses, extracted JSON 100.0%; target 1000; UTC 2026-10-29T06:33:30.730729+00:00
+
+qwen3.5-9b-instruct cat: attempted 1000/1000; split counts {'not_in_db_control': 250, 'test_fr_qc': 250, 'test_unseen_chain': 250, 'test_unseen_city': 250}; mean 0.39s/example; IDs in bench/subsets/qwen3.5-9b-instruct-cat-completed.json.
+
 <!-- local-model-results:end -->
 
 <!-- openrouter-model-results:start -->
