@@ -233,7 +233,7 @@ def score(root: Path = DEFAULT) -> dict:
         if not set(predictions) <= {row['id'] for row in data}:
             raise ValueError('predictions contain IDs outside the recorded subset')
         views = [(path.stem, name, records, data, selection)]
-        if name=='full' and records[0]['model'] in ('qwen3.5-4b-instruct','qwen3.5-9b-instruct'):
+        if name=='full' and records[0]['model'] in ('qwen3.5-4b-instruct','qwen3.5-9b-instruct','qwen3.5-4b-ft','qwen3.5-9b-ft'):
             core, core_selection = select_rows(root, 'core300', {})
             full_by_id = {row['id']:row for row in data}
             if any(row['id'] not in full_by_id or any(row[k]!=full_by_id[row['id']][k] for k in ('input','gold','slice','group')) for row in core):
@@ -260,6 +260,8 @@ def score(root: Path = DEFAULT) -> dict:
             outputs[result_key] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
                 'errors':sum(bool(r.get('error')) for r in predictions.values()),
                 'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
+                'headline_split_macro_interval':headline_interval(buckets['all']) if name!='cat' else None,
+                'headline_cat_l3_interval':slices['all'].get('l3_accuracy') if name=='cat' else None,
                 'total':len(data), **selection, 'latency_s':sum(r['latency_s'] for r in records)/len(predictions),
                 'token_usage': {field: _token_stats(list(predictions.values()), field)
                                 for field in ('tokens_in', 'tokens_out', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')},
@@ -272,3 +274,22 @@ def score(root: Path = DEFAULT) -> dict:
                     'selection_sha256':sha(root/'core300.jsonl'),'method':'filter existing full predictions by frozen core300 IDs','new_inference':False}
     dump(guard(root/'scores.json'),outputs)
     return {'scored':list(outputs)}
+
+
+def headline_interval(items: list[tuple[dict,dict]]) -> dict:
+    """Equal split macro, resampling whole statements jointly across splits."""
+    groups = defaultdict(list)
+    for row,pred in items:
+        if row['slice'].get('split') in ('test','test_unseen_layout'):
+            groups[row['group']].append((row['slice']['split'],metrics(row,pred)['field_exact']))
+    def value(selected: list[str]) -> float | None:
+        buckets = defaultdict(list)
+        for key in selected:
+            for split,v in groups[key]: buckets[split].append(v)
+        return mean(mean(buckets[s]) for s in ('test','test_unseen_layout')) if len(buckets)==2 else None
+    keys = sorted(groups)
+    rng = random.Random(SEED)
+    draws = [value(rng.choices(keys,k=len(keys))) for _ in range(400)] if keys else []
+    valid = sorted(v for v in draws if v is not None)
+    return {'value':value(keys),'ci95':[valid[10],valid[390]] if len(valid)==400 else None,
+            'groups':len(keys),'iterations':400,'seed':SEED}

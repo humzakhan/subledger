@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+together = ["together==3.0.0", "transformers==5.21.0", "tokenizers==0.23.3", "huggingface-hub==2.3.0"]
 orchestration = [
   "temporalio>=1.26,<2",
 ]
@@ -48,6 +49,7 @@ finlab = "finlab.cli:main"
 packages = ["src/finlab"]
 
 [tool.uv]
+conflicts = [[{extra = "together"}, {extra = "ocr"}]]
 required-version = "==0.12.11"
 default-groups = ["dev"]
 

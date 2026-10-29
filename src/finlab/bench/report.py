@@ -43,6 +43,9 @@ def report(root: Path = DEFAULT) -> dict:
         def split_score(split: str):
             return result['slices'].get('split='+split,{}).get('field_exact',{}).get('value','N/A')
         headline = result['headline_split_macro'] if result['set']!='cat' else all_metrics['l3_accuracy']['value']
+        headline_ci = result.get('headline_cat_l3_interval' if result['set']=='cat' else 'headline_split_macro_interval')
+        if headline_ci and headline_ci.get('ci95') is not None:
+            headline = str(headline)+' '+str(headline_ci['ci95'])
         diagnostic = ' | '.join(str(all_metrics.get(k, {}).get('value', 'N/A')) for k in ('row_recall','row_precision','hallucination_rate','strict_json_valid','extracted_json_valid'))
         model_label = result['model'] + (' - reference (frontier-scale), not a peer' if _tier(result['model'])[0]==4 else '')
         lines.append(f"| {model_label} | {result.get('label', result['set'])} | {status} | {result['completed']}/{result['total']} | {result['errors']} | {split_score('test')} | {split_score('test_unseen_layout')} | {headline if ranked else 'suppressed'} | {diagnostic} | {result['latency_s']:.3f} | {result['cost_usd']} (unknown: {result.get('unknown_cost_examples', 0)}) |")

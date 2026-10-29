@@ -233,3 +233,19 @@ Re-froze bench-v1 before any model/API run; archived previous echo-only artifact
 ## 2026-10-29: fictional categorization SFT extension
 
 Built Desktop-only llm-v5-cat-sft: 1,497 train chats / 5,988 labeled rows / 16,998,123 added Qwen tokens; 187 val chats / 748 rows / 2,123,315 tokens. Connected source-group closure excludes cat-1k; zero asserted row/group overlap. Read 20 random chats for plausibility. Required training sequence length 16384; no truncation. Original v4 unchanged. No tests, training or model evaluation. Parent review pending. See planning/reports/2026-10-29-llm-cat-sft-export.md.
+### 2026-10-29: Local FT evaluation tooling
+- **What:** Added guarded dry-run adapter conversion, disabled FT registry templates,
+  local LoRA server launcher, headline CI and matched paired comparison command.
+- **Outcome:** Existing synthetic core300 4B vs 9B extraction delta +0.256577
+  (clustered 95% CI +0.204257 to +0.314393); cat-1k L3 delta +0.114000
+  (+0.069540 to +0.172032). Both 9B must targets fail. No inference, private
+  reads, new tests or full suites. Converter execution remains unverified.
+- **Links:** [commands and limitations](../bench/FT_EVAL.md),
+  [core300 output](../bench/ft-eval-core300-example.md),
+  [cat output](../bench/ft-eval-cat-example.md),
+  [spec](../planning/plans/2026-10-29-local-eval-plan.md).
+
+## 2026-10-29: multi-turn SFT documentation gate blocked
+
+Together's reasoning fine-tuning docs list Qwen3.5-4B/9B and state that only the last assistant message trains by default. Stopped before modifying the exporter or producing data, per the user's explicit gate. No new runtime, leakage or sample-inspection results. See planning/reports/2026-10-29-llm-cat-sft-multiturn-blocker.md.
+
