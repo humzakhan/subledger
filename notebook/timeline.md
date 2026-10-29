@@ -229,3 +229,7 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 ## 2026-10-28: bench-v1 independent review fixes
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
+
+## 2026-10-29: fictional categorization SFT extension
+
+Built Desktop-only llm-v5-cat-sft: 1,497 train chats / 5,988 labeled rows / 16,998,123 added Qwen tokens; 187 val chats / 748 rows / 2,123,315 tokens. Connected source-group closure excludes cat-1k; zero asserted row/group overlap. Read 20 random chats for plausibility. Required training sequence length 16384; no truncation. Original v4 unchanged. No tests, training or model evaluation. Parent review pending. See planning/reports/2026-10-29-llm-cat-sft-export.md.
