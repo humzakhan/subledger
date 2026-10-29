@@ -278,4 +278,8 @@ glm-5.3-openrouter: cat-1k attempted 85/1000; same committed subset IDs as local
 
 glm-5.3-openrouter: actual spend / unresolved holds: {"actual_usd": "0.316383744", "unknown_attempts": 173, "held_usd": "3.28229996"}
 
+qwen3.8-27b-openrouter: cat-1k attempted 1000/1000; same committed subset IDs as local models.
+
+qwen3.8-27b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.431738119", "unknown_attempts": 0, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->
