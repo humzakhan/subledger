@@ -58,7 +58,12 @@ class Budget:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('CREATE TABLE IF NOT EXISTS control (id INTEGER PRIMARY KEY, halted INTEGER NOT NULL)')
             db.execute('INSERT OR IGNORE INTO control(id,halted) VALUES(1,0)')
+            db.execute('CREATE TABLE IF NOT EXISTS wallet_checkpoints (id INTEGER PRIMARY KEY, attempt_mark INTEGER NOT NULL, spend INTEGER NOT NULL, usage_usd TEXT NOT NULL, receipt_sha256 TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, model TEXT NOT NULL, run_set TEXT NOT NULL, example TEXT NOT NULL, attempt INTEGER NOT NULL, reserved INTEGER NOT NULL, charge INTEGER, actual_usd TEXT, generation_id TEXT)')
+            if 'ordinal' not in {row[1] for row in db.execute('PRAGMA table_info(attempts)')}:
+                db.execute('ALTER TABLE attempts ADD COLUMN ordinal INTEGER')
+            db.execute('UPDATE attempts SET ordinal=rowid WHERE ordinal IS NULL')
+            db.execute('CREATE UNIQUE INDEX IF NOT EXISTS attempts_ordinal ON attempts(ordinal)')
             db.commit()
     def reserve(self, model: str, name: str, example: str, attempt: int, value: Decimal, model_cap: Decimal) -> str:
         reservation = units(value)
@@ -66,12 +71,15 @@ class Budget:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT halted FROM control WHERE id=1').fetchone()[0]:
                 db.rollback(); raise BudgetExhausted('campaign accounting is halted')
-            total = db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts').fetchone()[0]
+            watermark = db.execute('SELECT attempt_mark,spend FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
+            mark, confirmed = watermark if watermark else (0,0)
+            total = confirmed + db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE ordinal>?',(mark,)).fetchone()[0]
             subtotal = db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE model=?',(model,)).fetchone()[0]
             if total+reservation > units('9') or subtotal+reservation > units(model_cap):
                 db.rollback(); raise BudgetExhausted('shared campaign or model budget reached')
             key = uuid.uuid4().hex
-            db.execute('INSERT INTO attempts(id,model,run_set,example,attempt,reserved) VALUES(?,?,?,?,?,?)',(key,model,name,example,attempt,reservation));db.commit();return key
+            ordinal=db.execute('SELECT COALESCE(MAX(ordinal),0)+1 FROM attempts').fetchone()[0]
+            db.execute('INSERT INTO attempts(id,model,run_set,example,attempt,reserved,ordinal) VALUES(?,?,?,?,?,?,?)',(key,model,name,example,attempt,reservation,ordinal));db.commit();return key
     def settle(self, key: str, cost: str | None, generation: str | None) -> None:
         with closing(sqlite3.connect(self.path, timeout=30)) as db:
             db.execute('BEGIN IMMEDIATE')
@@ -84,13 +92,47 @@ class Budget:
             if charge is not None and charge > previous[0]:raise RuntimeError('provider charge exceeded conservative reservation; campaign halted')
     def summary(self) -> dict:
         with closing(sqlite3.connect(self.path, timeout=30)) as db:
-            data = db.execute('SELECT model,actual_usd,charge,reserved FROM attempts').fetchall()
+            watermark = db.execute('SELECT attempt_mark FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
+            mark = watermark[0] if watermark else 0
+            data = db.execute('SELECT model,actual_usd,charge,reserved,ordinal FROM attempts').fetchall()
         result = {}
-        for model,actual,charge,reserved in data:
+        for model,actual,charge,reserved,ordinal in data:
             item = result.setdefault(model,{'actual_usd':Decimal(0),'unknown_attempts':0,'held_usd':Decimal(0)})
             if actual is not None:item['actual_usd']+=amount(actual)
-            else:item['unknown_attempts']+=1;item['held_usd']+=Decimal(reserved)/SCALE
+            else:
+                item['unknown_attempts']+=1
+                if ordinal>mark:item['held_usd']+=Decimal(reserved)/SCALE
         return {model:{k:str(v) if isinstance(v,Decimal) else v for k,v in item.items()} for model,item in result.items()}
+
+    def checkpoint_wallet(self, usage: Decimal, expected_attempts: int, receipt_sha256: str) -> None:
+        """Replace global exposure for a quiescent prefix with the key's actual debit.
+
+        Original reservations and unknown per-attempt costs remain unchanged. Only
+        global admission uses the account watermark; model caps stay conservative.
+        The campaign key started at zero usage, as recorded before inference.
+        """
+        if list((self.path.parent/'runs').glob('*openrouter*.lock')):
+            raise ValueError('wallet reconciliation requires no active API runs')
+        with closing(sqlite3.connect(self.path,timeout=30)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            count,mark=db.execute('SELECT COUNT(*),COALESCE(MAX(ordinal),0) FROM attempts').fetchone()
+            if count!=expected_attempts:raise ValueError('accounting changed during wallet reconciliation')
+            known=sum((amount(row[0]) for row in db.execute('SELECT actual_usd FROM attempts WHERE actual_usd IS NOT NULL')),Decimal(0))
+            rounding=Decimal(count+1)/Decimal(10**9)
+            if amount(usage)+rounding<known:raise ValueError('account watermark lags known returned charges')
+            previous=db.execute('SELECT spend FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
+            # Add a nano-dollar for wallet serialization; never reduce a previous watermark.
+            spend=max(units(usage)+1000,previous[0] if previous else 0)
+            if spend>units('9'):raise ValueError('account debit exceeds campaign cap')
+            db.execute('INSERT INTO wallet_checkpoints(attempt_mark,spend,usage_usd,receipt_sha256) VALUES(?,?,?,?)',(mark,spend,str(usage),receipt_sha256));db.commit()
+
+    def campaign_summary(self) -> dict:
+        with closing(sqlite3.connect(self.path,timeout=30)) as db:
+            row=db.execute('SELECT attempt_mark,spend,usage_usd,receipt_sha256 FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
+            mark,confirmed,usage,receipt=row if row else (0,0,None,None)
+            after=db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE ordinal>?',(mark,)).fetchone()[0]
+        return {'admission_exposure_usd':str(Decimal(confirmed+after)/SCALE),
+                'last_reconciled_key_usage_usd':usage,'receipt_sha256':receipt}
 
 async def key_balance(client: object, config: dict) -> Decimal:
     response = await client.get(BASE_URL+'/key',headers={'Authorization':'Bearer '+credential(config)})
