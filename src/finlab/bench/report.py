@@ -49,7 +49,10 @@ def report(root: Path = DEFAULT) -> dict:
             lines.append(f"| {model} | {entry['actual_usd']} | {entry['unknown_attempts']} | {entry['held_usd']} |")
         from decimal import Decimal
         total = sum((Decimal(entry['actual_usd']) for entry in spend.values()), Decimal(0))
-        lines.append(f'| TOTAL | {total} | | |')
+        lines.append(f'| TOTAL returned usage | {total} | | |')
+        admission = Budget(root).campaign_summary()
+        if admission['last_reconciled_key_usage_usd'] is not None:
+            lines.append('Last quiescent key debit: $'+admission['last_reconciled_key_usage_usd']+'. Global admission exposure (including subsequent pending attempts): $'+admission['admission_exposure_usd']+'. Original failed-attempt reservations remain in the audit ledger; account-covered unknown costs are not counted twice in global admission. Per-model costs above remain returned-usage totals; individual failed-attempt costs stay unresolved.')
     lines.extend(details)
     lines.extend(['','## Frozen strata','', '| Set | Joint stratum | Count |', '| --- | --- | --- |'])
     for name, counts in manifest['counts'].items():

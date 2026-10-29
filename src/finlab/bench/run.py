@@ -166,7 +166,7 @@ async def execute(model: str, name: str, root: Path, registry: Path, cap: str,
             model_path = Path(config['model_file'])
             identity['model_sha256'] = sha(model_path)
         meta = guard(run_dir/f'{model}-{name}.meta.json')
-        dump(guard(run_dir/f'{model}-{name}.session.json'), {'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
+        dump(guard(run_dir/f'{model}-{name}.session.json'), {'concurrency':workers,'campaign_model_cap_usd':str(cap_value) if config.get('openrouter') else None,'stop_before_epoch':config.get('stop_before_epoch'),'server_pid':config.get('server_pid'),'base_url':config['base_url'],'model_file':config.get('model_file'),'key_env':config.get('key_env')})
         if meta.exists() and read(meta)!=identity: raise ValueError('resume identity changed; use another model id')
         dump(meta,identity)
         done = {r['id'] for r in rows(path) if not (retry_errors and r.get('error'))} if path.exists() else set()
