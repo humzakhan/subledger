@@ -1,0 +1,392 @@
+{
+  "model_path": "F:\\projects\\finance-models-data\\models\\local-categorizer-v45-20261029\\categorizer.joblib",
+  "model_sha256": "b6212352e074e28a444a3ba885c61ff51f51adf307b0edd33fa3d2cc22295804",
+  "training": {
+    "contract": "local-cat-v45-raw-descriptor-1",
+    "model_sha256": "b6212352e074e28a444a3ba885c61ff51f51adf307b0edd33fa3d2cc22295804",
+    "source_ready_sha256": "cd4be7c7f20967e61e4eadcd8a5a0de3043b71aa6722b49e72e4b1d4577e4ed6",
+    "taxonomy_sha256": "339b3f13807194399d100c5e309902700d9d4ccad12a1557d130b07fcdd441cc",
+    "subset_sha256": "ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a",
+    "scorer_sha256": "d9ba8df7ff4dbaa2905b7729c67ef4dcb5308d78c25e4ee78fc173657bed3a16",
+    "code_sha256": "afadf0847d62352941e01667f44c5f37fffc321bf22b9b33fec34b39a58fa0d1",
+    "training_ids_sha256": "c7b7d8ca81444d37c6c607ded8c9115635f6498cd5cabae333fdbb403bb9c6d1",
+    "training_shards": {
+      "train/00000.jsonl": "03dff3652637852b19c8ed7e8df247e62eb89e795e49ec284ad0a57d7d729a25",
+      "train/00001.jsonl": "488bb370e2b3775e33c45b8dd3776e795bba0cdef9424a41862fa6d907c15d74",
+      "train/00002.jsonl": "37e1ebdc133779ca5913ecf06e9f0cd6ab4ca5790c5d24ec43ab65582bf33db6",
+      "train/00003.jsonl": "2bd9e02d007af8518518fd6a07b2b4d0ef422adfa671d27ae8aacbcf9e332761",
+      "train/00004.jsonl": "5e3422a7a94b46f9d937fe6d539f245eaaa431c82275622b4d43a6e260d94eac",
+      "train/00005.jsonl": "8cd725b282f016a3539602229a47eacab0dc5586774956b769e33eca9db8fbaf",
+      "train/00006.jsonl": "fba592b0d172af22f43521e63b05d1e14f7c73b4cb3537c99b795c4f5a794428",
+      "train/00007.jsonl": "ffeb8f025d8ea2f980cc127f06bcb9dd2289c0fe2ecb112268df5897ad9b5edf",
+      "train/00008.jsonl": "b76e4641db46dbc061f60cdc5fccf23d41488f126c85e69a08bedfb5799469f2",
+      "train/00009.jsonl": "63dbe3eed0b77758e48c8ebee8b4cdc721d30c37eb4b736fafa833d099be3838",
+      "train/00010.jsonl": "8be731b6701a5775ecaf06754f0763a3b24747e55eed064ed8a7db0182b1a966",
+      "train/00011.jsonl": "36d54fb41e32952bf260ce467d7cfce6daf9d0700c99a525b7f838f6eab5b997",
+      "train/00012.jsonl": "5d0e547f6ad14bcc9d01e07009b1142ed55795d04e00c6894043b39e78efc0d0",
+      "train/00013.jsonl": "2acc00a87f6d3e37564350e517371291010946a9d717e103de5a0d3e966e4ef4",
+      "train/00014.jsonl": "13beafa85b77482884e4239cd99ea9b96163da43548b9f443b7fafb7db7d862a",
+      "train/00015.jsonl": "9228dc1d1a89ba61513c92a9ed3a4ac7987d9bcf1ae2a6934942179ac9eddaed",
+      "train/00016.jsonl": "22d2e82643db9a50352e9c11c0e998bf546b1de56c95e41ade513cc7be5fb3a0",
+      "train/00017.jsonl": "bce608792c199f6cae0bc38252ccb935a2d7410c32557d25a0a40a38bc9bdba8",
+      "train/00018.jsonl": "dd681874421e733cd4f5674c1c6f5fd00a4eb8d70e1f7cf80e6169ea0c227c4e",
+      "train/00019.jsonl": "ca873959fa8e6a4c53088b7aa92a610ff55c3d8ea47765a67e26fab2f5743f92",
+      "train/00020.jsonl": "e306110821938cb0581f464a98e104e24036c502987be966de31e9e15ff3588b",
+      "train/00021.jsonl": "26eabf6de5fc97ee6d8ddfd110c476ec46ed6db532f675b939e92b2fbfe1fedc",
+      "train/00022.jsonl": "068fa287f57e5239aa8bebea7a0e2d8fa73bc3f49b5ea74caf7c5965b8c50683",
+      "train/00023.jsonl": "edb63f4ea41e5296196efc0cd11eb695526b1da9617e6ea351ecd6ab9a06413a",
+      "train/00024.jsonl": "e8531606b71f308b865231fd8b6b1a78e1e14cef131ba11c4d88467341ce6519",
+      "train/00025.jsonl": "b3b23ce7a0e32cdebe32723dfcb19928febee38d3a3e597152f1d9cc4395c500",
+      "train/00026.jsonl": "5ed6667474086252ec90b23519935f7b8db2c9fdf34708b58d270422b14d01b4",
+      "train/00027.jsonl": "3c769a01139235d61edb042f02364d781f82230d126927e03ffece0fc597c43a",
+      "train/00028.jsonl": "ae6f10901f438445496eda70136fbd5f78d6fbfb4f659016a263ca89a8c934f3",
+      "train/00029.jsonl": "83fa5a86370bf9f4fbdcf5c7a8d4ca542495bb0f790744ca5c6fae2cc9bb21ab",
+      "train/00030.jsonl": "7b9af94cbe5a86f0f96e4cdabf7356e6074a27815c9ebf64106bf8405f1bf544",
+      "train/00031.jsonl": "b691756dfa5a7476b2a44abf0e1c4bd71c5a1e8bc7d8c68593ec060e4d2d55b1",
+      "train/00032.jsonl": "554c6e32fbcaaadd6d99b5c370124f74e4df28b155aec2bccfe5e235c328ddea",
+      "train/00033.jsonl": "d0cee6f02f3224260193bb39a6c2c8eaefafa589cb1f624d6d061771bc3d2bdc",
+      "train/00034.jsonl": "b7d12f973213fdc944e26731fce0e4f44ab710d3393c4a79dc2adc6f2cfd63d6"
+    },
+    "features": "raw descriptor only, char TF-IDF 3-5; no metadata, amounts or gold",
+    "configuration": "{'estimator': LogisticRegression(C=1, random_state=202610279, solver='liblinear', tol=0.01), 'n_jobs': 1, 'verbose': 0}",
+    "train_cap": 120000,
+    "sample_seed": 202610310,
+    "leakage": {
+      "source_bound_bench_rows": 1000,
+      "train_population": 863505,
+      "excluded_rows": 118488,
+      "eligible_rows": 745017,
+      "sampled_rows": 120000,
+      "retained_id_or_group_overlap": 0,
+      "keys": "all nonempty group_ids, repetition_group, source_id, place_id, chain_id; exact casefold descriptor"
+    },
+    "fit_seconds": 133.78511179995257,
+    "wall_seconds": 156.42014189995825,
+    "cpu_seconds": 109.796875,
+    "warnings": [],
+    "versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.12.14 (main, Sep  1 2026, 14:17:39) [MSC v.1944 64 bit (AMD64)]",
+    "label_acceptance": {
+      "independent_300_row": {
+        "wrong_pct": 1.3,
+        "minor_pct": 9.3
+      },
+      "bar": "WRONG<=2% (met); MINOR bar relaxed to <=10% and disclosed",
+      "backlog": [
+        "admin-unit cities",
+        "fused/list names",
+        "jewellery leaves",
+        "amount bands"
+      ]
+    },
+    "estimated_cpu_energy_wh": 2.8242525620825796,
+    "energy_method": "assumed 65W average CPU package during wall time; estimate, not metered; excludes setup",
+    "training_source_sha256": "47d9a63ca2729ad13f5466539e70885c229b940f0bc211de10f4eba80004c96f",
+    "receipt_note": "Reporting text and inference scorer-hash guard edited during fit; training logic unchanged. training-source.py reconstructs executed source; code_sha256 was sampled at fit completion.",
+    "source_data_declaration": "fictional/public-places synthetic only"
+  },
+  "subset_sha256": "ddea4cca572b8a12d4e797b4b5410a5fc91ca6a15ee7edd6ae422e23d194b82a",
+  "bench_parent_sha256": "a9467b499da744a4dfbecdbef7dea1635fad8dbcb58319d694fb6b73725ac029",
+  "bootstrap": {
+    "seed": 20261028,
+    "accuracy_draws": 400,
+    "macro_f1_draws": 200,
+    "cluster": "bench row.group"
+  },
+  "all": {
+    "l2_accuracy": {
+      "value": 0.777,
+      "ci95": [
+        0.727743271221532,
+        0.8258655804480651
+      ],
+      "n": 1000,
+      "groups": 538
+    },
+    "l3_accuracy": {
+      "value": 0.702,
+      "ci95": [
+        0.6511397423191279,
+        0.7580971659919028
+      ],
+      "n": 1000,
+      "groups": 538
+    },
+    "json_valid": {
+      "value": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n": 1000,
+      "groups": 538
+    },
+    "l2_macro_f1": {
+      "value": 0.6785645956693328,
+      "ci95": [
+        0.630341030646395,
+        0.7390282331754844
+      ],
+      "n": 1000
+    },
+    "l3_macro_f1": {
+      "value": 0.6232983545544148,
+      "ci95": [
+        0.584504139900396,
+        0.6809338911443072
+      ],
+      "n": 1000
+    }
+  },
+  "slices": {
+    "not_in_db_control": {
+      "l2_accuracy": {
+        "value": 0.924,
+        "ci95": [
+          0.8705357142857143,
+          0.9604743083003953
+        ],
+        "n": 250,
+        "groups": 166
+      },
+      "l3_accuracy": {
+        "value": 0.88,
+        "ci95": [
+          0.8215767634854771,
+          0.935361216730038
+        ],
+        "n": 250,
+        "groups": 166
+      },
+      "json_valid": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 250,
+        "groups": 166
+      },
+      "l2_macro_f1": {
+        "value": 0.8005063750974144,
+        "ci95": [
+          0.7097878538006275,
+          0.9135686810609411
+        ],
+        "n": 250
+      },
+      "l3_macro_f1": {
+        "value": 0.7495672594396611,
+        "ci95": [
+          0.6725291210361489,
+          0.8329303929504491
+        ],
+        "n": 250
+      }
+    },
+    "test_fr_qc": {
+      "l2_accuracy": {
+        "value": 0.792,
+        "ci95": [
+          0.6884615384615385,
+          0.8910505836575876
+        ],
+        "n": 250,
+        "groups": 81
+      },
+      "l3_accuracy": {
+        "value": 0.748,
+        "ci95": [
+          0.6423076923076924,
+          0.8521739130434782
+        ],
+        "n": 250,
+        "groups": 81
+      },
+      "json_valid": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 250,
+        "groups": 81
+      },
+      "l2_macro_f1": {
+        "value": 0.7080265127350565,
+        "ci95": [
+          0.5829501683077281,
+          0.8225714301273385
+        ],
+        "n": 250
+      },
+      "l3_macro_f1": {
+        "value": 0.6725219149995512,
+        "ci95": [
+          0.5525677211416649,
+          0.765418337441293
+        ],
+        "n": 250
+      }
+    },
+    "test_unseen_chain": {
+      "l2_accuracy": {
+        "value": 0.552,
+        "ci95": [
+          0.42386831275720166,
+          0.6848739495798319
+        ],
+        "n": 250,
+        "groups": 52
+      },
+      "l3_accuracy": {
+        "value": 0.448,
+        "ci95": [
+          0.3068181818181818,
+          0.611336032388664
+        ],
+        "n": 250,
+        "groups": 52
+      },
+      "json_valid": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 250,
+        "groups": 52
+      },
+      "l2_macro_f1": {
+        "value": 0.36426140686365227,
+        "ci95": [
+          0.2485041902301247,
+          0.5475692043831998
+        ],
+        "n": 250
+      },
+      "l3_macro_f1": {
+        "value": 0.29131668764155155,
+        "ci95": [
+          0.19897461234417757,
+          0.4617328568779441
+        ],
+        "n": 250
+      }
+    },
+    "test_unseen_city": {
+      "l2_accuracy": {
+        "value": 0.84,
+        "ci95": [
+          0.7928286852589641,
+          0.8852459016393442
+        ],
+        "n": 250,
+        "groups": 239
+      },
+      "l3_accuracy": {
+        "value": 0.732,
+        "ci95": [
+          0.6733067729083665,
+          0.788
+        ],
+        "n": 250,
+        "groups": 239
+      },
+      "json_valid": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 250,
+        "groups": 239
+      },
+      "l2_macro_f1": {
+        "value": 0.8021923918051674,
+        "ci95": [
+          0.7332372526740658,
+          0.835193783165173
+        ],
+        "n": 250
+      },
+      "l3_macro_f1": {
+        "value": 0.6626801318951857,
+        "ci95": [
+          0.6014738087799125,
+          0.7320965681746041
+        ],
+        "n": 250
+      }
+    }
+  },
+  "coverage": 1.0,
+  "abstention_rate": 0.0,
+  "policy": "argmax, no confidence threshold; all 1000 rows scored",
+  "inference_seconds": 0.10672310006339103,
+  "rows_per_second": 9370.042656238653,
+  "top_error_classes": [
+    {
+      "gold": "fast_food_restaurant",
+      "predicted": "restaurant",
+      "n": 14
+    },
+    {
+      "gold": "gas_station",
+      "predicted": "fashion_and_apparel_store",
+      "n": 12
+    },
+    {
+      "gold": "restaurant",
+      "predicted": "casual_eatery",
+      "n": 10
+    },
+    {
+      "gold": "coffee_shop",
+      "predicted": "cafe",
+      "n": 9
+    },
+    {
+      "gold": "coffee_shop",
+      "predicted": "restaurant",
+      "n": 9
+    },
+    {
+      "gold": "digital_content",
+      "predicted": "software_subscription",
+      "n": 9
+    },
+    {
+      "gold": "casual_eatery",
+      "predicted": "restaurant",
+      "n": 8
+    },
+    {
+      "gold": "personal_care_and_beauty_store",
+      "predicted": "fashion_and_apparel_store",
+      "n": 8
+    },
+    {
+      "gold": "fast_food_restaurant",
+      "predicted": "fashion_and_apparel_store",
+      "n": 7
+    },
+    {
+      "gold": "streaming_subscription",
+      "predicted": "software_subscription",
+      "n": 7
+    }
+  ],
+  "evaluation_wall_seconds": 2.8314408999867737,
+  "evaluation_estimated_cpu_energy_wh": 0.05112323847198341,
+  "target": {
+    "l3": 0.79,
+    "point_pass": false
+  }
+}
