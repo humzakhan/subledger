@@ -64,6 +64,13 @@ class Budget:
                 db.execute('ALTER TABLE attempts ADD COLUMN ordinal INTEGER')
             db.execute('UPDATE attempts SET ordinal=rowid WHERE ordinal IS NULL')
             db.execute('CREATE UNIQUE INDEX IF NOT EXISTS attempts_ordinal ON attempts(ordinal)')
+            if 'unknown_upper' not in {row[1] for row in db.execute('PRAGMA table_info(wallet_checkpoints)')}:
+                db.execute('ALTER TABLE wallet_checkpoints ADD COLUMN unknown_upper INTEGER')
+            for ident,mark,usage in db.execute('SELECT id,attempt_mark,usage_usd FROM wallet_checkpoints WHERE unknown_upper IS NULL').fetchall():
+                known=sum((amount(row[0]) for row in db.execute('SELECT actual_usd FROM attempts WHERE ordinal<=? AND actual_usd IS NOT NULL',(mark,))),Decimal(0))
+                count=db.execute('SELECT COUNT(*) FROM attempts WHERE ordinal<=?',(mark,)).fetchone()[0]
+                upper=max(Decimal(0),amount(usage)-known)+Decimal(count+1)/Decimal(10**9)
+                db.execute('UPDATE wallet_checkpoints SET unknown_upper=? WHERE id=?',(units(upper),ident))
             db.commit()
     def reserve(self, model: str, name: str, example: str, attempt: int, value: Decimal, model_cap: Decimal) -> str:
         reservation = units(value)
@@ -71,10 +78,13 @@ class Budget:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT halted FROM control WHERE id=1').fetchone()[0]:
                 db.rollback(); raise BudgetExhausted('campaign accounting is halted')
-            watermark = db.execute('SELECT attempt_mark,spend FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
-            mark, confirmed = watermark if watermark else (0,0)
+            watermark = db.execute('SELECT attempt_mark,spend,unknown_upper FROM wallet_checkpoints ORDER BY id DESC LIMIT 1').fetchone()
+            mark, confirmed, unknown_upper = watermark if watermark else (0,0,0)
             total = confirmed + db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE ordinal>?',(mark,)).fetchone()[0]
-            subtotal = db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE model=?',(model,)).fetchone()[0]
+            prior_known=db.execute('SELECT COALESCE(SUM(charge),0) FROM attempts WHERE model=? AND ordinal<=? AND actual_usd IS NOT NULL',(model,mark)).fetchone()[0]
+            prior_unknown=db.execute('SELECT COALESCE(SUM(reserved),0) FROM attempts WHERE model=? AND ordinal<=? AND actual_usd IS NULL',(model,mark)).fetchone()[0]
+            later=db.execute('SELECT COALESCE(SUM(COALESCE(charge,reserved)),0) FROM attempts WHERE model=? AND ordinal>?',(model,mark)).fetchone()[0]
+            subtotal=prior_known+min(prior_unknown,unknown_upper)+later
             if total+reservation > units('9') or subtotal+reservation > units(model_cap):
                 db.rollback(); raise BudgetExhausted('shared campaign or model budget reached')
             key = uuid.uuid4().hex
@@ -107,8 +117,9 @@ class Budget:
     def checkpoint_wallet(self, usage: Decimal, expected_attempts: int, receipt_sha256: str) -> None:
         """Replace global exposure for a quiescent prefix with the key's actual debit.
 
-        Original reservations and unknown per-attempt costs remain unchanged. Only
-        global admission uses the account watermark; model caps stay conservative.
+        Original reservations and unknown per-attempt costs remain unchanged. Global admission uses the account watermark; each model also retains
+        the full possible unattributed balance (plus a nano-dollar per attempt
+        rounding allowance) rather than guessing individual failed-call costs.
         The campaign key started at zero usage, as recorded before inference.
         """
         if list((self.path.parent/'runs').glob('*openrouter*.lock')):
@@ -124,7 +135,8 @@ class Budget:
             # Add a nano-dollar for wallet serialization; never reduce a previous watermark.
             spend=max(units(usage)+1000,previous[0] if previous else 0)
             if spend>units('9'):raise ValueError('account debit exceeds campaign cap')
-            db.execute('INSERT INTO wallet_checkpoints(attempt_mark,spend,usage_usd,receipt_sha256) VALUES(?,?,?,?)',(mark,spend,str(usage),receipt_sha256));db.commit()
+            upper=units(max(Decimal(0),amount(usage)-known)+rounding)
+            db.execute('INSERT INTO wallet_checkpoints(attempt_mark,spend,usage_usd,receipt_sha256,unknown_upper) VALUES(?,?,?,?,?)',(mark,spend,str(usage),receipt_sha256,upper));db.commit()
 
     def campaign_summary(self) -> dict:
         with closing(sqlite3.connect(self.path,timeout=30)) as db:
