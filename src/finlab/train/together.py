@@ -349,6 +349,22 @@ def client() -> Any:
     return Together(api_key=key, timeout=60, max_retries=0)
 
 
+def create_job(sdk: Any, cfg: dict[str, Any]) -> Any:
+    # together==3.0.0 fine_tuning.create posts to '/fine-tunes' (missing '/v1') and gets
+    # a 404 HTML page. Reuse the SDK request builder and post to the documented path.
+    from together.lib.resources.fine_tuning import create_finetune_request
+    from together.lib.types.fine_tuning import FinetuneResponse
+    limits = sdk.fine_tuning.model_limits(model_name=cfg['model'])
+    request, _, _ = create_finetune_request(model_limits=limits, **cfg)
+    return sdk.post('/v1/fine-tunes', body=request.model_dump(exclude_none=True), cast_to=FinetuneResponse)
+
+
+def live_intents(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # A launch intent is void only after a recorded remote check found no job with its suffix.
+    void = {(e['job'], e['config_sha256']) for e in events if e['action'] == 'launch-absent-reconciled'}
+    return [e for e in events if e['action'] == 'launch-intent' and (e['job'], e['config_sha256']) not in void]
+
+
 def network(action: str, run: Path, job: str, pilot: bool, approve: bool, cap: str, lr: float | None, checkpoint: str, resume: bool) -> Any:
     manifest = frozen(run); cfg = config(manifest, job, lr)
     require(not pilot or job == 'pilot-4b', '--pilot requires --job pilot-4b')
@@ -405,12 +421,26 @@ def network(action: str, run: Path, job: str, pilot: bool, approve: bool, cap: s
                     require(report.get('valid') is True and report.get('nlines') == manifest['stats']['pilot' if split == 'train' and job == 'pilot-4b' else split]['rows'] and metadata.get('bytes') == manifest['files'][name]['bytes'], 'Remote file identity not verified')
                     event(run, 'file-verified', name=name, remote_id=result.id, manifest=mh)
                 return {'uploaded': True}
+            if action == 'reconcile':
+                require(state is None, 'Job already recorded; nothing to reconcile')
+                pending = [e for e in live_intents(events) if e['job'] == job]
+                require(bool(pending), 'No unreconciled launch intent')
+                suffixes = [e['config_sha256'][:24] for e in pending]
+                remote = sdk.fine_tuning.list().data
+                found = [j.id for j in remote if any(x in str(getattr(j, 'suffix', None) or '') + str(getattr(j, 'output_name', None) or '') for x in suffixes)]
+                if found:
+                    require(len(found) == 1 and len(pending) == 1, 'Ambiguous remote jobs; reconcile manually')
+                    event(run, 'job-created', job=job, remote_id=found[0], manifest=mh, reconciled=True)
+                    return {'job_id': found[0], 'reconciled': 'existing'}
+                for e in pending:
+                    event(run, 'launch-absent-reconciled', job=job, config_sha256=e['config_sha256'], remote_jobs_seen=len(remote), manifest=mh)
+                return {'reconciled': 'absent', 'released_usd': str(sum(Decimal(e['reserved_usd']) for e in pending))}
             if action == 'launch':
-                require(not any(e.get('job') == job and e['action'] == 'launch-intent' for e in events), 'Prior launch intent exists; reconcile unique suffix before retry')
+                require(not any(e['job'] == job for e in live_intents(events)), 'Prior launch intent exists; run reconcile before retry')
                 # These independent review gates must be explicitly recorded by the operator.
                 approval = read(run/'launch-review.json')
                 require(approval.get('manifest_sha256') == mh and approval.get('source_leakage_reviewed') is True and approval.get('remote_mask_preview_reviewed') is True and approval.get('pilot_gate_passed', job == 'pilot-4b') is True, 'Missing manifest-bound operator launch review')
-                reserved = sum((Decimal(e['reserved_usd']) for e in events if e['action'] == 'launch-intent'), Decimal(0))
+                reserved = sum((Decimal(e['reserved_usd']) for e in live_intents(events)), Decimal(0))
                 reservation = max(Decimal(5 if job == 'pilot-4b' else 41), Decimal(cost)*Decimal('1.10'))
                 require(reserved + reservation + Decimal('15.98') <= ceiling, 'Campaign budget cap exceeded')
                 for split in ('train', 'val'):
@@ -423,7 +453,7 @@ def network(action: str, run: Path, job: str, pilot: bool, approve: bool, cap: s
                 require(remote_quote.is_finite() and remote_quote >= 4 and remote_quote <= Decimal(cost)*Decimal('1.10'), 'Invalid remote quote or >10% above local projection')
                 require(approval.get('config_sha256') == ch, 'Launch review must bind exact config SHA256')
                 event(run, 'launch-intent', job=job, reserved_usd=str(reservation), config_sha256=ch, manifest=mh)
-                result = sdk.fine_tuning.create(**cfg)
+                result = create_job(sdk, cfg)
                 event(run, 'job-created', job=job, remote_id=result.id, manifest=mh)
                 return {'job_id': result.id}
             require(state is not None, 'No recorded remote job; resume never creates one')
@@ -480,7 +510,7 @@ def register(name: str) -> None:
     app.command(name=name)(command)
 
 
-for _name in ('upload', 'launch', 'monitor', 'download', 'cancel'):
+for _name in ('upload', 'launch', 'reconcile', 'monitor', 'download', 'cancel'):
     register(_name)
 
 
