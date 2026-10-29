@@ -352,4 +352,8 @@ claude-sonnet-5.5-openrouter: cached tokens in smoke [0, 5991, 0, 0, 0]; cache w
 
 claude-sonnet-5.5-openrouter: expanded campaign checkpoint {"phase": "core300", "status": "complete", "completed": 300}. Current spend {"actual_usd": "3.5703636", "unknown_attempts": 0, "held_usd": "0"}
 
+qwen3.8-2.4t-a95b-openrouter: cached tokens in smoke [0, 4224, 4224, 4224, 4224]; cache writes [0, 0, 0, 0, 0]. 5 smoke responses; extracted JSON 100.0%; returned usage cost $0.073732; mandatory reasoning low and total output cap 8192. Shared system-prefix caching enabled explicitly for Sonnet.
+
+qwen3.8-2.4t-a95b-openrouter: expanded campaign checkpoint {"phase": "core300", "status": "complete", "completed": 300}. Current spend {"actual_usd": "3.111736", "unknown_attempts": 0, "held_usd": "0"}
+
 <!-- openrouter-model-results:end -->
