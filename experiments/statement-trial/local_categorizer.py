@@ -79,16 +79,7 @@ def keys(row: dict) -> set[tuple[str, str]]:
     return result
 
 
-def train(directory: Path) -> None:
-    import joblib
-    import numpy as np
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.multiclass import OneVsRestClassifier
-    from threadpoolctl import threadpool_limits
-
-    start = time.perf_counter()
-    cpu_start = time.process_time()
+def training_pool() -> tuple[list[dict], dict]:
     data = cohort()
     release = read(checked(SOURCE / 'RELEASE_READY.json', SOURCE))
     target = {r['id']: r for r in data}
@@ -126,7 +117,21 @@ def train(directory: Path) -> None:
     overlap = sum(bool(keys(r) & forbidden) or r['id'] in bare_ids for r in pool)
     if overlap or not pool:
         raise ValueError('leakage or empty training pool')
-    print(f'TRAIN total={total} excluded={excluded} eligible={eligible} sampled={len(pool)} overlap={overlap}', flush=True)
+    return pool, {'release': release, 'found': found, 'total': total, 'excluded': excluded, 'eligible': eligible, 'overlap': overlap}
+
+
+def train(directory: Path) -> None:
+    import joblib
+    import numpy as np
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.multiclass import OneVsRestClassifier
+    from threadpoolctl import threadpool_limits
+
+    start = time.perf_counter()
+    cpu_start = time.process_time()
+    pool, provenance = training_pool()
+    release, found, total, excluded, eligible, overlap = (provenance[k] for k in ('release', 'found', 'total', 'excluded', 'eligible', 'overlap'))
     taxonomy = read(SOURCE / 'contracts/taxonomy_v2.json')
     vector = TfidfVectorizer(analyzer='char', ngram_range=(3, 5), max_features=20000, min_df=3, sublinear_tf=True, dtype=np.float32)
     model = OneVsRestClassifier(LogisticRegression(C=1, solver='liblinear', max_iter=100, tol=.01, random_state=202610279), n_jobs=1)
