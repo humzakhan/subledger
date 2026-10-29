@@ -5,8 +5,8 @@ stack conflicts with the OCR extra; uv records this explicitly. No weights are n
 
 ```
 uv run --extra together --no-dev finlab train together --help
-uv run --extra together --no-dev finlab train together preflight --attest-fictional --run-dir F:/projects/finance-models-data/training/together-cli-20261029
-uv run --extra together --no-dev finlab train together quote --run-dir F:/projects/finance-models-data/training/together-cli-20261029
+uv run --extra together --no-dev finlab train together preflight --source v5.1 --attest-fictional --run-dir F:/projects/finance-models-data/training/together-v51-20261029
+uv run --extra together --no-dev finlab train together quote --run-dir F:/projects/finance-models-data/training/together-v51-20261029
 ```
 
 For cached assets, pass `--tokenizer-root <directory>` containing `4B/` and `9B/`.
@@ -14,17 +14,28 @@ Preflight refuses an already frozen run directory. It creates both full and pilo
 files; `--pilot` on network commands requires `--job pilot-4b` (the default job).
 Only train and val upload files are produced. No test export is opened.
 
-`--max-seq-length` overrides the sequence limit. Otherwise export manifest
-`tokens.max > 8192` selects 16384, else 8192. Examples above the chosen limit fail;
+`--source` accepts `v4` or `v5.1` (default), using fixed synthetic allowlisted roots.
+The combined source binds recorded v4 inputs to live READY metadata and exports,
+rebuilds v4 messages from all five batches, and requires every base hash exactly
+once in the shuffled combined export. All chats receive the same key/role checks.
+Three zero-overlap fields must be present integer zeros and cat-1k must record
+1,000 bound rows. This evidence and pending review status are retained; preflight
+does not independently repeat the source identity-closure audit.
+v4 retains 100 MB/file and 30,000 rows/file; v5.1 permits 200 MB and 55,000.
+Both retain 2 MB/line. The pilot keeps the original 333 whole statements (1,998 rows)
+plus 222 categorization rows (220 compact, two full-prefix), hash-seeded within
+proportional strata. Pilot validation uses the entire validation split.
+
+`--max-seq-length` overrides the sequence limit. Otherwise the selected export's
+reported maximum above 8192 selects 16384, else 8192. Examples above the chosen limit fail;
 no truncation occurs. Packing is always true, so the quote counts actual templated
 tokens rather than rows multiplied by sequence length. The chosen limit is frozen
 in the manifest, printed by quote, and passed to launch.
 Together's supported-models LoRA table documents SFT context limits 131072 for
 Qwen/Qwen3.5-4B and 65536 for Qwen/Qwen3.5-9B, both allowing 16384:
 https://docs.together.ai/docs/fine-tuning/supported-models (checked 2026-10-29).
-The implemented source adapter is READY llm-v4-full only. A sibling categorization
-release needs its own source-binding adapter/allowlist before it can pass preflight;
-the longer-context selection logic does not confer provenance on arbitrary JSONL.
+The adapters accept READY llm-v4-full and explicitly versioned llm-v5.1-cat-sft.
+The longer-context selection logic does not confer provenance on arbitrary JSONL.
 
 All network commands require `--approve-spend` to leave dry-run, including reads.
 `--budget-cap-usd` defaults to 185 and cannot exceed it. SDK/key import and key read
