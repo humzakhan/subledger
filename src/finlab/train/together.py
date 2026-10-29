@@ -6,9 +6,11 @@ import json
 import os
 import stat
 import time
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -16,6 +18,16 @@ import typer
 
 app = typer.Typer(help="Together LoRA tooling. Network commands are dry-run by default.")
 SOURCE = Path('F:/projects/finance-models-data/synthetic/llm-v4-full')
+SOURCE_V51 = SOURCE.parent / 'llm-v5.1-cat-sft'
+
+
+class SourceVersion(str, Enum):
+    """Frozen synthetic source contracts; arbitrary input paths are not accepted."""
+
+    v4 = 'v4'
+    v51 = 'v5.1'
+
+
 RUN = Path('F:/projects/finance-models-data/training/together-20261029')
 REVISIONS = {'4B': '851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a', '9B': 'c202236235762e1c871ad0ccb60c8ee5ba337b9a'}
 JOBS = ('pilot-4b', 'full-4b', 'full-9b', 'retry-4b', 'retry-9b')
@@ -66,14 +78,15 @@ def safe(path: Path, root: Path) -> Path:
     return absolute
 
 
-def rows(path: Path) -> Iterator[dict[str, Any]]:
-    require(path.stat().st_size <= 100_000_000, 'Source exceeds 100 MB')
+def rows(path: Path, *, combined: bool = False) -> Iterator[dict[str, Any]]:
+    byte_limit, row_limit = (200_000_000, 55_000) if combined else (100_000_000, 30_000)
+    require(path.stat().st_size <= byte_limit, 'Source exceeds file byte limit')
     with path.open('rb') as handle:
-        for index in range(30_001):
+        for index in range(row_limit + 1):
             raw = handle.readline(2_000_001)
             if not raw:
                 return
-            require(index < 30_000 and len(raw) <= 2_000_000, 'Row or line limit exceeded')
+            require(index < row_limit and len(raw) <= 2_000_000, 'Row or line limit exceeded')
             row = parse(raw)
             require(isinstance(row, dict), 'Expected JSON object')
             yield row
@@ -129,6 +142,7 @@ def chat(row: dict[str, Any]) -> list[dict[str, str]]:
     require(set(row) == {'messages'}, 'Ambiguous chat format')
     messages = row['messages']
     require(isinstance(messages, list) and len(messages) >= 2, 'Missing conversation')
+    require(all(isinstance(m, dict) for m in messages), 'Invalid message object')
     roles = [m.get('role') for m in messages]
     alternating = roles[1:] if roles[0] == 'system' else roles
     require(len(alternating) % 2 == 0 and alternating == ['user', 'assistant'] * (len(alternating)//2), 'Invalid role order')
@@ -148,16 +162,31 @@ def source_messages(example: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def preflight_impl(source: Path, run: Path, tokenizer_root: Path | None, attest: bool, max_seq: int | None) -> dict[str, Any]:
+def preflight_impl(source: SourceVersion, run: Path, tokenizer_root: Path | None, attest: bool, max_seq: int | None) -> dict[str, Any]:
     require(attest, 'Supply --attest-fictional for this release')
-    safe(source, SOURCE)
-    require(source.resolve() == SOURCE.resolve(), 'Only READY v4 source is implemented')
-    inputs = [safe(source / name, SOURCE) for name in ('RELEASE_READY.json', 'export/manifest.json', 'splits.json')]
+    require(source in tuple(SourceVersion), 'Unsupported source version')
+    combined = source == SourceVersion.v51
+    inputs = [safe(SOURCE / name, SOURCE) for name in ('RELEASE_READY.json', 'export/manifest.json', 'splits.json')]
     input_hashes = {str(p): digest(p) for p in inputs}
     ready, export, splits = [read(p) for p in inputs]
     require(ready['status'] == 'READY' and ready['data'] == 'fictional synthetic only', 'READY fictional lineage missing')
     require(digest(inputs[2]) == export['splits_sha256'], 'Split hash mismatch')
+    extension = None
+    if combined:
+        manifest_path = safe(SOURCE_V51 / 'manifest.json', SOURCE_V51)
+        inputs.append(manifest_path); input_hashes[str(manifest_path)] = digest(manifest_path)
+        extension = read(manifest_path)
+        require(extension['version'] == 'llm-v5.1-cat-sft-1', 'Unexpected combined source contract')
+        recorded = {str(Path(p).absolute()): h for p, h in extension['inputs'].items()}
+        for path in inputs[:3]:
+            require(recorded.get(str(path)) == input_hashes[str(path)], 'Recorded v4 input hash mismatch')
+        leakage = extension['leakage']
+        require(leakage.get('scored_rows_bound') == 1000, 'Missing cat-1k binding evidence')
+        for key in ('benchmark_row_overlap', 'benchmark_correlation_key_overlap', 'added_train_val_key_overlap'):
+            require(type(leakage.get(key)) is int and leakage[key] == 0, 'Missing or nonzero leakage evidence')
     reported_max = export.get('tokens', {}).get('max', 0)
+    if extension:
+        reported_max = max(reported_max, *(extension['splits'][s]['max_tokens'] for s in ('train', 'val')))
     limit = max_seq if max_seq is not None else (16384 if reported_max > 8192 else 8192)
     require(0 < limit <= 65536, 'Sequence limit must fit both models (<=65536)')
     os.environ['TOKENIZERS_PARALLELISM'] = 'false'
@@ -181,7 +210,7 @@ def preflight_impl(source: Path, run: Path, tokenizer_root: Path | None, attest:
     seen: dict[str, str] = {}
     total = 0
     for batch in range(5):
-        path = safe(source / f'batches/{batch:03}/examples.jsonl', SOURCE)
+        path = safe(SOURCE / f'batches/{batch:03}/examples.jsonl', SOURCE)
         inputs.append(path)
         input_hashes[str(path)] = digest(path)
         for example in rows(path):
@@ -200,37 +229,89 @@ def preflight_impl(source: Path, run: Path, tokenizer_root: Path | None, attest:
     groups = [train_ids[i:i+6] for i in range(0, len(train_ids), 6)]
     require(len(groups) == 3334 and all(len(g) == 6 and len(set(g)) == 1 for g in groups) and len({g[0] for g in groups}) == 3334, 'Invalid statement bundles')
     selected = set(sorted(range(len(groups)), key=lambda g: hashlib.sha256(f'20261029:{g}'.encode()).hexdigest())[:333])
+    # Verify the live base exports too, then bind shuffled combined rows by multiset.
+    if extension:
+        for split in ('train', 'val'):
+            path = safe(SOURCE / f'export/{split}.jsonl', SOURCE)
+            inputs.append(path); input_hashes[str(path)] = digest(path)
+            require(recorded.get(str(path)) == input_hashes[str(path)] == export['files'][path.name]['sha256'], 'Recorded v4 export hash mismatch')
+            require([hashlib.sha256(packed(r)).hexdigest() for r in rows(path)] == [h for h, _ in bindings[split]], 'Live v4 source binding mismatch')
     stats = {}; files = {}; sidecar = []
     with lock(run):
         require(not (run / 'manifest.json').exists(), 'Run already frozen; choose a new run directory')
         for split in ('train', 'val'):
-            path = safe(source / f'export/{split}.jsonl', SOURCE); inputs.append(path)
+            path = safe(SOURCE_V51 / f'{split}.jsonl', SOURCE_V51) if combined else safe(SOURCE / f'export/{split}.jsonl', SOURCE)
+            inputs.append(path)
             input_hashes[str(path)] = digest(path)
-            require(input_hashes[str(path)] == export['files'][path.name]['sha256'], 'Export hash mismatch')
+            require(input_hashes[str(path)] == (extension['files'][path.name] if extension else export['files'][path.name]['sha256']), 'Export hash mismatch')
+            base_indices: dict[str, list[int]] = defaultdict(list)
+            for i, (h, _) in reversed(list(enumerate(bindings[split]))):
+                base_indices[h].append(i)
+            cat_selected: set[int] = set()
+            if extension and split == 'train':
+                strata: dict[str, list[tuple[str, int]]] = defaultdict(list)
+                remaining = Counter(h for h, _ in bindings[split])
+                for i, row in enumerate(rows(path, combined=True)):
+                    chat(row)
+                    h = hashlib.sha256(packed(row)).hexdigest()
+                    if remaining[h]:
+                        remaining[h] -= 1
+                    else:
+                        variant = 'compact' if row['messages'][0]['content'] == extension['compact_system'] else 'full'
+                        strata[variant].append((hashlib.sha256(f'20261029:{h}:{i}'.encode()).hexdigest(), i))
+                require(sum(map(len, strata.values())) == extension['splits'][split]['categorization_examples'], 'Categorization count mismatch')
+                target = round(1998 / 9)
+                full_n = max(1, round(target * len(strata['full']) / sum(map(len, strata.values()))))
+                for variant, n in (('full', full_n), ('compact', target - full_n)):
+                    require(len(strata[variant]) >= n, 'Missing pilot categorization stratum')
+                    cat_selected.update(i for _, i in sorted(strata[variant])[:n])
             lengths = []; pilot_lengths = []
+            base_count = cat_count = pilot_cat = pilot_full = 0
             with (run / f'{split}.jsonl').open('xb') as output, (run / f'{split}.pilot.jsonl').open('xb') as pilot_output:
-                for index, row in enumerate(rows(path)):
+                for index, row in enumerate(rows(path, combined=combined)):
                     messages = chat(row)
-                    require(index < len(bindings[split]) and hashlib.sha256(packed(row)).hexdigest() == bindings[split][index][0], 'Source binding mismatch')
+                    h = hashlib.sha256(packed(row)).hexdigest()
+                    matches = base_indices.get(h)
+                    base_index = matches.pop() if matches else None
+                    if not combined:
+                        require(base_index == index, 'Source binding mismatch')
+                    if base_index is None:
+                        require(extension is not None and messages[0]['role'] == 'system' and messages[0]['content'] != SYSTEM, 'Unbound v4 row')
+                        cat_count += 1
+                    else:
+                        base_count += 1
+                    fingerprint = hashlib.sha256(packed(messages[:-1])).hexdigest()
+                    require(fingerprint not in seen or seen[fingerprint] == split, 'Cross-split input collision')
+                    seen[fingerprint] = split
                     encoded = tokenizers['4B'].apply_chat_template(messages, tokenize=True, add_generation_prompt=False, enable_thinking=False)
                     count = len(encoded['input_ids'] if hasattr(encoded, 'keys') else encoded)
                     require(count <= limit, 'Example exceeds selected max_seq_length')
                     lengths.append(count)
                     output.write(packed(row) + b'\n')
-                    pilot_member = split == 'val' or index//6 in selected
+                    pilot_member = split == 'val' or (base_index is not None and base_index//6 in selected) or index in cat_selected
                     if pilot_member:
                         pilot_output.write(packed(row) + b'\n'); pilot_lengths.append(count)
-                    sidecar.append({'split': split, 'row': index, 'statement_id': bindings[split][index][1], 'pilot': pilot_member})
-            require(len(lengths) == len(bindings[split]), 'Export/source count mismatch')
+                        if base_index is None:
+                            pilot_cat += 1
+                            pilot_full += messages[0]['content'] != extension['compact_system']
+                    sidecar.append({'split': split, 'row': index, 'statement_id': bindings[split][base_index][1] if base_index is not None else None, 'kind': 'v4' if base_index is not None else 'categorization', 'pilot': pilot_member})
+            require(base_count == len(bindings[split]) and not any(base_indices.values()), 'Export/source count mismatch')
+            require(cat_count == (extension['splits'][split]['categorization_examples'] if extension else 0), 'Categorization count mismatch')
             stats[split] = {'rows': len(lengths), 'tokens': sum(lengths), 'max': max(lengths)}
             if split == 'train':
                 stats['pilot'] = {'rows': len(pilot_lengths), 'tokens': sum(pilot_lengths), 'max': max(pilot_lengths)}
+                stats['pilot'].update(categorization_rows=pilot_cat, full_prefix_rows=pilot_full)
             for name in (f'{split}.jsonl', f'{split}.pilot.jsonl'):
                 p = run / name; files[name] = {'sha256': digest(p), 'bytes': p.stat().st_size}
         write(run / 'source-ids.json', sidecar)
         files['source-ids.json'] = {'sha256': digest(run/'source-ids.json')}
         require(all(digest(p) == input_hashes[str(p)] for p in inputs), 'Source changed during preflight')
         manifest = {'version': 'together-preflight-1', 'fictional_attestation': True, 'max_seq_length': limit, 'packing': True, 'stats': stats, 'files': files, 'inputs': input_hashes, 'tokenizers': tokenizer_hashes, 'revisions': REVISIONS, 'metadata_discrepancy': 'READY overrides subordinate review-pending status', 'gaps': ['near-duplicate human review and benchmark scored-ID audit required before launch', 'remote template/masking preview required']}
+        manifest['source_version'] = source.value
+        if extension:
+            manifest['source_leakage'] = extension['leakage']
+            manifest['source_status'] = extension['status']
+            manifest['source_gaps'] = extension['gaps']
         write(run/'manifest.json', manifest)
         (run/'SHA256SUMS').write_text('\n'.join(f'{v["sha256"]}  {k}' for k,v in files.items()) + '\n' + digest(run/'manifest.json') + '  manifest.json\n', encoding='utf-8')
         return stats | {'max_seq_length': limit, 'manifest_sha256': digest(run/'manifest.json')}
@@ -376,8 +457,8 @@ def report(action: Any) -> None:
 
 
 @app.command()
-def preflight(source: Path = SOURCE, run_dir: Path = RUN, tokenizer_root: Path | None = None, attest_fictional: bool = False, max_seq_length: int | None = None, pilot: bool = False) -> None:
-    """Freeze full train/val and deterministic 1,998-row pilot; never upload holdouts."""
+def preflight(source: SourceVersion = SourceVersion.v51, run_dir: Path = RUN, tokenizer_root: Path | None = None, attest_fictional: bool = False, max_seq_length: int | None = None, pilot: bool = False) -> None:
+    """Freeze train/val and a deterministic whole-statement plus categorization pilot."""
     report(lambda: preflight_impl(source, run_dir, tokenizer_root, attest_fictional, max_seq_length))
 
 

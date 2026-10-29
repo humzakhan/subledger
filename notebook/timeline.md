@@ -254,3 +254,13 @@ Together's reasoning fine-tuning docs list Qwen3.5-4B/9B and state that only the
 ## 2026-10-29: single-turn categorization SFT round 3
 
 Parent authorized desktop export/tokenizer execution. Built fictional llm-v5.1-cat-sft: 28,000 compact + 300 full training chats, 7,464,904 added train tokens; 3,531 validation chats, 927,277 added val tokens. Added leakage assertions passed after five closure passes. Base and added data have zero multi-assistant examples (0% estimated assistant-content token loss). Completed turns render an empty think block under both settings; Together missing-reasoning templating remains undocumented. No tests, suites, inference or private reads. Independent parent review pending; FIRE AND FLOWER source-label concern retained. See [round-3 report](../planning/reports/2026-10-29-llm-cat-sft-export.md).
+
+## 2026-10-29: Together v5.1 preflight
+
+Added explicit v4/v5.1 source choice, live v4 lineage and shuffled message-hash binding,
+bounded combined exports and proportional deterministic cat pilot. Desktop offline
+preflight: 39,409,053 train / 4,907,696 val tokens; context 16,384, max 11,045.
+Pilot 2,220 rows / 3,336,633 tokens (222 cat, two full). Quote USD4 pilot,
+USD45.20308398/full model. Pilot-4b and full-9b launch dry-runs completed.
+No tests/suites, key or private reads, paid calls or uploads. Parent review pending.
+See [evidence and configs](../planning/reports/2026-10-29-together-v51.md).
