@@ -286,3 +286,7 @@ Source: [report](../bench/reports/categorizer-encoder-cat-1k.md), adjacent JSON,
 and [completed plan](../planning/plans/2026-10-29-categorizer-encoder.md).
 The held-out score was not used for subsequent tuning. Private accuracy and
 independent Claude review remain unverified.
+
+
+## 2026-10-29 - Categorizer v2 and cascade
+One authorized local GPU round: e5-base L3 .753 [.7039,.7992], below .79. Validation retained v1 (.8285 vs .816833). Frozen threshold .5106868147850037 yields 86.8% holdout coverage, 82.8341% covered accuracy, 132 deferred IDs. Fictional only; no tests/full suites. See [report](../bench/reports/categorizer-encoder-v2-cat-1k.md) and [plan](../planning/plans/2026-10-29-categorizer-v2.md).
