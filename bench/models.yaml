@@ -1,4 +1,3 @@
-# Local-only benchmark configuration. No keys. Qwen3.8 has no 4B–9B model; small instruct baselines remain Qwen3.5.
 models:
   qwen3.5-4b-instruct:
     verified: true

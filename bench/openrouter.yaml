@@ -214,7 +214,7 @@ models:
       enabled: false
     explicit_cache: true
     output_mode: prompt
-    max_input_tokens: 262144
+    max_input_tokens: 98000
     max_output_tokens: 8192
     run_order_seed: 20261028
     subsets:
