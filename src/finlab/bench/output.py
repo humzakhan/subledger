@@ -11,7 +11,7 @@ def extract(content: str) -> dict:
     try:
         value = loads(content)
         strict = isinstance(value, dict)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):  # deeply nested degenerate output
         strict = False
     text = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL | re.IGNORECASE)
     text = re.sub(r'```(?:json)?\s*|```', '', text, flags=re.IGNORECASE)
@@ -36,7 +36,7 @@ def extract(content: str) -> dict:
                 try:
                     prediction = loads(text[start:i+1])
                     parsed = isinstance(prediction, dict)
-                except ValueError:
+                except (ValueError, RecursionError):
                     pass
                 break
     return {'prediction': prediction, 'strict_json_valid': strict, 'extracted_json_valid': parsed,
