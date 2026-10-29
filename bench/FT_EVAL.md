@@ -21,7 +21,13 @@ be true: `training_revision_verified`, `gguf_lineage_verified`, and
 `template_token_ids_parity_verified`. These are external evidence prerequisites,
 not evidence the script can establish from a model name. Save job/revision and
 synthetic HF/llama template/token-ID parity evidence alongside this receipt.
-Unknown lineage blocks conversion. The registered no-suffix instruct GGUFs must
+Unknown lineage blocks conversion. Together adapters declare `togethercomputer/Qwen3.5-*` with revision null.
+That alias is accepted only when the receipt sets `together_merged_metadata_dir` to
+small metadata files extracted from the same job's merged export. Their config,
+tokenizer, vocab, merges and weight index must be byte-identical to the pinned
+base, and tokenizer_config must match apart from `chat_template`. For the 4B pilot
+(ft-699ec7f1-e0c3) these files match Qwen/Qwen3.5-4B@851bf6e. The only template
+difference is a dropped multi-step-tool `raise_exception` guard. The registered no-suffix instruct GGUFs must
 not be confused with the distinct -Base models.
 
 Dry-run prints the command and proposed receipt, without writing files. Execute
