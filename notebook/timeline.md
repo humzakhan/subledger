@@ -249,3 +249,7 @@ Built Desktop-only llm-v5-cat-sft: 1,497 train chats / 5,988 labeled rows / 16,9
 
 Together's reasoning fine-tuning docs list Qwen3.5-4B/9B and state that only the last assistant message trains by default. Stopped before modifying the exporter or producing data, per the user's explicit gate. No new runtime, leakage or sample-inspection results. See planning/reports/2026-10-29-llm-cat-sft-multiturn-blocker.md.
 
+
+## 2026-10-29: single-turn categorization SFT round 3
+
+Parent authorized desktop export/tokenizer execution. Built fictional llm-v5.1-cat-sft: 28,000 compact + 300 full training chats, 7,464,904 added train tokens; 3,531 validation chats, 927,277 added val tokens. Added leakage assertions passed after five closure passes. Base and added data have zero multi-assistant examples (0% estimated assistant-content token loss). Completed turns render an empty think block under both settings; Together missing-reasoning templating remains undocumented. No tests, suites, inference or private reads. Independent parent review pending; FIRE AND FLOWER source-label concern retained. See [round-3 report](../planning/reports/2026-10-29-llm-cat-sft-export.md).
