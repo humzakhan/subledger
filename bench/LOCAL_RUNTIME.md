@@ -260,4 +260,16 @@ gemma-4-26b-a4b-openrouter: cat-1k attempted 1000/1000; same committed subset ID
 
 gemma-4-26b-a4b-openrouter: actual spend / unresolved holds: {"actual_usd": "1.08992802", "unknown_attempts": 0, "held_usd": "0"}
 
+glm-5.3-openrouter: key remaining before model $7.294798561; endpoint baidu/fp8; cap $3.64.
+
+glm-5.3-openrouter: 5 core smoke examples; extracted JSON 100.0%; known actual smoke cost $0.00998116.
+
+qwen3.8-27b-openrouter: core300 attempted 300/300.
+
+gemma-4-31b-openrouter: core300 attempted 300/300.
+
+gemma-4-31b-openrouter: cat-1k dropped before bulk execution to protect all model extraction runs; projected total exceeded $9.
+
+gemma-4-31b-openrouter: actual spend / unresolved holds: {"actual_usd": "0.26365166", "unknown_attempts": 301, "held_usd": "1.74196680"}
+
 <!-- openrouter-model-results:end -->
