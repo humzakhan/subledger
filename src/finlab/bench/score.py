@@ -248,7 +248,7 @@ def score(root: Path = DEFAULT) -> dict:
         outputs[path.stem] = {'model':records[0]['model'],'set':name,'completed':sum(not r.get('error') for r in predictions.values()),
             'errors':sum(bool(r.get('error')) for r in predictions.values()),
             'headline_split_macro':mean(split_values) if len(split_values)==2 else None,
-            'total':len(data), **selection, 'latency_s':mean(r['latency_s'] for r in records),
+            'total':len(data), **selection, 'latency_s':sum(r['latency_s'] for r in records)/len(predictions),
             'token_usage': {field: _token_stats(list(predictions.values()), field)
                             for field in ('tokens_in', 'tokens_out', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')},
             'cost_usd':str(sum((Decimal(a['cost_usd']) for r in records for a in r.get('attempts', []) if a.get('cost_usd') is not None), Decimal(0))),
