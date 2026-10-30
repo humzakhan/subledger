@@ -5,6 +5,10 @@ description: Specify or review exact monetary, currency, date, sign, account-sec
 
 # Financial normalization
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md) and
 [financial boundaries](../../../docs/architecture.md). The archived v0.1 CAD
 fixture is not a current contract. No normalization code is part of bootstrap.

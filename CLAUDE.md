@@ -2,6 +2,9 @@
 
 @AGENTS.md
 
+Start with [GOAL.md](GOAL.md), [STATUS.md](STATUS.md) and [INDEX.md](INDEX.md).
+Update STATUS.md whenever a merge changes a model, dataset or benchmark.
+
 The imported `AGENTS.md` is the shared policy. This file adds Claude-specific
 discovery, delegation, and review guidance without maintaining a second copy of
 financial/data rules. User and account execution permissions still take priority.

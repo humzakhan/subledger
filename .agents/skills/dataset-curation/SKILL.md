@@ -5,6 +5,10 @@ description: Plan or review financial statement annotation, gold provenance, dup
 
 # Dataset curation
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md) and the current
 [dataset plan](../../../docs/dataset-plan.md). Private gold and statements stay
 off the hosted coding workspace. Bootstrap contains no working annotation tool.

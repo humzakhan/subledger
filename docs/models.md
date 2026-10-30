@@ -12,6 +12,8 @@ reconciliation, gaps and exports. Models never do the arithmetic.
 
 ## The four models
 
+Live status and scores: [STATUS.md](../STATUS.md). The status column below is the 2026-10-27 snapshot.
+
 | Model | Type | Use case | Status (2026-10-27) |
 | --- | --- | --- | --- |
 | Qwen3.5-9B (main) | LoRA fine-tuned LLM | Statement extraction to the schema, merchant cleaning, explanations, Q&A via tool calls | Not trained yet |

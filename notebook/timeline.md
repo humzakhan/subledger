@@ -334,3 +334,14 @@ server restart corrected adapter-cache handling before FT inference; the server
 is stopped. Only aggregate results and code enter this checkout; all row-level
 artifacts remain private, with holdout artifacts excluded. Source:
 [content-free report](../planning/reports/2026-10-30-real-eval-4b.md).
+
+## 2026-10-30 — Pause and reorganisation around real-data goals
+
+The user paused all work after the v5.3 4B scored 0.981 on fictional core300
+but matched 0 of 1,112 real Amex rows ([real eval](../planning/reports/2026-10-30-real-eval-4b.md)).
+A cancelled follow-up (branch `t3/fix-real-eval-harness`, unmerged) found the
+real scorer reproduces the fictional bench exactly, so the failure is the model
+on raw statement text, not the scorer. Added [GOAL.md](../GOAL.md),
+[STATUS.md](../STATUS.md), [INDEX.md](../INDEX.md), [decisions](../docs/decisions.md)
+and [benchmark index](../docs/benchmarks.md) so agents judge work by real-data
+results. Decision D-005: real statements are the only test that decides.

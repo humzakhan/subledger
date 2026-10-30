@@ -5,6 +5,10 @@ description: Design, implement, or review native PDF and local OCR intake with p
 
 # Document intake
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md) and the evidence layer in
 [architecture](../../../docs/architecture.md). Access only authorized nonprivate
 development artifacts here. Private intake belongs to the isolated local runtime.

@@ -5,6 +5,10 @@ description: Design or review fictional statement truth records, HTML/CSS templa
 
 # Synthetic statements
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md) and synthetic/split rules in
 [dataset plan](../../../docs/dataset-plan.md). The bootstrap has no generator;
 rendering workloads remain subject to execution permission.

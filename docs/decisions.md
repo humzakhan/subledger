@@ -1,0 +1,15 @@
+# Decision log
+
+Settled decisions, newest last. Do not re-argue one without new evidence; add a
+new entry that supersedes it. Each entry: date, decision, why, source.
+
+| ID | Date | Decision | Why | Source |
+| --- | --- | --- | --- | --- |
+| D-001 | 2026-10-26 | Two LLM tiers, Qwen3.5-9B and 4B, LoRA on fictional data only; 4B first | Small enough for a normal PC; real data never leaves the machine | [models.md](models.md) |
+| D-002 | 2026-10-27 | Categorizer = lookup → confident model → ask user → remember | Models cannot infer what unseen brands sell (≤ 55%) | [models.md](models.md) |
+| D-003 | 2026-10-29 | Stop training the LLM on full-taxonomy categorization (`cat_full`) | It took 23% of tokens and cut continuation to 39.3; v5.3 without it recovered to 92.2 | [v53 pilot](../planning/reports/2026-10-29-v53-pilot.md) |
+| D-004 | 2026-10-29 | Together quotes need a 30% buffer | Quote $13.28 billed $16.81 | [v53 full report](../planning/reports/2026-10-29-v53-full-4b.md) |
+| D-005 | 2026-10-30 | **Real statements are the only test that decides.** Fictional bench = smoke test | v5.3 4B: fictional 0.981, real 0/1,112 rows | [real eval](../planning/reports/2026-10-30-real-eval-4b.md) |
+| D-006 | 2026-10-30 | For known banks, a deterministic code parser is the primary reader; LLMs are proposed as fallback (pending user confirmation) | Code parser reconciles 33/33 work and 12/12 holdout statements; Amex CSV 100% | `experiments/real-extract/RESULTS.md` |
+| D-007 | 2026-10-30 | No training spend until a real-data benchmark exists and a plan is agreed | User instruction | [GOAL.md](../GOAL.md) |
+| D-008 | 2026-10-30 | Training inputs must look like real extracted PDF text, not pre-structured fields | FT emitted null dates/amounts/signs on raw text | branch `t3/fix-real-eval-harness` |
