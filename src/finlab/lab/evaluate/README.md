@@ -1,7 +1,7 @@
 # Work-split evaluation harness
 
 Only a user-operated local process may consume real data. Agents develop on the
-`fictional_step4.fixture` temporary root. No gate parameter is exposed. Shared
+`fictional_step4.fixture` temporary root. The normal CLI exposes no gate parameter. The release-gate module alone calls the Python gate boundary. Shared
 `check_split` and `check_path` guards precede reads; mixed ledger/label files are
 refused. Prepare a frozen **work-only export**, not the mixed real-extract root.
 The existing shared path guard is a path/split guard, not an OS privacy boundary
@@ -113,3 +113,5 @@ and HoldoutRefused for a holdout split and a review_holdout.csv path without
 opening either. No test files, Ruff/mypy/pytest, real-data or model runs.
 Extraction, matcher, end-to-end and present-DB places behavior were source-reviewed
 only; no real benchmark performance or independent validation is claimed.
+
+Release-gate integration adds optional current predictor pairing and a gate-only holdout split through Inputs. See [gate usage](../train/README.md#release-gate); the evaluation CLI remains work-only.

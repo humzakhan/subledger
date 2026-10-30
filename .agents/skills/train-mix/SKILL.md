@@ -8,8 +8,7 @@ description: Plan or run local categorizer or matcher training on fictional plus
 Read [playbook](../../../docs/playbook.md), especially its shared skill execution
 guard, and root AGENTS.md. Apply aggregates-only output and the holdout guard
 before invoking anything. Refuse holdout paths/mixed roots without the explicit
-release-gate `--allow-holdout` request; that future flag is not implemented by the
-legacy commands below. Never open private files or review_holdout.csv in agent
+release-gate `--allow-holdout` request; that flag exists only on the release-gate CLI. Never open private files or review_holdout.csv in agent
 context. Missing enforcement means stop, not bypass. Commands are source-inspected
 WSL Python interfaces, not evidence of successful execution. No spend is authorized.
 
@@ -21,29 +20,23 @@ contract/code version and local resource budget. Output private model/checkpoint
 recipe receipt and aggregate real-dev comparison. Select mix on real-dev only;
 apply D-009 to every real-trained derivative. No holdout use is allowed here.
 
-## Existing interfaces and missing pipeline
+## Recipe commands
 
-Existing fictional smoke trainers (not mixed-training entrypoints):
+Install local optional estimators: `uv sync --extra lab-train --no-dev`.
+Use a frozen recipe; see [recipe/schema and limits](../../../src/finlab/lab/train/README.md).
 
-```sh
-"$PY" experiments/statement-trial/smoke_train_cat.py --data-root "$SYNTH" --save "$MODEL"
-"$PY" experiments/statement-trial/smoke_train_match.py --data-root "$SYNTH"
+```powershell
+python -m finlab.lab.train configs/lab/tiny-fictional-categorizer.yaml
+python -m finlab.lab.ledger show --plan fictional-categorizer
+python -m finlab.lab.plan next configs/lab/fictional-categorizer-plan.yaml
 ```
 
-Both require a writable synthetic data root; do not copy private rows there or
-remove that guard. The categorizer saves a joblib bundle with --save; matcher
-uses its fixed outputs under the supplied root. Matcher features and label/pair
-guards are in matcher_contract.py, VERSION matcher-pairs-6. Preserve them.
-catpatch2_train.py accepts only --control and fixed fictional roots; it is not a
-recipe API. These scripts also evaluate fictional splits as part of training.
-
-RESOLVED: `python -m finlab.lab.data` provides immutable JSONL registration,
-ordered patch receipts, whole-group stratified sampling, and row/group leakage
-counts. See [registry contract](../../../src/finlab/lab/data/README.md). Real-derived
-registries are confined to `lab_root()`; holdout paths are refused. This does not
-implement temporal-cut selection, training weights, trainers or calibration.
-
-MISSING: local mixed-recipe trainers/adapters with sample weights, private output
-roots, temporal/group exclusion checks, hash receipts and contract versions;
-real-dev selection/calibration integration. Stop at this boundary. Never send
-real-trained models or real rows to Together or any upload/publication command.
+Register disjoint fictional train/dev sources first as shown in the README.
+For real training, only the user-operated local runtime may invoke these commands.
+Never let an agent open the private data tree. The recipe derives privacy from
+registry manifests, requires reviewed real rows and train-only splits, checks all
+source IDs/groups against eval before sampling, and records weighted estimator
+fit, hashes, versions, metrics and failed attempts. Models stay below lab_root()/models.
+Real-dev is the default target; registry eval is explicit. Temporal cuts/group
+provenance must be frozen by the operator; automatic fold selection is not provided.
+No holdout is accepted in training. No spend or upload is authorized.
