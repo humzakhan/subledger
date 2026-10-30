@@ -63,3 +63,5 @@ Local merchant-grouped category review: [tool and usage](src/finlab/lab/review/R
 
 Product metric: [chronological categorizer replay](src/finlab/lab/replay/README.md)
 measures user questions and silent errors with immediate merchant memory.
+
+Local weighted recipes, model manifests, ledger, plan decisions and release gate: [contracts and commands](src/finlab/lab/train/README.md). Worked fictional recipe and plan: `configs/lab/`.
