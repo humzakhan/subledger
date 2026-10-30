@@ -90,6 +90,8 @@ def categorizer(rows: list[dict], predictions: list[dict] | Callable) -> list[di
 
 def matcher(root, ledger: list[dict], predictions: list[dict], inputs: Inputs) -> list[dict]:
     gold = inputs.read(root / 'labels/pairs.jsonl', 'pairs')
+    if any(p.get('reviewed') is False or p.get('tier') == 'silver' or p.get('unresolved') for p in gold):
+        raise ValueError('unreviewed_pair_gold_refused')
     unique(gold, 'pair_id')
     sources = unique(ledger, 'txn_id')
     parent = {statement(r): statement(r) for r in ledger}
