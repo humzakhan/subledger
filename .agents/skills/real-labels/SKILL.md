@@ -44,3 +44,13 @@ and never touches holdout; unified label_source/reviewer-status schema and count
 report; pair-review import plus independently sampled missed-link/negative
 labels. Until built, hand the user the interface inventory only. User review
 creates gold; model/rule proposals and reconciliation alone do not.
+
+## Local user review tool
+
+`python -m finlab.lab.review [--queue PATH] [--no-browser]` opens the local,
+merchant-grouped work queue UI. `--stats` emits aggregate review progress only.
+See [tool README](../../../src/finlab/lab/review/README.md) for explicit decisions,
+keyboard controls, backups and stale-write refusal. Agents exercise this tool
+only with the fictional fixture, never private queues. This resolves the user
+review UI and queue progress interface; the refresh, provenance and pair-label
+MISSING items above remain unresolved. The tool never opens holdout queues.

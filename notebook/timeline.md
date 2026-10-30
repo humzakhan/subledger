@@ -361,3 +361,13 @@ validation. Work began from origin/main fd2c4b7 on a separate research branch.
 ## 2026-10-30: real-data playbook and pipeline skills
 
 Authored [playbook](../docs/playbook.md) and real-eval, real-labels, train-mix and release-gate skills. Recorded D-009 (private real-trained derivatives) and D-010 (evaluation tiers). Source inspection found missing dev-only label guards, unified real-dev scoring/CIs, mixed-recipe trainers and a once-only release gate. No private files opened, jobs run, or money spent.
+
+### 2026-10-30 — local category review interface
+
+Authored stdlib loopback merchant review UI and stats CLI; see
+[plan](../planning/plans/2026-10-30-lab-review-tool.md). Python 3.12.14 syntax
+parsing and temporary fictional fixture checks passed: HTTP decision, byte
+preservation, first-write backup, apply-review import, holdout-path refusal,
+stale-write refusal, quoted multiline CSV, group saves and stats CLI. No private
+inputs or review_holdout.csv were opened; no suites or new test files. This is
+fictional smoke evidence only, not real-label correctness or browser visual QA.
