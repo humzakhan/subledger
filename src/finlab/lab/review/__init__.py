@@ -99,7 +99,7 @@ class Queue:
             if row['txn_id'] in seen or not row['txn_id']:
                 raise ValueError('queue_identity')
             seen.add(row['txn_id'])
-            if (row['category'] not in CATEGORIES or row['confidence'] not in RANK
+            if (row['category'] not in [*CATEGORIES, ''] or row['confidence'] not in RANK
                     or row['reviewed'].strip().casefold() not in {'', 'yes', 'no'}
                     or row['corrected_category'] and row['corrected_category'] not in CATEGORIES):
                 raise ValueError('queue_contract')
@@ -142,6 +142,8 @@ class Queue:
         changes: dict[int, dict[str, str]] = {}
         for index in ids:
             row = self.rows[index]
+            if not (category or row['corrected_category'] or row['category']):
+                raise ValueError('blind_review_requires_category')
             if row['reviewed'].strip().casefold() == 'yes':
                 raise ValueError('already_reviewed')
             changes[index] = {'corrected_category': category or row['corrected_category'] or row['category'],

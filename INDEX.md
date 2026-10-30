@@ -20,6 +20,9 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 
 ## Code
 
+Work-only autolabel: [package and CLI](src/finlab/lab/autolabel/README.md),
+[category guide](docs/category-guide.md).
+
 | Area | Path |
 | --- | --- |
 | JSONL dataset registry, patch receipts, grouped sampler and leakage | `src/finlab/lab/data/` ([README](src/finlab/lab/data/README.md)) |
