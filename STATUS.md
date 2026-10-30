@@ -12,8 +12,10 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 | **Code parser** (Amex, Tangerine) | `experiments/real-extract/extract.py` | **Work 33/33 statements reconcile; Amex 1,112/1,112 rows match CSV; holdout 12/12 reconcile** | — | Promote to `src/finlab` as the primary reader for known banks |
 | **4B LLM** | v5.3 full LoRA, job `ft-1c366916-c561` | **0/1,112 Amex rows** (FT); base 11/1,112. 0 statements reconcile | Headline 0.981; recall 0.930, precision 0.927 (fails 0.98 gate) | Real-data benchmark first; then training inputs that look like real text |
 | **9B LLM** | Base only, not fine-tuned | Not tested | Base 0.741 | Wait until a 4B works on real data |
-| **Categorizer** | v3-lite e5-small, `models/categorizer-v3-lite-20261029` | Not tested: needs user label review | cat-1k L3 0.769 [0.718, 0.817] (target 0.79) | User reviews `labels/review.csv` |
+| **Categorizer** | v3-lite e5-small, `models/categorizer-v3-lite-20261029` | Not tested: needs user label review | cat-1k L3 0.769 [0.718, 0.817] (target 0.79) | User reviews `labels/review.csv` via `python -m finlab.lab.review` |
 | **Matcher** | LightGBM `matcher-v6.joblib` (v3.1-full) | Not tested: no real pair labels | Test F1 0.997, OOD 1.000 (no CI) | Label real transfer pairs from code-parser output |
+
+**Lab tooling (2026-10-30):** `finlab.lab` review UI, data registry/patch/sample, evaluate, replay, train/ledger/plan/gate merged to main; verified on fictional fixtures only (TF-IDF path); E5/LightGBM trainers unrun.
 
 **Public benchmarks:** [Survey and top five](docs/benchmarks.md#4-public-benchmarks-and-datasets) added 2026-10-30; permission gates recorded, no datasets acquired or local runs.
 
