@@ -37,6 +37,12 @@ guards are in matcher_contract.py, VERSION matcher-pairs-6. Preserve them.
 catpatch2_train.py accepts only --control and fixed fictional roots; it is not a
 recipe API. These scripts also evaluate fictional splits as part of training.
 
+RESOLVED: `python -m finlab.lab.data` provides immutable JSONL registration,
+ordered patch receipts, whole-group stratified sampling, and row/group leakage
+counts. See [registry contract](../../../src/finlab/lab/data/README.md). Real-derived
+registries are confined to `lab_root()`; holdout paths are refused. This does not
+implement temporal-cut selection, training weights, trainers or calibration.
+
 MISSING: local mixed-recipe trainers/adapters with sample weights, private output
 roots, temporal/group exclusion checks, hash receipts and contract versions;
 real-dev selection/calibration integration. Stop at this boundary. Never send
