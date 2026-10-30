@@ -218,7 +218,11 @@ def run(*, labeler: str = 'fake', max_calls: int = 100, batch: int = 40,
                 reason = ('low_conf' if not a or not b else 'mixed' if rule_mixed or a['mixed'] or b['mixed'] else
                           'disagree' if a['category'] != b['category'] or rule and rule != a['category'] else
                           'low_conf' if min(a['confidence'], b['confidence']) < .8 else '')
-                decisions[key] = {'category': a['category'] if a else '', 'accepted': not reason}
+                # Opus (labeler B) is the draft shown for review: user spot-checks found it
+                # more often right on disagreements. Auto-accept still needs agreement.
+                draft = b or a
+                decisions[key] = {'category': draft['category'] if draft else '', 'accepted': not reason,
+                                  'draft_source': (model_b if b else model_a) if draft else ''}
                 for r in values:
                     why = reason or ('high_spend' if r['txn_id'] in high else '')
                     if why: queue[r['txn_id']] = why
