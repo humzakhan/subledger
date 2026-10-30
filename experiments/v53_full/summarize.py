@@ -39,6 +39,10 @@ def main():
         common=[r for r in rows if all(r['id'] in p for p in arms.values())]
         results[label]['common_n']=len(common)
         results[label]['common_field_exact']={a:interval([metrics(r,p[r['id']].get('prediction'))['field_exact'] for r in common],[r['group'] for r in common]) for a,p in arms.items()} if common else {}
+        if label=='extraction_maps' and common:
+            row_common=[r for r in common if 'row_recall' in metrics(r,r['gold'])]
+            results[label]['common_rows_n']=len(row_common)
+            results[label]['common_rows']={a:{k:interval([metrics(r,p[r['id']].get('prediction'))[k] for r in row_common],[r['group'] for r in row_common]) for k in ('row_recall','row_precision')} for a,p in arms.items()}
     t.write(RUN/'comparison.json',results)
     t.write(RUN/'comparison-provenance.json',{'inputs':{str(p):t.digest(p) for paths in files.values() for p in paths},'score_rule':t.digest(Path('src/finlab/bench/score.py')),'bootstrap_draws':400,'seed':20261028})
     print(t.packed(results).decode())
