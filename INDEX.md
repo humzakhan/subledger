@@ -22,6 +22,7 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 
 | Area | Path |
 | --- | --- |
+| JSONL dataset registry, patch receipts, grouped sampler and leakage | `src/finlab/lab/data/` ([README](src/finlab/lab/data/README.md)) |
 | Package (storage, PDF evidence, normalization, synth, release, bench scoring) | `src/finlab/` |
 | Fictional benchmark (bench-v1), scoring, model list | `bench/`, `src/finlab/bench/` |
 | **Real-statement code parser and real eval** (aggregates only) | `experiments/real-extract/` |
