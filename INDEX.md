@@ -1,0 +1,58 @@
+# Where to look (agent index)
+
+Lost? Read in this order: [GOAL.md](GOAL.md) → [STATUS.md](STATUS.md) → this
+file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
+
+## Questions → files
+
+| Question | Look here |
+| --- | --- |
+| What are we building and what counts as done? | [GOAL.md](GOAL.md) |
+| What works today, with which score? | [STATUS.md](STATUS.md) |
+| Every benchmark number we have, internal and public | [docs/benchmarks.md](docs/benchmarks.md) |
+| Why did we decide X? | [docs/decisions.md](docs/decisions.md) |
+| Model strategy and why we fine-tune | [docs/models.md](docs/models.md) |
+| What was tried, what worked, what failed | [notebook/](notebook/README.md) (`timeline`, `what-worked`, `what-failed`) |
+| Plans with pre-registered expectations | [planning/plans/](planning/plans/README.md) |
+| Run reports (results, costs, pilots) | [planning/reports/](planning/reports/) |
+| Privacy, holdout, money and commit rules | [AGENTS.md](AGENTS.md) |
+| Open questions for the user | [docs/questions.md](docs/questions.md) |
+
+## Code
+
+| Area | Path |
+| --- | --- |
+| Package (storage, PDF evidence, normalization, synth, release, bench scoring) | `src/finlab/` |
+| Fictional benchmark (bench-v1), scoring, model list | `bench/`, `src/finlab/bench/` |
+| **Real-statement code parser and real eval** (aggregates only) | `experiments/real-extract/` |
+| LLM training-data generator (v4 → v5.3) | `experiments/llm-gen-v4/`, `experiments/v52/`, `v53/`, `v53_full/` |
+| Categorizer/matcher status scripts | `experiments/statement-trial/` |
+| Schemas and configs | `schemas/`, `configs/` |
+| Empty placeholders (not used yet) | `datagen/`, `eval/`, `train/`, `export/`, `baselines/` |
+
+## Data on disk (`F:/projects/finance-models-data`, outside Git)
+
+| Path | Holds | Rules |
+| --- | --- | --- |
+| `private/` | Real-statement analysis, labels, eval outputs | **Never open in agent context.** Aggregates only |
+| `C:\Users\humza\Documents\Statements` | The user's original statements | Never open or modify |
+| `synthetic/` | Fictional statements, all generator versions (~129 GB) | Old versions retired |
+| `training/` | Training sets and downloaded adapters (`v53-full-20261029/adapter`) | Fictional only |
+| `models/` | Base GGUFs, categorizers, encoder env | — |
+| `bench/` | bench-v1 runs and predictions | Fictional |
+| `runtime/` | llama.cpp build | One server, `--parallel 1` |
+
+## Skills (`.agents/skills/<name>/SKILL.md`)
+
+`python-engineering`, `data-collection`, `document-intake`,
+`financial-normalization`, `dataset-curation`, `synthetic-statements`,
+`evaluation-review`. Personas in `.claude/agents/` and `.codex/agents/` route to them.
+
+## Holdout (never read, never tune on)
+
+Latest 6 Amex statements and latest 3 periods per Tangerine account. Never
+open `review_holdout.csv`. Opened once, at the end, to confirm a frozen model.
+
+## Real-data workflow
+
+Read [docs/playbook.md](docs/playbook.md). Load [real-eval](.agents/skills/real-eval/SKILL.md), [real-labels](.agents/skills/real-labels/SKILL.md), [train-mix](.agents/skills/train-mix/SKILL.md), or [release-gate](.agents/skills/release-gate/SKILL.md). These skills document missing guards/pipelines; they do not authorize jobs.
