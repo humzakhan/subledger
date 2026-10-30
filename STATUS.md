@@ -15,6 +15,8 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 | **Categorizer** | v3-lite e5-small, `models/categorizer-v3-lite-20261029` | Not tested: needs user label review | cat-1k L3 0.769 [0.718, 0.817] (target 0.79) | User reviews `labels/review.csv` |
 | **Matcher** | LightGBM `matcher-v6.joblib` (v3.1-full) | Not tested: no real pair labels | Test F1 0.997, OOD 1.000 (no CI) | Label real transfer pairs from code-parser output |
 
+**Public benchmarks:** [Survey and top five](docs/benchmarks.md#4-public-benchmarks-and-datasets) added 2026-10-30; permission gates recorded, no datasets acquired or local runs.
+
 ## Money
 
 Together balance about $6.19. Spent on 4B training: 3 pilots × $4 + full run
