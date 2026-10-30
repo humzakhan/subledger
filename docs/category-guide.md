@@ -6,14 +6,14 @@ Use evidence only; abstain through low confidence or mixed when purpose is uncle
 - Internal transfer: movement between owned accounts; ownership must be evidenced.
 - Credit card payment: settlement of a card balance, not merchant bill purchases.
 - Groceries: food and household grocery merchants with clear grocery evidence.
-- Dining & coffee: restaurants, cafes and prepared food delivery.
+- Dining & coffee: restaurants, cafes and prepared food delivery. Bars, pubs, nightclubs and lounges are Entertainment, even when they serve food.
 - Transportation: passenger transport, parking and transit.
 - Fuel: vehicle fuel purchases.
 - Shopping & retail: identified merchandise purchases.
 - Housing: rent, mortgage and housing costs.
 - Utilities & telecom: energy, water, internet and phone bills.
 - Subscriptions & software: software licenses and identified recurring digital services.
-- Entertainment: leisure events, games and entertainment services.
+- Entertainment: leisure events, games, entertainment services, bars, pubs and nightclubs.
 - Travel: accommodation, airfare and documented travel services.
 - Health & pharmacy: medical, dental and pharmacy purchases.
 - Personal care: grooming and personal care services.
