@@ -36,8 +36,31 @@ model accuracy. Do not use validator `--diagnostics` in shared output.
 `--headline-only` exist, but use fixed fictional model/data roots and are not a
 real-dev harness. Do not redirect them at private data.
 
-MISSING: unified real-dev adapter/scorer for arbitrary candidate/current and
-rules/lookup baselines, reviewed gold, statement-group bootstrap, slices,
-calibration and aggregates-only export. MISSING: enforced dev-only manifest/path
-guard. Stop before model execution until these exist. Use the playbook metric
-contracts; report unavailable slices and CIs as missing, never as passes.
+## Guarded work harness
+
+Use a user-prepared frozen work-only export; the harness refuses mixed-split
+ledger/label files. Agents never run these commands against private roots.
+No holdout/gate CLI flag exists.
+
+```powershell
+python -m finlab.lab.evaluate --component categorizer --root $WORK_EXPORT --predictions $PREDICTIONS --baseline no_ml --out $OUT
+python -m finlab.lab.evaluate --component matcher --root $WORK_EXPORT --predictions $PREDICTIONS --out $OUT
+python -m finlab.lab.evaluate --component extraction --root $WORK_EXPORT --predictions $PREDICTIONS --out $OUT
+python -m finlab.lab.evaluate --component end_to_end --root $WORK_EXPORT --predictions $PREDICTIONS --out $OUT
+```
+
+See [harness contracts](../../../src/finlab/lab/evaluate/README.md) for input
+schemas, the callable predictor, optional `--baseline places`, privacy details,
+shared path guards, 2,000 statement/connected-group resamples, paired differences,
+curves, sparse slices and k>=5 error shapes. Reports include public unmapped L3
+classes; unmapped predictions remain errors. Default exports are aggregates only.
+Detailed rows require `--keep-private-details` and are restricted to generated
+`lab_root()/runs/<run_id>/private/` directories.
+
+Remaining limits: the shared guard is not split-manifest membership enforcement
+or OS isolation. The operator must supply a frozen work-only export and reviewed
+pair labels, and must establish parser reconciliation/provenance. Extraction
+strict JSON checks the envelope, not full schema-v2. Coverage at .95 is a dev
+estimate, not a frozen gate verdict. No real-data scores or model execution were
+produced by implementation. Release-gate receipts and independent parser audits
+remain outside this harness.
