@@ -89,7 +89,8 @@ class ExistingE5:
         self.selection = metadata(root/'selection.json'); self.labels = metadata(root/'labels.json')
         self.files = hashes
         required = {'selection.json','labels.json','v0.joblib',self.selection['winner']['name']+'/weights.pt'}
-        if not required <= hashes.keys(): raise ValueError('existing_bundle_missing_hash')
+        # Bundles sealed on Windows record backslash separators.
+        if not required <= {k.replace('\\','/') for k in hashes}: raise ValueError('existing_bundle_missing_hash')
 
     @classmethod
     def discover(cls):
