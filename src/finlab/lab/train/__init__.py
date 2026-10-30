@@ -67,7 +67,12 @@ def normalized(rows: list[dict], m: dict, component: str) -> list[dict]:
     f = m['fields']; result = []
     for r in rows:
         if component == 'categorizer':
-            if not m['fictional'] and r.get('reviewed') not in (True,'yes'): raise ValueError('review_required')
+            if not m['fictional']:
+                if r['gold'] not in adapters.CATEGORIES: raise ValueError('real_category')
+                if r.get('tier') not in {'gold','silver'} or r.get('weight') != (1. if r['tier']=='gold' else .3):
+                    raise ValueError('tier_contract')
+                if r['tier']=='gold' and (r.get('reviewed') not in (True,'yes') or r.get('eval_eligible') is not True):
+                    raise ValueError('review_required')
             r = {**r,'txn_id':r[f['row_id']],'statement_id':r[f['group']],'raw_description':r['raw_description'],'gold':r['gold']}
         else:
             if r['label'] not in ('positive','negative'): raise ValueError('pair_label')
@@ -89,6 +94,7 @@ def work_rows(component: str, root: Path, *, inputs: Inputs | None = None) -> tu
     return [{**p,'id':p['pair_id'],'group':s['group'],'left':endpoint(by_id[p['txn_a']]),'right':endpoint(by_id[p['txn_b']]),'label':'positive' if p['label'] else 'negative'} for p,s in zip(pairs,scored)],inputs.hashes
 
 def score_rows(component: str, rows: list[dict], model: Trainer, current: Trainer | None = None) -> dict:
+    if any(r.get('tier')=='silver' for r in rows): raise ValueError('silver_primary_eval_refused')
     def scored(predictor: Trainer) -> list[dict]:
         predictions = predictor.predict(rows)
         if component == 'categorizer': return adapters.categorizer(rows,predictions)
@@ -126,22 +132,31 @@ def load_model(path: Path) -> tuple[dict, Trainer]:
 def exportable(manifest: dict) -> None:
     if manifest.get('private') is not False: raise PermissionError('private_model_export_refused')
 
-def run(path: Path) -> dict:
+def run(path: Path, *, unmapped: str = 'drop') -> dict:
     r = load_recipe(path); start = time.monotonic(); run_id = uuid4().hex
     directory = check_path(lab_root()/'models'/run_id); directory.mkdir(parents=True)
     entry = {'run_id':run_id,'plan_id':r.get('plan_id'),'recipe_hash':digest(r),'component':r['component'],'n':0,'data_hashes':[],'sample_size':r.get('sample_size','tiny'),'status':'failed','headline':None,'slice_deltas':{}}
     staging_temp = None
     try:
-        sources = []
+        sources = []; mapping_counts = []
+        from .real import map_fictional, real_evaluation
         for spec in r['sources']:
             raw,m,reg = registry_rows(spec); data = normalized(raw,m,r['component'])
+            if m.get('split_receipt'):
+                data = [x for x in data if x['split']=='real-train']
+            if m['fictional'] and r['component']=='categorizer':
+                data, count = map_fictional(data, unmapped); mapping_counts.append(count)
             if any(x['split'] not in {'train','real-train'} for x in data): raise ValueError('train_split_required')
             sources.append((spec,data,m,reg))
             if sum(len(source[1]) for source in sources)>MAX_ROWS: raise ValueError('combined_source_row_limit')
         private = any(not m['fictional'] for _,_,m,_ in sources)
         target = r.get('eval_target','real-dev')
         if target == 'real-dev':
-            evaluation,hashes = work_rows(r['component'],check_path(real_root()))
+            if r['component']=='categorizer':
+                from .real import dev_rows
+                evaluation,hashes = dev_rows(r.get('real_dataset', {'name':'real-gold-split','version':'v1'}))
+            else:
+                evaluation,hashes = work_rows(r['component'],check_path(real_root()))
             fictional_eval = False
         else:
             raw,em,_ = registry_rows(target); evaluation = normalized(raw,em,r['component']); hashes={'registry':em['sha256']}; fictional_eval=em['fictional']
@@ -163,10 +178,12 @@ def run(path: Path) -> dict:
             ids={x['id'] for x in data}; groups={x['group'] for x in data}
             if ids & seen_ids or groups & seen_groups: raise ValueError('train_source_overlap')
             seen_ids |= ids; seen_groups |= groups
-            sm = sample(reg,spec['name'],spec['version'],'sample-'+run_id,r.get('sample_size','tiny'),r['seed'],stratify='gold' if r['component']=='categorizer' else 'label')
+            # Sample the filtered/mapped population, never the source containing dev rows.
+            name = 'source'+str(i)
+            sm = sample(staging,name,'v1','sample-'+run_id,r.get('sample_size','tiny'),r['seed'],stratify='gold' if r['component']=='categorizer' else 'label')
             samples.append({'sha256':sm['sha256'],'sample':sm['sample']})
-            part = normalized(list(reg.read(sm)),sm,r['component'])
-            selected.extend(part); weights.extend([spec.get('weight',1)]*len(part)); entry['data_hashes'].append(m['sha256'])
+            part = list(staging.read(sm))
+            selected.extend(part); weights.extend([spec.get('weight',1)*(x.get('weight',1) if not m['fictional'] else 1) for x in part]); entry['data_hashes'].append(m['sha256'])
         if not selected or len(selected)>MAX_ROWS: raise ValueError('training_size')
         entry.update(n=len(selected),private=private,eval_hashes=hashes,sampled_hashes=[s['sha256'] for s in samples])
         if r['trainer']=='e5':
@@ -175,15 +192,16 @@ def run(path: Path) -> dict:
         import joblib
         joblib.dump(trainer,directory/'model.joblib')
         sha=file_sha(directory/'model.joblib')
-        if target == 'real-dev':
-            if r['component']=='categorizer': report=evaluate('categorizer',trainer,root=real_root(),out=directory/'evaluation',predictor_version=sha,baseline='no_ml')
-            else:
-                pred=directory/'predictions.jsonl'; pred.write_bytes(b''.join(canonical(p)+b'\n' for p in trainer.predict(evaluation)))
-                report=evaluate('matcher',pred,root=real_root(),out=directory/'evaluation')
+        if target == 'real-dev' and r['component']=='categorizer':
+            report = real_evaluation(evaluation, selected, trainer, hashes)
+        elif target == 'real-dev':
+            pred=directory/'predictions.jsonl'
+            pred.write_bytes(b''.join(canonical(p)+b'\n' for p in trainer.predict(evaluation)))
+            report=evaluate('matcher',pred,root=real_root(),out=directory/'evaluation')
         else:
             report={'schema':'lab-evaluate-v1','component':r['component'],'split':'work','fictional':fictional_eval,'input_sha256':hashes,'results':score_rows(r['component'],evaluation,trainer)}
         code = subprocess.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip()
-        manifest={'schema':'lab-model-v1','candidate_sha':sha,'run_id':run_id,'recipe_hash':digest(r),'recipe':r,'data_hashes':entry['data_hashes'],'samples':samples,'encoder_hashes':entry.get('encoder_hashes',{}),'sample_weights':[s.get('weight',1) for s in r['sources']],'code_version':code,'code_hash':digest({str(p.relative_to(REPO)):file_sha(p) for p in sorted((REPO/'src/finlab/lab').rglob('*.py'))}),'private':private,'component':r['component'],'eval_target':target,'fictional_eval':fictional_eval,'metrics':report,'eval_data_hashes':hashes,'threshold':r.get('hyperparameters',{}).get('threshold',.5)}
+        manifest={'schema':'lab-model-v1','candidate_sha':sha,'run_id':run_id,'recipe_hash':digest(r),'recipe':r,'data_hashes':entry['data_hashes'],'samples':samples,'mapping':mapping_counts,'effective_weight_sum':sum(weights),'encoder_hashes':entry.get('encoder_hashes',{}),'sample_weights':[s.get('weight',1) for s in r['sources']],'code_version':code,'code_hash':digest({str(p.relative_to(REPO)):file_sha(p) for p in sorted((REPO/'src/finlab/lab').rglob('*.py'))}),'private':private,'component':r['component'],'eval_target':target,'fictional_eval':fictional_eval,'metrics':report,'eval_data_hashes':hashes,'threshold':r.get('hyperparameters',{}).get('threshold',.5)}
         (directory/'manifest.json').write_bytes(canonical(manifest))
         entry['slice_deltas']={k:v.get('candidate_minus_baseline',{}) for k,v in report['results']['slices'].items()}
         headline='accuracy' if r['component']=='categorizer' else 'f1'

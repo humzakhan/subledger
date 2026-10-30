@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from . import Registry, leakage, metadata, sample
+from . import Registry, leakage, metadata, sample, split_real
 
 
 def main() -> int:
@@ -38,6 +38,11 @@ def main() -> int:
     p.add_argument("train_version")
     p.add_argument("eval_name")
     p.add_argument("eval_version")
+    p = commands.add_parser("split-real")
+    p.add_argument("--source", default="real-gold")
+    p.add_argument("--version", required=True)
+    p.add_argument("--dev-fraction", type=float, default=.3)
+    p.add_argument("--seed", type=int, required=True)
     args = parser.parse_args()
     try:
         registry = Registry(args.registry, fictional=args.fictional)
@@ -45,7 +50,9 @@ def main() -> int:
             result = leakage(registry, (args.train_name, args.train_version), (args.eval_name, args.eval_version))
             print(json.dumps(result))
             return 0 if result["ok"] else 1
-        if args.command == "register":
+        if args.command == "split-real":
+            m = split_real(registry, args.source, args.version, args.dev_fraction, args.seed)
+        elif args.command == "register":
             m = registry.register(args.name, args.version, args.path, row_id=args.row_id, group=args.group, split=args.split)
         elif args.command == "patch":
             m = registry.patch(args.name, args.version, args.new_version, metadata(args.operations))

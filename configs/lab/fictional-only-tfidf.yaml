@@ -1,0 +1,17 @@
+plan_id: fictional-only-tfidf
+component: categorizer
+trainer: tfidf
+sample_size: full
+seed: 42
+eval_target: real-dev
+real_dataset:
+  name: real-gold-split
+  version: v1
+sources:
+  - name: fictional-cat-train
+    version: v1
+    weight: 1
+hyperparameters:
+  C: 1.0
+  max_iter: 200
+  threshold: 0.5
