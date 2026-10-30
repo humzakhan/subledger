@@ -20,6 +20,9 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 
 ## Code
 
+Aggregate-only dataset profiling, comparison and merchant-grouped descriptor realism:
+[package and CLI](src/finlab/lab/profile/README.md).
+
 Work-only autolabel: [package and CLI](src/finlab/lab/autolabel/README.md),
 [category guide](docs/category-guide.md).
 

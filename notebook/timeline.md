@@ -399,3 +399,13 @@ Gate blocked fictional release and self-comparison; duplicate dummy receipt and
 group leakage were refused. See planning/plans/2026-10-30-lab-train-gate.md and
 src/finlab/lab/train/README.md. No E5, LightGBM or holdout workload was run.
 # 2026-10-30: Authored bounded work-only autolabel with independent cached label roles, blind category audits and immutable tiered registry publication. Fictional smoke evidence is recorded in planning/plans/2026-10-30-lab-autolabel.md; no real data or network labeler inspected/run.
+
+## 2026-10-30: Local aggregate transaction profiling
+
+Authored finlab.lab.profile build/compare/realism with k=5 suppression, bounded
+JSONL intake and merchant-grouped char-ngram adversarial scoring. Temporary
+fictional smoke: 240 rows, two profiles, 16 comparable features, AUC 1.0
+[1.0, 1.0] on deliberately separable sources. Initial attempts corrected Windows
+encoding and installed the existing lab-train extra. No real/private/holdout data,
+network LLM, new test suite or Claude review; no real-data conclusions. See
+[contracts](../src/finlab/lab/profile/README.md).
