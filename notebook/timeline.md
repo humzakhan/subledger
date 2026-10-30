@@ -314,3 +314,12 @@ Windows CPU-only review of saved fictional outputs found 6/24 missing answer wra
 ## 2026-10-29 — v5.3-full preflight only
 
 Built fictional v5.3-full: 16,800 train / 960 val, no cat_full, 2,400 continuation and full-extraction training rows each. All17,760 rows passed static checks; all42 Together token/mask previews passed. Uploaded once per split; live estimate USD13.283421312, reservation cap20. No training launched or GPU used. Source: [preflight report](../planning/reports/2026-10-29-v53-full-preflight.md). Packed step schedule remains estimated; synthetic labels unadjudicated.
+
+## 2026-10-29 â€” One authorized v5.3-full 4B run launched
+
+On the Windows desktop, launched Together job `ft-1c366916-c561` from the preflighted fictional v5.3-full files. Refreshed estimate USD13.283421312 against a USD20 cap. Exact launch config file SHA256 `463d1582c2f22fda6dfd96a425ce51435cefe43cf7487c88c7f82754da061089`. At 121/362 steps, provider total_price was 16812574464 nanodollars (USD16.812574464), provisional until terminal state. No replacement job, 9B, private-data access, merge or force push. Results pending; see [run report](../planning/reports/2026-10-29-v53-full-4b.md). Runtime evidence: `F:/projects/finance-models-data/training/v53-full-20261029/events.jsonl`, `launch-estimate.json`, `status.json`.
+
+
+## 2026-10-29 - v5.3-full 4B completed; stopped after benchmark
+
+One job `ft-1c366916-c561` completed at provider-reported USD16.812574464. Core300 headline 0.98094 [0.96896,0.99095] passes >=0.81; row recall 0.93007 and precision 0.92699 fail >=0.98. Scalar QA 338/340; all 640 requests strict JSON, zero errors/length finishes. Peak sampled GPU 98%, 6,973 MiB; server stopped and process absence confirmed. Epoch-1 downloaded without evaluation. No further training or inference. Synthetic benchmark only; no private holdout opened. Evidence and full intervals: [final report](../planning/reports/2026-10-29-v53-full-4b.md), runtime comparison.json and score-snapshot.json under the report's runtime root.
