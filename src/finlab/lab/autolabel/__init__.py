@@ -227,16 +227,21 @@ def run(*, labeler: str = 'fake', max_calls: int = 100, batch: int = 40,
         labels = {r['txn_id']: {'category': decisions[r['merchant_key']]['category'], 'merchant_clean': r['merchant_key'], 'is_refund': False} for r in frozen}
         candidates, _ = legacy('match').find(frozen, labels, {})
         byid = {r['txn_id']: r for r in frozen}; pairs = []; eligible = []
+        # Ledger sign convention stores card payments and chequing outflows as
+        # negatives, so pairs match on absolute amount. Refund links are not pairs.
+        weak = set()
         for c in candidates:
-            if len(c['pair_ids']) != 2 or c['lag_days'] > 3: continue
+            if len(c['pair_ids']) != 2 or c.get('type') not in {'payment', 'transfer'} or c['lag_days'] > 7: continue
             x, y = (byid[i] for i in c['pair_ids'])
-            if x['account'] == y['account'] or Decimal(x['amount']) != -Decimal(y['amount']): continue
-            if not x.get('currency') or x['currency'] != y.get('currency'): continue
-            if not all(re.search(r'payment|paiement|transfer|virement', r['raw_description'], re.I) for r in (x, y)): continue
+            if x['account'] == y['account'] or abs(Decimal(x['amount'])) != abs(Decimal(y['amount'])): continue
+            if x.get('currency') and y.get('currency') and x['currency'] != y['currency']: continue
+            # Missing currency evidence is unknown, never assumed: human review.
+            if not x.get('currency') or not y.get('currency') or c['lag_days'] > 3 or not all(re.search(r'payment|paiement|pymt|transfer|virement', r['raw_description'], re.I) for r in (x, y)):
+                weak.add(c['match_id'])
             eligible.append(c)
         degree = Counter(i for c in eligible for i in c['pair_ids'])
         for c in eligible:
-            ids = c['pair_ids']; ambiguous = any(degree[i] > 1 for i in ids)
+            ids = c['pair_ids']; ambiguous = c['match_id'] in weak or any(degree[i] > 1 for i in ids)
             if ambiguous:
                 judgment = engine.ask({'merchant_key': c['match_id'], 'samples': [byid[i]['raw_description'] for i in ids]}, model_a, 'pair-A', categories)
                 if judgment:
