@@ -48,7 +48,12 @@ def gate(candidate: Path, current: Path, *, smoke_candidate: Path | None = None,
     if m['fictional_eval'] or old['fictional_eval'] or m['eval_target']!='real-dev' or old['eval_target']!='real-dev':
         return {'status':'blocked','reasons':['real_dev_required'],'status_row':'| '+component+' | blocked: real-dev evidence required |'}
     from finlab.lab.paths import real_root
-    data,hashes=work_rows(component,check_path(real_root()))
+    if component=='categorizer':
+        from finlab.lab.train.real import dev_rows
+        data,hashes=dev_rows(m['recipe'].get('real_dataset', {'name':'real-gold-split','version':'v1'}))
+        data=[r for r in data if r['tier']=='gold' and r['eval_eligible'] is True]
+    else:
+        data,hashes=work_rows(component,check_path(real_root()))
     if hashes!=m['eval_data_hashes'] or hashes!=old['eval_data_hashes']: raise ValueError('frozen_eval_inputs_changed')
     report=score_rows(component,data,model,baseline)
     if report['groups']<20: reasons.append('insufficient_independent_groups')

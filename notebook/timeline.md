@@ -409,3 +409,4 @@ fictional smoke: 240 rows, two profiles, 16 comparable features, AUC 1.0
 encoding and installed the existing lab-train extra. No real/private/holdout data,
 network LLM, new test suite or Claude review; no real-data conclusions. See
 [contracts](../src/finlab/lab/profile/README.md).
+- 2026-10-30: Added immutable real-gold statement splits, private weighted categorizer recipes, gold-only real-dev and secondary silver agreement. Temporary fictional end-to-end verification passed (28 train, 9 dev gold, 3 dev silver); real data and existing e5 inference unrun.

@@ -86,3 +86,51 @@ reports contain aggregates; no per-row detail option exists here. Missing bars
 fail confirmation. STATUS.md is never edited; the command prints a row suggestion.
 GOAL bars remain proposed pending user confirmation. OS privacy isolation and
 review/split provenance remain operator responsibilities.
+
+
+## Published real-gold training
+
+User-operated local commands (agents use temporary fictional fixtures only):
+
+```powershell
+python -m finlab.lab.data split-real --source real-gold --version v1 --dev-fraction 0.3 --seed 42
+python -m finlab.lab.train configs/lab/mixed-tfidf.yaml
+# Optional explicit fallback for unmapped fictional L3 labels:
+python -m finlab.lab.train configs/lab/mixed-tfidf.yaml --unmapped other
+```
+
+`split-real` creates immutable `real-gold-split/v1` in the same registry. It
+accepts only work rows, requires at least two statement groups, and assigns whole
+statements using seeded hash order and nearest row-count target. The fraction is
+approximate because groups stay whole. Receipts store source and group-list
+hashes, group lists and row/group counts privately. A changed seed/fraction under
+the same version conflicts. This random split is not a temporal or account-independent
+benchmark; freeze a new version for changed labels and document correlations.
+Maximum source size is 100,000 rows.
+
+Recipes select only real-train before sampling and leakage checks. Real gold
+gets tier weight 1 and silver 0.3, multiplied by each source weight. The examples
+are `real-only-tfidf`, `mixed-tfidf`, `fictional-only-tfidf`, and `mixed-e5`.
+Mixed recipes use real weight 1 and fictional weight 0.3. Set the prefetched local
+encoder directory in mixed-e5 before use; no model download is attempted.
+Fictional categorical labels map through `evaluate/taxonomy.py:L3_TO_REAL`;
+unmapped rows drop by default. Existing real class names remain supported.
+Manifest mapping receipts include version, crosswalk hash, dropped and fallback
+counts. The manifest records the effective weight sum and sampled population hashes.
+
+`eval_target: real-dev` reads real-dev from the frozen registry specified by
+`real_dataset` (default real-gold-split/v1), without reading the legacy review queue.
+`results` and run-ledger metrics contain GOLD only; `silver_agreement` is a
+secondary agreement report with `gate_metric: false`. Both include tier counts,
+statement bootstrap CIs, per-class accuracy and coverage at 95% precision.
+`new_merchant` compares merchant keys against actual sampled training rows.
+The gate re-reads the frozen registry and uses gold only. Ordinary registry scoring
+refuses silver. A dev set without gold is refused.
+
+Baselines include no-ML rules with lookup history frozen from training, and a
+local sealed `models/categorizer-v3-lite-*` e5 bundle when present. The latter
+uses local-only CPU inference, maps L3 to real classes, and reports skipped_absent
+when absent. Invalid bundles fail closed. No legacy training module is executed.
+All models trained with real rows remain private under lab_root/models; export
+is refused. Only aggregate metrics/counts are printed; detailed local manifests
+remain private. The silver report never supplies a gate or planner metric.

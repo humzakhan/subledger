@@ -139,3 +139,6 @@ Pre-register a [plan](../planning/plans/template.md) -> build reviewed labels ->
 baseline on real-dev -> fix the biggest failing slice -> retrain mix -> gate ->
 holdout once -> update STATUS, benchmarks and notebook. A failed holdout is a
 release failure, not another tuning set; record contamination before redesigning.
+
+Published real-gold registry splitting, tier-weighted recipes and gold-only real-dev
+metrics are documented in [lab training](../src/finlab/lab/train/README.md#published-real-gold-training).
