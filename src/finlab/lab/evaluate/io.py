@@ -18,11 +18,14 @@ MAX_ROWS = 100_000
 def legacy(name: str) -> Any:
     folder = REPO / 'experiments' / ('statement-trial' if name == 'eval_protocol' else 'real-extract')
     # Legacy sibling imports are local code only; none execute inference on import.
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
+    # Append, and undo legacy self-inserts: real-extract/profile.py must not
+    # shadow the stdlib profile module that torch imports later.
+    before = [p for p in sys.path if p != str(folder)] + [str(folder)]
+    sys.path[:] = before
     spec = importlib.util.spec_from_file_location('finlab_eval_' + name, folder / (name + '.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    sys.path[:] = before
     return module
 
 
