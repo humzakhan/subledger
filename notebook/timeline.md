@@ -371,3 +371,11 @@ preservation, first-write backup, apply-review import, holdout-path refusal,
 stale-write refusal, quoted multiline CSV, group saves and stats CLI. No private
 inputs or review_holdout.csv were opened; no suites or new test files. This is
 fictional smoke evidence only, not real-label correctness or browser visual QA.
+## 2026-10-30 — Work evaluation harness (fictional verification only)
+
+Added `src/finlab/lab/evaluate/` with work guards, component adapters, paired
+statement bootstrap, baseline comparisons, slices and k>=5 error shapes.
+Fictional categorizer callable and CLI smoke: 18 rows, 6 groups, 2,000 seeded
+resamples; holdout split/path refusal confirmed without opening holdout files.
+Aggregate artifacts: `planning/reports/fictional-lab-eval-harness/`.
+No real-data/model evaluation; other component runtimes remain unverified.
