@@ -310,3 +310,7 @@ hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-
 ### 2026-10-29 - Saved v5.2 continuation diagnosis
 
 Windows CPU-only review of saved fictional outputs found 6/24 missing answer wrappers, 9/24 outputs with recovered descriptions at wrong transaction indices, and 14/24 with no recovered descriptions. The 700 continuation and 700 full-extraction pilot-2 user/target records match their v5.1 source records. No continuation answer cap was found; cat_full grew from 0.66% to 22.91% of chat tokens. Mix interference is a causal hypothesis, not an ablation result. Proposed next-build ablation: omit cat_full for extractor-only scope. No inference, Together calls, GPU, private reads or tests. Evidence and hashes: [diagnosis](../planning/reports/2026-10-29-v52-continuation-diagnosis.md).
+
+## 2026-10-29 — v5.3-full preflight only
+
+Built fictional v5.3-full: 16,800 train / 960 val, no cat_full, 2,400 continuation and full-extraction training rows each. All17,760 rows passed static checks; all42 Together token/mask previews passed. Uploaded once per split; live estimate USD13.283421312, reservation cap20. No training launched or GPU used. Source: [preflight report](../planning/reports/2026-10-29-v53-full-preflight.md). Packed step schedule remains estimated; synthetic labels unadjudicated.
