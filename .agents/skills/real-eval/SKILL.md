@@ -64,3 +64,11 @@ strict JSON checks the envelope, not full schema-v2. Coverage at .95 is a dev
 estimate, not a frozen gate verdict. No real-data scores or model execution were
 produced by implementation. Release-gate receipts and independent parser audits
 remain outside this harness.
+
+## Product replay
+
+Use [chronological replay](../../../src/finlab/lab/replay/README.md) for the
+product metric: questions, silent errors, immediate answer memory and cumulative
+question curves. It shares work-only loaders, reviewed gold and aggregate-only
+reports. Compare memory+rules, model thresholds and ask_everything. Release gates
+must not let it regress; replay alone does not implement a release verdict.

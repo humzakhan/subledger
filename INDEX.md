@@ -60,3 +60,6 @@ open `review_holdout.csv`. Opened once, at the end, to confirm a frozen model.
 Read [docs/playbook.md](docs/playbook.md). Load [real-eval](.agents/skills/real-eval/SKILL.md), [real-labels](.agents/skills/real-labels/SKILL.md), [train-mix](.agents/skills/train-mix/SKILL.md), or [release-gate](.agents/skills/release-gate/SKILL.md). These skills document missing guards/pipelines; they do not authorize jobs.
 
 Local merchant-grouped category review: [tool and usage](src/finlab/lab/review/README.md).
+
+Product metric: [chronological categorizer replay](src/finlab/lab/replay/README.md)
+measures user questions and silent errors with immediate merchant memory.
