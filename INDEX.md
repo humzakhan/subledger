@@ -24,6 +24,7 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 | --- | --- |
 | Package (storage, PDF evidence, normalization, synth, release, bench scoring) | `src/finlab/` |
 | Fictional benchmark (bench-v1), scoring, model list | `bench/`, `src/finlab/bench/` |
+| Guarded work evaluation, adapters, bootstrap, baselines and aggregate reports | `src/finlab/lab/evaluate/` ([contracts](src/finlab/lab/evaluate/README.md)) |
 | **Real-statement code parser and real eval** (aggregates only) | `experiments/real-extract/` |
 | LLM training-data generator (v4 → v5.3) | `experiments/llm-gen-v4/`, `experiments/v52/`, `v53/`, `v53_full/` |
 | Categorizer/matcher status scripts | `experiments/statement-trial/` |

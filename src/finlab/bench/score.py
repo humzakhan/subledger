@@ -126,19 +126,32 @@ def metrics(row: dict, prediction: object) -> dict[str, float | None]:
     return out
 
 
-def interval(values: list[float], groups: list[str], iterations: int = 400) -> dict:
+def interval(values: list, groups: list[str], iterations: int = 400,
+             *, statistic=None, seed: int = SEED) -> dict:
+    """Whole-group percentile bootstrap; optional statistic recomputes ratios.
+
+    Undefined replicates are counted and excluded from percentiles. Identical
+    groups/order/seed give identical draws for paired comparisons.
+    """
+    if len(values) != len(groups) or iterations < 40:
+        raise ValueError('bootstrap_contract')
+    statistic = statistic or mean
     by_group = defaultdict(list)
-    for v,g in zip(values,groups):
+    for v, g in zip(values, groups):
         by_group[g].append(v)
     keys = sorted(by_group)
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     draws = []
-    for _ in range(iterations):
+    for _ in range(iterations) if keys else ():
         selected = rng.choices(keys, k=len(keys))
-        draws.append(mean(v for k in selected for v in by_group[k]))
+        value = statistic([v for k in selected for v in by_group[k]])
+        if value is not None:
+            draws.append(value)
     draws.sort()
-    return {'value':mean(values),'ci95':[draws[int(.025*iterations)],draws[int(.975*iterations)]],
-            'n':len(values),'groups':len(keys)}
+    return {'value': statistic(values) if values else None,
+            'ci95': [draws[int(.025*len(draws))], draws[min(len(draws)-1, int(.975*len(draws)))]] if draws else None,
+            'n': len(values), 'groups': len(keys), 'iterations': iterations,
+            'seed': seed, 'undefined_replicates': iterations-len(draws)}
 
 
 def macro(items: list[tuple[dict,dict]], level: str) -> float:
