@@ -66,3 +66,42 @@ user for the local fictional categorizer experiment. Exact resolved revision and
 artifact hashes are recorded in the experiment result manifest. The base license
 does not establish the correctness or independent human review of v4.5 labels.
 No private statement data was accessed.
+
+
+## 2026-10-30 — Public benchmarks: metadata-only source register
+
+Publisher/source pages consulted for the [survey](../docs/benchmarks.md#4-public-benchmarks-and-datasets). No dataset files acquired. Per-source licences, evaluation/training gates, sizes, scores and uncertainties are recorded there. Public access does not imply redistribution permission; unknown stays unknown. The SROIE organizer page timed out; it is retained as the canonical unresolved permission lead.
+
+- <https://github.com/bankstatemently/bank-statement-parsing-benchmark>
+- <https://github.com/bankstatemently/bank-statement-parsing-benchmark/blob/main/RESULTS.md>
+- <https://holofin.ai/blog/the-bank-statement-extraction-benchmark/>
+- <https://arxiv.org/abs/2510.16066>
+- <https://github.com/bankstatemently/bank-statement-parsing-benchmark#statements>
+- <https://github.com/opendatalab/OmniDocBench>
+- <https://huggingface.co/datasets/opendatalab/OmniDocBench>
+- <https://huggingface.co/Qwen/Qwen3.5-9B#evaluation>
+- <https://www.docvqa.org/datasets/docvqa>
+- <https://arxiv.org/html/2502.13923v1>
+- <https://guillaumejaume.github.io/FUNSD/>
+- <https://github.com/clovaai/cord>
+- <https://arxiv.org/abs/2103.10213>
+- <https://rrc.cvc.uab.es/?ch=13&com=downloads>
+- <https://github.com/applicaai/kleister-nda>
+- <https://github.com/applicaai/kleister-charity>
+- <https://github.com/duchallenge-team/dude>
+- <https://arxiv.org/html/2305.08455v3>
+- <https://docile.rossum.ai/>
+- <https://github.com/rossumai/docile>
+- <https://indicodatasolutions.github.io/RealKIE/>
+- <https://arxiv.org/html/2403.20101v1>
+- <https://zenodo.org/records/13327077>
+- <https://huggingface.co/datasets/mitulshah/transaction-categorization>
+- <https://link.springer.com/article/10.1007/s44163-026-02025-1>
+- <https://github.com/gbadedata/transaction-classification>
+- <https://github.com/greggles/mcc-codes>
+- <https://huggingface.co/datasets/end-close/recbench>
+- <https://www.operartis.com/benchrec>
+- <https://www.rbcroyalbank.com/banking-services/_assets-custom/pdf/eStatement.pdf>
+- <https://www.cibc.com/content/dam/personal_banking/ways_to_bank/pdfs/how-toguide-cibc-estatements-fr.pdf>
+- <https://www.desjardins.com/fr/comptes-services/documents-releves.html>
+- <https://www.ca-norddefrance.fr/Vitrine/ObjCommun/Fic/NordDeFrance/comm_client/e_releve_pro.pdf>
