@@ -366,3 +366,41 @@ def leakage(registry: Registry, train: tuple[str, str], evaluation: tuple[str, s
                     db.execute("INSERT OR IGNORE INTO overlaps VALUES (?,?)", (kind, value))
         counts = dict(db.execute("SELECT kind,count(*) FROM overlaps GROUP BY kind"))
     return {"shared_row_ids": counts.get("rows", 0), "shared_group_ids": counts.get("groups", 0), "ok": not counts}
+
+
+def split_real(registry: Registry, source: str, version: str, dev_fraction: float, seed: int) -> dict:
+    """Freeze statement groups using seeded nearest-row-target assignment."""
+    import math
+    from collections import Counter
+    if not math.isfinite(dev_fraction) or not 0 < dev_fraction < 1:
+        raise ValueError('dev_fraction')
+    manifest = registry.show(source, version)
+    fields = manifest['fields']
+    if manifest['row_count'] > 100000: raise ValueError('split_row_limit')
+    counts = Counter()
+    for row in registry.read(manifest):
+        if row[fields['split']] != 'work':
+            raise ValueError('work_only_source_required')
+        if row.get('statement_id') != row[fields['group']]:
+            raise ValueError('statement_group_required')
+        counts[row[fields['group']]] += 1
+    if len(counts) < 2: raise ValueError('two_groups_required')
+    order = sorted(counts, key=lambda g: (digest([seed, g]), g))
+    target = sum(counts.values()) * dev_fraction
+    dev = set(); n = 0
+    for g in order:
+        if abs(n + counts[g] - target) < abs(n - target):
+            dev.add(g); n += counts[g]
+    if not dev: dev.add(min(order, key=lambda g: (abs(counts[g]-target), order.index(g))))
+    if len(dev) == len(counts): dev.remove(order[-1])
+    groups = {'real-dev': sorted(dev), 'real-train': sorted(set(counts)-dev)}
+    def assigned():
+        for row in registry.read(manifest):
+            yield {**row, fields['split']: 'real-dev' if row[fields['group']] in dev else 'real-train'}
+    sha, total = registry.write(assigned(), fields)
+    receipt = {'algorithm':'seeded-nearest-row-target-v1','seed':seed,'dev_fraction':dev_fraction,
+               'source_sha256':manifest['sha256'],'groups':groups,'groups_sha256':digest(groups),
+               'counts':{s:sum(counts[g] for g in gs) for s,gs in groups.items()},
+               'group_counts':{s:len(gs) for s,gs in groups.items()}}
+    return registry.save('real-gold-split', version, {'sha256':sha,'row_count':total,'fields':fields,
+        'base':{},'patches':[], 'split_receipt':receipt})
