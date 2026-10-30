@@ -345,3 +345,15 @@ on raw statement text, not the scorer. Added [GOAL.md](../GOAL.md),
 [STATUS.md](../STATUS.md), [INDEX.md](../INDEX.md), [decisions](../docs/decisions.md)
 and [benchmark index](../docs/benchmarks.md) so agents judge work by real-data
 results. Decision D-005: real statements are the only test that decides.
+
+## 2026-10-30 — Public benchmark and dataset survey
+
+Researched publisher pages for statement extraction, document KIE, categorization,
+matching and bank specimens. Added the source/permission matrix and qualitative
+top five to [benchmarks](../docs/benchmarks.md#4-public-benchmarks-and-datasets).
+Bankstatemently offers released Canadian FR and US card synthetic layouts;
+RecBench offers labeled synthetic matching. Real Canadian EN/FR statement gold
+with verified reuse terms remains a gap. Published Qwen vision scores are not
+Tickmark raw-text extraction results. Metadata research only: no data downloads,
+private-file access, model runs, GPU use or spend. Source review only, no runtime
+validation. Work began from origin/main fd2c4b7 on a separate research branch.
