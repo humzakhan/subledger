@@ -47,6 +47,13 @@ hardware, model size, peak memory and latency; compare against the baseline.
 
 ## Eval tiers
 
+[Chronological replay](../src/finlab/lab/replay/README.md) is the product metric:
+questions per cycle, silent errors, auto-coverage and cumulative questions.
+The release gate must not let replay regress; compare frozen stacks and
+thresholds on reviewed work labels. Replay reports are descriptive and do not
+implement that gate or replace component acceptance bars.
+
+
 | Tier | Use |
 | --- | --- |
 | real-dev | Work split; iterate freely; agents see aggregates only |

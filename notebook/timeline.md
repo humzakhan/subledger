@@ -379,3 +379,12 @@ Fictional categorizer callable and CLI smoke: 18 rows, 6 groups, 2,000 seeded
 resamples; holdout split/path refusal confirmed without opening holdout files.
 Aggregate artifacts: `planning/reports/fictional-lab-eval-harness/`.
 No real-data/model evaluation; other component runtimes remain unverified.
+
+### 2026-10-30: Product categorizer replay
+- **What:** Added work-only chronological replay with immediate answer memory,
+  rules/model thresholds, silent-error accounting and aggregate cycle bootstrap.
+- **Why:** Component accuracy does not measure the user's repeated questions.
+- **Outcome:** Fictional smoke only: 18 reviewed rows / 19 total, 3 cycles,
+  five stacks; CLI/callable parity and work guards checked. No real-data run.
+- **Links:** [Plan, exact results and report hash](../planning/plans/2026-10-30-lab-replay.md),
+  [replay contracts](../src/finlab/lab/replay/README.md).
