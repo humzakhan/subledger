@@ -5,16 +5,19 @@
 Build local financial statement datasets and extraction tools for North American
 banks, currencies, and formats. The first evidence-backed benchmark is
 Canada/Quebec, English and French. Broader support is an objective, not a claim.
-The user's permitted multi-bank PDFs have not been inspected.
+The user's Amex and Tangerine statements have been parsed locally (aggregates
+only in this repo); see [STATUS.md](STATUS.md).
 
-The current task extends the local pilot with self-hosted Temporal orchestration,
-compact synthetic dataset recipes, reference-format profiles, bounded variants,
-optional prefetched local OCR, and sharded releases. Read
-[the current build contract](planning/temporal-synthetic-dataset-build-plan.md)
-and [the build ledger](planning/temporal-build-ledger.md). The user authorized
-parallel T3 threads in independent worktrees, with root owning shared interfaces,
-integration and publication. No internet collector, hosted inference, training
-stack, authenticated banking or private data in this coding checkout is in scope.
+**Orientation:** the project goal, acceptance bars and current priority are in
+[GOAL.md](GOAL.md); the live scoreboard is [STATUS.md](STATUS.md); the map of
+where everything lives is [INDEX.md](INDEX.md). Read all three before working.
+The earlier Temporal synthetic-dataset build task is complete history; its
+contract stays in `planning/` for reference only.
+
+On the user's Windows desktop (Humza-Desktop) the user has authorized local
+execution (scripts, GPU inference, evals) for scoped tasks; the OVH execution
+restriction below applies to the OVH account only. Privacy, holdout and spend
+rules apply everywhere.
 
 The user requires **no new tests and no full validation effort**. Author
 documented, bounded code; review concrete diffs and fix material issues. Minimal
@@ -27,7 +30,8 @@ runtime validation. These instructions supersede earlier test milestones.
 
 ## Start every session
 
-1. Read this file, the latest user instructions, and instructions in the affected
+1. Read [GOAL.md](GOAL.md), [STATUS.md](STATUS.md), [INDEX.md](INDEX.md), this
+   file, the latest user instructions, and instructions in the affected
    directory. User instructions take precedence over repository guidance.
 2. On the OVH account, read
    `/srv/t3code/.agents/skills/remote-testing/SKILL.md` if that path exists. Its

@@ -5,6 +5,10 @@ description: Independently review Finance Models Lab changes, verification claim
 
 # Evaluation and review
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md),
 [evaluation design](../../../docs/dataset-plan.md), and
 [execution permissions](../../../docs/development.md). This role is read-only.

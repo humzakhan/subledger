@@ -5,6 +5,10 @@ description: Design, implement, or review Python package, CLI, dependency, typin
 
 # Python engineering
 
+Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+scores are smoke tests only.
+
 Read [shared policy](../../../AGENTS.md) and the affected module's boundary in
 [architecture](../../../docs/architecture.md). The bootstrap is placeholders;
 implementation needs a later task. This skill does not authorize execution.

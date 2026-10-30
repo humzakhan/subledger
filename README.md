@@ -3,16 +3,13 @@
 Local tooling and datasets for financial statement extraction. The long-term
 target is North American banks, statement formats, and currencies. The first
 evidence-backed benchmark starts with Canada/Quebec statements in English and
-French; the user's permitted documents have not yet been inspected.
+French.
 
-**Status: local pilot and Temporal dataset code authored; execution unverified.** The package contains
-guarded local storage, native PDF evidence, conservative normalization, blind
-annotation, selected JSON/CSV companions, fictional PDF generation, frozen grouped
-JSONL releases, and row/field evaluation. The new path adds compact scenario
-recipes, approved reference-layout presets, optional prefetched OCR/scan variants,
-local Temporal workflows and bounded streamed release shards. Code review is separate from execution.
-No private PDFs have been processed, no tests were authored or run, and no trained
-model is included.
+**Start here:** [GOAL.md](GOAL.md) (what we are building and what counts as done),
+[STATUS.md](STATUS.md) (live scoreboard), [INDEX.md](INDEX.md) (where everything lives),
+[docs/benchmarks.md](docs/benchmarks.md) (every score).
+
+The text below describes the original pilot scaffold and is historical.
 
 ```sh
 uv python install 3.12.14
