@@ -52,3 +52,7 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 
 Latest 6 Amex statements and latest 3 periods per Tangerine account. Never
 open `review_holdout.csv`. Opened once, at the end, to confirm a frozen model.
+
+## Real-data workflow
+
+Read [docs/playbook.md](docs/playbook.md). Load [real-eval](.agents/skills/real-eval/SKILL.md), [real-labels](.agents/skills/real-labels/SKILL.md), [train-mix](.agents/skills/train-mix/SKILL.md), or [release-gate](.agents/skills/release-gate/SKILL.md). These skills document missing guards/pipelines; they do not authorize jobs.

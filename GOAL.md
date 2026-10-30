@@ -61,3 +61,5 @@ data and 0% on real statements (see [STATUS](STATUS.md)).
 - Authenticated banking or credential use.
 - 27B or larger models in the app.
 - New generator versions or training runs that are judged only on fictional data.
+
+Follow the [real-data playbook](docs/playbook.md) for labels, eval tiers and mixed training.
