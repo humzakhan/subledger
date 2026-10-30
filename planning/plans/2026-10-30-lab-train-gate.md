@@ -36,7 +36,7 @@ for insufficient groups, no paired gain and absent smoke. Group leakage and
 train-as-eval splits were refused. Dummy receipt claim refused its second attempt.
 All model/data/receipt artifacts were in a temporary directory removed on exit.
 No private or holdout reads, no E5/LightGBM runs, no suites or new test files.
-Estimated assignment 120 minutes; actual approximately 7 minutes (16:51?16:58 ET).
+Estimated assignment 120 minutes; actual approximately 6 minutes (16:51?16:57 ET).
 ## 10. Expected vs actual
 
 | Item | Expected | Actual | Verdict |
@@ -45,7 +45,7 @@ Estimated assignment 120 minutes; actual approximately 7 minutes (16:51?16:58 ET
 | Decisions | Exactly one | scale_up | Met |
 | Guards | Leakage and second receipt refused | Both refused | Met |
 | Privacy | No private/holdout access | Temporary fictional data only | Met |
-| Time | About 120 minutes | About 7 minutes | Below estimate |
+| Time | About 120 minutes | About 6 minutes | Below estimate |
 
 ## 11. Deviations and follow-ups
 Optional learning curve deferred unless useful evidence exists.
