@@ -323,3 +323,14 @@ On the Windows desktop, launched Together job `ft-1c366916-c561` from the prefli
 ## 2026-10-29 - v5.3-full 4B completed; stopped after benchmark
 
 One job `ft-1c366916-c561` completed at provider-reported USD16.812574464. Core300 headline 0.98094 [0.96896,0.99095] passes >=0.81; row recall 0.93007 and precision 0.92699 fail >=0.98. Scalar QA 338/340; all 640 requests strict JSON, zero errors/length finishes. Peak sampled GPU 98%, 6,973 MiB; server stopped and process absence confirmed. Epoch-1 downloaded without evaluation. No further training or inference. Synthetic benchmark only; no private holdout opened. Evidence and full intervals: [final report](../planning/reports/2026-10-29-v53-full-4b.md), runtime comparison.json and score-snapshot.json under the report's runtime root.
+
+## 2026-10-30 — Local work-statement comparison
+
+Completed the user-authorized Windows comparison of the full 4B adapter against
+its base on the frozen work split. Each arm attempted 33 PDFs; 20 Amex PDFs had
+bank-export CSV gold. FT emitted null transaction fields and matched no rows;
+base matched 11. Both had zero exactly reconciled statements. One controlled
+server restart corrected adapter-cache handling before FT inference; the server
+is stopped. Only aggregate results and code enter this checkout; all row-level
+artifacts remain private, with holdout artifacts excluded. Source:
+[content-free report](../planning/reports/2026-10-30-real-eval-4b.md).
