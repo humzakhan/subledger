@@ -51,3 +51,5 @@ Checked 2026-10-08. Metric/grouping requirements are project decisions.
 - [Dataset/evaluation specification](../../../docs/dataset-plan.md)
 - [Python tracing scope](https://docs.python.org/3.12/library/tracemalloc.html)
 - [Version-specific framework references](../../../docs/technology.md)
+
+For real-data labels, tiers and mixed-training policy, follow the [playbook](../../../docs/playbook.md).

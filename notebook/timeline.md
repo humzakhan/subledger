@@ -229,3 +229,7 @@ Implemented provider-neutral local benchmark CLI and froze 1000 extraction, nest
 ## 2026-10-28: bench-v1 independent review fixes
 
 Re-froze bench-v1 before any model/API run; archived previous echo-only artifacts. Added complete categorizer contract taxonomy/enums, no categorizer shots, uniform output extraction, strict JSON/finish diagnostics, retryable-error handling, actual-prompt budget bounds, split-macro leaderboard and null baseline. Gold/empty success endpoints passed, revised three-example echo completed at zero USD, report regenerated. Null field baseline full 0.4%, core 0.33%, cat 0%. Awaiting parent re-review; no push.
+
+## 2026-10-30: real-data playbook and pipeline skills
+
+Authored [playbook](../docs/playbook.md) and real-eval, real-labels, train-mix and release-gate skills. Recorded D-009 private real-trained derivatives and D-010 evaluation tiers. Source inspection found missing dev-only label guards, unified real-dev scoring/CIs, mixed-recipe trainers and a once-only release gate. No private files opened, pipeline/model jobs run, or money spent. Documentation bases imported from origin/main because this branch lacked GOAL/STATUS/INDEX/decisions/benchmarks; no new benchmark results claimed.

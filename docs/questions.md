@@ -47,3 +47,7 @@ pilot, not questions blocking code authoring.
 
 These questions request missing project details. They are not a request to upload
 private financial content to this OVH workspace or to authorize any workload.
+
+## 2026-10-30: private local training
+
+- **Local LoRA of 4B on real data?** Requires explicit user approval; default is fictional-only LLM extraction training. See [playbook](playbook.md#privacy-consequences-as-decisions).

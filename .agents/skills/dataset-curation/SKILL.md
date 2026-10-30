@@ -53,3 +53,5 @@ design decisions, not guarantees from a library.
 - [Artifact/version boundaries](../../../docs/architecture.md)
 - [Pydantic validation limitations](https://docs.pydantic.dev/latest/concepts/strict_mode/)
 - [SQLite consistent snapshot guidance](https://www.sqlite.org/backup.html)
+
+For real-data labels, tiers and mixed-training policy, follow the [playbook](../../../docs/playbook.md).
