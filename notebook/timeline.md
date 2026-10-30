@@ -357,3 +357,7 @@ with verified reuse terms remains a gap. Published Qwen vision scores are not
 Tickmark raw-text extraction results. Metadata research only: no data downloads,
 private-file access, model runs, GPU use or spend. Source review only, no runtime
 validation. Work began from origin/main fd2c4b7 on a separate research branch.
+
+## 2026-10-30: real-data playbook and pipeline skills
+
+Authored [playbook](../docs/playbook.md) and real-eval, real-labels, train-mix and release-gate skills. Recorded D-009 (private real-trained derivatives) and D-010 (evaluation tiers). Source inspection found missing dev-only label guards, unified real-dev scoring/CIs, mixed-recipe trainers and a once-only release gate. No private files opened, jobs run, or money spent.

@@ -1,0 +1,46 @@
+---
+name: real-labels
+description: Build or refresh real-work category review queues and matcher label proposals, and summarize review status. Do not use to approve model predictions as gold.
+---
+
+# real-labels
+
+Read [playbook](../../../docs/playbook.md), especially its shared skill execution
+guard, and root AGENTS.md. Apply aggregates-only output and the holdout guard
+before invoking anything. Refuse holdout paths/mixed roots without the explicit
+release-gate `--allow-holdout` request; that future flag is not implemented by the
+legacy commands below. Never open private files or review_holdout.csv in agent
+context. Missing enforcement means stop, not bypass. Commands are source-inspected
+WSL Python interfaces, not evidence of successful execution. No spend is authorized.
+
+## Inputs and outputs
+
+Require verified parser artifacts, work-only ledger manifest, taxonomy/rubric
+version and user review audit. Produce private labels/review.csv, pair proposals,
+label_source/reviewer-status records and aggregate pending/reviewed/rejected/
+unresolved counts. Preserve prior reviewed labels and provenance on refresh.
+
+## Existing interfaces and missing pipeline
+
+Existing user-operated commands, from the repository root with approved local
+PY and ROOT (see experiments/real-extract/LEDGERS.md):
+
+```sh
+"$PY" -I experiments/real-extract/ledger.py --root "$ROOT"
+"$PY" -I experiments/real-extract/categorize.py --root "$ROOT"
+"$PY" -I experiments/real-extract/match.py --root "$ROOT"
+"$PY" -I experiments/real-extract/apply_review.py --root "$ROOT" --review "$REVIEW" --reviewer "$REVIEWER"
+```
+
+Ledger merges parser output; categorize writes categories.jsonl and review.csv
+plus review_holdout.csv; match writes labels/matches.jsonl and match-report.json.
+Apply-review records human_reviewed/reviewer and a review-history audit. These
+commands load both splits and have no split/gate switch. Categorize can start a
+local LLM and overwrite labels; do not run it as an automatic refresh. Do not
+run these commands on a mixed root under this skill.
+
+MISSING: guarded work-only queue/proposal refresh that preserves human decisions
+and never touches holdout; unified label_source/reviewer-status schema and count
+report; pair-review import plus independently sampled missed-link/negative
+labels. Until built, hand the user the interface inventory only. User review
+creates gold; model/rule proposals and reconciliation alone do not.
