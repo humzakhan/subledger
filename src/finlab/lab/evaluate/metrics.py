@@ -86,5 +86,13 @@ def summarize(rows: list[dict], component: str, baseline: list[dict] | None = No
         groups = len({r['group'] for r in part})
         slices[label] = {'rows':len(part),'groups':groups,'status':'insufficient' if groups<20 else 'available',
                          'metrics':{n:estimate(part,n) for n in names} if groups>=20 else None}
+    if baseline is not None:
+        for label, select in selectors.items():
+            paired_part = [(a,b) for a,b in zip(rows,baseline) if select(a)]
+            if slices[label]['status'] == 'available':
+                slices[label]['candidate_minus_baseline'] = {
+                    name: interval(paired_part,[a['group'] for a,b in paired_part],ITERATIONS,
+                        statistic=lambda sample,n=name: difference(sample,n),seed=SEED)
+                    for name in names}
     result['slices'] = slices
     return result

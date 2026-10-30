@@ -172,7 +172,7 @@ Dates marked "(file date)" come from file modification times, because the source
 - **Links:** registration `3313cbe`; [v4 plan](../planning/plans/2026-10-27-categorizer-dataset-v4.md); `F:/projects/finance-models-data/synthetic/categorizer-v4/reports/quality.json` (local, not in repo).
 
 ### 2026-10-27: categorizer dataset v4 human row review: gates pass, realism not accepted
-- **What:** Orchestrator read the fixed-seed `reports/review_sample.md` (30 rows per split) after all Q1â€“Q8 gates passed.
+- **What:** Orchestrator read the fixed-seed `reports/review_sample.md` (30 rows per split) after all Q1Ã¢â‚¬â€œQ8 gates passed.
 - **Why:** Automated gates can pass on data that does not look like real statements (lesson from earlier gibberish descriptors).
 - **Outcome:** Not accepted yet. Problems found:
   - The category mix is balanced across L3, not weighted by spending, so rivers, playgrounds, courthouses and colleges are as common as groceries and fuel.
@@ -199,7 +199,7 @@ Dates marked "(file date)" come from file modification times, because the source
 
 ### 2026-10-27: categorizer v4.2 independent precision review
 - **What:** An independent Claude Sonnet reviewer read all 300 rows of the fixed-seed precision sample (read-only). The orchestrator also spot-checked 15 rows.
-- **Outcome:** R6b PASS: 7/300 = 2.3% wrong (target â‰¤5%), plus 18 MINOR (right L2, debatable L3). The brand path had 0 errors. v4.2 overall: R1 FAIL only (ground transport 5.64% vs 9.59%). Follow-ups: same chain gets different L3s across acceptance paths; the "FOODS" keyword catches wholesalers; amounts ignore merchant type (judged irrelevant to the descriptor-based categorizer).
+- **Outcome:** R6b PASS: 7/300 = 2.3% wrong (target Ã¢â€°Â¤5%), plus 18 MINOR (right L2, debatable L3). The brand path had 0 errors. v4.2 overall: R1 FAIL only (ground transport 5.64% vs 9.59%). Follow-ups: same chain gets different L3s across acceptance paths; the "FOODS" keyword catches wholesalers; amounts ignore merchant type (judged irrelevant to the descriptor-based categorizer).
 - **Status:** v4.2 is the current full-scale categorizer dataset, not a pilot.
 - **Links:** `7594d15`; [v4.2 plan](../planning/plans/2026-10-27-categorizer-dataset-v4-2.md).
 
@@ -265,7 +265,7 @@ USD45.20308398/full model. Pilot-4b and full-9b launch dry-runs completed.
 No tests/suites, key or private reads, paid calls or uploads. Parent review pending.
 See [evidence and configs](../planning/reports/2026-10-29-together-v51.md).
 
-## 2026-10-29 — Multilingual encoder experiment started
+## 2026-10-29 â€” Multilingual encoder experiment started
 
 On explicitly authorized Humza-Desktop, trained only fictional v4.5 descriptors.
 The experiment reuses the v0 reservoir and exclusions; sampled-ID SHA256 matches
@@ -276,7 +276,7 @@ finds incidental char features, a Tom Thumb gold ambiguity, and incomplete
 semantic alias isolation; no demonstrated train-side label repair was made.
 Final measured outcomes will be appended after the single frozen cat-1k score.
 
-## 2026-10-29 — Encoder cat-1k outcome: below target
+## 2026-10-29 â€” Encoder cat-1k outcome: below target
 
 The validation-selected 75% multilingual-e5-small / 25% v0 blend scored .7450
 L3, clustered CI [.6905,.7948], versus v0 .7020; target >=.79 failed. CPU
@@ -290,7 +290,7 @@ independent Claude review remain unverified.
 
 ## 2026-10-29 - Categorizer v2 and cascade
 One authorized local GPU round: e5-base L3 .753 [.7039,.7992], below .79. Validation retained v1 (.8285 vs .816833). Frozen threshold .5106868147850037 yields 86.8% holdout coverage, 82.8341% covered accuracy, 132 deferred IDs. Fictional only; no tests/full suites. See [report](../bench/reports/categorizer-encoder-v2-cat-1k.md) and [plan](../planning/plans/2026-10-29-categorizer-v2.md).
-## 2026-10-29 — v5.2 local task rebalance
+## 2026-10-29 â€” v5.2 local task rebalance
 
 Built a fictional Together candidate from the full 48,304-row v5.1 training pool:
 16,400 train rows (400 full-taxonomy cats, 4,000 compact cats, 6,400 scalars,
@@ -302,7 +302,7 @@ publication. CPU assembly only; no model-quality claim. Source, limitations,
 hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-29-v52-rebalance.md).
 ### 2026-10-29: CPU-only fictional categorizer/matcher status
 
-- Fresh CPU evaluation found the v4.5 logistic artifact and newer v3-lite encoder. Latest encoder cat-1k L3 0.770 (95% clustered CI 0.7188�0.8193); full 5k L3 0.7812 has unverified training-overlap caveats.
+- Fresh CPU evaluation found the v4.5 logistic artifact and newer v3-lite encoder. Latest encoder cat-1k L3 0.770 (95% clustered CI 0.7188–0.8193); full 5k L3 0.7812 has unverified training-overlap caveats.
 - Saved v3.1 LightGBM matcher reproduced test F1 0.996612 and OOD F1 1.0; its existing scorer provides no CI. No training, GPU, private/real statement access or cloud inference in this task.
 - Evidence, commands, hashes and limitations: [status report](../planning/reports/2026-10-29-cat-matcher-status.md) and adjacent JSON.
 
@@ -311,11 +311,11 @@ hashes and failed authoring attempts: [v5.2 report](../planning/reports/2026-10-
 
 Windows CPU-only review of saved fictional outputs found 6/24 missing answer wrappers, 9/24 outputs with recovered descriptions at wrong transaction indices, and 14/24 with no recovered descriptions. The 700 continuation and 700 full-extraction pilot-2 user/target records match their v5.1 source records. No continuation answer cap was found; cat_full grew from 0.66% to 22.91% of chat tokens. Mix interference is a causal hypothesis, not an ablation result. Proposed next-build ablation: omit cat_full for extractor-only scope. No inference, Together calls, GPU, private reads or tests. Evidence and hashes: [diagnosis](../planning/reports/2026-10-29-v52-continuation-diagnosis.md).
 
-## 2026-10-29 � v5.3-full preflight only
+## 2026-10-29 — v5.3-full preflight only
 
 Built fictional v5.3-full: 16,800 train / 960 val, no cat_full, 2,400 continuation and full-extraction training rows each. All17,760 rows passed static checks; all42 Together token/mask previews passed. Uploaded once per split; live estimate USD13.283421312, reservation cap20. No training launched or GPU used. Source: [preflight report](../planning/reports/2026-10-29-v53-full-preflight.md). Packed step schedule remains estimated; synthetic labels unadjudicated.
 
-## 2026-10-29 — One authorized v5.3-full 4B run launched
+## 2026-10-29 â€” One authorized v5.3-full 4B run launched
 
 On the Windows desktop, launched Together job `ft-1c366916-c561` from the preflighted fictional v5.3-full files. Refreshed estimate USD13.283421312 against a USD20 cap. Exact launch config file SHA256 `463d1582c2f22fda6dfd96a425ce51435cefe43cf7487c88c7f82754da061089`. At 121/362 steps, provider total_price was 16812574464 nanodollars (USD16.812574464), provisional until terminal state. No replacement job, 9B, private-data access, merge or force push. Results pending; see [run report](../planning/reports/2026-10-29-v53-full-4b.md). Runtime evidence: `F:/projects/finance-models-data/training/v53-full-20261029/events.jsonl`, `launch-estimate.json`, `status.json`.
 
@@ -324,7 +324,7 @@ On the Windows desktop, launched Together job `ft-1c366916-c561` from the prefli
 
 One job `ft-1c366916-c561` completed at provider-reported USD16.812574464. Core300 headline 0.98094 [0.96896,0.99095] passes >=0.81; row recall 0.93007 and precision 0.92699 fail >=0.98. Scalar QA 338/340; all 640 requests strict JSON, zero errors/length finishes. Peak sampled GPU 98%, 6,973 MiB; server stopped and process absence confirmed. Epoch-1 downloaded without evaluation. No further training or inference. Synthetic benchmark only; no private holdout opened. Evidence and full intervals: [final report](../planning/reports/2026-10-29-v53-full-4b.md), runtime comparison.json and score-snapshot.json under the report's runtime root.
 
-## 2026-10-30 — Local work-statement comparison
+## 2026-10-30 â€” Local work-statement comparison
 
 Completed the user-authorized Windows comparison of the full 4B adapter against
 its base on the frozen work split. Each arm attempted 33 PDFs; 20 Amex PDFs had
@@ -335,7 +335,7 @@ is stopped. Only aggregate results and code enter this checkout; all row-level
 artifacts remain private, with holdout artifacts excluded. Source:
 [content-free report](../planning/reports/2026-10-30-real-eval-4b.md).
 
-## 2026-10-30 — Pause and reorganisation around real-data goals
+## 2026-10-30 â€” Pause and reorganisation around real-data goals
 
 The user paused all work after the v5.3 4B scored 0.981 on fictional core300
 but matched 0 of 1,112 real Amex rows ([real eval](../planning/reports/2026-10-30-real-eval-4b.md)).
@@ -346,7 +346,7 @@ on raw statement text, not the scorer. Added [GOAL.md](../GOAL.md),
 and [benchmark index](../docs/benchmarks.md) so agents judge work by real-data
 results. Decision D-005: real statements are the only test that decides.
 
-## 2026-10-30 — Public benchmark and dataset survey
+## 2026-10-30 â€” Public benchmark and dataset survey
 
 Researched publisher pages for statement extraction, document KIE, categorization,
 matching and bank specimens. Added the source/permission matrix and qualitative
@@ -362,7 +362,7 @@ validation. Work began from origin/main fd2c4b7 on a separate research branch.
 
 Authored [playbook](../docs/playbook.md) and real-eval, real-labels, train-mix and release-gate skills. Recorded D-009 (private real-trained derivatives) and D-010 (evaluation tiers). Source inspection found missing dev-only label guards, unified real-dev scoring/CIs, mixed-recipe trainers and a once-only release gate. No private files opened, jobs run, or money spent.
 
-### 2026-10-30 — local category review interface
+### 2026-10-30 â€” local category review interface
 
 Authored stdlib loopback merchant review UI and stats CLI; see
 [plan](../planning/plans/2026-10-30-lab-review-tool.md). Python 3.12.14 syntax
@@ -371,7 +371,7 @@ preservation, first-write backup, apply-review import, holdout-path refusal,
 stale-write refusal, quoted multiline CSV, group saves and stats CLI. No private
 inputs or review_holdout.csv were opened; no suites or new test files. This is
 fictional smoke evidence only, not real-label correctness or browser visual QA.
-## 2026-10-30 � Work evaluation harness (fictional verification only)
+## 2026-10-30 — Work evaluation harness (fictional verification only)
 
 Added `src/finlab/lab/evaluate/` with work guards, component adapters, paired
 statement bootstrap, baseline comparisons, slices and k>=5 error shapes.
@@ -388,3 +388,13 @@ No real-data/model evaluation; other component runtimes remain unverified.
   five stacks; CLI/callable parity and work guards checked. No real-data run.
 - **Links:** [Plan, exact results and report hash](../planning/plans/2026-10-30-lab-replay.md),
   [replay contracts](../src/finlab/lab/replay/README.md).
+
+## 2026-10-30 ? Local recipe training and bounded release decisions
+
+Implemented weighted TF-IDF/E5/LightGBM recipe adapters, hashed model manifests,
+serialized run ledger, plan stopping rules and guarded once-per-artifact holdout
+receipt. Only fictional temporary TF-IDF plumbing was executed (80 train / 24
+eval rows, 12 groups); real evidence still decides and none was produced here.
+Gate blocked fictional release and self-comparison; duplicate dummy receipt and
+group leakage were refused. See planning/plans/2026-10-30-lab-train-gate.md and
+src/finlab/lab/train/README.md. No E5, LightGBM or holdout workload was run.

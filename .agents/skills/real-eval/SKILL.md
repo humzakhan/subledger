@@ -40,7 +40,7 @@ real-dev harness. Do not redirect them at private data.
 
 Use a user-prepared frozen work-only export; the harness refuses mixed-split
 ledger/label files. Agents never run these commands against private roots.
-No holdout/gate CLI flag exists.
+The ordinary evaluate CLI has no holdout flag; only `finlab.lab.gate` exposes guarded confirmation.
 
 ```powershell
 python -m finlab.lab.evaluate --component categorizer --root $WORK_EXPORT --predictions $PREDICTIONS --baseline no_ml --out $OUT
@@ -62,8 +62,7 @@ or OS isolation. The operator must supply a frozen work-only export and reviewed
 pair labels, and must establish parser reconciliation/provenance. Extraction
 strict JSON checks the envelope, not full schema-v2. Coverage at .95 is a dev
 estimate, not a frozen gate verdict. No real-data scores or model execution were
-produced by implementation. Release-gate receipts and independent parser audits
-remain outside this harness.
+produced by implementation. Release-gate receipts live in `finlab.lab.gate`; independent parser audits remain outside this harness.
 
 ## Product replay
 

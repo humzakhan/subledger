@@ -27,11 +27,12 @@ def legacy(name: str) -> Any:
 
 
 class Inputs:
-    def __init__(self) -> None:
+    def __init__(self, *, gate: bool = False) -> None:
+        self.gate = gate
         self.hashes: dict[str, str] = {}
 
     def read(self, path: Path, role: str, *, csv_file: bool = False, obj: bool = False) -> Any:
-        path = check_path(path)
+        path = check_path(path, gate=self.gate)
         if path.stat().st_size > MAX_BYTES:
             raise ValueError('input_size_limit')
         data = path.read_bytes()
@@ -43,7 +44,10 @@ class Inputs:
         if len(rows) > MAX_ROWS or any(not isinstance(r, dict) for r in rows):
             raise ValueError('input_rows_contract')
         for row in rows:
-            check_split(row.get('split', 'work'))
+            if 'split' in row:
+                check_split(row['split'], gate=self.gate)
+                if row['split'] != ('holdout' if self.gate else 'work'):
+                    raise ValueError('mixed_split_refused')
         return rows
 
 
@@ -66,6 +70,8 @@ def ledgers(root: Path, inputs: Inputs) -> list[dict]:
         result.extend(inputs.read(root / 'ledger' / (account + '.jsonl'), f'ledger_{index}'))
     if len(result) > MAX_ROWS:
         raise ValueError('ledger_total_limit')
+    if any(r.get('split') != ('holdout' if inputs.gate else 'work') for r in result):
+        raise ValueError('ledger_split_required')
     unique(result, 'txn_id')
     return result
 

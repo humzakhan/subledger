@@ -14,11 +14,12 @@ from .metrics import summarize, SEED, ITERATIONS
 
 def evaluate(component: str, predictions: Path | Callable, *, root: Path | None = None,
              out: Path, baseline: str | None = None, keep_private_details: bool = False,
-             predictor_version: str | None = None) -> dict:
-    check_split('work')
-    root = check_path(root or real_root())
+             predictor_version: str | None = None, gate: bool = False,
+             current: Callable | None = None) -> dict:
+    check_split('holdout' if gate else 'work', gate=gate)
+    root = check_path(root or real_root(), gate=gate)
     out = check_path(out)
-    inputs = Inputs()
+    inputs = Inputs(gate=gate)
     source = ledgers(root, inputs)
     if callable(predictions):
         if component != 'categorizer' or not predictor_version:
@@ -32,6 +33,8 @@ def evaluate(component: str, predictions: Path | Callable, *, root: Path | None 
     if component == 'categorizer':
         gold = adapters.reviewed(root,source,inputs)
         rows = adapters.categorizer(gold,values)
+        if current is not None:
+            base = adapters.categorizer(gold,current)
         if baseline == 'places':
             from .places import predict
             places_predictions = predict(gold,inputs)
@@ -43,6 +46,8 @@ def evaluate(component: str, predictions: Path | Callable, *, root: Path | None 
             base = adapters.categorizer(gold,list({'txn_id':k,**v} for k,v in adapters.no_ml(gold).items()))
     elif component == 'matcher':
         rows = adapters.matcher(root,source,values,inputs)
+        if current is not None:
+            base = adapters.matcher(root,source,current(root, source, inputs),inputs)
     elif component == 'extraction':
         rows = adapters.extraction(source,values)
     elif component == 'end_to_end':
@@ -67,7 +72,7 @@ def evaluate(component: str, predictions: Path | Callable, *, root: Path | None 
         raise ValueError('baseline_requires_categorizer')
     from .taxonomy import L3_TO_REAL
     report = {'taxonomy_unmapped_classes':[k for k,v in L3_TO_REAL.items() if v is None],
-              'schema':'lab-evaluate-v1','component':component,'split':'work',
+              'schema':'lab-evaluate-v1','component':component,'split':'holdout' if gate else 'work',
               'seed':SEED,'bootstrap_iterations':ITERATIONS,'bootstrap_unit':'statement_or_pair_connected_statements',
               'input_sha256':inputs.hashes,'code_version':subprocess.check_output(['git','rev-parse','HEAD'],cwd=REPO,text=True).strip(),
               'code_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [*sorted(Path(__file__).parent.glob('*.py')), REPO/'src/finlab/bench/score.py', REPO/'src/finlab/lab/paths.py', *[REPO/'experiments/real-extract'/n for n in ('categorize.py','ledger_common.py','apply_review.py')], REPO/'experiments/statement-trial/eval_protocol.py']},
