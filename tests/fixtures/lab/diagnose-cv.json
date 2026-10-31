@@ -1,0 +1,735 @@
+{
+  "folds": 4,
+  "go": true,
+  "models": {
+    "lexicon": {
+      "abstained": 36,
+      "accuracy": 0.1,
+      "by_seen": {
+        "seen": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "unseen": {
+          "abstained": 36,
+          "accuracy": 0.1,
+          "correct": 4,
+          "coverage": 0.1,
+          "precision_at_coverage": 1.0,
+          "rows": 40,
+          "wrong": 0
+        }
+      },
+      "correct": 4,
+      "coverage": 0.1,
+      "errors": 36,
+      "go": true,
+      "per_class": {
+        "Cash & ATM": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Credit card payment": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Dining & coffee": {
+          "abstained": 12,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 12,
+          "wrong": 0
+        },
+        "Education": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Entertainment": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fees & interest": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fuel": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Gifts & donations": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Government & taxes": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Groceries": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Health & pharmacy": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Housing": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Income": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Insurance": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Internal transfer": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Other": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Personal care": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Professional services": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Shopping & retail": {
+          "abstained": 4,
+          "accuracy": 0.5,
+          "correct": 4,
+          "coverage": 0.5,
+          "precision_at_coverage": 1.0,
+          "rows": 8,
+          "wrong": 0
+        },
+        "Subscriptions & software": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Transportation": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Travel": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Utilities & telecom": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        }
+      },
+      "precision_at_coverage": 1.0,
+      "rows": 40,
+      "unseen_after_lexicon": 36,
+      "unseen_error_fraction": 1.0,
+      "unseen_errors": 36,
+      "wrong": 0
+    },
+    "lookup": {
+      "abstained": 40,
+      "accuracy": 0.0,
+      "by_seen": {
+        "seen": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "unseen": {
+          "abstained": 40,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 40,
+          "wrong": 0
+        }
+      },
+      "correct": 0,
+      "coverage": 0.0,
+      "errors": 40,
+      "go": true,
+      "per_class": {
+        "Cash & ATM": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Credit card payment": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Dining & coffee": {
+          "abstained": 12,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 12,
+          "wrong": 0
+        },
+        "Education": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Entertainment": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fees & interest": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fuel": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Gifts & donations": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Government & taxes": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Groceries": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Health & pharmacy": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Housing": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Income": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Insurance": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Internal transfer": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Other": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Personal care": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Professional services": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Shopping & retail": {
+          "abstained": 8,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 8,
+          "wrong": 0
+        },
+        "Subscriptions & software": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Transportation": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Travel": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Utilities & telecom": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        }
+      },
+      "precision_at_coverage": null,
+      "rows": 40,
+      "unseen_after_lexicon": 36,
+      "unseen_error_fraction": 1.0,
+      "unseen_errors": 40,
+      "wrong": 0
+    },
+    "tfidf": {
+      "abstained": 20,
+      "accuracy": 0.5,
+      "by_seen": {
+        "seen": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "unseen": {
+          "abstained": 20,
+          "accuracy": 0.5,
+          "correct": 20,
+          "coverage": 0.5,
+          "precision_at_coverage": 1.0,
+          "rows": 40,
+          "wrong": 0
+        }
+      },
+      "correct": 20,
+      "coverage": 0.5,
+      "errors": 20,
+      "go": true,
+      "per_class": {
+        "Cash & ATM": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Credit card payment": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Dining & coffee": {
+          "abstained": 0,
+          "accuracy": 1.0,
+          "correct": 12,
+          "coverage": 1.0,
+          "precision_at_coverage": 1.0,
+          "rows": 12,
+          "wrong": 0
+        },
+        "Education": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Entertainment": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fees & interest": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Fuel": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Gifts & donations": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Government & taxes": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Groceries": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Health & pharmacy": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Housing": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Income": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Insurance": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Internal transfer": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Other": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Personal care": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Professional services": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Shopping & retail": {
+          "abstained": 0,
+          "accuracy": 1.0,
+          "correct": 8,
+          "coverage": 1.0,
+          "precision_at_coverage": 1.0,
+          "rows": 8,
+          "wrong": 0
+        },
+        "Subscriptions & software": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Transportation": {
+          "abstained": 4,
+          "accuracy": 0.0,
+          "correct": 0,
+          "coverage": 0.0,
+          "precision_at_coverage": null,
+          "rows": 4,
+          "wrong": 0
+        },
+        "Travel": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        },
+        "Utilities & telecom": {
+          "abstained": 0,
+          "accuracy": null,
+          "correct": 0,
+          "coverage": null,
+          "precision_at_coverage": null,
+          "rows": 0,
+          "wrong": 0
+        }
+      },
+      "precision_at_coverage": 1.0,
+      "rows": 40,
+      "unseen_after_lexicon": 20,
+      "unseen_error_fraction": 1.0,
+      "unseen_errors": 20,
+      "wrong": 0
+    }
+  }
+}
