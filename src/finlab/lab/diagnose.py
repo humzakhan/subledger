@@ -16,19 +16,22 @@ from finlab.lab.train.trainers import Trainer
 
 REPO = Path(__file__).resolve().parents[3]
 # Distinct services have different purposes; never collapse to the parent brand.
-NEVER_MERGE = ('uber eats', 'uber', 'amzn mktp', 'amazon prime',
+NEVER_MERGE = ('uber eats', 'uber trip', 'uber one', 'uber', 'amzn mktp', 'amazon prime',
                'apple com bill', 'apple store', 'walmart pharmacy', 'walmart')
 
 
 def merchant_key_v2(value: str) -> str:
     key = merchant_key(re.sub(r'^(?:(?:SQ|TST|PAYPAL|CLOVER)\s*\*\s*)+', '', value, flags=re.I))
     key = re.sub(r'\b(?:store|terminal|term|ref|id)\s*\d+\b', '', key)
-    key = re.sub(r'\b\d+[a-z0-9]*\b', '', key)
+    # Drop numeric ids but keep brands that start with a digit (1password, 7eleven).
+    key = re.sub(r'\b(?:\d+|[a-z]*\d{4,}[a-z0-9]*)\b', '', key)
     key = re.sub(r'\s+(?:(?:toronto|montreal|quebec|ottawa|vancouver|calgary|edmonton|winnipeg|halifax)\s+)?(?:on|qc|bc|ab|mb|sk|ns|nb|nl|pe|nt|nu|yt)$', '', key.strip())
     key = re.sub(r'\s+[a-z]*\d[a-z0-9]*$', '', key)
     key = ' '.join(key.split())
+    compact = key.replace(' ', '')
     for protected in NEVER_MERGE:
-        if key == protected or key.startswith(protected + ' '):
+        # Service names may be glued (UBER CANADA/UBEREATS); bare brands must lead the key.
+        if (' ' in protected and protected.replace(' ', '') in compact) or key == protected or key.startswith(protected + ' '):
             return protected
     return key
 
