@@ -49,6 +49,7 @@ td.d{color:var(--mid);white-space:nowrap}td.n{text-align:right;white-space:nowra
 <div class="top"><div class="tabs"><button id="t-pairs">pairs</button> <button id="t-cats">categories</button></div>
 <div class="prog"><div class="track"><div class="fill" id="bar"></div></div><div class="pct" id="pct"></div></div>
 <label class="filter"><input type="checkbox" id="todo"> to-do only</label>
+<button class="btn" id="bulk">accept all remaining drafts</button>
 <button class="btn solid" id="export">export labels</button></div>
 <div class="help" id="help"></div><div id="list"></div>
 <script id="data" type="application/json">__DATA__</script>
@@ -89,6 +90,10 @@ if(e.key==='j'){cur=Math.min(cur+1,it.length-1);mark()}else if(e.key==='k'){cur=
 else if(tab==='pairs'&&(e.key==='y'||e.key==='n')){S.pairs[it[cur].id]=e.key==='y';save();next(cur)}
 else if(tab==='cats'&&e.key==='Enter'){const c=document.querySelector('.card.cur select');if(c){S.cats[it[cur].key]=c.value;save();next(cur)}}});
 $('t-pairs').onclick=()=>{tab='pairs';cur=0;draw()};$('t-cats').onclick=()=>{tab='cats';cur=0;draw()};$('todo').onchange=draw;
+// Skim mode: fix the wrong ones first, then accept every untouched Opus draft at once.
+$('bulk').onclick=()=>{const left=D.groups.filter(g=>!(g.key in S.cats));
+if(!left.length||!confirm('Accept Opus draft for '+left.length+' remaining group(s)? Only do this after skimming them.'))return;
+left.forEach(g=>{S.cats[g.key]=g.draft||'Other'});save();draw()};
 $('export').onclick=()=>{const cats={};D.groups.forEach(g=>{if(g.key in S.cats)cats[g.key]={category:S.cats[g.key],txn_ids:g.rows.map(r=>r.id)}});
 const blob=new Blob([JSON.stringify({schema:'tickmark-labels-v1',queue:D.queue,pairs:S.pairs,cats},null,1)],{type:'application/json'});
 try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tickmark-labels.json';document.body.append(a);a.click();a.remove()}catch(e){}
