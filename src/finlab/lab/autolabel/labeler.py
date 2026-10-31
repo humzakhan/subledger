@@ -54,12 +54,14 @@ td.d{color:var(--mid);white-space:nowrap}td.n{text-align:right;white-space:nowra
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent),KEY='tickmark-label-'+D.queue;
-const S=Object.assign({pairs:{},cats:{}},JSON.parse(localStorage.getItem(KEY)||'{}'));
+// Storage is optional: sandboxed viewers throw on localStorage access.
+const store=(()=>{try{const t=window.localStorage;t.getItem(KEY);return t}catch(e){return null}})();
+const S=Object.assign({pairs:{},cats:{}},(()=>{try{return JSON.parse(store&&store.getItem(KEY)||'{}')}catch(e){return {}}})());
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const money=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
-const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));progress()};
+const save=()=>{try{if(store)store.setItem(KEY,JSON.stringify(S))}catch(e){}progress()};
 let tab='pairs',cur=0;
-$('sub').textContent='work split only - autosaves in this browser - export when done, then tell Claude';
+$('sub').textContent='work split only - '+(store?'autosaves in this browser':'NOT autosaving here: open the file in Chrome/Edge to keep progress')+' - export when done, then tell Claude';
 function progress(){const p=Object.keys(S.pairs).length,c=Object.keys(S.cats).length,t=D.pairs.length+D.groups.length;
 $('bar').style.width=(100*(p+c)/t)+'%';$('pct').textContent='pairs '+p+'/'+D.pairs.length+'  -  categories '+c+'/'+D.groups.length+' groups ('+D.groups.reduce((n,g)=>n+(S.cats[g.key]?g.rows.length:0),0)+'/'+D.groups.reduce((n,g)=>n+g.rows.length,0)+' rows)'}
 function rows(list){const t=el('table');list.forEach(r=>{const tr=el('tr');tr.append(el('td','d',r.date),el('td','d',r.account),el('td',null,r.desc),el('td','n',money(r.amt)));t.append(tr)});return t}
@@ -89,7 +91,9 @@ else if(tab==='cats'&&e.key==='Enter'){const c=document.querySelector('.card.cur
 $('t-pairs').onclick=()=>{tab='pairs';cur=0;draw()};$('t-cats').onclick=()=>{tab='cats';cur=0;draw()};$('todo').onchange=draw;
 $('export').onclick=()=>{const cats={};D.groups.forEach(g=>{if(g.key in S.cats)cats[g.key]={category:S.cats[g.key],txn_ids:g.rows.map(r=>r.id)}});
 const blob=new Blob([JSON.stringify({schema:'tickmark-labels-v1',queue:D.queue,pairs:S.pairs,cats},null,1)],{type:'application/json'});
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tickmark-labels.json';a.click()};
+try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tickmark-labels.json';document.body.append(a);a.click();a.remove()}catch(e){}
+// Fallback when downloads are blocked: show the JSON to copy and paste to Claude's file.
+blob.text().then(t=>{let x=$('out');if(!x){x=el('textarea');x.id='out';x.style.cssText='width:100%;height:160px;margin-top:12px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--fg)';$('list').before(x)}x.value=t;x.select();try{navigator.clipboard.writeText(t)}catch(e){}})};
 draw();
 </script></body></html>"""
 
