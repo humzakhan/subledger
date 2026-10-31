@@ -410,3 +410,5 @@ encoding and installed the existing lab-train extra. No real/private/holdout dat
 network LLM, new test suite or Claude review; no real-data conclusions. See
 [contracts](../src/finlab/lab/profile/README.md).
 - 2026-10-30: Added immutable real-gold statement splits, private weighted categorizer recipes, gold-only real-dev and secondary silver agreement. Temporary fictional end-to-end verification passed (28 train, 9 dev gold, 3 dev silver); real data and existing e5 inference unrun.
+
+- 2026-10-31: Implemented synth5 fictional generator, pinned public lexicon and local gate/adversary/blind-sample CLI. Windows fictional smoke: 93,052 rows, 19,200 pairs; hard gates clean, strict overlap 5 flags, JS realism failed. No private data or hosted model calls. See planning/reports/2026-10-31-synth5-handoff.md for exact commands, caveats and profile duplicate-contract gap.
