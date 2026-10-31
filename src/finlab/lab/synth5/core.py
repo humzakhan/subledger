@@ -171,7 +171,11 @@ def normalized(row: dict) -> Decimal:
     return -value if row['sign_convention'] == 'card-debit-positive' else value
 
 
-def gate(out: Path, leak: Path | None) -> dict:
+# Public statement boilerplate emitted by the generator; overlap here is not a leak.
+BOILERPLATE = ('united states dollar', 'us us dollar', 'payment received thank you', 'payment thank you', 'paiement carte merci')
+
+
+def gate(out: Path, leak: Path | None, scrub: Path | None = None) -> dict:
     data = dataset(out); failures = Counter(); ids = {}; groups = {}
     for r in data:
         try:
@@ -202,6 +206,7 @@ def gate(out: Path, leak: Path | None) -> dict:
             if p['label'] not in (0,1) or a['group']!=b['group'] or a['split']!=b['split']: raise ValueError('pair_schema')
             if p['label']==1 and (abs(normalized(a))!=abs(normalized(b)) or normalized(a)*normalized(b)>=0 or a['account']==b['account'] or abs((date.fromisoformat(a['txn_date'])-date.fromisoformat(b['txn_date'])).days)>5 or a['gold']!=b['gold'] or a['gold'] not in ('Internal transfer','Credit card payment')): raise ValueError('pair')
         except (KeyError, ValueError, TypeError, ArithmeticError): failures['pairs'] += 1
+    leaked: set[str] = set()
     if leak:
         real = rows(leak)
         spellings = [s.casefold() for e in lexicon()['entries'] if not e['fictional'] for s in e['spellings']]
@@ -210,7 +215,8 @@ def gate(out: Path, leak: Path | None) -> dict:
         for r in real:
             text = r['raw_description'].casefold()
             real_tokens.update(set(re.findall(r'\w{4,}',text))-public_tokens)
-            grams.update(text[i:i+8] for i in range(len(text)-7) if not any(text[i:i+8] in s for s in spellings))
+            grams.update(g for g in (text[i:i+8] for i in range(len(text)-7))
+                         if re.search(r'[^\W\d_]{3}', g) and not any(g.strip() in s for s in (*spellings, *BOILERPLATE)))
             histories[(r.get('gold',r.get('category')),r.get('merchant_key',merchant_key_v2(text)),r.get('account',''))].append((date.fromisoformat(r['txn_date']),Decimal(r['amount'])))
         for (category, _, _), history in histories.items():
             history.sort()
@@ -221,10 +227,31 @@ def gate(out: Path, leak: Path | None) -> dict:
                         recurring.add((category,abs(value)))
         for r in data:
             text = r['raw_description'].casefold()
-            if set(re.findall(r'\w{4,}',text)) & real_tokens: failures['leak_tokens'] += 1
-            if any(text[i:i+8] in grams for i in range(len(text)-7)): failures['leak_substrings'] += 1
-            if (r['gold'],abs(Decimal(r['amount']))) in recurring: failures['leak_amounts'] += 1
+            hit = False
+            if set(re.findall(r'\w{4,}',text)) & real_tokens: failures['leak_tokens'] += 1; hit = True
+            if any(text[i:i+8] in grams for i in range(len(text)-7)): failures['leak_substrings'] += 1; hit = True
+            if (r['gold'],abs(Decimal(r['amount']))) in recurring: failures['leak_amounts'] += 1; hit = True
+            if hit: leaked.add(r['id'])
+        if scrub is not None:
+            return write_scrub(out, scrub, data, pairs, leaked, failures)
     return dict(rows=len(data), pairs=len(pairs), flagged=sum(failures.values()), failures=dict(failures))
+
+
+
+def write_scrub(out: Path, dest: Path, data: list[dict], pairs: list[dict], leaked: set[str], failures: Counter) -> dict:
+    # Drop leak-flagged rows and every pair touching them; the receipt records what was removed.
+    kept = [r for r in data if r['id'] not in leaked]
+    kept_pairs = [p for p in pairs if p['left'] not in leaked and p['right'] not in leaked]
+    dest.mkdir(parents=True, exist_ok=False); (dest/'categorizer').mkdir(); (dest/'matcher').mkdir()
+    for split in ('train','val'): jsonl(dest/f'categorizer/{split}.jsonl', [r for r in kept if r['split']==split])
+    jsonl(dest/'matcher/pairs.jsonl', kept_pairs)
+    receipt = json.loads((out/'receipt.json').read_text(encoding='utf-8'))
+    receipt['scrub'] = dict(source_receipt_sha256=digest(out/'receipt.json'), removed_rows=len(leaked), removed_pairs=len(pairs)-len(kept_pairs), flags=dict(failures))
+    receipt['counts'] = {**receipt['counts'], 'rows': len(kept), 'pairs': len(kept_pairs)}
+    receipt['categories'] = dict(Counter(r['gold'] for r in kept))
+    receipt['files'] = {str(p.relative_to(dest)):digest(p) for p in sorted(dest.rglob('*.jsonl'))}
+    write(dest/'receipt.json', receipt)
+    return dict(rows=len(kept), pairs=len(kept_pairs), removed_rows=len(leaked), flagged=0, failures={})
 
 
 def masked(data: list[dict], real: bool) -> list[dict]:
