@@ -19,7 +19,7 @@ MAX_ROWS = 100_000
 MAX_BYTES = 64 * 1024 * 1024
 CODES = frozenset(('AB BC MB NB NL NS NT NU ON PE QC SK YT AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI').split())
 PREFIXES = ('SQ *', 'TST*', 'PAYPAL *', 'AMZN', 'SP *', 'UBER', 'DOORDASH', 'STRIPE')
-ACCOUNTS = frozenset(('checking', 'chequing', 'savings', 'credit', 'credit_card', 'debit', 'investment', 'loan', 'unknown'))
+ACCOUNTS = frozenset(('card', 'credit-card', 'checking', 'chequing', 'savings', 'credit', 'credit_card', 'debit', 'investment', 'loan', 'unknown'))
 
 
 @dataclass(frozen=True)
@@ -100,6 +100,35 @@ def quantiles(values: list[Decimal]) -> dict[str, str]:
     return result
 
 
+def account_kind(account: str) -> str:
+    """Canonical aggregate families, without account identities."""
+    if account in ('card', 'credit', 'credit_card', 'credit-card'):
+        return 'card'
+    if account in ('checking', 'chequing', 'debit'):
+        return 'chequing'
+    return account if account == 'savings' else 'unknown'
+
+
+def descriptor_profiles(rows: list[Row]) -> dict[str, Any]:
+    """Bounded histograms with k suppression; width and share suppress complements."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    for row in rows:
+        groups[account_kind(row.account)].append(row.description)
+    result = {}
+    for account in ('card', 'chequing', 'savings', 'unknown'):
+        descriptions = groups[account]
+        lengths = Counter(len(d) for d in descriptions)
+        maximum = max(lengths, default=0)
+        share = rate(lengths[maximum], len(descriptions))
+        result[account] = {
+            'length': histogram(Counter(str(min(len(d), 80)) for d in descriptions)),
+            'tokens': histogram(Counter(str(min(len(d.split()), 32)) for d in descriptions)),
+            'column_width': maximum if share is not None and maximum <= 80 else None,
+            'truncation_share': share if maximum <= 80 else None,
+        }
+    return result
+
+
 def build(rows: list[Row], *, private: bool = False) -> dict[str, Any]:
     n = len(rows)
     lengths: Counter[str] = Counter()
@@ -166,6 +195,7 @@ def build(rows: list[Row], *, private: bool = False) -> dict[str, Any]:
         modal = max(frequencies, key=lambda x: (frequencies[x], x))
         truncation[account] = rate(frequencies[modal], len(ls)) if modal == max(ls) else None
     return {'contract': 'finlab.profile.v1', 'private': private, 'k': K,
+            'account_descriptors': descriptor_profiles(rows),
             'histograms': {'length': histogram(lengths), 'tokens': histogram(tokens),
                            'shape_ngrams': histogram(shapes), 'category': histogram(categories),
                            'direction': histogram(directions), 'month_account': histogram(months),

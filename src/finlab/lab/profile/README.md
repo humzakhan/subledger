@@ -66,3 +66,11 @@ privacy or a formal anonymization guarantee. Review before sharing summaries.
 
 Verification: one temporary fictional end-to-end smoke; no real rows, holdout,
 network LLM, full suite, or independent Claude review (explicitly prohibited).
+
+Optional backward-compatible `account_descriptors` extension: canonical families
+`card`, `chequing`, `savings`, `unknown` each have character `length` bins (1..80,
+80 includes overflow), `tokens` bins (1..32, 32 includes overflow), `column_width`
+and `truncation_share`. Bins require k=5 support. Width/share are null unless the
+maximum-length frequency and its complement both have k support; maxima above
+80 are suppressed. No raw descriptor text is exported. Existing v1 consumers
+and profiles without the extension remain supported.

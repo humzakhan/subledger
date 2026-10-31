@@ -189,3 +189,23 @@ Cedar-Fictional, Cafe  MONTREAL QC -> [MERCHANT]  MONTREAL QC
 Same-seed replay: receipt and all three JSONL SHA-256 hashes identical.
 Printed FX arithmetic: 0 rows checked against Decimal half-up cents.
 Travel rows: 877 (0.94%); descriptors over 60 characters: 658 (0.70%).
+
+### Iteration 2 descriptor targets
+
+Optional profile `account_descriptors` targets account-family length and token
+marginals. Sample the supported maximum at its truncation share, otherwise sample
+remaining length bins. Compose merchant, location, store and reference/phone
+fields, search up to 48 formats for the requested token count, then slice at the
+exact character position (including mid-word). Token matching is approximate
+when the merchant and length make a target infeasible. Overflow bins use their
+cap as the generation target. Legacy profiles retain the previous formatting.
+Child SeedSequence generation and gate/leak/scrub interfaces are unchanged.
+
+Explicit fictional raw inspection (checks receipt contract and dataset hashes):
+
+```powershell
+uv run python -m finlab.lab.synth5 sample-raw --out DIR --n 20 --seed 20261031
+```
+
+This command prints unmasked descriptors; use only with fictional output dirs.
+A receipt is a provenance check, not proof against deliberately forged input.
