@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import importlib.metadata
 import json
@@ -66,6 +66,47 @@ def lexicon() -> dict:
     return result
 
 
+def account_shares(profile: dict) -> dict[str, float]:
+    """Retained row counts, not counts of account-month bins; unknowns use prior."""
+    aliases = {'checking': 'chequing', 'card': 'credit_card', 'credit-card': 'credit_card'}
+    hist = profile.get('histograms', {})
+    for feature in ('account_type', 'month_account'):
+        counts = Counter()
+        for key, value in hist.get(feature, {}).items():
+            account = aliases.get(key.split('/')[0], key.split('/')[0])
+            if account in ('credit_card', 'chequing', 'savings'):
+                if not isinstance(value, (int, float)) or not 0 <= value < float('inf'):
+                    raise ValueError('account_share')
+                counts[account] += value
+        if sum(counts.values()):
+            return {a: counts[a] / sum(counts.values()) for a in ('credit_card', 'chequing', 'savings')}
+    return dict(credit_card=.85, chequing=.12, savings=.03)
+
+
+def descriptor(entry: dict, rng: Any) -> str:
+    """Transaction-level formatting; frozen lexicon remains an identity inventory."""
+    name = entry['name']
+    processor = str(rng.choice(['', 'SQ *', 'TST*', 'PAYPAL *'], p=[.85, .05, .04, .06]))
+    city, province = [('MONTREAL','QC'), ('MONTREAL','QC'), ('MONTREAL','QC'),
+                      ('MONTR\u00c9AL','QC'), ('LAVAL','QC'), ('LONGUEUIL','QC'),
+                      ('QUEBEC','QC'), ('TORONTO','ON'), ('OTTAWA','ON')][int(rng.integers(9))]
+    case = int(rng.integers(3))
+    city = city if case == 0 else city.title() if case == 1 else city.lower()
+    if rng.random() < .025:
+        city = city.replace('\u00c9', '\ufffd').replace('\u00e9', '\ufffd')
+    style = int(rng.choice(8, p=[.35,.16,.14,.13,.06,.06,.04,.06]))
+    number = str(int(rng.integers(10**9, 10**10)))
+    store = str(int(rng.integers(10**int(rng.integers(2,6))))).zfill(int(rng.integers(3,7)))
+    suffix = ['', ' '+city, ' '+city+' '+province,
+              ' '+str(rng.choice(['','#']))+store+' '+city,
+              ' '+number, ' '+number, ' HTTPS://HELP.'+str(rng.choice(['XX','PA','SERV'])),
+              str(rng.choice(['  ','   ']))+city][style]
+    if style == 5:
+        processor = 'PAYPAL *'
+    prefix = str(rng.choice(['B12 ', 'X ', 'A07 '])) if rng.random() < .04 else ''
+    return prefix+processor+name+suffix
+
+
 def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path) -> dict:
     import numpy as np
     if not 2 <= persons <= 1000 or not 1 <= months <= 36 or persons * months > 10000 or seed < 0:
@@ -86,13 +127,21 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
     weights /= weights.sum()
     # Suppressed category bins still receive a public-prior floor after normalization.
     weights = .8 * weights + .2 * prior
+    shares = account_shares(profile)
     children = np.random.SeedSequence(seed).spawn(persons)
     all_rows: list[dict] = []; pairs: list[dict] = []
     for person, child in enumerate(children):
         rng = np.random.Generator(np.random.PCG64(child))
         mix = rng.dirichlet(60 * weights)
+        # Reserve ~1% for multi-field airline/hotel descriptors, including when
+        # small/suppressed profiles have almost no travel observations.
+        travel = CATEGORIES.index('Travel')
+        mix[travel] = 0
+        mix *= .99 / mix.sum()
+        mix[travel] = .01
         group = f'p{person:05d}'
         split = 'val' if person % 5 == 0 else 'train'
+        max_length = {a: int(rng.integers(23, 41)) if a == 'credit_card' else int(rng.integers(35, 61)) for a in shares}
         recurring: dict[str, tuple[dict, Decimal]] = {}
         pools: dict[str, list[dict]] = defaultdict(list)
         def amount(category: str) -> Decimal:
@@ -105,23 +154,42 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
             return max(Decimal('.01'), v.quantize(Decimal('.01')))
         def emit(category: str, account: str, day: date, value: Decimal, entry: dict | None = None, refund: bool = False, explicit: str | None = None) -> dict:
             entry = entry or by_cat[category][int(rng.integers(len(by_cat[category])))]
-            desc = explicit or entry['spellings'][int(rng.integers(len(entry['spellings'])))]
+            desc = explicit or descriptor(entry, rng)
             if refund: desc = 'REMBOURSEMENT '+desc
+            desc = desc[:max_length[account]]
+            # Supplementary travel fields survive the primary descriptor column cap.
+            if category == 'Travel':
+                desc += f' YUL YYZ TICKET {int(rng.integers(10**12, 10**13))} HOTEL REF {int(rng.integers(100000, 1000000))}'
             if account == 'credit_card' and category == 'Travel' and rng.random() < .3:
-                original = (abs(value) / Decimal('1.38')).quantize(Decimal('.01'))
-                desc += f' US US DOLLAR {original} @ 1.3800'
+                currency, word, low, high = [
+                    ('USD','DOLLAR','1.36','1.43'), ('MXN','PESO','.070','.078'),
+                    ('EUR','EURO','1.45','1.55'), ('GBP','POUND','1.70','1.80')][int(rng.integers(4))]
+                country = {'USD':'UNITED STATES ', 'MXN':'MEXICAN ', 'EUR':'', 'GBP':'BRITISH '}
+                rate = (Decimal(low)+(Decimal(high)-Decimal(low))*Decimal(str(rng.random()))).quantize(Decimal('.00001'))
+                original = (abs(value)/rate).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+                posted = (original*rate).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+                value = posted.copy_sign(value)
+                desc += f" {(country[currency] if rng.random() < .5 else '')}{word}{original} @ {rate}"
             raw = -value if account != 'credit_card' else value
             item = dict(id=f'{group}r{len(all_rows):08d}', group=group, statement_id=f'{group}-{account}-{day:%Y%m}', raw_description=desc, gold=category, amount=str(raw), txn_date=day.isoformat(), account=f'{group}-{account}', account_type=account, sign_convention='card-debit-positive' if account == 'credit_card' else 'bank-debit-negative', merchant_key=merchant_key_v2(desc), split=split, refund=refund)
             all_rows.append(item)
             return item
         for month in range(months):
             start = date(2024 + month // 12, month % 12 + 1, 1)
-            for c in ('Housing','Income','Utilities & telecom','Subscriptions & software','Insurance'):
+            # Reserve 1-2 large bank flows; ordinary rows fill residual account shares.
+            flows = ['Income'] + (['Housing'] if rng.random() < .7 else [])
+            ordinary = int(rng.integers(28, 43))
+            settlement = rng.random() < .10
+            reserved = Counter(chequing=len(flows) + (4 if settlement else 0), credit_card=4 if settlement else 0, savings=2 if settlement else 0)
+            total = ordinary + sum(reserved.values())
+            residual = [max(0., shares[a]*total-reserved[a]) for a in shares]
+            probabilities = np.array(residual) / sum(residual)
+            for c in flows:
                 if c not in recurring:
                     recurring[c] = (by_cat[c][int(rng.integers(len(by_cat[c])))], amount(c))
                 entry, val = recurring[c]
                 emit(c, 'chequing', start + timedelta(days=2), -val if c == 'Income' else val, entry)
-            for _ in range(int(rng.integers(18, 29))):
+            for _ in range(ordinary):
                 c = str(rng.choice(CATEGORIES, p=mix))
                 if c in ('Internal transfer','Credit card payment','Housing','Income'): continue
                 # v1 lacks per-category duplicate ratios; optional extension takes precedence.
@@ -132,12 +200,12 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
                 else:
                     entry = by_cat[c][int(rng.integers(len(by_cat[c])))]; pools[c].append(entry)
                 day = start + timedelta(days=int(rng.integers(1, 25)))
-                account = 'credit_card' if rng.random() < .7 else 'chequing'
+                account = str(rng.choice(list(shares), p=probabilities))
                 val = amount(c)
                 emit(c, account, day, val, entry)
                 if rng.random() < .04:
                     emit(c, account, day + timedelta(days=int(rng.integers(1, 4))), -val, entry, True)
-            for c, target in [('Internal transfer','savings'), ('Credit card payment','credit_card')]:
+            for c, target in ([('Internal transfer','savings'), ('Credit card payment','credit_card')] if settlement else []):
                 val = amount(c); day = start + timedelta(days=18)
                 a = emit(c, 'chequing', day, val)
                 b = emit(c, target, day + timedelta(days=int(rng.integers(6))), -val)
@@ -156,7 +224,7 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
     for split in ('train','val'): jsonl(out/f'categorizer/{split}.jsonl', [r for r in all_rows if r['split']==split])
     jsonl(out/'matcher/pairs.jsonl', pairs)
     counts = dict(rows=len(all_rows), pairs=len(pairs), persons=persons, months=months)
-    receipt = dict(contract='finlab.synth5.v1', seed=seed, child_spawn_keys=[list(c.spawn_key) for c in children], bit_generator='PCG64', versions={n:importlib.metadata.version(n) for n in ('numpy','scikit-learn','pyyaml')}, python=platform.python_version(), lock_sha256=digest(HERE.parents[3]/'uv.lock'), profile_sha256=digest(profile_path), lexicon_sha256=digest(HERE/'lexicon/merchants.yaml'), taxonomy_sha256=sha(CATEGORIES), counts=counts, categories=dict(Counter(r['gold'] for r in all_rows)), files={str(p.relative_to(out)):digest(p) for p in sorted(out.rglob('*.jsonl'))}, code_sha256={p.name:digest(p) for p in sorted(HERE.glob('*.py'))})
+    receipt = dict(contract='finlab.synth5.v1', seed=seed, child_spawn_keys=[list(c.spawn_key) for c in children], bit_generator='PCG64', versions={n:importlib.metadata.version(n) for n in ('numpy','scikit-learn','pyyaml')}, python=platform.python_version(), lock_sha256=digest(HERE.parents[3]/'uv.lock'), profile_sha256=digest(profile_path), lexicon_sha256=digest(HERE/'lexicon/merchants.yaml'), taxonomy_sha256=sha(CATEGORIES), counts=counts, account_shares=shares, categories=dict(Counter(r['gold'] for r in all_rows)), files={str(p.relative_to(out)):digest(p) for p in sorted(out.rglob('*.jsonl'))}, code_sha256={p.name:digest(p) for p in sorted(HERE.glob('*.py'))})
     write(out/'receipt.json', receipt)
     (out/'README.md').write_text('Fictional v5 rows. Person split fixed before generation. No human gold or real-bank accuracy claim. See package README for priors, limits and commands. Receipt pins inputs, code, versions and seeds.\n', encoding='utf-8')
     return counts
@@ -258,11 +326,20 @@ def masked(data: list[dict], real: bool) -> list[dict]:
     # Match spans once, longest first, preserving processor prefixes/suffixes.
     entries = lexicon()['entries']
     names = {e['name'] for e in entries} | {e['name'][:18] for e in entries}
-    if real:
-        boilerplate = {'store','terminal','term','ref','id','toronto','montreal','montréal','quebec','québec','ottawa','on','qc','bc','ab','sq','tst','paypal','ca','com','bill'}
-        names |= {t for r in data for t in re.findall(r'[^\W\d_]{2,}',r.get('merchant_key','')) if t.casefold() not in boilerplate}
-    pattern = re.compile('|'.join(re.escape(s) for s in sorted(names,key=lambda s:(-len(s),s))),re.I)
-    return [{**r,'raw_description':pattern.sub('[MERCHANT]',r['raw_description'])} for r in data]
+    # Both sources use precisely the same per-row key-token masking.
+    boilerplate = {'store','terminal','term','ref','id','toronto','montreal','montr\u00e9al','quebec','qu\u00e9bec','ottawa','laval','longueuil','on','qc','bc','ab','sq','tst','paypal','ca','com','bill'}
+    public = re.compile('|'.join(re.escape(s) for s in sorted(names,key=lambda s:(-len(s),s))),re.I)
+    result = []
+    for r in data:
+        tokens = {t for t in re.findall(r'[^\W\d_]{2,}',r.get('merchant_key','')) if t.casefold() not in boilerplate}
+        text = public.sub('[MERCHANT]', r['raw_description'])
+        if tokens:
+            pattern = re.compile(r'(?<!\w)(?:'+'|'.join(re.escape(t) for t in sorted(tokens,key=lambda t:(-len(t),t)))+r')(?!\w)',re.I)
+            text = pattern.sub('[MERCHANT]', text)
+        text = re.sub(r'\[MERCHANT\](?:[\W_]*\[MERCHANT\])+', '[MERCHANT]', text)
+        result.append({**r, 'raw_description':text})
+    return result
+
 
 
 def profile_rows(data: list[dict]) -> list[Row]:
