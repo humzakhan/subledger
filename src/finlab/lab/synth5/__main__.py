@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from .core import blind, gate, generate, realism
+from .core import blind, gate, generate, realism, sample_raw
 
 
 def main() -> int:
@@ -21,9 +21,14 @@ def main() -> int:
         g.add_argument('--real',type=Path,required=True); g.add_argument('--out',type=Path,required=True); g.add_argument('--seed',type=int,required=True)
         if cmd=='blind-sample': g.add_argument('--dest',type=Path,required=True)
         else: g.add_argument('--report',type=Path)
+    g = sub.add_parser('sample-raw')
+    g.add_argument('--out', type=Path, required=True)
+    g.add_argument('--n', type=int, default=20)
+    g.add_argument('--seed', type=int, required=True)
     a = p.parse_args()
     try:
         if a.cmd=='generate': result=generate(a.profile,a.persons,a.months,a.seed,a.out)
+        elif a.cmd=='sample-raw': result=sample_raw(a.out,a.n,a.seed)
         elif a.cmd=='gate': result=gate(a.out,a.leak,a.scrub)
         elif a.cmd=='blind-sample': result=blind(a.real,a.out,a.dest,a.seed)
         else:
