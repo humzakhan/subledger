@@ -160,6 +160,8 @@ def matcher(rows: list[dict], positives: list[dict], days: int) -> dict:
     buckets = defaultdict(list); candidates = {}; bonus = 0
     for tid,r in byid.items():
         amount = Decimal(r['amount'])
+        # Card statements record debits as positive; flip to the cardholder's cash view.
+        if str(r.get('sign_convention', '')).startswith('card-debit-positive'): amount = -amount
         if not amount.is_finite(): raise ValueError('amount')
         buckets[abs(amount)].append((tid,r,amount,date.fromisoformat(r['txn_date'])))
     for bucket in buckets.values():
