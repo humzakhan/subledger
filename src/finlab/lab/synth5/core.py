@@ -74,11 +74,12 @@ def account_shares(profile: dict) -> dict[str, float]:
         counts = Counter()
         for key, value in hist.get(feature, {}).items():
             account = aliases.get(key.split('/')[0], key.split('/')[0])
-            if account in ('credit_card', 'chequing', 'savings'):
+            if account == 'unknown' or account in ('credit_card', 'chequing', 'savings'):
                 if not isinstance(value, (int, float)) or not 0 <= value < float('inf'):
                     raise ValueError('account_share')
                 counts[account] += value
-        if sum(counts.values()):
+        # Profiles map unrecognized card types to unknown; then the observed split is unusable.
+        if sum(counts.values()) and counts['unknown'] <= .1 * sum(counts.values()):
             return {a: counts[a] / sum(counts.values()) for a in ('credit_card', 'chequing', 'savings')}
     return dict(credit_card=.85, chequing=.12, savings=.03)
 
@@ -179,7 +180,8 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
             # Reserve 1-2 large bank flows; ordinary rows fill residual account shares.
             flows = ['Income'] + (['Housing'] if rng.random() < .7 else [])
             ordinary = int(rng.integers(28, 43))
-            settlement = rng.random() < .10
+            # Most people settle the card and move money between own accounts monthly.
+            settlement = rng.random() < .90
             reserved = Counter(chequing=len(flows) + (4 if settlement else 0), credit_card=4 if settlement else 0, savings=2 if settlement else 0)
             total = ordinary + sum(reserved.values())
             residual = [max(0., shares[a]*total-reserved[a]) for a in shares]
@@ -240,6 +242,9 @@ def normalized(row: dict) -> Decimal:
 
 
 # Public statement boilerplate emitted by the generator; overlap here is not a leak.
+PUBLIC_WORDS = ('montreal montréal laval longueuil quebec québec toronto ottawa gatineau sherbrooke canada united states mexican '
+                'https help hotel ticket airline routing carrier class passenger number reference payment received thank internet '
+                'deposit withdrawal transfer from chequing savings account points purchases dollar peso euro pound',)
 BOILERPLATE = ('united states dollar', 'us us dollar', 'payment received thank you', 'payment thank you', 'paiement carte merci')
 
 
@@ -278,13 +283,17 @@ def gate(out: Path, leak: Path | None, scrub: Path | None = None) -> dict:
     if leak:
         real = rows(leak)
         spellings = [s.casefold() for e in lexicon()['entries'] if not e['fictional'] for s in e['spellings']]
-        public_tokens = set(re.findall(r'\w{4,}', ' '.join(spellings)))
+        public_tokens = set(re.findall(r'\w{4,}', ' '.join([*spellings, *PUBLIC_WORDS])))
+        public_text = sorted(set(re.findall(r'\w+', ' '.join([*spellings, *PUBLIC_WORDS]))))
         real_tokens = set(); grams = set(); recurring = set(); histories = defaultdict(list)
         for r in real:
             text = r['raw_description'].casefold()
-            real_tokens.update(set(re.findall(r'\w{4,}',text))-public_tokens)
+            # Truncated public words (MONTR, QUEBE) are public too.
+            real_tokens.update(t for t in set(re.findall(r'\w{4,}',text))-public_tokens
+                               if not t.isdigit() and not any(w.startswith(t) for w in public_tokens))
             grams.update(g for g in (text[i:i+8] for i in range(len(text)-7))
-                         if re.search(r'[^\W\d_]{3}', g) and not any(g.strip() in s for s in (*spellings, *BOILERPLATE)))
+                         if re.search(r'[^\W\d_]{3}', g) and not any(g.strip() in s for s in (*spellings, *BOILERPLATE))
+                         and not all(len(t) <= 2 or any(t in w for w in public_text) for t in re.findall(r'[^\W\d_]+', g)))
             histories[(r.get('gold',r.get('category')),r.get('merchant_key',merchant_key_v2(text)),r.get('account',''))].append((date.fromisoformat(r['txn_date']),Decimal(r['amount'])))
         for (category, _, _), history in histories.items():
             history.sort()
