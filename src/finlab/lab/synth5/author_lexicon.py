@@ -1,4 +1,4 @@
-﻿"""Author the frozen public inventory; no discovery or statement inputs."""
+"""Author the frozen public inventory; no discovery or statement inputs."""
 from pathlib import Path
 import hashlib
 import json
@@ -42,9 +42,9 @@ def main():
     # Seeded fictional identities are distinct from public brands.
     import numpy as np
     rng = np.random.Generator(np.random.PCG64(20261031))
-    surnames = ['Tremblay','Gagnon','Roy','Côté','Bouchard','Gauthier','Morin','Lavoie','Fortin','Gagné','Walker','Bennett','Khan','Ahmed','Singh','Patel']
+    surnames = ['Tremblay','Gagnon','Roy','Côté','Bouchard','Gauthier','Morin','Lavoie','Fortin','Gagné','Walker','Bennett','Nguyen','Ahmed','Singh','Patel']
     for i in range(128):
-        pattern, cat = [('Boulangerie {}', 'Groceries'), ('{} Karahi','Dining & coffee'), ('Dépanneur {}','Shopping & retail'), ('Salon {}','Personal care')][i % 4]
+        pattern, cat = [('Boulangerie {}', 'Groceries'), ('Grill {}','Dining & coffee'), ('Dépanneur {}','Shopping & retail'), ('Salon {}','Personal care')][i % 4]
         name = pattern.format(str(rng.choice(surnames))+' '+str(i))
         entries.append(dict(name=name, category=cat, spellings=[name], fictional=True))
     result = dict(version='finlab.synth5.lexicon.v1', taxonomy_sha256=sha(CATEGORIES), source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(), provenance='Public knowledge; adapted legacy repo lexicon, no statement-derived names. Historical brands may appear.', entries=entries,

@@ -1,4 +1,4 @@
-﻿"""Counts/metrics only; all row outputs require explicit destinations."""
+"""Counts/metrics only; all row outputs require explicit destinations."""
 import argparse
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ def main() -> int:
     g.add_argument('--months',type=int,required=True)
     g.add_argument('--seed',type=int,required=True)
     g.add_argument('--out',type=Path,required=True)
-    g = sub.add_parser('gate'); g.add_argument('--out',type=Path,required=True); g.add_argument('--leak',type=Path)
+    g = sub.add_parser('gate'); g.add_argument('--out',type=Path,required=True); g.add_argument('--leak',type=Path); g.add_argument('--scrub',type=Path)
     for cmd in ('realism','blind-sample'):
         g = sub.add_parser(cmd)
         g.add_argument('--real',type=Path,required=True); g.add_argument('--out',type=Path,required=True); g.add_argument('--seed',type=int,required=True)
@@ -24,7 +24,7 @@ def main() -> int:
     a = p.parse_args()
     try:
         if a.cmd=='generate': result=generate(a.profile,a.persons,a.months,a.seed,a.out)
-        elif a.cmd=='gate': result=gate(a.out,a.leak)
+        elif a.cmd=='gate': result=gate(a.out,a.leak,a.scrub)
         elif a.cmd=='blind-sample': result=blind(a.real,a.out,a.dest,a.seed)
         else:
             result=realism(a.real,a.out,a.seed)
