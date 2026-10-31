@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from finlab.lab.diagnose import merchant_key_v2, sha
-from finlab.lab.profile import Row, build, compare
+from finlab.lab.profile import Row, account_kind, build, compare
 from finlab.lab.review import CATEGORIES
 
 HERE = Path(__file__).parent
@@ -108,6 +108,66 @@ def descriptor(entry: dict, rng: Any) -> str:
     return prefix+processor+name+suffix
 
 
+def descriptor_target(profile: dict, account: str, rng: Any) -> tuple[int, int] | None:
+    """Optional v1 aggregates; suppressed or absent distributions use legacy output."""
+    spec = profile.get('account_descriptors', {}).get(account_kind(account), {})
+    histograms = []
+    for name, cap in (('length', 80), ('tokens', 32)):
+        hist = spec.get(name, {})
+        if not hist:
+            return None
+        if len(hist) > cap or any(not str(k).isdigit() or not 1 <= int(k) <= cap
+                                  or not isinstance(v, int) or not 0 < v <= 100000 for k, v in hist.items()):
+            raise ValueError('descriptor_histogram')
+        histograms.append(hist)
+    lengths, tokens = histograms
+    def sample(hist: dict) -> int:
+        return int(rng.choice(list(hist), p=[v / sum(hist.values()) for v in hist.values()]))
+    width, share = spec.get('column_width'), spec.get('truncation_share')
+    if width is not None and share is not None:
+        if not isinstance(width, int) or not 1 <= width <= 80 or not isinstance(share, (int, float)) or not 0 <= share <= 1:
+            raise ValueError('descriptor_truncation')
+        length = width if rng.random() < share else sample({k:v for k,v in lengths.items() if int(k) != width} or lengths)
+    else:
+        length = sample(lengths)
+    feasible = {k:v for k,v in tokens.items() if int(k) <= (length + 1) // 2}
+    return length, sample(feasible) if feasible else 1
+
+
+# Bank-generated lines (payroll, transfers, payments, fees) carry no merchant location.
+UNLOCATED = {'Income', 'Internal transfer', 'Credit card payment', 'Fees & interest', 'Government & taxes'}
+
+
+def targeted_descriptor(desc: str, target: tuple[int, int], rng: Any, located: bool = True) -> str:
+    """Extend the descriptor with optional ordered fields, then slice mid-word.
+
+    Fields are only appended while shorter than the sampled length; bounded
+    random field subsets are searched for the sampled token count.
+    """
+    length, tokens = target
+    best = desc[:length]
+    error = abs(len(best.split()) - tokens)
+    for _ in range(48):
+        if not error:
+            break
+        fields = []
+        if located:
+            fields += [str(rng.choice(['MONTREAL QC', 'LAVAL QC', 'TORONTO ON', 'QC'])),
+                       str(rng.choice(['STORE ', '#', ''])) + str(int(rng.integers(1, 10000)))]
+        fields.append(str(rng.choice(['REF ', 'PHONE ', ''])) + str(int(rng.integers(10**5, 10**10))))
+        line = desc
+        for field in fields:
+            if len(line) >= length:
+                break
+            if rng.random() < .7:
+                line += ' ' + field
+        candidate = line[:length]
+        delta = abs(len(candidate.split()) - tokens)
+        if delta < error:
+            best, error = candidate, delta
+    return best
+
+
 def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path) -> dict:
     import numpy as np
     if not 2 <= persons <= 1000 or not 1 <= months <= 36 or persons * months > 10000 or seed < 0:
@@ -157,7 +217,8 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
             entry = entry or by_cat[category][int(rng.integers(len(by_cat[category])))]
             desc = explicit or descriptor(entry, rng)
             if refund: desc = 'REMBOURSEMENT '+desc
-            desc = desc[:max_length[account]]
+            target = descriptor_target(profile, account, rng)
+            desc = targeted_descriptor(desc, target, rng, category not in UNLOCATED) if target else desc[:max_length[account]]
             # Supplementary travel fields survive the primary descriptor column cap.
             if category == 'Travel':
                 desc += f' YUL YYZ TICKET {int(rng.integers(10**12, 10**13))} HOTEL REF {int(rng.integers(100000, 1000000))}'
@@ -234,6 +295,24 @@ def generate(profile_path: Path, persons: int, months: int, seed: int, out: Path
 
 def dataset(out: Path) -> list[dict]:
     return rows(out/'categorizer/train.jsonl') + rows(out/'categorizer/val.jsonl')
+
+
+def sample_raw(out: Path, n: int, seed: int) -> dict:
+    """Explicit raw-output opt-in for a receipted fictional dataset."""
+    import numpy as np
+    if not 1 <= n <= 1000 or seed < 0:
+        raise ValueError('sample_limit')
+    receipt = load(out / 'receipt.json')
+    if receipt.get('contract') != 'finlab.synth5.v1':
+        raise ValueError('sample_contract')
+    for split in ('train', 'val'):
+        name = f'categorizer/{split}.jsonl'
+        if digest(out / name) != receipt['files'][str(Path(name))]:
+            raise ValueError('sample_hash')
+    data = dataset(out)
+    rng = np.random.Generator(np.random.PCG64(np.random.SeedSequence(seed)))
+    indices = rng.choice(len(data), min(n, len(data)), replace=False)
+    return {'descriptors': [data[int(i)]['raw_description'] for i in indices]}
 
 
 def normalized(row: dict) -> Decimal:
