@@ -426,3 +426,13 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - Matcher: real dev has 10 positives. The rule catches all 10 with 1 false positive. LightGBM needs real-train pairs; trained on synthetic only, its precision is 0.10.
 
 [Plan](../planning/plans/2026-11-02-v5-real-full-dataset.md)
+
+## 2026-11-02: v7 ledger dataset built; stage-2 S not adopted
+
+- Built `v7/full` (seed 7): 5,049,391 rows, 4,783 ledger records (3,822 business, 961 individual), 7,476,774 candidate pairs; G3 integrity passed. Source: `F:/projects/finance-models-data/v7/full/check_report.json` (local, not in repo).
+- Fidelity vs one real household (93 payee groups): held-out gap-CV KS 0.392 before fixes, 0.195 after; fingerprint digit share 0.258 vs 0.369 real.
+- Shortcut gap (cadence/amount-only probe, individual profiles): +58% before the single re-mix, +38% after (0.520 vs real 0.376): falsified.
+- Real dev, stage-2 S vs PM coverage: unseen -0.167 [-0.248, -0.089], all rows -0.216 [-0.281, -0.159]. Independent business set: +0.315 [+0.240, +0.400]. S not adopted.
+- Decision: added `internal_transfer` as a 23rd `biz_class`. Direction: S+R calibration on real train is the next candidate.
+
+[Plan](../planning/plans/2026-11-02-v7-ledger-dataset.md); [report](../reports/v7-ledger-dataset.md)

@@ -79,3 +79,7 @@ Rules whack-a-mole -> LLM audit: retain v4.3 frozen parents/policy; schema-check
 ## 2026-10-28: v4.5 measured results
 
 V4.5 local Qwen9B audit: 28,491 identities, no exemptions, same-L2 decisions, original-token name edits, active-leaf guard and measured repetition caps. First 500 1.8005/s; final phase 2.7580/s. Frozen source/caches, per-leaf/tier Decimal intervals, explicit fare products, recorded Q6, independent R6b pending. See [v4.5 plan](../planning/plans/2026-10-28-categorizer-dataset-v4-5.md).
+
+## 2026-11-02: v7 ledger simulator and stage-2 S
+
+Ledger-level simulator (19 archetypes, laws L01-L14, processor/payroll/tax flows, bounded matcher candidates) plus an HGB stage-2 over [PM out-of-fold prior + truth-blind ledger features], trained on synthetic rows only. Result: synthetic structure is cleaner than real (shortcut gap +38% after one re-mix); S loses real-dev coverage to PM (unseen -0.167, all -0.216) because synthetic-trained confidences are over-confident on real rows. The independent business set passes (+0.315). Verdict: dataset shipped, S not adopted. Real side is one household. See [plan](../planning/plans/2026-11-02-v7-ledger-dataset.md) and [report](../reports/v7-ledger-dataset.md).
