@@ -74,6 +74,39 @@ Conclusion: the dataset itself must be fixed and widened. That means all non-hol
   e5 beats TF-IDF on coverage by ≥ 0.05 at equal precision. 95% coverage is NOT expected; unseen merchants dominate.
 - Matcher: LightGBM precision ≥ 0.98 at recall ≥ 0.95 on real dev pairs, and no worse than the rule baseline.
 
+## Review changes (Opus 5.5 high, AGREE-WITH-CHANGES; all accepted before work starts)
+These amend the procedure and the expected outcomes above. Where they conflict, they take precedence.
+1. **Threshold tuning.** Use folds grouped by `merchant_key_v2`, not by statement, so held-out folds mostly contain unseen merchants, as dev does.
+2. **Two labelling passes.**
+   - Pass A is Sonnet.
+   - Pass B is Opus, with a reworded prompt and shuffled batches.
+   - Agreement and the 0.80 gate are measured per merchant group. `claude-double` is silver, not gold.
+3. **Dev labelling and reporting.**
+   - Dev is labelled in separate batches.
+   - Dev metrics are reported as "agreement with the Claude policy", split into seen and unseen merchants.
+   - The morning audit covers ≥20% of dev rows. Dev precision is corrected by the audit error rate.
+4. **Existing labels.**
+   - The 271 dev rows (`user-declared-correct-draft`) are not user gold; they are relabelled like everything else.
+   - Train user-gold rows that conflict with the new policy go to the morning list instead of being kept.
+   - The "Other ≤10%" target is measured over all train rows.
+5. **Decision rule.**
+   - The candidate (a/b/c) is chosen on train-CV only.
+   - Dev passes when precision ≥0.95 with the 95% lower bound ≥0.90.
+   - Variants are compared on coverage at precision 0.95, with a paired statement bootstrap.
+6. **Matcher.**
+   - Pairs whose two legs fall in different splits go to dev, or are dropped.
+   - Precision is also reported without the same-account look-alike negatives.
+   - A Claude scan of transfer and payment rows that have no candidate gives a recall denominator.
+   - With about 10 dev positives, precision may be reported as not estimable.
+7. **Adjudicator.** It sees no model outputs and no labels from the other split. Its inputs are logged.
+8. **Unattended-run safeguards.**
+   - Checkpoint and resume per batch.
+   - Schema-validate outputs, with capped retries.
+   - Abort on a guide-hash mismatch or on injection-like descriptors (treated as data, flagged).
+   - Cap wall-clock time and tokens.
+   - The agreement gate runs before adjudication.
+   - The morning list is prioritised (dev audit first), capped at about 150 rows, and the rest is deferred.
+
 ## Deviations
 (none yet)
 
