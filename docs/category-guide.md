@@ -35,4 +35,5 @@ coffee; plain Uber without service evidence is uncertain. Transfers require
 ownership evidence; card settlement is Credit card payment, not generic transfer.
 Refunds retain the underlying purchase category when evidenced; never infer
 Income solely from a credit sign. Signs differ between card and bank ledgers.
+Venue names are not evidence of a utility or fuel bill (a bar named after gas is Entertainment). Nightclubs, cover charges and event tickets are Entertainment; restaurants without bar evidence are Dining & coffee.
 Mixed groups require row-level review. No model answer constitutes human gold.
