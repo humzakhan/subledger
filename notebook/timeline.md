@@ -436,3 +436,9 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - Decision: added `internal_transfer` as a 23rd `biz_class`. Direction: S+R calibration on real train is the next candidate.
 
 [Plan](../planning/plans/2026-11-02-v7-ledger-dataset.md); [report](../reports/v7-ledger-dataset.md)
+
+### 2026-11-02: public business ledgers built; M2 not adopted
+- **What:** built v7-format ledgers from two public US p-card sources (Delaware, 574,920 rows; DC, 107,104 rows; 951 ledgers) with a frozen category-level MCC map (audit non-U error 5.3% then 1.9%), then compared M0 (current categorizer), M1 (plus Delaware lookup/tier), M2 (ledger-aware HGB) and M2-L (no ledger features).
+- **Why:** no real business statements exist; the stage-2 S result on real household and the synthetic business set disagreed, so a real, external business-vendor test was needed.
+- **Outcome:** DC unseen coverage at the 0.95 target: M0 0.009 (precision 0.662), M2 0.377 (0.889); post hoc, thresholds tuned on A-dev unseen: M2 0.274 (0.9295). Ledger features: M2 minus M2-L +0.176 [0.094, 0.270] on DC unseen. Rows 4, 5, 6, 6b, 9 are calibration fails; household dev M2 minus M0 coverage -0.158 unseen, -0.099 all rows (row 7 fails). M2 not adopted. Data: public US government p-cards (USD), not bank statements.
+- **Links:** [plan](../planning/plans/2026-11-02-public-business-ledgers.md); [report](../reports/public-business-ledgers.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/eval-public.json` (local, not in repo).

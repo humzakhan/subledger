@@ -1,6 +1,6 @@
 # Public business ledgers: real business-vendor data for categorizer training and evaluation
 
-- Status: frozen r3 (2026-11-02; Opus-high round 1 NOT READY with 9 issues, round 2 NOT READY with 2 medium + 3 minor, all fixed as one-line edits specified by the reviewer)
+- Status: completed 2026-11-02: public tier built; M2 not adopted (calibration fail on public, household loss)
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet (data-collector for steps 1–2, python-engineer for steps 3–8)
 - Related: planning/plans/2026-11-02-v7-ledger-dataset.md, reports/v7-ledger-dataset.md,
@@ -258,14 +258,104 @@ We have no real business statements. The only real data is one household. Eviden
 
 ---
 
-## 9. Results (filled after execution)
+## 9. Results
 
-(pending)
+Executed 2026-11-02 (steps 1-5 and 7-8; step 6 skipped). Aggregates only; public rows and household rows are not in the repo.
+Evidence: `F:/projects/finance-models-data/v7/public_ledgers/{receipt.json,eval-public.json,eval-public.md}` (local, not in repo); household
+metrics in `F:/projects/finance-models-data/private/lab/v7/public-ledgers-eval.json` (private, local).
+
+**Sources and data (steps 1-3).**
+- Source gate: Delaware (A, Public Domain, 574,941 rows in the 2023-10-01..2026-09-30 window of 2,251,316) and DC (B, CC BY 4.0, 107,105 of
+  647,494) passed; New Brunswick, NYC, Denver and the Canadian/Indiana searches failed or were not found; BC deferred; Oklahoma excluded.
+  Caps never bound (raw 149 MB and 31 MB, 12 and 108 pages, row counts equal the API counts).
+- Parse: A 574,920 kept (21 zero-amount drops), B 107,104 kept (1 zero-amount drop); 0 non-Decimal values. Credits: A 12,277, B 5,516.
+- Labels: 250 distinct Delaware and 341 DC `src_label` values; Delaware's `cat_descr` is MCC-derived (same vocabulary as DC), so the 0.90
+  cross-source gate was formally skipped; the measured agreement is reported below.
+
+**Map and audits (step 4).** Frozen `label_map.yaml` sha256 `6314e252ae2c287ef70aef82589996ee9df7aad7fb8749cbbbf4df5be183df4f`
+("FROZEN 2026-11-02 after audit 1 (5.3%) + audit 2 (1.9%)"). Independent audit 1: non-U error 5.3%, U-vs-category disagreement 20.5%
+(mostly rules wrongly set to U); one revision; audit 2 on fresh rows: non-U error 1.9% combined (A 1.9%, DC 1.8%), U disagreement 8.0%. G2 passed.
+Mappable share (with overrides) A 0.8192, DC 0.7487. Cross-source agreement on 3,498 shared payee keys (2,346 mappable in both):
+key agreement 0.9246 with overrides (0.9219 from source labels alone), row-weighted 0.9812 (0.9381). 18 of the 23 guide categories occur.
+
+**Ledgers and splits (step 5).** 951 ledgers (A 756, DC 195), 677,492 rows in ledgers; 196 units under 50 rows (4,532 rows) dropped; no unit
+exceeded 15k rows, so no unit was split; max ledger 13,398 rows, median 336. Rows-per-month buckets: A <100 650 ledgers, 100-1k 105, >1k 1;
+DC <100 183, 100-1k 11, >1k 1. Splits (frozen by hash of the canonical payee group): A train 435,244 / dev 59,913 / test 76,111 rows; DC test
+94,679, audit slices 4,811 and 6,734; 0 payee-group overlap across A splits and across DC splits. Split hashes: rows
+`6a7eeb61ecfe7b1365e84eb8c399fa08d3d0d171759012f4aa3bc9e4acb53ee2`, groups `eea9546474aa1226013472e629cb92bf62bfdb6464d2233826e66c723b8250f6`.
+`ledger_features.py` ran unchanged on the 7 observable columns. Build 65 s (first run).
+
+**Training and evaluation (steps 7-8).** Prior fits (16 PM fits) 651 s; HGB grid, five merchant-fold refits per model and all scoring 1,081 s.
+HGB config chosen on A-dev logloss: lr 0.05, 31 leaves, for both M2 and M2-L. Training mix: 110,165 synthetic, 37,989 A-train, 1,294 household train rows.
+A-dev thresholds (target precision 0.95): M0 0.99, M1 0.975, M2 0.9, M2-L 0.925. Coverage over mappable rows, realized precision, in brackets:
+
+| set | M0 | M1 | M2 | M2-L |
+|---|---|---|---|---|
+| A-dev (tuning) | 0.040 (0.951) | 0.266 (0.953) | 0.585 (0.951) | 0.213 (0.953) |
+| A-test | 0.287 (0.969) | 0.367 (0.975) | 0.747 (0.971) | 0.616 (0.969) |
+| A-test unseen | 0.071 (0.599) | 0.126 (0.770) | 0.492 (0.865) | 0.339 (0.837) |
+| DC all | 0.118 (0.766) | 0.444 (0.942) | 0.633 (0.947) | 0.502 (0.959) |
+| DC unseen | 0.009 (0.662) | 0.030 (0.905) | 0.377 (0.889) | 0.200 (0.873) |
+
+Paired vendor-group bootstrap (1,000 draws), coverage gain, DC unseen: M1-M0 +0.020 [0.013, 0.031]; M2-M0 +0.367 [0.275, 0.468];
+M2-M2-L +0.176 [0.094, 0.270]; M2-M1 +0.347 [0.257, 0.445]. M2 beats M0 in all three ledger-size buckets (DC unseen: <100 +0.353,
+100-1k +0.388, >1k +0.382; the >1k bucket is one ledger). Bank-style variant (M2, DC): coverage 0.633 to 0.568 (drop 0.066), precision
+0.947 to 0.919; DC unseen 0.377 to 0.351 (drop 0.025).
+Household dev (476 rows, 209 unseen; train-CV thresholds, private): M2 minus M0 coverage unseen -0.158 [-0.229, -0.089], all rows -0.099
+[-0.146, -0.059]; M2 precision 0.925 unseen, 0.979 all (M0 0.865, 0.955).
 
 ## 10. Expected vs actual
 
-(pending)
+Realized precision is of the models in the comparison. Rule: any model below 0.93 on that set gives "calibration fail". Thresholds are fixed on all A-dev rows.
+
+| # | Measure | Expected | Actual (95% CI) | Realized precision | Verdict |
+|---|---|---|---|---|---|
+| 1 | Usable sources | >= 2 | 2 (Delaware, DC) | n/a | pass |
+| 2 | Mappable share | DC >= 0.80; Delaware >= 0.70 | A 0.819, DC 0.749 | n/a | A pass; DC below 0.80, above the 0.60 line |
+| 3 | Map audit error | <= 0.05 | 0.053 then 0.019 after one revision | n/a | pass (G2) |
+| 4 | M0 on DC unseen, coverage at 0.95 target | 0.15-0.40 | 0.009 | 0.662 | calibration fail; far below range |
+| 5 | M1 - M0, DC unseen | +0.05 to +0.20 | +0.020 [0.013, 0.031] | M0 0.662, M1 0.905 | calibration fail; CI lower > 0, below range |
+| 6 | M2 - M0, DC unseen | +0.10 to +0.30 | +0.367 [0.275, 0.468] | M0 0.662, M2 0.889 | calibration fail; above range |
+| 6b | M2 - M2-L, DC unseen | +0.03 to +0.15 | +0.176 [0.094, 0.270] | 0.873, 0.889 | calibration fail; above range |
+| 7 | M2 household dev, unseen and all rows vs M0 | gain >= 0 on both | -0.158 [-0.229, -0.089] and -0.099 [-0.146, -0.059] | unseen M0 0.865, M2 0.925; all M0 0.955, M2 0.979 | fail (losses; M0 unseen precision < 0.93) |
+| 8 | Bank-style variant vs raw, DC, M2 | drop <= 0.05 | drop 0.066 (DC unseen 0.025) | 0.947 to 0.919 | expectation missed, below the 0.10 format-fragile bar; variant precision < 0.93 |
+| 9 | A-test unseen, M2 - M0 | > 0 | +0.421 [0.310, 0.519] | M0 0.599, M2 0.865 | calibration fail; gain > 0 |
+
+Gates: G1 pass; G2 pass; G3 integrity held (Decimal money, split disjointness, truth-blind features, no public rows in the repo, licences
+recorded). G4: M2 not adopted (row 7 fails; row 6 is calibration-fail), keep M0 for household and record the public win.
 
 ## 11. Deviations and follow-ups
 
-(pending)
+**Deviations.**
+- **Regex bug, fixed before the audit 2 freeze.** A patch of mine turned `\b` in the family-override regexes into backspace characters, so
+  those family overrides matched nothing in the intermediate revision (the Amazon/Walmart/Target/Uber rules among them). Found while applying
+  the single permitted map revision; the regexes were repaired, the build re-run, and audit 2 and the freeze used the corrected map. The 0.7468
+  and 0.7524 mappable shares reported for the intermediate revision were therefore invalid; audit 1 ran on the first draft, not affected.
+- **Duplicate content.** 6.0% of Delaware and 7.9% of DC rows have identical content (unit, date, vendor, amount, label). Kept as plausible
+  genuine repeats and made unique with an ordinal in `src_row_hash`; the plan's <= 0.1% duplicate check is therefore met by construction only.
+- **Overrides.** The key-override list is the top-50 A-train payee keys plus 16 extra keys (66 total), and there are 14 family regexes, both
+  beyond the plan's "top 50" text; coordinator-directed in the single permitted revision.
+- **M0/M1 confidence scheme (my choice, not in the plan).** Household lookup = 1.0, A lookup tier = 0.999, gated synthetic lookup = 0.998, else
+  the LR max probability; abstain = 0; a tunable threshold then gives coverage at 0.95 target. M1 adds A-train as one LR row per (mk2, category)
+  at weight 1.0 plus a single-category lookup. Training weights for M2: synthetic 1, A-train sample 1, household 5 (untuned); synthetic
+  stride-sampled at 4% (110,165 mappable rows), A-train sample 15% by payee group (37,989 mappable rows).
+- **Seen definition.** `seen` = PM synthetic lookup, v7 pools, A-train and household-train keys (merchant_key_v2 of the descriptor cut to 50
+  characters); the household keys were ORed in at evaluation, as specified.
+- **Post-hoc, NOT pre-registered.** Because the all-rows A-dev thresholds did not hold precision on unseen vendors, I re-tuned thresholds on
+  A-dev unseen rows only (still the tuning set). DC unseen: M0 0.011 (0.690), M1 0.116 (0.854), M2 0.274 (0.9295), M2-L 0.185 (0.880) as coverage
+  (precision); gains M2-M0 +0.263 [0.188, 0.344], M1-M0 +0.105 [0.079, 0.139], M2-M2-L +0.088 [0.023, 0.163]; A-test unseen M2-M2-L +0.051
+  [-0.027, 0.114]. Precision still below 0.93 for every model but M2, which sits at 0.9295. This changes no pre-registered verdict.
+- **Step 6 (BC silver tier) skipped**, as instructed.
+- **Bank-style variant.** DC test rows were rendered through `gen.render` (cardA/cardB, 25-character seller, store numbers, city tail), but
+  ledger features were reused from the raw rows and thresholds were not re-tuned, so the precision drop is partly a threshold effect.
+- **Other.** DC audit slices (5% + 5% of DC payee groups) are excluded from DC scoring; the household PM lookup keys needed household rows and
+  were added only at step 7; 196 small units dropped; no unit was large enough to be split.
+
+**Follow-ups.**
+- **Calibration on unseen vendors.** Precision on unseen rows is 0.86-0.93, below the 0.95 target for every model; try unseen-aware
+  calibration (isotonic or temperature scaling on A-dev unseen rows, or a seen/unseen-specific threshold) and re-measure on fresh data.
+- **M0-first cascade.** Use M0 when its household lookup is confident and M2 otherwise, to keep the household result while gaining on public
+  vendors. Needs fresh test data because DC is now spent: candidates are Delaware 2014-2023 (same payee-group split) and other states' p-card data.
+- **A Canadian business source.** Still no transaction-level Canadian vendor+amount+date+category source; keep looking (design partners).
+- **BC silver tier.** Claude-label the distinct BC merchant strings per merchant (training only, never scored) and run the M2+BC ablation.
+- Report: `reports/public-business-ledgers.md`; journal entry in `notebook/` (2026-11-02).

@@ -105,3 +105,9 @@ Publisher/source pages consulted for the [survey](../docs/benchmarks.md#4-public
 - <https://www.cibc.com/content/dam/personal_banking/ways_to_bank/pdfs/how-toguide-cibc-estatements-fr.pdf>
 - <https://www.desjardins.com/fr/comptes-services/documents-releves.html>
 - <https://www.ca-norddefrance.fr/Vitrine/ObjCommun/Fic/NordDeFrance/comm_client/e_releve_pro.pdf>
+
+## Public p-card transactions (Delaware, DC), retrieved 2026-11-02
+- **Delaware:** State Employee Credit Card Transactions, <https://data.delaware.gov/resource/nurt-5rqw.json>, Public Domain; 2,251,316 rows total, 574,941 in the 2023-10-01..2026-09-30 window; fields merchant, MCC-style category, date, amount, department. Used as train/dev/test by payee group.
+- **DC:** Purchase Card Transactions (Office of Contracting and Procurement), ArcGIS MapServer 50 on maps2.dcgis.dc.gov, CC BY 4.0; 647,494 rows total, 107,105 in the window; vendor name capped at 50 characters. Used as a test set only, aggregates only, with attribution.
+- Failed the source gate or not found: New Brunswick p-card (empty records), NYC p-card (2021, no licence), Denver checkbook (AP, not card), Indiana, GoC and Canadian city portals; BC p-card deferred (aggregated, no date); Oklahoma excluded (licence unstated, cardholder names).
+- Data local, not in repo: `F:/projects/finance-models-data/v7/public_ledgers/`. See [plan](../planning/plans/2026-11-02-public-business-ledgers.md).
