@@ -83,3 +83,7 @@ V4.5 local Qwen9B audit: 28,491 identities, no exemptions, same-L2 decisions, or
 ## 2026-11-02: v7 ledger simulator and stage-2 S
 
 Ledger-level simulator (19 archetypes, laws L01-L14, processor/payroll/tax flows, bounded matcher candidates) plus an HGB stage-2 over [PM out-of-fold prior + truth-blind ledger features], trained on synthetic rows only. Result: synthetic structure is cleaner than real (shortcut gap +38% after one re-mix); S loses real-dev coverage to PM (unseen -0.167, all -0.216) because synthetic-trained confidences are over-confident on real rows. The independent business set passes (+0.315). Verdict: dataset shipped, S not adopted. Real side is one household. See [plan](../planning/plans/2026-11-02-v7-ledger-dataset.md) and [report](../reports/v7-ledger-dataset.md).
+
+## 2026-11-02: public-ledger M1/M2 (A-train tier plus ledger-aware HGB)
+
+M1 adds Delaware train rows to the PM as weighted LR rows and a lookup tier; M2 is an HGB over the M1 out-of-fold prior and truth-blind ledger features, trained on stride-sampled synthetic, a 15% payee-grouped Delaware sample and household train; M2-L drops the ledger features. Verdict: `partial`. DC unseen coverage at the 0.95 target: M0 0.009, M1 0.030, M2 0.377, M2-L 0.200 (realized precision 0.662, 0.905, 0.889, 0.873); every comparison is a calibration fail; household dev coverage falls (M2 minus M0 -0.158 unseen). Evidence: [plan](../planning/plans/2026-11-02-public-business-ledgers.md), [report](../reports/public-business-ledgers.md).

@@ -1,0 +1,660 @@
+version: public-map-1
+status: FROZEN 2026-11-02 after audit 1 (5.3%) + audit 2 (1.9%)
+known_limits:
+- Government Services NEC left as U
+- Auto Truck Dealers set to U
+- Direct Marketing-Continuity set to U
+- Misc Specialty Retail and Publishing set to U
+- FRAUD CREDIT labelled Travel
+- 7-Eleven as Fuel vs Wawa as U
+taxonomy: docs/category-guide.md (23 categories); U = unmappable (guide_mappable=false, excluded from training and scoring)
+label_key_rule: uppercase the source label and delete every character outside [A-Z0-9]; Delaware cat_descr and DC MCC_DESCRIPTION share the MCC vocabulary (DC writes + for AND and adds hotel/airline/rental
+  brand names)
+precedence:
+- key_overrides (exact canon payee key)
+- family_overrides (regex on the raw descriptor, uppercase)
+- categories (source label)
+- default U for unlisted labels
+payee_key: finlab pools.canon_key(raw_description[:50])
+biz_class: operating_expense for every mappable row, null for U (not scored)
+categories:
+  Cash & ATM:
+  - MEMBER-AUTOMATED CASH DISBURSEMENT
+  Dining & coffee:
+  - BAKERIES
+  - CATERERS
+  - EATING PLACES RESTAURANTS
+  - FAST FOOD RESTAURANTS
+  Education:
+  - COLLEGES UNIV PRO SCHOOLS JUNIOR COLLEGES
+  - SCHOOLS BUSINESS AND SECRETARIAL
+  - SCHOOLS CORRESPONDENCE
+  - SCHOOLS EDUCATIONAL SVC-NOT ELSEWHERE CLASSIFIED
+  - SCHOOLS ELEMENTARY AND SECONDARY
+  - SCHOOLS TRADE AND VOCATIONAL
+  Entertainment:
+  - AMUSEMENT PARKS CARNIVALS CIRCUS FORTUNE TELLERS
+  - AQUARIUMS DOLPHINARIUMS AND SEAQUARIUMS
+  - ATHLTIC FIELDS COMMRCL SPRT SPRT CLBS SPRT PROMOTR
+  - BANDS ORCHESTRAS MISC ENTRTNRS-NOT ELSWHR CLAS
+  - BAR LOUNGE DISCO NIGHTCLUB TAVERN-ALCOHOLIC DRINKS
+  - BOWLING ALLEYS
+  - CLUBS-CNTRY MBRSHIPATHLET REC SPRTS PRIVATE GOLF
+  - DANCE HALLS SCHOOLS AND STUDIOS
+  - GAMES
+  - GOLF COURSES-PUBLIC
+  - MOTION PICTURE THEATERS
+  - MOTION PICTURE-VIDEO TAPE PRODUCTION-DISTRIBUTION
+  - POOL AND BILLIARD ESTABLISHMENTS
+  - RECREATION SERVICES NOT ELSEWHERE CLASSIFIED
+  - RECREATIONAL AND SPORTING CAMPS
+  - THEATRICAL PRODUCERSEXCL MOTION PIX TICKET AGNCY
+  - TOURIST ATTRACTIONS AND EXHIBITS
+  - VIDEO AMUSEMENT GAME SUPPLIES
+  - VIDEO ENTERTAINMENT RENTAL STORES
+  - VIDEO GAME ARCADES-ESTABLISHMENTS
+  Fuel:
+  - ELECTRIC VEHICLE CHARGING TO PAYMENTNET
+  - FUEL DISPENSER AUTOMATED
+  - SERVICE STATIONS WITH OR WITHOUT ANCILLARY SERVICE
+  Gifts & donations:
+  - ORGANIZATIONS POLITICAL
+  - ORGANIZATIONS RELIGIOUS
+  Government & taxes:
+  - COURT COSTS INCLUDING ALIMONY AND CHILD SUPPORT
+  - FINES
+  - TAX PAYMENTS
+  Groceries:
+  - DAIRY PRODUCTS STORES
+  - FREEZER LOCKER MEAT PROVISIONERS
+  - GROCERY STORES SUPERMARKETS
+  Health & pharmacy:
+  - AMBULANCE SERVICES
+  - CHIROPODISTS PODIATRISTS
+  - CHIROPRACTORS
+  - DENTAL-LAB-MED-OPHTHALMIC HOSP EQUIP SUPPLIES
+  - DENTISTS ORTHODONTISTS
+  - DOCTORS NOT ELSEWHERE CLASSIFIED
+  - DRUG STORES PHARMACIES
+  - HEALTH PRACTITIONERS MEDICAL SRVCS-NOT ELSEWHERE
+  - HEARING AIDS-SALES SERVICE SUPPLY STORES
+  - HOSPITALS
+  - MEDICAL AND DENTAL LABORATORIES
+  - NURSING AND PERSONAL CARE FACILITIES
+  - OPTICIANS OPTICAL GOODS EYEGLASSES
+  - OPTOMETRISTS OPHTHALMOLOGISTS
+  - ORTHOPEDIC GOODS-ARTIFICIAL LIMB STORES
+  Housing:
+  - REAL ESTATE AGENTS AND MANAGERS-RENTALS
+  Insurance:
+  - DIRECT MARKETING-INSURANCE SERVICES
+  - INSURANCE SALES UNDERWRITING AND PREMIUMS
+  Personal care:
+  - BARBER AND BEAUTY SHOPS
+  - HEALTH AND BEAUTY SPAS
+  - WIG AND TOUPEE SHOPS
+  Professional services:
+  - ACCOUNTING AUDITING AND BOOKKEEPING SERVICES
+  - ARCHITECTURAL ENGINEERING AND SURVEYING SERVICES
+  - ATTORNEYS LEGAL SERVICES
+  - COMMERCIAL ART GRAPHICS PHOTOGRAPHY
+  - CONSULTING MANAGEMENT AND PUBLIC RELATIONS SVCS
+  - CONSUMER CREDIT REPORTING AGENCIES
+  - DEBT MARRIAGE PERSONAL-COUNSELING SERVICE
+  - DETECTVE-PROTECTVE AGNCY SECURITY SRVS ARMOR CARS
+  - EMPLOYMENT AGENCIES TEMPORARY HELP SERVICES
+  - PHOTOGRAPHIC STUDIOS
+  - PROFESSIONAL SERVICES-NOT ELSEWHERE CLASSIFIED
+  - QUICK COPY REPRODUCTION AND BLUEPRINTING SERVICES
+  - STENOGRAPHIC AND SECRETARIAL SUPPORT SERVICES
+  - TAX PREPARATION SERVICE
+  - TESTING LABORATORIES NON-MEDICAL
+  - TYPESETTING PLATE MAKING RELATED SERVICES
+  Shopping & retail:
+  - ACCESSORY AND APPAREL STORES-MISCELLANEOUS
+  - ANTIQUE REPRODUCTION STORES
+  - ANTIQUE SHOPS-SALES REPAIRS RESTORATION SERVICES
+  - ART DEALERS AND GALLERIES
+  - ARTIST SUPPLY STORES CRAFT SHOPS
+  - AUTOMOTIVE PARTS ACCESSORIES STORES
+  - AUTOMOTIVE TIRE STORES
+  - BICYCLE SHOPS-SALES AND SERVICE
+  - BOOK STORES
+  - BOOKS PERIODICALS AND NEWSPAPERS
+  - BUILDING MATERIALS LUMBER STORES
+  - CAMERA AND PHOTOGRAPHIC SUPPLY STORES
+  - CANDY NUT CONFECTIONERY STORES
+  - CHEMICALS-ALLIED PRODUCTS NOT ELSEWHERE CLASSIFIED
+  - CHILDRENS AND INFANTS WEAR STORES
+  - CLOCK JEWELRY WATCH AND SILVERWARE STORE
+  - COMMERCIAL EQUIPMENT NOT ELSEWHERE CLASSIFIED
+  - COMMERCIAL FOOTWEAR
+  - COMPUTERS COMPUTER PERIPHERAL EQUIPMENT SOFTWARE
+  - CONSTRUCTION MATERIALS NOT ELSEWHERE CLASSIFIED
+  - COSMETIC STORES
+  - CRYSTAL AND GLASSWARE STORES
+  - DEPARTMENT STORES
+  - DIRECT MARKETING-COMBINATION CATALOG-RETAIL MERCH
+  - DISCOUNT STORES
+  - DRAPERY UPOLSTERY AND WINDOW COVERINGS STORES
+  - DRUGS DRUP PROPRIETARIES AND DRUGGISTS SUPPLIES
+  - DURABLE GOODS NOT ELSEWHERE CLASSIFIED
+  - DUTY FREE STORES
+  - ELECTRICAL PARTS AND EQUIPMENT
+  - ELECTRONIC SALES
+  - EQUIP FURNITURE HOME FURNSHNGS STRS EXCPT APPL
+  - FABRIC NEEDLEWORK PIECE GOODS AND SEWING STORES
+  - FAMILY CLOTHING STORES
+  - FIREPLACE FIREPLACE SCREENS ACCESSORIES STORES
+  - FLOOR COVERING STORES
+  - FLORIST SUPPLIES NURSERY STOCK FLOWERS
+  - FLORISTS
+  - GAME TOY AND HOBBY SHOPS
+  - GIFT CARD NOVELTY AND SOUVENIR SHOPS
+  - GLASS PAINT WALLPAPER STORES
+  - HARDWARE EQUIPMENT AND SUPPLIES
+  - HARDWARE STORES
+  - HOME SUPPLY WAREHOUSE STORES
+  - HOUSEHOLD APPLIANCE STORES
+  - INDUSTRIAL SUPPLIES NOT ELSEWHERE CLASSIFIED
+  - LAWN AND GARDEN SUPPLY STORES
+  - LEATHER GOODS AND LUGGAGE STORES
+  - MEDIA- BOOKSMOVIESMUSIC
+  - MENS AND BOYS CLOTHING AND ACCESSORIES STORES
+  - MENS AND WOMENS CLOTHING STORES
+  - MENS-WOMENS-CHILDRENS UNIFORMS-COMMERCIAL CLOTH
+  - METAL SERVICE CENTERS AND OFFICES
+  - MISC-AUTO-AIRCRAFT-FARM EQUIP NOT ELSEWHERE CLASS
+  - MISCELLANEOUS HOUSE FURNISHING SPECIALTY SHOPS
+  - MOTOR VEHICLE SUPPLIES AND NEW PARTS
+  - MUSIC STORES-INSTRUMENTS PIANOS SHEET MUSIC
+  - NEWS DEALERS AND NEWSSTANDS
+  - NONDURABLE GOODS NOT ELSEWHERE CLASSIFIED
+  - OFFICE AND COMMERCIAL FURNITURE
+  - OFFICE PHOTOGRAPHIC PHOTOCOPY MICROFILM EQUIPMT
+  - OFFICE SCHOOL SUPPLY AND STATIONERY STORES
+  - PACKAGE STORES BEER WINE LIQUOR
+  - PAINTS VARNISHES AND SUPPLIES
+  - PET SHOPS - PET FOODS AND SUPPLIES
+  - PHOTO DEVELOPING PHOTOFINISHING LABORATORIES
+  - PIECE GOODS NOTIONS AND OTHER DRY GOODS
+  - PLUMBING AND HEATING EQUIPMENT
+  - PRECIOUS STONES AND METALS WATCHES AND JEWELRY
+  - RECORD SHOPS
+  - RELIGIOUS GOODS STORES
+  - SALVAGE AND WRECKING YARDS
+  - SECOND HAND STORES USED MERCHANDISE STORES
+  - SHOE STORES
+  - SPORTING GOODS STORES
+  - SPORTS APPAREL RIDING APPAREL STORES
+  - STAMP COIN STORES-PHILATELIC NUMISMATIC SUPPLY
+  - STATIONERY-OFFICE SUPPLIES-PRINTING WRITING PAP
+  - SWIMMING POOLS - SALES AND SUPPLIES
+  - TELECOMMUNICATION EQUIPMENT INCL TELEPHONE SALES
+  - TENT AND AWNING SHOPS
+  - VARIETY STORES
+  - WHOLESALE CLUBS
+  - WOMENS ACCESSORY AND SPECIALTY STORES
+  - WOMENS READY TO WEAR STORES
+  Subscriptions & software:
+  - APPLICATIONS - EXCLUDES GAMES
+  - COMP PROGRAMING DATA PRCSNG INTGRTD SYS DSGN SRVS
+  - COMPUTER NETWORK-INFORMATION SERVICES
+  - COMPUTER SOFTWARE STORES
+  - INFORMATION RETRIEVAL SERVICES
+  Transportation:
+  - AUTOMOBILE PARKING LOTS AND GARAGES
+  - AUTOMOTIVE BODY REPAIR SHOPS
+  - AUTOMOTIVE SERVICE SHOPS
+  - BRIDGE AND ROAD FEES TOLLS
+  - BUS LINES
+  - CAR WASHES
+  - LIMOUSINES AND TAXICABS
+  - PASSENGER RAILWAYS
+  - TIRE RETREADING AND REPAIR SHOPS
+  - TOWING SERVICES
+  - TRANSPRTN-SUBRBN + LOCAL COMTR PSNGR INCL FERRIES
+  - TRANSPRTN-SUBRBN AND LOCAL COMTR PSNGR INCL FERRIES
+  Travel:
+  - AIR CAN
+  - AIR CARRIERS AIRLINES-NOT ELSEWHERE CLASSIFIED
+  - AIR FRANCE
+  - AIRLINE
+  - AIRPORTS AIRPORT TERMINALS FLYING FIELDS
+  - ALAMO RENT-A-CAR
+  - ALASKA AIRLINES INC.
+  - ALOFT HOTELS
+  - AMERICAN AIRLINES
+  - AUTOGRAPH
+  - AUTOMOBILE RENTAL AGENCY-NOT ELSEWHERE CLASSIFIED
+  - AVIS RENT A CAR
+  - BALLYS HOTEL AND CASINO
+  - BELLAGIO HOTEL AND CASINO
+  - BEST WESTERN HOTELS
+  - BUDGET RENT-A-CAR
+  - CAESARS HOTEL AND CASINO
+  - CAMPGROUNDS AND TRAILER PARKS
+  - CANDLEWOOD SUITES
+  - CANOPY
+  - CAR RENTAL
+  - CLARION HOTELS
+  - COMFORT INNS
+  - CONRAD HOTELS
+  - COSMOPOLITAN HOTEL
+  - COUNTRY INN BY CARLSON
+  - COURTYARD BY MARRIOTT
+  - CROWNE PLAZA HOTELS
+  - CURIO HOTELS
+  - DAYS INNS
+  - DELTA
+  - DELTA HOTELS
+  - DISNEY RESORTS
+  - DOUBLETREE
+  - DRURY INN
+  - ELEMENT
+  - EMBASSY HOTELS
+  - EMBASSY SUITES
+  - EMIRATES AIRLINES (ABBR. EMIRATES)
+  - ENTERPRISE RENT-A-CAR
+  - EXTENDED STAY
+  - FAIRFIELD INN
+  - FAIRMONT HOTELS
+  - FONTAINEBLEAU RESORT
+  - FOUR POINTS HOTELS
+  - FOUR SEASONS HOTELS
+  - FRONTIER
+  - GAYLORD OPRYLAND
+  - GAYLORD PALMS
+  - GENERAL RENT-A-CAR
+  - GOLDEN NUGGET
+  - GREAT WOLF
+  - HAMPTON INN HOTELS
+  - HARRAHS HOTELS AND CASINOS
+  - HERTZ
+  - HILTON
+  - HILTON GARDEN INN
+  - HILTON INTERNATIONAL
+  - HOLIDAY INNS
+  - HOMES2 SUITES BY HILTON
+  - HOMEWOOD SUITES
+  - HOTEL INDIGO
+  - HOWARD JOHNSON
+  - HYATT HOTELS
+  - HYATT PLACE
+  - INTERCONTINENTAL HOTELS
+  - JETBLUE AIRWAYS (JETBLUE)
+  - LAQUINTA INNS
+  - LODGING
+  - LODGING-HOTELS MOTELS RESORTS-NOT CLASSIFIED
+  - LOEWS HOTELS
+  - LUXOR HOTEL AND CASINO
+  - MANDALAY BAY RESORT
+  - MARRIOTT
+  - MERIDIEN HOTELS
+  - MGM GRAND HOTEL
+  - MONTE CARLO HOTEL AND CASINO
+  - MOTEL 6
+  - NATIONAL CAR RENTAL
+  - OMNI HOTELS
+  - PARIS LAS VEGAS HOTEL
+  - PENINSULA HOTELS
+  - PEPPERMILL HOTEL CASINO
+  - PREMIER INN
+  - QANTAS
+  - QATAR AIRWAYS COMPANY W.L.L. (QATAR AIR)
+  - QUALITY INNS
+  - RADISSON BLU
+  - RADISSON HOTELS
+  - RED ROOF INNS
+  - RENAISSANCE HOTELS
+  - RENT A WRECK
+  - RESIDENCE INN
+  - ROSEN HOTELS + RESORTS
+  - ROSEN HOTELS AND RESORTS
+  - SHERATON
+  - SIXT CAR RENTAL
+  - SOFITEL HOTELS
+  - SONESTA HOTELS
+  - SOUTHWEST AIRLINES
+  - SPIRIT AIRLINES-SPIRIT
+  - SPRINGHILL SUITES
+  - STAYBRIDGE SUITES
+  - SUN COUNTRY AIRLINES
+  - SWISSOTEL
+  - TACA INTERNATIONAL
+  - TAP (PORTUGAL)
+  - THE FLAMINGO HOTELS
+  - THE PALACE HOTEL
+  - THE RITZ-CARLTON
+  - THY (TURKEY)
+  - TIMESHARES
+  - TOWNEPLACE SUITES
+  - TRAVEL
+  - TRAVEL AGENCIES AND TOUR OPERATORS
+  - UNITED AIRLINES
+  - VENETIAN RESORT HOTEL AND CASINO
+  - W HOTELS
+  - WALDORF
+  - WESTIN
+  - WYNDHAM
+  - WYNN LAS VEGAS
+  U:
+  - ADVERTISING SERVICES
+  - AGRICULTURAL COOPERATIVES
+  - AIR CONDITIONING AND REFRIGERATION REPAIR SHOPS
+  - ALTERATIONS MENDING SEAMSTRESSES TAILORS
+  - ASSOCIATIONS-CIVIC SOCIAL AND FRATERNAL
+  - AUTO TRUCK DLRS-SALES SVC REPRS PRTS LEASING
+  - AUTOMOBILE AND TRUCK DEALERS-USED ONLY-SALES
+  - AUTOMOBILE ASSOCIATIONS
+  - AUTOMOTIVE PAINT SHOPS
+  - BOAT DEALERS
+  - BOAT LEASES AND BOAT RENTALS
+  - BUSINESS SERVICES-NOT ELSEWHERE CLASSIFIED
+  - BUYING-SHOPPING CLUBS SERVICES
+  - CAMPER DEALERS RECREATIONAL AND UTILITY TRAILERS
+  - CARPENTRY CONTRACTORS
+  - CARPET AND UPHOLSTERY CLEANING
+  - CHILD CARE SERVICES
+  - CLEANING AND MAINTENANCE JANITORIAL SERVICES
+  - CLEANING GARMENT AND LAUNDRY SERVICES
+  - CLOTHING RENTAL-COSTUMES UNIFORMS FORMAL WEAR
+  - COMPUTER MAIN-REPAIR-SERVICES NOT ELSEWHERE CLASS
+  - CONCRETE WORK CONTRACTORS
+  - CONTRACTORS SPECIAL TRADE-NOT ELSEWHERE CLASSIFIED
+  - COURIER SVC-AIR GROUND FREIGHT FORWARDERS
+  - DIRECT MARKETING-CATALOG MERCHANTS
+  - DIRECT MARKETING-CONTINUITY-SUBSCRIPTION MERCHANTS
+  - DIRECT MARKETING-OTHER DIRECT MARKETERS-NOT ELSEW
+  - DRY CLEANERS
+  - ELECTRICAL AND SMALL APPLIANCE REPAIR SHOPS
+  - ELECTRICAL CONTRACTORS
+  - ELECTRONIC REPAIR SHOPS
+  - EQUIPMENT RENTALLEASING SVS FURNTURE-TOOL RENTAL
+  - EXTERMINATING AND DISINFECTING SERVICES
+  - FREIGHT CARRIER TRUCKING-LCL-LNG DIST MVG-STORAGE
+  - FUNERAL SERVICE AND CREMATORIES
+  - FURNITURE-REUPHOLSTERY AND REPAIR REFINISHING
+  - GENERAL CONTRACTORS-RESIDENTIAL BUILDINGS
+  - GOVERNMENT SERVICES-NOT ELSEWHERE CLASSIFIED
+  - HAT CLEANING SHOPS SHOE REPAIR SHOPS SHOE SHINE
+  - HEATING PLUMBING AIR CONDITIONING CONTRACTORS
+  - INSULATION MASONRY PLSTER STONEWRK TILESET CNTRCTR
+  - INTERNAL TRANSACTION
+  - INTRA-GOVERNMENT PURCHASES-GOVERNMENT ONLY
+  - LANDSCAPING AND HORTICULTURAL SERVICES
+  - LARGE DIGITAL GOODS MERCHANT
+  - LAUNDRY SERVICES - FAMILY AND COMMERICAL
+  - MARINAS MARINE SERVICE-SUPPLIES
+  - MEMBER-MERCHANDISE AND SERVICES
+  - MISC FOOD STORE-CONVENIENCE MRKT SPLTY VENDNG MACS
+  - MISCELLANEOUS AND SPECIALTY RETAIL STORES
+  - MISCELLANEOUS GENERAL MERCHANDISE
+  - MISCELLANEOUS PUBLISHING AND PRINTING
+  - MISCELLANEOUS REPAIR SHOPS AND RELATED SERVICES
+  - MISCELLANEOUS SERVICES
+  - MOTOR HOME DEALERS
+  - MOTORCYCLE SHOPS AND DEALERS
+  - ORGANIZATIONS CHARITABLE AND SOCIAL SERVICES
+  - ORGANIZATIONS MEMBERSHIP-NOT ELSEWHERE CLASSIFIED
+  - OTHER SERVICES NOT ELSEWHERE CLASSIFIED
+  - PAWN SHOPS
+  - PETROLEUM AND PETROLEUM PRODUCTS
+  - POI FUNDING - EXCL MONEYSEND
+  - POSTAL SERVICES-GOVERNMENT ONLY
+  - PUBLIC WAREHOUSING-FARM REFRIG GOODS HHG STORAGE
+  - RAILROADS - FREIGHT
+  - ROOFING AND SIDING SHEET METAL WORK CONTRACTORS
+  - SANITATION POLISHING SPECIALITY CLEANING PREP
+  - TRANSPORTATION SERVICES NOT ELSEWHERE CLASSIFIED
+  - TRUCK RENTAL
+  - UNKNOWN
+  - VETERINARY SERVICES
+  - WELDING REPAIR
+  Utilities & telecom:
+  - CABLE SATELLITE OTHER PAY TELEVISION RADIO SVCS
+  - FUEL DEALERS-COAL FUEL OIL LIQ PETROLEUM WOOD
+  - TELECOM INCL PREPAID-RECURRING PHONE SVCS
+  - UTLTS-ELCTRC GAS HEATING OIL SANITARY WATER
+key_overrides:
+  AMAZON MKTPL:
+    category: Shopping & retail
+    why: 'coordinator decision: Amazon marketplace is Shopping & retail (household gold convention); MCC Book Stores is the Amazon marketplace code'
+  GRAINGER:
+    category: Shopping & retail
+    why: 'keep: industrial supply distributor'
+  AMAZON COM:
+    category: Shopping & retail
+    why: 'coordinator decision: as above'
+  UBER TRIP:
+    category: Transportation
+    why: UBER *TRIP is a passenger ride descriptor; source category Travel (travel agency MCC) is wrong for a ride
+  VERIZONWRLSS RTCCR:
+    category: Utilities & telecom
+    why: keep
+  EASTERN SHORE:
+    category: U
+    why: coffee/water service supplier with mixed goods; no single guide category
+  CITY OF:
+    category: keep
+    why: override deleted in the single permitted revision; MCC decides
+  USPS PO:
+    category: U
+    why: postal services; no guide category
+  ACME:
+    category: Groceries
+    why: 'keep: supermarket'
+  COL PRKNG:
+    category: Transportation
+    why: parking (source category Shopping & retail is wrong)
+  INTERNATIONAL TRANSACTION:
+    category: Fees & interest
+    why: item 5
+  DSCYF CRIMINAL:
+    category: U
+    why: state agency background-check fee; source labels conflict
+  DELAWARE ELECTRIC:
+    category: Utilities & telecom
+    why: keep
+  SOUTHWES:
+    category: Travel
+    why: 'keep: airline'
+  CHICK FIL:
+    category: Dining & coffee
+    why: keep
+  WM SUPERCENTER:
+    category: Shopping & retail
+    why: 'revision item 10: Walmart is Shopping & retail (do not infer groceries)'
+  WAWA:
+    category: U
+    why: convenience store plus fuel; mixed (source splits Fuel/U)
+  AMERICAN AI:
+    category: Travel
+    why: 'keep: airline'
+  UNITED ELECTRIC:
+    category: Shopping & retail
+    why: 'keep: electrical supply'
+  BJS WHOLESALE:
+    category: Shopping & retail
+    why: 'revision item 10: wholesale clubs are Shopping & retail'
+  MILLMAN NAPA:
+    category: Shopping & retail
+    why: 'keep: auto parts'
+  E ZPASS:
+    category: Transportation
+    why: 'keep: tolls'
+  KEEFE SUPPLY:
+    category: U
+    why: 'institutional commissary supplier: mixed goods'
+  FISHER AUTO:
+    category: Shopping & retail
+    why: 'keep: auto parts'
+  DOJ INTERNAL:
+    category: U
+    why: 'internal recharge lines carrying unrelated merchant MCCs (lodging, travel, storage...): not fee lines, so U (revision item 5)'
+  TRACTOR SUPPLY:
+    category: Shopping & retail
+    why: 'keep: farm/hardware retail'
+  WB MASON:
+    category: Shopping & retail
+    why: 'keep: office supplies'
+  STATE JANITORIAL:
+    category: Shopping & retail
+    why: 'keep: janitorial supplies'
+  DELTA AIR:
+    category: Travel
+    why: 'keep: airline fees are travel'
+  HOMEDEPOT COM:
+    category: Shopping & retail
+    why: 'coordinator decision: Home Depot is Shopping & retail (consistent with v7 RONA)'
+  DOLLAR TREE:
+    category: Shopping & retail
+    why: 'coordinator decision: Dollar chains are Shopping & retail'
+  SAMS CLUB:
+    category: Shopping & retail
+    why: revision item 10
+  UNITED:
+    category: Travel
+    why: 'keep: United Airlines ticket descriptor'
+  IDENTOGO FINGE:
+    category: Government & taxes
+    why: 'revision item 9: state fingerprint/background-check fee'
+  HYATT REGENCY:
+    category: keep
+    why: MCC splits lodging vs hotel restaurant correctly; no override
+  VERIZON BILL:
+    category: Utilities & telecom
+    why: keep
+  PHILADELPHIA PARKING:
+    category: Transportation
+    why: 'keep: parking authority'
+  4IMPRINT:
+    category: U
+    why: promotional products direct marketer
+  HILYARDS:
+    category: Shopping & retail
+    why: 'keep: janitorial/supply'
+  MSC:
+    category: Shopping & retail
+    why: 'keep: industrial supply'
+  WM COM:
+    category: Utilities & telecom
+    why: 'keep: Waste Management (sanitary service)'
+  FASTENAL 01DESEA:
+    category: Shopping & retail
+    why: keep
+  NAPA:
+    category: Shopping & retail
+    why: 'keep: auto parts'
+  SHERWIN WILLIAMS:
+    category: Shopping & retail
+    why: 'keep: paint retail'
+  REDNERS MKTS:
+    category: Groceries
+    why: keep
+  ULINE SHIP:
+    category: Shopping & retail
+    why: packaging supplies; source splits U/Shopping
+  TRANSTECK TRUCK:
+    category: keep
+    why: override deleted in the single permitted revision; MCC decides
+  STARBUCKS:
+    category: Dining & coffee
+    why: keep
+  CANON PAYMENT:
+    category: U
+    why: 'copier lease/payment: not a merchandise purchase'
+  HILTON HOTELS:
+    category: keep
+    why: MCC splits lodging vs hotel restaurant; no override
+  MINUTEMAN PRESS:
+    category: Professional services
+    why: 'revision item 8: print shop'
+  SYDAR OF:
+    category: Professional services
+    why: revision item 8
+  SMART CITY:
+    category: Utilities & telecom
+    why: 'revision item 8: Smart City Networks (internet)'
+  BUSINESS INSURANCE:
+    category: Insurance
+    why: revision item 8
+  DELAWARE DMV:
+    category: Government & taxes
+    why: revision item 9
+  IDENTOGO FINGERPRINT:
+    category: Government & taxes
+    why: revision item 9
+  IDENTOGO:
+    category: Government & taxes
+    why: revision item 9
+  CLIA LABORATORY:
+    category: Government & taxes
+    why: revision item 9
+  STAMPS COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  BILL COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  SMARTDRAW SOFTWARE:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  MATTERPORT COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  LUCIDCHART COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  INFOGRAM COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  WORDFENCE COM:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+  CHARGE PREZI:
+    category: Subscriptions & software
+    why: 'revision item 11: SaaS vendor under the Computers/Peripherals/Software MCC'
+family_overrides:
+- pattern: \b(AMAZON PRIME|AMZN PRIME|PRIME VIDEO|KINDLE|AUDIBLE|AMAZON WEB|AWS)\b
+  category: Subscriptions & software
+  why: Prime, Kindle, Audible, AWS
+- pattern: \b(AMAZON|AMZN)\b
+  category: Shopping & retail
+  why: Amazon marketplace
+- pattern: \b(WAL[- ]?MART|WALMART|WM SUPERCENTER|WM SUPERCNTER|COSTCO|SAMS ?CLUB|BJS ?WHOLESALE|BJ S WHOLESALE)\b
+  category: Shopping & retail
+  why: 'revision item 10: Walmart and wholesale clubs are Shopping & retail (do not infer groceries)'
+- pattern: \b(TARGET|DOLLAR TREE|DOLLAR[- ]?GENERAL|FAMILY DOLLAR)\b
+  category: Shopping & retail
+  why: Target and Dollar chains
+- pattern: \b(HOME ?DEPOT|HOMEDEPOT|LOWES|LOWE S)\b
+  category: Shopping & retail
+  why: home improvement
+- pattern: ^(PAYPAL|PP)\s?\*|\bPAYPAL\b
+  category: U
+  why: PayPal stays U (underlying merchant unknown)
+- pattern: \bEVENTBRITE\b
+  category: U
+  why: 'revision item 8: Eventbrite is U'
+- pattern: \b(MSFT|MICROSOFT)\b|\bSPROUT SOCIAL\b|\bGREETLY\b|\bCANVA\b|\bMAILCHIMP\b|CONSTANT ?-?CONTACT|\bLINKEDIN\b
+  category: Subscriptions & software
+  why: 'revision item 8: SaaS vendors (Microsoft, Sprout Social, Greetly, Canva, Mailchimp, Constant Contact, LinkedIn)'
+- pattern: \bDAVE (AND |& )?BUSTER
+  category: Entertainment
+  why: 'revision item 8: Dave and Busters'
+- pattern: \bSYDAR\b
+  category: Professional services
+  why: revision item 8
+- pattern: \bDMV\b(?! ACADEMY)|\bIDENTOGO\b|\bCLIA LAB
+  category: Government & taxes
+  why: 'revision item 9: DMV, IdentoGO, CLIA fees'
+- pattern: \bUBER\s?\*?\s?EATS\b
+  category: Dining & coffee
+  why: Uber Eats
+- pattern: \b(UBER\s?\*?\s?TRIP|LYFT)\b
+  category: Transportation
+  why: Uber trips and Lyft
+- pattern: ^UBER\b
+  category: U
+  why: plain Uber without service evidence is uncertain (guide)
