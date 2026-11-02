@@ -417,3 +417,12 @@ network LLM, new test suite or Claude review; no real-data conclusions. See
 ### 2026-10-31 ? synth5 per-account descriptor targets
 
 Optional aggregate-only profile extension and bounded field formatting authored. Fictional Windows smoke: 2765 rows, 400 pairs, zero gate flags; token fit remains approximate. [Evidence](../planning/reports/2026-10-31-synth5-iter2.md). No private input or real realism measurement.
+
+
+### 2026-11-02 · v5 realfull categorizer + matcher dataset
+
+All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B by Opus. Agreement 0.90–0.92; Opus adjudicated the disagreements. Train Other share fell from 25% to 7.7%.
+- Categorizer: lookup + TF-IDF scored dev precision 0.996 at coverage 0.58, with unseen merchants at only 4% coverage. This is agreement with the Claude policy; the user audit is pending.
+- Matcher: real dev has 10 positives. The rule catches all 10 with 1 false positive. LightGBM needs real-train pairs; trained on synthetic only, its precision is 0.10.
+
+[Plan](../planning/plans/2026-11-02-v5-real-full-dataset.md)
