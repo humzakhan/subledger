@@ -6,7 +6,7 @@ Guide = `docs/category-guide.md` @ a3b2d24 (23 categories). Vendor pools: Overtu
 (raw taxonomy keys), lexicon `data/lexicon/merchants-na-v5.A.jsonl` (21 guide categories, brand + tokens),
 gen.py `TEMPLATES` (referred to as `G:<Category>`), and the new templates in section 6.
 
-## 1. `biz_class` (22 values, synthetic-only truth)
+## 1. `biz_class` (23 values, synthetic-only truth)
 
 | value | definition |
 |---|---|
@@ -31,6 +31,7 @@ gen.py `TEMPLATES` (referred to as `G:<Category>`), and the new templates in sec
 | capital_purchase | equipment, vehicle, renovation, large one-off asset |
 | merchant_fees | processor fees (monthly fee debit, terminal rental, or fee netting) |
 | operating_expense | every other business cost (utilities, insurance, software, bank fees, advertising, repairs, professional fees, interest earned netted as contra) |
+| internal_transfer | both legs of a `transfer`, `card_payment`, `loc_draw` or `loc_repay` pair group (added 2026-11-02, plan deviation; maps to Internal transfer / Credit card payment by rules 1-2). `refund`, `chargeback`, `reversal` and `payout_fee` legs keep their own biz_class |
 | personal | non-business use or an individual's own ledger (living costs, pay, benefits) |
 
 ## 2. Event types and vendor kinds
@@ -169,6 +170,7 @@ biz_class -> laws (each >= 2):
 | capital_purchase | 3: L08 L09 L12 |
 | merchant_fees | 5: L01 L03 L10 L13 L14 |
 | operating_expense | 12: L01 L02 L03 L04 L05 L06 L07 L08 L09 L10 L11 L14 |
+| internal_transfer | 5: L01 L05 L09 L11 L14 |
 | personal | 12: L01 L02 L03 L04 L05 L06 L07 L08 L09 L10 L11 L14 |
 
 Guide category -> laws (each >= 2):

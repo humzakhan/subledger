@@ -25,6 +25,20 @@ import tpl
 import gen
 
 VERSION = 'v7-sim-1'
+
+CAT_LAWS = {  # schema.md 4.1: guide category -> permitted laws
+    'Income': 'L01 L02 L03 L04 L05 L06 L07 L09 L11 L12 L13', 'Internal transfer': 'L01 L05 L09 L11 L14', 'Credit card payment': 'L01 L04 L05 L11 L14',
+    'Groceries': 'L05 L06 L09 L12', 'Dining & coffee': 'L06 L09', 'Transportation': 'L01 L02 L09', 'Fuel': 'L06 L09',
+    'Shopping & retail': 'L06 L08 L09 L12', 'Housing': 'L01 L02 L03 L04 L05 L11', 'Utilities & telecom': 'L01 L02 L03 L10 L11',
+    'Subscriptions & software': 'L01 L02 L08 L10', 'Entertainment': 'L01 L08 L09', 'Travel': 'L08 L09', 'Health & pharmacy': 'L01 L08 L09',
+    'Personal care': 'L05 L08 L09', 'Education': 'L01 L07 L08 L09', 'Insurance': 'L01 L02 L03 L07 L08 L11',
+    'Fees & interest': 'L01 L02 L03 L09 L10 L13 L14', 'Government & taxes': 'L01 L02 L03 L04 L07 L08 L09 L11 L14', 'Gifts & donations': 'L01 L08 L09',
+    'Professional services': 'L01 L05 L07 L08 L09 L10 L11 L12', 'Cash & ATM': 'L06 L09 L13', 'Other': 'L01 L09'}
+CAT_LAWS = {k: tuple(v.split()) for k, v in CAT_LAWS.items()}
+REMIX_P = 0.7          # D7 re-mix (2026-11-02): share of eligible individual-profile slots re-mixed
+REMIX_AMT_SD = 0.6     # lognormal scale on re-mixed amount medians
+INTERNAL_PAIRS = ('transfer', 'card_payment', 'loc_draw', 'loc_repay')   # schema.md biz_class 23: internal_transfer
+BURST_SIGMA = 1.5   # fidelity fix 1 (2026-11-02): month-level burstiness of variable/visit streams
 HERE = Path(__file__).resolve().parent
 ARCH_IDS = [f'B{i:02d}' for i in range(1, 16)] + ['I1', 'I2', 'I3', 'I4']
 TEST_ARCH = ('B11', 'B12', 'B13')
@@ -520,6 +534,8 @@ class Ledger:
         for slot in slots:
             if not self.slot_ok(slot):
                 continue
+            if self.kind == 'individual':
+                slot = self.remix(slot)
             if slot['amt'].get('of') == 'proc_fee':
                 self.fee_sep = True
             n = r.randint(*slot['n'])
@@ -533,6 +549,50 @@ class Ledger:
                 st = Stream(slot, p, i, raw[i] / tot, slot['acct'])
                 self.init_stream(st)
                 self.streams.append(st)
+
+    def remix(self, slot: dict) -> dict:
+        """D7 re-mix (individual profiles only): cross-category sharing of cadence and amount laws.
+
+        Only swaps to laws that schema.md section 4.1 permits for the slot's guide category: visit streams swap
+        weekly <-> poisson, monthly bills swap among L01/L02/L10/L11 and gain day jitter and skipped months, fixed
+        amounts become variable bills, and amount medians get a per-stream scale so ranges overlap across categories.
+        Income, pairs, derived and government streams keep their structure."""
+        r = self.r
+        g = slot.get('guide')
+        if g in (None, 'inherit', 'U'):
+            g = (slot.get('src') or {}).get('lex')
+        allowed = set(CAT_LAWS.get(g, ()))
+        if slot.get('pair') or slot['amt'].get('law') == 'derived' or slot['ev'] not in ('purchase', 'bill_pad') or g in ('Income', 'Government & taxes', 'Housing')                 or slot['biz'] != 'personal' or r.random() > REMIX_P:
+            return slot
+        slot = dict(slot, lp=dict(slot.get('lp') or {}), amt=dict(slot['amt']))
+        law = slot['law']
+        if law in ('L06', 'L09'):
+            tgt = r.choice(['L06', 'L09'])
+            if tgt in allowed and tgt != law:
+                slot['law'] = tgt
+                slot['lp'] = {'rate': '4'} if tgt == 'L09' else {'wd': 'random'}
+        elif law in ('L01', 'L02', 'L10', 'L11', 'L03'):
+            opts = [x for x in ('L01', 'L02', 'L10', 'L11') if x in allowed]
+            if law in opts or law == 'L03':
+                tgt = r.choice(opts) if opts else law
+                lp = slot['lp']
+                day = lp.get('day', lp.get('due', 15))
+                if law == 'L03':
+                    tgt = law
+                if tgt != law:
+                    slot['law'] = tgt
+                    slot['lp'] = lp = {'day': day}
+                if tgt == 'L11':
+                    lp.update(late_p='0.35', late_mean='5', skip_p='0.08', catchup_p='0.5')
+                elif tgt in ('L01', 'L02', 'L10'):
+                    lp.update(jitter=str(r.randint(1, 4)), skip=str(round(r.uniform(.03, .14), 3)))
+        am = slot['amt']
+        if am.get('law') == 'fixed' and r.random() < .6:
+            am['law'] = 'lognorm'
+            am['sd'] = str(round(r.uniform(.15, .35), 2))
+        if 'med' in am:
+            am['med'] = str(float(am['med']) * math.exp(r.gauss(0, REMIX_AMT_SD)))
+        return slot
 
     def init_stream(self, st: Stream):
         r, a = self.r, st.amt
@@ -608,12 +668,18 @@ class Ledger:
             if not a['imported']:
                 continue
             lo, hi = dens.get(DENS_KEY[a['type']], [10, 30])
-            t = self.r.uniform(float(lo), float(hi)) * float(self.targets.get('density_scale', 1.0))
-            tv = tgt.get(a['type'])
+            t = self.r.uniform(float(lo), float(hi))
+            tv = tgt.get(a['type']) or tgt.get(a['type'].replace('_', '-'))
             if isinstance(tv, dict):
                 tv = tv.get('p50')
-            if tv:
-                t *= float(tv) / DEFAULT_ROWS[a['type']]
+            if tv and self.kind == 'individual':
+                # fidelity fix 2: individual profiles centre on the real household p50 (YAML range kept as the spread);
+                # business ledgers keep YAML density x density_scale and ignore household targets.
+                t *= float(tv) / ((float(lo) + float(hi)) / 2)
+            else:
+                t *= float(self.targets.get('density_scale', 1.0))
+                if tv and not isinstance(tgt.get(a['type']), dict):
+                    t *= float(tv) / DEFAULT_ROWS[a['type']]
             self.dens_target[aid] = t
             fixed = ep = en = fixed_p = 0.0
             for st in self.streams:
@@ -765,6 +831,13 @@ class Ledger:
                 return k
             k += 1
 
+    def burst(self, st: Stream, y: int, m: int) -> float:
+        """Mean-1 lognormal month multiplier for visit-type streams (shopping trips cluster; fidelity fix 1)."""
+        b = st.__dict__.setdefault('_burst', {})
+        if (y, m) not in b:
+            b[(y, m)] = math.exp(self.r.gauss(0, BURST_SIGMA) - BURST_SIGMA ** 2 / 2)
+        return b[(y, m)]
+
     def rand_day(self, y: int, m: int) -> date:
         r = self.r
         nd = mdays(y, m)
@@ -814,7 +887,7 @@ class Ledger:
             d = self.sim_start + timedelta(days=(st.wd - self.sim_start.weekday()) % 7)
             p = min(1.0, st.pocc * (.97 if not st.elastic else .85 if st.i == 0 else .5) * st.scale)
             while d <= self.end:
-                if r.random() < p and r.random() >= sk:
+                if r.random() < min(1.0, p * self.burst(st, d.year, d.month)) and r.random() >= sk:
                     out.append((d, SEASON[st.slot.get('season', 'flat')][d.month - 1] if st.slot['ev'] == 'purchase' else 1.0))
                 d += timedelta(days=7)
         elif law == 'L07':
@@ -832,7 +905,7 @@ class Ledger:
         elif law == 'L09':
             base = float(lp.get('rate', 1)) * st.share * st.scale
             for y, m in self.mlist:
-                lam = base * sea[m - 1]
+                lam = base * sea[m - 1] * self.burst(st, y, m)
                 for _ in range(self.pois(lam)):
                     out.append((self.rand_day(y, m), 1.0))
         elif law == 'L11':
@@ -854,7 +927,7 @@ class Ledger:
             base = float(lp.get('rate', 1)) * st.share * st.scale
             lag, sig = float(lp.get('lag', 14)), float(lp.get('lag_sigma', .5))
             for y, m in self.mlist:
-                for _ in range(self.pois(base * sea[m - 1])):
+                for _ in range(self.pois(base * sea[m - 1] * self.burst(st, y, m))):
                     inv = self.rand_day(y, m)
                     out.append((cal.nbd(inv + timedelta(days=max(1, round(lag * math.exp(r.gauss(0, sig)))))), 1.0))
         elif law == 'L13':
@@ -1520,7 +1593,8 @@ class Ledger:
             rows.append(dict(
                 ledger_id=lid, account_id=a['account_id'], account_type=a['type'], currency='CAD',
                 posted_date=x.date.isoformat(), amount=str(x.amt), raw_description=x.desc,
-                row_id=x.rid, category=x.cat if x.cat is not None else 'Other', guide_mappable=x.cat is not None, biz_class=x.biz, payee_id=x.payee['payee_id'],
+                row_id=x.rid, category=x.cat if x.cat is not None else 'Other', guide_mappable=x.cat is not None,
+                biz_class='internal_transfer' if g and x.pair_type in INTERNAL_PAIRS else x.biz, payee_id=x.payee['payee_id'],
                 stream_id=x.stream, pair_group_id=gid[g['idx']] if g else None, pair_type=x.pair_type if g else None,
                 pair_legs=2 if g else None, pair_delta=str(g['delta']) if g else None,
                 reversal_of=x.reversal_of.rid if x.reversal_of is not None and x.reversal_of.rid else None,

@@ -129,6 +129,18 @@ def sha_file(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+PRIVATE = Path('F:/projects/finance-models-data/private/lab/v7')
+
+
+def public_targets(targets: dict, path: Path | None) -> dict:
+    """Receipt-safe view: density scale, sha256 of the targets file, and the fictional defaults only."""
+    out = dict(density_scale=targets['density_scale'], defaults=json.loads((HERE / 'targets.default.json').read_text(encoding='utf-8')))
+    if path:
+        out['targets_file_sha256'] = sha_file(path)
+        out['note'] = 'real-derived target values are stored privately, not in this receipt'
+    return out
+
+
 def input_hashes(targets: Path | None) -> dict:
     h = {f'experiments/v7/{p.name}': sha_file(p) for p in sorted(HERE.glob('*.py'))
          if p.name in ('simulate.py', 'tpl.py', 'pools.py', 'pairing.py', 'ledger_features.py', 'real_targets.py', 'export.py')}
@@ -158,6 +170,7 @@ def main():
     targets = json.loads(a.targets.read_text(encoding='utf-8')) if a.targets else None
     if targets and 'fit' in targets:
         targets = targets['fit']
+    targets_real = dict(targets or {})
     targets = dict(targets or {}, density_scale=a.density_scale)
     pools.build_overture_cache()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -208,7 +221,7 @@ def main():
         generator_version=simulate.VERSION, feature_version=FEATURE_VERSION, pool_version=pools.POOL_VERSION, seed=a.seed,
         ledgers_requested=a.ledgers, ledger_records=nled, rows=sh['rows'].total, feature_rows=sh['ledger_features'].total,
         candidate_pairs=sh['pairs'].total, shards={k: s.files for k, s in sh.items()}, workers=a.workers,
-        input_hashes=input_hashes(a.targets), targets_used=targets,
+        input_hashes=input_hashes(a.targets), targets_used=public_targets(targets, a.targets),
         counts={k: dict(sorted(v.items())) for k, v in sorted(counts.items())},
         mean_rows_per_ledger_by_archetype={k: round(v / max(1, counts['ledgers_by_archetype'][k]), 1)
                                            for k, v in sorted(counts['rows_by_archetype'].items())},
@@ -216,6 +229,9 @@ def main():
         candidate_generation_recall={t: dict(groups=g, reached=r, recall=round(r / g, 4) if g else None) for t, (g, r) in recall.items()},
         wall_seconds=round(wall, 2), peak_rss_bytes_sampled=mon.peak, main_process_peak_wset=own_peak,
         peak_rss_gib=round(mon.peak / 2 ** 30, 3))
+    if targets_real:   # real-derived aggregates never go in the public receipt; keep them beside the private targets
+        PRIVATE.mkdir(parents=True, exist_ok=True)
+        (PRIVATE / f'receipt-targets-{a.out.name}.json').write_text(json.dumps(dict(targets_file_sha256=sha_file(a.targets), targets=targets_real), indent=1), encoding='utf-8')
     (a.out / 'receipt.json').write_text(json.dumps(receipt, indent=1, sort_keys=True), encoding='utf-8')
     print(json.dumps({k: receipt[k] for k in ('rows', 'ledger_records', 'candidate_pairs', 'wall_seconds', 'peak_rss_gib', 'decoy_count')}))
 
