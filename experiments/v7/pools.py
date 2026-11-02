@@ -183,7 +183,7 @@ REGION_KEYS = {
            'CEGEP', 'UQ', 'UNIVERSITE', 'COMMISSION SCOLAIRE', 'STM', 'RTC', 'RTL', 'STL', 'STO', 'STS', 'ARTM', 'EXO', 'BIXI', 'COMMUNAUTO',
            'JEAN COUTU', 'PHARMAPRIX', 'UNIPRIX', 'FAMILIPRIX', 'BRUNET', 'PROXIM', 'SAAQ', 'MONTREAL', 'QUEBEC', 'SHERBROOKE', 'LAVAL',
            'LONGUEUIL', 'GUZZO', 'EVENKO', 'ALOUETTES', 'CANADIENS', 'RONDE', 'TREMBLANT', 'ORFORD', 'BROMONT', 'SAUVEUR', 'MASSIF', 'IGA',
-           'METRO', 'MAXI', 'PROVIGO', 'SUPER C', 'RONA', 'BMR', 'REMBOURSEMENT'),
+           'METRO', 'MAXI', 'PROVIGO', 'SUPER C', 'RONA', 'BMR', 'REMBOURSEMENT', 'HARNOIS'),
     'ON': ('TORONTO', 'ONTARIO', 'OTTAWA', 'BRAMPTON', 'HAMILTON', 'WATERLOO', 'GUELPH', 'LONDON HYDRO', 'OAKVILLE', 'BURLINGTON', 'DURHAM',
            'PEEL', 'GRAND RIVER', 'HYDRO ONE', 'ALECTRA', 'ENBRIDGE', 'MIWAY', 'TTC', 'GO TRANSIT', 'PRESTO', 'UP EXPRESS', 'ELEXICON', 'ENOVA',
            'YRT', 'OC TRANSPO', 'HUMBER', 'SENECA', 'SHERIDAN', 'CENTENNIAL', 'ALGONQUIN', 'CONESTOGA', 'FANSHAWE', 'MOHAWK', 'TDSB', 'MLSE',
@@ -198,6 +198,8 @@ REGION_KEYS = {
     'NL': ('NEWFOUNDLAND', 'MEMORIAL'),
     'PE': ('MARITIME ELECTRIC',),
 }
+# Regional chains absent from Overture that span several provinces (fallback would otherwise allow them everywhere).
+REGION_MULTI = {'LAWTONS': ['NB', 'NL', 'NS', 'PE']}
 # Lexicon entries that make no sense on a business ledger's business accounts (personal-use slots keep them).
 DENY_BUSINESS = re.compile(r'\b(PET|PETS|PAWS|PETSECURE|TRUPANION|TUGO|MEDIPAC|ALLIANZ GLOBAL|POLICYME|LEMONADE|HIPPO|HUMANIA|'
                            r'FORESTERS|IKON|SKI|RESORT|ZOO|AQUARIUM|CINEPLEX|CINEMA|ROBLOX|STEAM|EPIC GAMES|BLIZZARD|MUSEUM)\b')
@@ -208,6 +210,9 @@ def _regional(brand: str, key: str, regions: dict) -> list | None:
     if present:
         return present if len(present) <= 5 else None
     f = gen.folded(brand)
+    for kw, provs in REGION_MULTI.items():
+        if re.search(r'(?<![A-Z])' + kw + r'(?![A-Z])', f):
+            return list(provs)
     for prov, kws in REGION_KEYS.items():
         for kw in kws:
             if re.search(r'(?<![A-Z])' + re.escape(kw.strip()) + r'(?![A-Z])', f):
