@@ -1,6 +1,6 @@
 # v7 ledger dataset: simulated books for collection-level categorization and matching
 
-- Status: frozen r4 (2026-11-02; Opus-high review READY after round-3 D9 fix; execution started)
+- Status: completed 2026-11-02: dataset built; stage-2 S not adopted
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Sol (simulator code; fictional/public inputs only); Claude Sonnet (archetype specs, independent
   business set, real-data targets and checks); Claude Opus (gates, review, integration). User runs holdout only.
@@ -243,15 +243,47 @@ this plan completed; journal entry; commits pushed to main.
 
 ---
 
-## 9. Results (filled after execution)
+## 9. Results
 
-(pending)
+Full numbers and tables: [`reports/v7-ledger-dataset.md`](../../reports/v7-ledger-dataset.md) (aggregates only).
+
+- Built `v7/full`, seed 7: 5,049,391 rows, 4,783 ledger records (3,822 business, 961 individual), 7,476,774 candidate pairs, 93 s, peak sampled RSS 3.06 GiB, 7.3 GB.
+- G3 integrity passed (split overlap 0, 255,107 pair groups balanced, 53,176 card periods reconciled, truth-blind features, 1-worker vs 8-worker determinism identical).
+- Fidelity: held-out KS gap-CV 0.392 -> 0.214 -> 0.195, amount-CV 0.194 -> 0.125, day-of-month 0.144 -> 0.146 (before, after fixes, after re-mix). Fingerprint digit share 0.258 vs 0.369 real.
+- Shortcut gap on individual profiles: +58% before the re-mix, +38% after (0.520 vs real 0.376). Falsified.
+- Usefulness: S loses coverage to PM on real dev (unseen -0.167 [-0.248, -0.089]; all -0.216 [-0.281, -0.159]); passes on the independent business set (+0.315 [+0.240, +0.400]); biz_class ledger-feature gain -0.188.
+- v5 rule on synthetic pairs: precision 0.848, recall 0.402, hard-decoy precision 0.502.
 
 ## 10. Expected vs actual
 
-(pending)
+| section 5 row | expected | actual | verdict |
+|---|---|---|---|
+| household fidelity, held-out KS | each <= 0.20; falsified if any > 0.35 after 2 fixes | gap-CV 0.195, amount-CV 0.125, day-of-month 0.146 (after fixes and re-mix); 0.214 before the re-mix | met on the fresh build; 0.214 was accepted as a documented miss at the earlier step |
+| row fingerprint vs real train | within +-5 pts; falsified > 10 | digit -11.1, star -5.1, hash -1.4, url -2.9, province +1.8 (English-account rows) | digit falsified (shape-only, ships documented) |
+| shortcut ceiling, synthetic minus real CV | <= +0.05; falsified > +0.10 after re-mix | individual profiles +0.143 absolute, +38% relative after the re-mix (+58% before) | falsified |
+| v5 rule on synthetic pairs | >= 0.95 / 0.70-0.90; decoys < 0.80; falsified at >= 0.99/0.99 or recall < 0.50 | 0.848 / 0.402; hard decoys 0.502 | precision below range; recall below the bound (criterion ill-posed for same-account types, see section 11); decoys met |
+| S, real dev unseen slice, coverage gain | +0.05 to +0.20; falsified if CI lower <= 0 | -0.167 [-0.248, -0.089] | falsified |
+| S, real dev all rows | +0.01 to +0.08, reported | -0.216 [-0.281, -0.159] | not met (reported) |
+| `test_archetype` biz_class macro-F1, stage-2 vs row-only | +0.10 or more, indicative | -0.188 [-0.198, -0.177] (lighter HGB: 0.556 vs 0.614) | not met |
+| independent business set, coverage gain vs PM | gain > 0; falsified if CI lower <= 0 | +0.315 [+0.240, +0.400] (ads rows excluded) | met |
 
 ## 11. Deviations and follow-ups
+
+Deviations during execution:
+
+1. **Seed.** The plan names no global seed; seed 7 (the crash-test seed in the README) was used for the full build and the determinism pair.
+2. **Density-scale defaults.** `export.py --density-scale` defaults to 0.3 and multiplies YAML densities for business ledgers; the full build kept the default, as instructed.
+3. **Targets key bug.** The real-targets file keys cards as `credit-card`; the simulator looked up `credit_card`, so card targets were silently unused, and household targets would also have scaled business ledgers. Fixed: individual profiles now centre on the real p50, businesses ignore household targets.
+4. **Fidelity fixes and re-mix strength.** Fix 1 added month-level burstiness to visit streams (sigma tuned 1.0 -> 1.5 after a 0.261 KS; the same fix at a larger value); fix 2 was the density change. The single D7 re-mix used probability 0.7 and amount-scale sd 0.6; a stronger setting (1.0 / 0.9) did not help on a trial build and was dropped. Remaining gap +38%: shipped documented.
+5. **`internal_transfer`.** A 23rd `biz_class` for both legs of transfer, card_payment, loc_draw and loc_repay groups (268,686 rows); `schema.md` updated. Mapping to the guide follows rules 1-2.
+6. **PM test-group exclusion.** PM synthetic tiers exclude v7 test-side groups everywhere, and for synthetic rows also the row's own payee-group fold (5 folds). This moves the PM baseline slightly (unseen 0.368 / 0.961 vs the quoted 0.383 / 0.950); the quoted numbers reproduce with the original tiers.
+7. **Matched precision not achievable.** PM real-train CV is 0.542 coverage at 0.983 precision; S's best real-train CV point is t=0.95 at 0.350 / 0.914. The highest-precision point with at least 5% coverage (t=0.95) was used.
+8. **Matcher recall criterion.** The "recall below 0.50 means the data is broken" test is ill-posed for same-account and fee-banded types (refund, chargeback, payout_fee, reversal), which an exact different-account rule cannot match; candidate-generation recall is 0.85 to 1.0 per type. Recorded as a deviation, not a data fix.
+9. **Probe superseded.** `check.py`'s mixed business-plus-individual shortcut probe is superseded by `shortcut_kind.py` (individual-only, like-for-like with the household). `check.py` was also rewritten to stream (the old version needed more than 21 GB on 5M rows).
+10. **Privacy fix.** Receipts no longer carry real-derived targets: only the targets-file sha256 and the fictional defaults; values moved to the private folder.
+11. **Variant scope.** S trains on synthetic rows only (as in D14); "train on train plus real train" was read as real train supplying out-of-fold priors and thresholds. The `val` HGB grid had 4 configs; two learning-rate-0.1 configs diverged.
+
+Remaining simplifications (see `experiments/v7/README.md`): pair groups are 1:1 (two legs); chargeback and payout_fee candidates come from loose bands; Overture pools are capped per (province, taxonomy key); no PST, accelerated payroll filers or reassessments; instalments are smooth estimates; hidden cards/savings make 30% of non-drawn accounts one-sided; FX appears only as a descriptor tail (no USD accounts); the holiday calendar is approximate; card density is low and digit share is low.
 
 Round-1 review resolutions (pre-execution): in-sample PM prior → OOF priors (D14); truth leakage → truth-blind
 features (D11); seen-vendor memorization → unseen headline, variant S (D14); unmatched precision → matched
