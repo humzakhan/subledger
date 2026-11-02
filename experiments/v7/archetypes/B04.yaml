@@ -1,0 +1,59 @@
+id: B04
+name: Professional services corporation (accounting / law)
+role: train
+kind: business
+months: [12, 24]
+entity: {corp: "0.85", sole_prop: "0.15"}
+provinces: {ON: "0.38", QC: "0.24", BC: "0.16", AB: "0.12", MB: "0.04", NS: "0.03", NB: "0.03"}
+revenue: {med: "38000", sd: "0.50", season: tax_season}
+channels: {processor: "0.05", etransfer: "0.20", cheque: "0.25", cash: "0.0", invoice: "0.50"}
+sales: {taxable: "0.96", refund_rate: "0.002", tip: "0.0"}
+accounts: [{id: op, type: chequing, p: "1", role: operating}, {id: cc, type: credit_card, p: "0.85", role: business_card}, {id: sv, type: savings, p: "0.45", role: reserve}, {id: loc, type: loc, p: "0.12", role: credit_line}]
+payroll: {modes: {provider: "0.55", deposit: "0.30", etransfer: "0.0", none: "0.15"}, employees: [1, 9], gross_pct: ["0.30", "0.48"], cycle: {semimonthly: "0.55", biweekly: "0.40", monthly: "0.05"}}
+owner_pay: {modes: {draw: "0.10", salary: "0.35", dividend: "0.45", none: "0.10"}, pct: ["0.10", "0.25"]}
+tax: {gst_freq: {monthly: "0.10", quarterly: "0.40", annual: "0.50"}, instalment: {corp_monthly: "0.75", quarterly: "0.15", none: "0.10"}, wc: "0.60", itc_pct: ["0.10", "0.22"]}
+financing: {loan: "0.10", loc: "0.12", lease_premises: "0.85", lease_vehicle: "0.05", lease_equipment: "0.10"}
+card_payoff: {full: "0.80", partial: "0.15", revolve: "0.05", pays_per_cycle: [1, 1]}
+personal_share: ["0.03", "0.15"]
+density: {op: [35, 90], cc: [30, 90], sv: [1, 3], loc: [2, 4]}
+slots:
+  - {id: client_et, ev: sale_in, src: {person: customers, tpl: [T10, T11]}, vk: person, biz: customer_receipt, guide: Income, law: L12, lp: {rate: "10", lag: "24", lag_sigma: "0.6"}, amt: {law: lognorm, med: "1650", sd: "0.90", round: "5"}, season: tax_season, n: [20, 70], acct: op}
+  - {id: client_chq, ev: sale_in, src: {tpl: [T13, T14]}, vk: person, biz: customer_receipt, guide: Income, law: L12, lp: {rate: "5", lag: "30", lag_sigma: "0.5"}, amt: {law: lognorm, med: "2400", sd: "0.80", round: "5"}, season: tax_season, n: [10, 40], acct: op}
+  - {id: client_wire, ev: sale_in, src: {tpl: [T18]}, vk: bank, biz: customer_receipt, guide: Income, law: L09, lp: {rate: "1"}, amt: {law: lognorm, med: "6000", sd: "0.80", round: "50"}, n: [1, 4], acct: op, w: "0.5"}
+  - {id: retainers, ev: sale_in, src: {person: customers, tpl: [T11, T10]}, vk: person, biz: customer_receipt, guide: Income, law: L01, lp: {day: "1", shift: nbd}, amt: {law: fixed, med: "950", sd: "0.60"}, n: [3, 12], acct: op, w: "0.8"}
+  - {id: grant_q, ev: sale_in, src: {tpl: [T13]}, vk: person, biz: customer_receipt, guide: Income, law: L07, lp: {months: [3, 6, 9, 12], day: "28"}, amt: {law: lognorm, med: "5000", sd: "0.40", round: "100"}, n: [1, 2], acct: op, w: "0.2"}
+  - {id: office_rent, ev: bill_pad, src: {ov: [commercial_real_estate, property_management, corporate_or_business_office]}, vk: ov, biz: lease, guide: Housing, purpose: rent, law: L03, lp: {off: "1"}, amt: {law: fixed, med: "3600", sd: "0.45"}, n: [1, 1], acct: op, w: "0.85"}
+  - {id: equip_lease, ev: bill_pad, src: {tpl: [T44]}, vk: lender, biz: lease, guide: U, law: L01, lp: {day: "7"}, amt: {law: fixed, med: "260", sd: "0.40"}, n: [1, 1], acct: op, w: "0.3"}
+  - {id: hydro, ev: bill_pad, src: {ov: [electric_utility_provider, internet_service_provider]}, vk: ov, biz: operating_expense, guide: Utilities & telecom, law: L03, lp: {off: "4"}, amt: {law: lognorm, med: "170", sd: "0.30"}, n: [1, 2], acct: op}
+  - {id: phones, ev: bill_pad, src: {lex: Utilities & telecom}, vk: lex, biz: operating_expense, guide: inherit, law: L01, lp: {day: "12"}, amt: {law: drift, med: "230", sd: "0.30", step_p: "0.3", step_pct: "0.05"}, n: [1, 2], acct: op}
+  - {id: saas, ev: bill_pad, src: {lex: Subscriptions & software}, vk: lex, biz: operating_expense, guide: inherit, law: L08, lp: {month: random}, amt: {law: fixed, med: "1300", sd: "0.60"}, n: [2, 4], acct: cc}
+  - {id: saas_m, ev: bill_pad, src: {lex: Subscriptions & software}, vk: lex, biz: operating_expense, guide: inherit, law: L02, lp: {day: "3", jitter: "1"}, amt: {law: drift, med: "85", sd: "0.60", step_p: "0.4", step_pct: "0.10"}, n: [3, 6], acct: cc}
+  - {id: eo_ins, ev: bill_pad, src: {lex: Insurance}, vk: lex, biz: operating_expense, guide: inherit, law: L08, lp: {month: random}, amt: {law: fixed, med: "3800", sd: "0.50"}, n: [1, 2], acct: op}
+  - {id: office_ins, ev: bill_pad, src: {ov: [insurance_agency]}, vk: ov, biz: operating_expense, guide: inherit, law: L07, lp: {months: [3, 6, 9, 12], day: "5"}, amt: {law: fixed, med: "380", sd: "0.40"}, n: [1, 1], acct: op, w: "0.5"}
+  - {id: dues, ev: bill_pad, src: {ov: [business_consulting, legal_service]}, vk: ov, biz: operating_expense, guide: Professional services, law: L08, lp: {month: "5"}, amt: {law: fixed, med: "1800", sd: "0.40"}, n: [1, 1], acct: op}
+  - {id: cpd, ev: purchase, src: {ov: [business_school, college_university, adult_education_center]}, vk: ov, biz: operating_expense, guide: inherit, law: L08, lp: {month: random}, amt: {law: lognorm, med: "900", sd: "0.50"}, n: [1, 2], acct: cc}
+  - {id: coffee_cl, ev: purchase, src: {ov: [restaurant, coffee_shop, cafe]}, vk: ov, biz: operating_expense, guide: inherit, law: L09, lp: {rate: "5"}, amt: {law: lognorm, med: "58", sd: "0.60"}, n: [3, 8], acct: cc}
+  - {id: travel, ev: purchase, src: {lex: Travel, hint: [Air Canada, Marriott, Hilton, Expedia]}, vk: lex, biz: operating_expense, guide: inherit, law: L09, lp: {rate: "0.8"}, amt: {law: lognorm, med: "420", sd: "0.80"}, n: [1, 4], acct: cc}
+  - {id: conf, ev: purchase, src: {lex: Travel}, vk: lex, biz: operating_expense, guide: inherit, law: L08, lp: {month: random}, amt: {law: lognorm, med: "1900", sd: "0.50"}, n: [1, 1], acct: cc, w: "0.5"}
+  - {id: sponsor, ev: bill_pad, src: {ov: [charity_organization, food_bank]}, vk: ov, biz: operating_expense, guide: Gifts & donations, law: L08, lp: {month: "12"}, amt: {law: lognorm, med: "500", sd: "0.60", round: "50"}, n: [1, 2], acct: op, w: "0.6"}
+  - {id: print_sup, ev: purchase, src: {lex: Shopping & retail, hint: [Staples]}, vk: lex, biz: operating_expense, guide: inherit, law: L09, lp: {rate: "2"}, amt: {law: lognorm, med: "88", sd: "0.70"}, n: [1, 2], acct: cc}
+  - {id: freelance, ev: bill_pad, src: {person: contractors, tpl: [T12, T21]}, vk: person, biz: subcontractor, guide: U, law: L11, lp: {day: "28", late_p: "0.3", late_mean: "6", skip_p: "0.1", catchup_p: "0.5"}, amt: {law: fixed, med: "1400", sd: "0.50"}, season: tax_season, n: [1, 3], acct: op, w: "0.5"}
+  - {id: bank_plan, ev: fee, src: {tpl: [T34, T35]}, vk: bank, biz: operating_expense, guide: Fees & interest, law: L01, lp: {day: "30"}, amt: {law: fixed, med: "45", sd: "0.30"}, n: [1, 1], acct: op}
+  - {id: wire_fee, ev: fee, src: {tpl: [T20]}, vk: bank, biz: operating_expense, guide: Fees & interest, law: L09, lp: {rate: "0.5"}, amt: {law: fixed, med: "20", sd: "0.10"}, n: [1, 1], acct: op, w: "0.5"}
+  - {id: prov_pay, ev: payroll_out, src: {tpl: [T31]}, vk: payprov, biz: payroll_provider, guide: U, law: L04, lp: {days: [15, eom]}, amt: {law: derived, of: payroll}, n: [1, 1], acct: op, when: {payroll: provider}}
+  - {id: prov_fee, ev: fee, src: {tpl: [T33]}, vk: payprov, biz: operating_expense, guide: Professional services, law: L01, lp: {day: "27"}, amt: {law: fixed, med: "55", sd: "0.30"}, n: [1, 1], acct: op, when: {payroll: provider}}
+  - {id: wages_dep, ev: payroll_out, src: {person: staff, tpl: [T32]}, vk: person, biz: wages_net, guide: U, law: L04, lp: {days: [15, eom]}, amt: {law: hours, med: "2100", cv: "0.05"}, n: [1, 9], acct: op, when: {payroll: deposit}}
+  - {id: pay_remit, ev: remit, src: {tpl: [T22]}, vk: gov, biz: payroll_remit, guide: Government & taxes, law: L04, lp: {days: [15, eom]}, amt: {law: derived, of: payroll_remit}, n: [1, 1], acct: op, w: "0.4"}
+  - {id: pay_remit_m, ev: remit, src: {tpl: [T22]}, vk: gov, biz: payroll_remit, guide: Government & taxes, law: L14, lp: {period: month, due: "15", base: payroll}, amt: {law: derived, of: payroll_remit}, n: [1, 1], acct: op, w: "0.6"}
+  - {id: gst, ev: remit, src: {tpl: [T23]}, vk: gov, biz: sales_tax_remit, guide: Government & taxes, law: L14, lp: {period: quarter, due: "30", base: sales_tax}, amt: {law: derived, of: sales_tax}, n: [1, 1], acct: op}
+  - {id: inst, ev: remit, src: {tpl: [T24]}, vk: gov, biz: income_tax_instalment, guide: Government & taxes, law: L03, lp: {off: "0"}, amt: {law: derived, of: inst}, n: [1, 1], acct: op, when: {corp: true}}
+  - {id: inst_bal, ev: remit, src: {tpl: [T24]}, vk: gov, biz: income_tax_instalment, guide: Government & taxes, law: L08, lp: {month: "3", day: "31"}, amt: {law: lognorm, med: "6500", sd: "0.80"}, n: [1, 1], acct: op, w: "0.6"}
+  - {id: refund, ev: gov_in, src: {tpl: [T26]}, vk: gov, biz: tax_refund, guide: Government & taxes, law: L08, lp: {month: "5"}, amt: {law: lognorm, med: "2200", sd: "0.60"}, n: [1, 1], acct: op, w: "0.4"}
+  - {id: wsib, ev: remit, src: {tpl: [T27]}, vk: gov, biz: workers_comp, guide: Government & taxes, law: L07, lp: {months: [3, 6, 9, 12], day: "30"}, amt: {law: derived, of: wc}, n: [1, 1], acct: op, w: "0.6"}
+  - {id: loc_int, ev: interest, src: {tpl: [T41]}, vk: bank, biz: loc_interest, guide: Fees & interest, law: L14, lp: {period: month, due: eom, base: loc_bal}, amt: {law: derived, of: loc_bal}, n: [1, 1], acct: loc, when: {loc: true}}
+  - {id: loc_draw, ev: loan, src: {tpl: [T42]}, vk: bank, biz: loc_draw_repay, guide: Internal transfer, pair: loc_draw, law: L09, lp: {rate: "0.4"}, amt: {law: lognorm, med: "8000", sd: "0.50", round: "1000"}, n: [1, 1], acct: op, when: {loc: true}}
+  - {id: div, ev: owner, src: {person: owner, tpl: [T45]}, vk: person, biz: owner_draw, guide: U, law: L01, lp: {day: "28"}, amt: {law: lognorm, med: "5000", sd: "0.30", round: "250"}, n: [1, 1], acct: op, when: {owner: dividend}}
+  - {id: sh_loan, ev: owner, src: {person: owner, tpl: [T45]}, vk: person, biz: shareholder_loan, guide: U, law: L07, lp: {months: [3, 6, 9, 12], day: "10"}, amt: {law: lognorm, med: "4000", sd: "0.70", round: "500"}, n: [1, 1], acct: op, when: {corp: true}, w: "0.5"}
+  - {id: sweep_sv, ev: transfer, src: {tpl: ["G:Internal transfer"]}, vk: bank, biz: operating_expense, guide: Internal transfer, pair: transfer, law: L01, lp: {day: "2"}, amt: {law: fixed, med: "3000", sd: "0.50"}, n: [1, 1], acct: op, w: "0.45"}
+  - {id: sv_int, ev: interest, src: {tpl: ["G:Income"]}, vk: bank, biz: operating_expense, guide: Income, law: L01, lp: {day: "28"}, amt: {law: lognorm, med: "40", sd: "0.60"}, n: [1, 1], acct: sv}
+  - {id: card_pay, ev: card_pay, src: {tpl: ["G:Credit card payment"]}, vk: bank, biz: operating_expense, guide: Credit card payment, pair: card_payment, law: L04, lp: {days: [10, 25]}, amt: {law: derived, of: card_stmt}, n: [1, 1], acct: op}
