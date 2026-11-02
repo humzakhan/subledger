@@ -59,6 +59,14 @@ precision 0.10).
    per category by U>0 in inner CV. Synthetic sizes {50k, 200k}; 1M only if 200k beats 50k by >= 0.02 coverage.
 8. **Selection** on merchant-grouped CV over real train (U = correct − 19·wrong); dev scored once for R and the
    chosen arm on the same rows (paired); holdout scored once by the user. Dev is a confirmation set (seen twice).
+9a. **Generality (user, 2026-11-02):** the user's statements are one sample; the product must categorize other
+   people's and businesses' spending, including merchants that can never be matched exactly. Therefore: (i) the
+   synthetic category mix is a 50/50 blend of the real-train mix and a broad prior (StatCan household spending
+   shares for persons + CRA T2125 expense lines for sole proprietors/small businesses), not the user's mix alone;
+   (ii) every guide category gets coverage, including ones absent from the sample; (iii) the generalizing signal is
+   category-bearing name tokens and Overture categories, not exact merchant lookup; (iv) an extra *breadth* report
+   on a synthetic merchant-disjoint, region-disjoint and bank-profile-disjoint held-out split (precision/coverage
+   per category). Breadth numbers are indicative only; real rows remain the only acceptance evidence.
 9. Rejected: CTGAN/TabDDPM (no evidence they preserve descriptor text); LLM-written transactions (Xu); fake brand
    names (v3.1); Overture place-count sampling (C1); accents in descriptors (C2, 0.6% real); personas and matcher
    synthesis (no signal reaches the evaluated metric).
