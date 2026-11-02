@@ -42,8 +42,8 @@ precision 0.10).
    @ a3b2d24; `Other` and mixed → EXCLUDE). Two independent blind Sonnet passes, each given the guide verbatim;
    agreement-only kept; disagreements → EXCLUDE. Committed to `experiments/v6/overture_map.json` with the agreement
    rate. Agreement measures consistency only; accuracy is measured by the row-weighted spot check (G1).
-4. **Row-share-weighted sampling:** per-category targets from the real *train* category mix, tail floor 2,000 rows
-   but capped at 3× the real share's row count where that is smaller... (floor = min(2,000, 3× real-share rows));
+4. **Row-share-weighted sampling:** per-category targets from the real *train* category mix, each tail class gets
+   min(2,000, 3 × its real-share row count) rows;
    training applies class weights so the effective synthetic prior equals the real-train mix. Zipf merchants within
    category, chains upweighted by location count.
 5. **Renderer:** field-based (seller name, optional processor prefix, store id, city, province) through 1–2 bank
