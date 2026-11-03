@@ -17,7 +17,7 @@ matched and **reconciled** ledger. Every model must be proven on the user's
 | --- | --- | --- |
 | **Qwen3.5-9B** (main LLM) | Read statements the code cannot parse, clean merchant names, explain, Q&A via tool calls | LoRA fine-tune on fictional data only. Ships only if it clearly beats the 4B on real statements |
 | **Qwen3.5-4B** (flash LLM) | Same jobs, for weaker machines | Trained first; it is the cheaper test of each idea |
-| **Categorizer** (small local model) | Category for each transaction | Lookup → confident model → ask user → remember the answer |
+| **Categorizer** (small local model) | Category for each transaction | Client memory → lookup → review-flagged ledger-aware model → ask with top-3 suggestions → remember the answer (D-011) |
 | **Matcher** (LightGBM decision model) | Link transfers, card payments, duplicates so money is not double counted | Engineered pair features |
 
 A **deterministic code core** owns arithmetic, signs, dates, reconciliation and
