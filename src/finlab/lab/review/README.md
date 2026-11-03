@@ -29,3 +29,22 @@ the separately documented user-operated apply_review.py workflow afterwards.
 
 Development verification uses fictional_step4.fixture in a temporary root only;
 no private queues or holdout queue are read.
+
+## Holdout mode (rc1 pack, user-operated only)
+
+`python -m finlab.lab.review --holdout-queue PATH [--holdout-links PATH]` reviews
+the blind pack built by `experiments/release/holdout_pack.py`. Both paths must be
+files directly inside `private/lab/holdout/rc1/` (under `FINLAB_DATA_ROOT`);
+every other holdout path (including `review_holdout.csv`) is still refused, and
+`gate=True` is used for those pack files only. `--queue` cannot be combined with
+the holdout flags. In this mode the queue must have `split=holdout`, a blank
+`category` (no suggestions) and a `labelled_as` column; the work-split check does
+not apply. Labels are the guide categories plus `unsure`; there is no preselected
+category and no Accept all. Groups (same `mk2`) with more than one distinct
+description open in individual review and offer no group action; each saved row
+records `labelled_as` = `group` or `individual`. The link page (printed URL +
+`links/`) records yes / no / unsure per candidate pair in the `label` column.
+
+Agents must never start this server on the real pack, open the pack files, or
+read the reviewed queues. Code cannot tell who typed the flag; this is a written
+rule. Verification used a fictional fixture in a temporary data root only.
