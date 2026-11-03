@@ -21,6 +21,15 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 **Business categorizer (2026-11-02):** on unseen US public business vendors the current categorizer covers 0.01-0.07; ledger-aware M2 / M0-first cascade reach 0.23-0.37 coverage but at 0.87-0.93 precision (below 0.95), so not adopted; multi-source calibration also failed (no portable threshold); M2 top-3 0.72-0.87 supports a suggester role. See [calibration plan](planning/plans/2026-11-02-multisource-calibration.md), [cascade plan](planning/plans/2026-11-02-cascade-calibration.md), [report](reports/public-business-ledgers.md).
 
+## Backlog after the business categorizer (saved 2026-11-02, in order)
+
+1. **Matcher proof.** Only 10 real labelled pairs. Label transfers/card payments from the work split (Claude may read it) to test the
+   precision >= 0.99 / recall >= 0.95 bar. Weakest component now.
+2. **Household categorizer coverage 0.58 -> 0.70.** Measure whether per-client answer memory closes the gap (time-ordered work split).
+3. **Canadian business source.** No public transaction-level source passed the gate; likely design partners' anonymized ledgers,
+   local only.
+4. **LLM fine-tune** (v4 data ready). Only step that spends money; needs user approval.
+
 ## Money
 
 Together balance about $6.19. Spent on 4B training: 3 pilots × $4 + full run
