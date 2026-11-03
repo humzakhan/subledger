@@ -442,3 +442,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **Why:** no real business statements exist; the stage-2 S result on real household and the synthetic business set disagreed, so a real, external business-vendor test was needed.
 - **Outcome:** DC unseen coverage at the 0.95 target: M0 0.009 (precision 0.662), M2 0.377 (0.889); post hoc, thresholds tuned on A-dev unseen: M2 0.274 (0.9295). Ledger features: M2 minus M2-L +0.176 [0.094, 0.270] on DC unseen. Rows 4, 5, 6, 6b, 9 are calibration fails; household dev M2 minus M0 coverage -0.158 unseen, -0.099 all rows (row 7 fails). M2 not adopted. Data: public US government p-cards (USD), not bank statements.
 - **Links:** [plan](../planning/plans/2026-11-02-public-business-ledgers.md); [report](../reports/public-business-ledgers.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/eval-public.json` (local, not in repo).
+
+### 2026-11-02: M0-first cascade on fresh Delaware years; not adopted
+- **What:** cascade (M0 lookup -> M2 above t_fill -> M0 LR) with t_fill tuned on unseen lookup-miss rows (A-dev and household train CV, stricter wins = 0.955), scored once on fresh Delaware 2019-10..2023-09 vendors never seen in 2023-10+ or DC data.
+- **Outcome:** F-new unseen coverage 0.072 -> 0.303 (+0.231 [0.206, 0.255]) but precision 0.874 [0.822, 0.915] (G1 fail); household dev unchanged (+0.002, precision 0.955); G2 insufficient. Not adopted.
+- **Links:** [plan](../planning/plans/2026-11-02-cascade-calibration.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh/eval-cascade.json`.
