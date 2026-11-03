@@ -74,3 +74,20 @@ parameters with head) plus v0 blend reached fictional cat-1k L3 .7450
 [.6905,.7948], below .79. CPU 58.79 rows/s. This experiment does not replace the
 lookup/confident fallback/user design. See [report](../bench/reports/categorizer-encoder-cat-1k.md)
 for provenance, split/gold caveats and artifact hashes. No private holdout was opened.
+
+## Final model path (2026-11-03)
+
+The models Tickmark uses live in one private folder,
+`F:/projects/finance-models-data/private/lab/models/final/` (outside the repo,
+files read-only, `FINAL.json` records source release, commit, sha256 and size):
+
+| Model | Source release | model.pkl sha256 prefix |
+| --- | --- | --- |
+| `household-cat-rc2` | rc2 | `666656da` |
+| `matcher-rc2` | rc2 | `e5d0bf5e` |
+| `business-cat-rc1` | rc1 | `740db0ac` |
+
+Replace only by copying a newer, scored release in and updating `FINAL.json`;
+archive the previous final under `models/final-archive/<date>/`. Never train into
+this folder. Fresh tests (`experiments/fresh/`, [protocol](fresh-tests.md))
+verify these hashes before scoring.

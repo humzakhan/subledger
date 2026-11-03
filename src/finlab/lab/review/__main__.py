@@ -155,9 +155,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--queue', type=Path)
     parser.add_argument('--holdout-queue', type=Path,
-                        help='category queue inside private/lab/holdout/rc1 (user-operated; blind review)')
+                        help='category queue inside private/lab/holdout/rc1 or private/lab/fresh/fresh-N (user-operated; blind review)')
     parser.add_argument('--holdout-links', type=Path,
-                        help='link queue inside private/lab/holdout/rc1 (user-operated; blind review)')
+                        help='link queue inside private/lab/holdout/rc1 or private/lab/fresh/fresh-N (user-operated; blind review)')
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--stats', action='store_true')
     args = parser.parse_args()

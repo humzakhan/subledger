@@ -58,6 +58,6 @@ def check_split(split: str, *, gate: bool = False) -> str:
 def check_path(path: Path, *, gate: bool = False) -> Path:
     """Refuse holdout files unless called by the release gate."""
     resolved = Path(path).resolve()
-    if not gate and (resolved.name in HOLDOUT_NAMES or 'holdout' in resolved.parts):
+    if not gate and (resolved.name in HOLDOUT_NAMES or 'holdout' in resolved.parts or 'fresh' in resolved.parts):
         raise HoldoutRefused('holdout_requires_release_gate')
     return resolved
