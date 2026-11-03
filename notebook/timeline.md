@@ -477,3 +477,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** Claude Opus 5.5 labelled the 678 holdout rows and 90 candidate pairs blind on the user's behalf (user-authorized); gold frozen, rc1 artifacts (hashed before labelling) scored once.
 - **Outcome:** household categorizer silent 0.552 of rows at 0.979 precision (lowest bound 0.944); train+dev refit 0.574 at 0.974. Matcher tiebreak 18/18, 0 FP; abstain 17/18, 0 FP. Precision holds on unseen statements; coverage is the gap to 0.70. Measures agreement with the Claude labelling policy, not the user.
 - **Links:** [plan](../planning/plans/2026-11-02-rc1-train-and-bench.md).
+
+### 2026-11-03: rc2 categorizer and matcher (frozen plan, executed)
+- **What:** Release rc2 (hard links to rc1 plus hashed folds, places features, v7 text corpus); six categorizer arms compared on mk2-grouped nested CV (unseen-merchant scale) and a once-scored not-fresh dev check; LightGBM ranking of matcher candidates by leave-component-out CV. No holdout row or label was read.
+- **Outcome:** v6 PM tiers reach 0.500 unseen-merchant CV coverage at CP lower 0.982 vs 0.108 for the rc1 model; dev 0.710 @ 0.985 (unseen 0.340 @ 0.944). The places database (5.6% of real keys match) and v7 text added at most +0.005 and failed dev gates, so PM is the household artifact. Matcher ranking gets 4/4 equal-lag tie pairs right vs 0/4, with 0 preselected FP (n tiny).
+- **Links:** [plan](../planning/plans/2026-11-03-rc2-categorizer-matcher.md), [report](../reports/rc2-cv.md), [datasheet](../docs/datasets/rc2.md).

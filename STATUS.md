@@ -21,6 +21,8 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 **Business categorizer (2026-11-02, D-011):** client memory → lookup → review (M2 ≥ 0.90) → ask with top-3. Simulated on fresh public clients (Delaware 2014-2019, months 7-12): silent 0.837 of rows at 0.964 precision, review 0.064 at 0.961, ask 0.099 with top-3 0.863; questions −57% from memory. Not yet measured on accountant labels or Canadian businesses; business lookup collisions (0.784) to fix. See [per-client plan](planning/plans/2026-11-02-per-client-tiers.md), [report](reports/public-business-ledgers.md).
 
+**rc2 (2026-11-03, private, not fresh):** Household categorizer: grouped-CV (train, Claude-policy labels, nested/cross-fitted selection, 1,155 configurations) unseen-merchant coverage 0.108 -> 0.500 at precision lower bound >= 0.95 (CP lower 0.982), v6 PM tiers over the rc1 model; projected overall 0.781 on the dev mix; dev (not fresh, used >= 6 times) 0.710 @ 0.985, unseen 0.340 @ 0.944 [lb 0.862]; no fresh evaluation. Places-database and v7-text levers added +0.005 or less and failed the dev gates. Matcher: LightGBM ranking of exact-amount candidates preselects 22/0 FP and picks the right pair in 4/4 equal-lag tie pairs vs 0/4 for the rule tiebreak (n = 4, model-labelled gold); confirm-suggestions stays (D-012). The rc1 holdout 0.552 @ 0.979 above remains the last fresh measurement. See [plan](planning/plans/2026-11-03-rc2-categorizer-matcher.md), [report](reports/rc2-cv.md), [datasheet](docs/datasets/rc2.md).
+
 ## Backlog after the business categorizer (saved 2026-11-02, in order)
 
 1. ~~**Matcher proof.**~~ Done 2026-11-02 ([plan](planning/plans/2026-11-02-matcher-proof.md)): 26/26, 0 errors, too few pairs to
