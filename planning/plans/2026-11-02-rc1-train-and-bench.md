@@ -125,4 +125,12 @@ e3e1f8358e4055e2 (678 rows, 285 mk2 groups, 13 statements, 90 candidate pairs). 
 
 ## 10. Expected vs actual
 
+Not-fresh part (holdout rows pending the user's review):
+
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| Household dev from artifact | 0.580 / 0.996 exactly; equal to arm a | 0.580 / 0.996 (276 / 275 of 476); row-for-row equal | hit |
+| Business F2 from artifact | eq pass; 0.623 @ 0.9987; review 0.248 @ 0.970; top-3 0.879 | pass; 0.6225 @ 0.9987; 0.2478 @ 0.9699; 0.879 | hit |
+| Matcher rule on work split | 26/26, 0 FP | 26/26 only in `pair-rows.jsonl` order; order-independent tiebreak 22 TP / 4 FP, abstain 22 TP / 0 FP | miss: the prior result was order-dependent |
+
 ## 11. Deviations and follow-ups
