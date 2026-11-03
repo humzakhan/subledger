@@ -457,3 +457,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** each public ledger simulated as a client in month order: memory of confirmed answers -> M0 lookup -> per-client M2 threshold -> review (M2 >= 0.90) -> ask with top-3; settings chosen on F+DC, confirmed once on fresh Delaware 2014-2019 (F2).
 - **Outcome (F2, months 7-12):** silent 0.837 of rows at 0.964 precision (memory 0.549 at 0.999 upper bound; lookup 0.073 at 0.784; per-client M2 0.215 at 0.935); review 0.064 at 0.961; ask 0.099 with top-3 0.863; questions 57% lower with memory. G1 fails on tier 3; G2, G3 pass.
 - **Links:** [plan](../planning/plans/2026-11-02-per-client-tiers.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh2/tiers-test.json`.
+
+### 2026-11-02: matcher proof on the work split; business lookup gate
+- **What:** two independent Claude passes labelled every work row's links (exhaustive gold, 26 card-payment/transfer pairs, agreement 1.0); scored the exact rule and matcher-v6. Business clients lose household/synthetic lookup for silent filing (B0); public business lookup as review suggestions (B1), checked on spent F2.
+- **Outcome:** rule + one-to-one 26/26, 0 FP, 0 FN (CP lower bound 0.868), too few pairs to prove 0.99, so links ship as confirm-suggestions (D-012). B0 silent 0.623 of rows at 0.9987 (upper bound), from 0.647 at 0.9745; B1 review 0.063 at 0.988.
+- **Links:** [plan](../planning/plans/2026-11-02-matcher-proof.md).

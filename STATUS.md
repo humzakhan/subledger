@@ -13,7 +13,7 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 | **4B LLM** | v5.3 full LoRA, job `ft-1c366916-c561` | **0/1,112 Amex rows** (FT); base 11/1,112. 0 statements reconcile | Headline 0.981; recall 0.930, precision 0.927 (fails 0.98 gate) | Real-data benchmark first; then training inputs that look like real text |
 | **9B LLM** | Base only, not fine-tuned | Not tested | Base 0.741 | Wait until a 4B works on real data |
 | **Categorizer** | v3-lite e5-small, `models/categorizer-v3-lite-20261029` | Not tested: needs user label review | cat-1k L3 0.769 [0.718, 0.817] (target 0.79) | User reviews `labels/review.csv` via `python -m finlab.lab.review` |
-| **Matcher** | LightGBM `matcher-v6.joblib` (v3.1-full) | Not tested: no real pair labels | Test F1 0.997, OOD 1.000 (no CI) | Label real transfer pairs from code-parser output |
+| **Matcher** | Exact rule + one-to-one; LightGBM `matcher-v6.joblib` | **Work split: 26/26 pairs, 0 FP, 0 FN (exhaustive 2-pass gold); CP lower bound 0.868** | Test F1 0.997, OOD 1.000 (no CI) | Ships as confirm-suggestions (D-012); proof needs >= 59 pairs (design partners) |
 
 **Lab tooling (2026-10-30):** `finlab.lab` review UI, data registry/patch/sample, evaluate, replay, train/ledger/plan/gate merged to main; verified on fictional fixtures only (TF-IDF path); E5/LightGBM trainers unrun.
 
@@ -23,8 +23,8 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Backlog after the business categorizer (saved 2026-11-02, in order)
 
-1. **Matcher proof.** Only 10 real labelled pairs. Label transfers/card payments from the work split (Claude may read it) to test the
-   precision >= 0.99 / recall >= 0.95 bar. Weakest component now.
+1. ~~**Matcher proof.**~~ Done 2026-11-02 ([plan](planning/plans/2026-11-02-matcher-proof.md)): 26/26, 0 errors, too few pairs to
+   prove 0.99; ships as confirm-suggestions. Business lookup gate B0 adopted (silent 0.999 upper bound), B1 as review suggestions.
 2. **Household categorizer coverage 0.58 -> 0.70.** Measure whether per-client answer memory closes the gap (time-ordered work split).
 3. **Canadian business source.** No public transaction-level source passed the gate; likely design partners' anonymized ledgers,
    local only.
