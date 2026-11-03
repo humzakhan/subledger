@@ -452,3 +452,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** confidence model K (M2 top-1, margin, category, payee/ledger counts) fit across three unseen-vendor slices (Delaware 2023+, Delaware 2019-23, DC), leave-one-source-out check before spending fresh Delaware 2014-2019 test (F2).
 - **Outcome:** held-out precision 0.917 / 0.893 / 0.641 (need >= 0.93): no portable threshold. F2 not scored (still fresh). M2 top-3 accuracy on not-auto-filed rows 0.72-0.87.
 - **Links:** [plan](../planning/plans/2026-11-02-multisource-calibration.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh2/eval-calib.json`.
+
+### 2026-11-02: per-client three-tier categorizer simulated; tier 3 not adopted
+- **What:** each public ledger simulated as a client in month order: memory of confirmed answers -> M0 lookup -> per-client M2 threshold -> review (M2 >= 0.90) -> ask with top-3; settings chosen on F+DC, confirmed once on fresh Delaware 2014-2019 (F2).
+- **Outcome (F2, months 7-12):** silent 0.837 of rows at 0.964 precision (memory 0.549 at 0.999 upper bound; lookup 0.073 at 0.784; per-client M2 0.215 at 0.935); review 0.064 at 0.961; ask 0.099 with top-3 0.863; questions 57% lower with memory. G1 fails on tier 3; G2, G3 pass.
+- **Links:** [plan](../planning/plans/2026-11-02-per-client-tiers.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh2/tiers-test.json`.

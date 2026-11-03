@@ -1,6 +1,6 @@
 # Per-client three-tier categorizer: simulate on spent ledgers, confirm once on fresh Delaware 2014-2019
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; nothing run)
+- Status: completed 2026-11-02: G1 fail on the tier-3 clause (0.935); silent 0.964, G2/G3 pass; adopted without tier 3 (see section 11)
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet python-engineer subagents; Opus reviews
 - Related: [multi-source calibration](2026-11-02-multisource-calibration.md), [cascade](2026-11-02-cascade-calibration.md),
@@ -109,6 +109,51 @@ main, pushed.
 
 ## 9. Results (filled after execution)
 
+- Equivalence exact (M2 t 0.90, DC-unseen 0.3766 / 0.889, M0 t 0.99, drift 0). Prefix features at the last month equal cached full
+  features (max diff 0). Runtime: dev 322 s, test 255 s (20 workers). Evidence: `v7/public_ledgers/fresh2/tiers-{dev,test}.json` (local).
+- Dev (F+DC): 1,184 clients, 609,281 scored rows, 307,798 in months 7..12. No (m, n_min) pair qualified (tier-3 precision 0.921-0.941
+  < 0.95); D5 fallback chose m=6, n_min=40 (highest silent precision 0.977). Prefix vs full features tier-3 0.9412 vs 0.9419.
+- F2 test (months 7..12, 394,173 scored rows, 1,409 clients), m=6, n_min=40, t_review 0.90:
+
+| Tier | Share | Precision |
+| --- | --- | --- |
+| 1 client memory | 0.549 | 0.9987 (upper bound: merchant-code labels; multi-gold (client, mk2) pairs 0.2%) |
+| 2 lookup (M0) | 0.073 | 0.784 |
+| 3 per-client M2 silent | 0.215 | 0.935 [0.930, 0.940] (84,678 rows); F2-new unseen 0.868 [0.857, 0.879] |
+| Silent total (1-3) | 0.837 | 0.964 [0.960, 0.967] |
+| 4 review | 0.064 | 0.961 [0.956, 0.965] |
+| 5 ask | 0.099 | top-3 accuracy 0.863 |
+
+- G3: questions per 100 rows in months 10-12 with memory = 0.427x without [0.398, 0.459]. t_c reached by 51.9% of clients (84.7% of rows).
+
 ## 10. Expected vs actual
 
+| Metric | Expected (F2) | Actual | Verdict |
+| --- | --- | --- | --- |
+| Qualifying (m, n_min) on dev | yes (p ~ 0.7) | none | miss |
+| Silent precision | 0.94-0.975 | 0.964 | hit |
+| Silent share | 0.30-0.60 | 0.837 | miss (higher: memory 0.549) |
+| Memory majority of silent | yes | 0.549 of 0.837 | hit |
+| Review precision / share | 0.78-0.92 / 0.10-0.30 | 0.961 / 0.064 | miss (better, smaller) |
+| Ask share | 0.20-0.50 | 0.099 | miss (lower) |
+| Top-3 on asked | 0.60-0.85 | 0.863 | miss (higher) |
+| Questions drop | >= 25% | 57% vs memory off | hit |
+| G1 | - | silent clause pass; tier-3 0.935 < 0.95 | **fail** |
+| G2 / G3 | - | 0.863 / 0.427 | pass / pass |
+
+Public card vendors recur heavily within a client, so memory (labels confirmed earlier for that client) carries most rows; its 0.999 is
+an upper bound because public labels are merchant-code derived and consistent per merchant, while accountant labels are not.
+Per-client M2 silent filing reaches 0.935, close to but under 0.95 (0.868 on new vendors). M0 lookup is the weakest silent tier on
+business rows (0.784): household/synthetic lookup keys collide with business vendors whose category differs.
+
 ## 11. Deviations and follow-ups
+
+- Deviations: a remembered "Other" is not filed silently; U rows routed but never labelled; G3 tier-1-off reuses the tier-1-on t_c;
+  4 F2 clients merged from 8 sub-ledgers; F2 seen includes household keys; client-weighted metrics use the median over clients with
+  >= 10 relevant rows.
+- **Adopted design (post-hoc reading of the gates, recorded as such):** G1 failed only on tier 3, so the business categorizer ships as
+  memory -> lookup -> review (M2 >= 0.90, flagged) -> ask with M2 top-3. Per-client M2 rows go to the review tier, not silent, until
+  a tier-3 variant passes 0.95 on fresh data. This configuration (tier 3 folded into review) was not simulated as a single run; its
+  numbers follow from the tier table above but are not a separate measurement.
+- Follow-ups: fix lookup collisions on business rows (0.784): gate household/synthetic lookup keys by entity type or demote them to
+  review; measure memory on accountant-style labels (design partners). F2 is now spent.

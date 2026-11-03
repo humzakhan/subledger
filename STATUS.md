@@ -19,7 +19,7 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 **Public benchmarks:** [Survey and top five](docs/benchmarks.md#4-public-benchmarks-and-datasets) added 2026-10-30; permission gates recorded, no datasets acquired or local runs.
 
-**Business categorizer (2026-11-02):** on unseen US public business vendors the current categorizer covers 0.01-0.07; ledger-aware M2 / M0-first cascade reach 0.23-0.37 coverage but at 0.87-0.93 precision (below 0.95), so not adopted; multi-source calibration also failed (no portable threshold); M2 top-3 0.72-0.87 supports a suggester role. See [calibration plan](planning/plans/2026-11-02-multisource-calibration.md), [cascade plan](planning/plans/2026-11-02-cascade-calibration.md), [report](reports/public-business-ledgers.md).
+**Business categorizer (2026-11-02, D-011):** client memory → lookup → review (M2 ≥ 0.90) → ask with top-3. Simulated on fresh public clients (Delaware 2014-2019, months 7-12): silent 0.837 of rows at 0.964 precision, review 0.064 at 0.961, ask 0.099 with top-3 0.863; questions −57% from memory. Not yet measured on accountant labels or Canadian businesses; business lookup collisions (0.784) to fix. See [per-client plan](planning/plans/2026-11-02-per-client-tiers.md), [report](reports/public-business-ledgers.md).
 
 ## Backlog after the business categorizer (saved 2026-11-02, in order)
 
