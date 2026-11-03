@@ -22,7 +22,7 @@ from pathlib import Path
 import pickle
 import sys
 
-from common import (FREEZE, LABELS, MARKER, REGISTER, REPO, SCORE, SPENT, fail, model_code_hashes, read_csv, require_pinned,
+from common import (FREEZE, LABELS, MARKER, REGISTER, REPO, SCORE, SPENT, fail, model_code_hashes, read_csv, tooling_hashes, require_pinned,
                     roots, set_dir, sha_file, utc, verify_final, write_atomic, write_once)
 
 for extra in ('experiments/rc2', 'experiments/v5', 'experiments/v6', 'experiments/statement-trial', 'experiments/release'):
@@ -45,6 +45,8 @@ def score_categorizer(models_dir: Path, rows: list[dict]) -> dict:
     model = load_model(models_dir, 'household-cat-rc2')
     if type(model).__name__ != 'HouseholdCat2':
         raise ValueError('artifact_type')
+    if getattr(model, 'allow_pl', None) and getattr(model, 'places_fn', None) is None:
+        raise ValueError('places_tier_without_places_fn')  # unseen keys would silently skip the places tier
     raw = model.predict([{'raw_description': r['raw_description'], 'mk2': r['mk2']} for r in rows])
     if len(raw) != len(rows):
         raise ValueError('prediction_count')
@@ -142,6 +144,8 @@ def run(name: str) -> None:
             raise ValueError('gold_changed')
     final = verify_final(models_dir)
     require_pinned(json.loads((pack / REGISTER).read_text(encoding='utf-8')), freeze['final_json_sha256'])
+    if freeze['tooling_sha256'] != tooling_hashes():
+        raise ValueError('tooling_changed')
     if freeze['model_code_sha256'] != model_code_hashes():
         raise ValueError('model_code_changed')
     if sha_file(models_dir / 'FINAL.json') != freeze['final_json_sha256'] or \
@@ -163,7 +167,7 @@ def run(name: str) -> None:
         'inputs': {'freeze_sha256': sha_file(freeze_path), 'gold_sha256': freeze['sha256'],
                    'score_script_sha256': sha_file(Path(__file__).resolve())},
         'models_verified': sorted(final['models']), 'final_files_not_read_only': final['writable_files'],
-        'model_code_sha256': freeze['model_code_sha256'],
+        'model_code_sha256': freeze['model_code_sha256'], 'tooling_sha256': freeze['tooling_sha256'],
         'unseen_definition': 'unseen = merchant key (mk2) not in the household-cat-rc2 lookup/conflict keys, i.e. not among its '
                              'real train+dev fit rows (the model reports `seen` per row)',
         'statistics': {'interval': 'Clopper-Pearson 95% + cluster bootstrap (categorizer: statement and mk2; matcher: statement)',

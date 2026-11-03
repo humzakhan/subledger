@@ -13,7 +13,7 @@ def check(root: Path, manifest: Path | None = None) -> tuple[bool, str]:
     checked = 0
     if manifest is not None:
         rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
-        holdout_ids = {r.get("id") for r in rows if r.get("split") == "holdout"}
+        holdout_ids = {r.get("id") for r in rows if r.get("split") in ("holdout", "fresh")}
         skeleton_ids = {p.stem for p in root.rglob("*.json") if p.name != "_vocab.json"}
         if holdout_ids & skeleton_ids:
             return False, "holdout_skeleton"

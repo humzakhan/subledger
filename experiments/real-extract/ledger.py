@@ -174,7 +174,10 @@ def build(root: Path) -> dict[str, Any]:
         section_aliases = {}
         for section in primary['account_sections']:
             if primary_record['account'] == 'chequing':
-                section_aliases[section['id']] = alias_map[section_identity(section)]
+                identity = section_identity(section)
+                if identity not in alias_map:
+                    raise ValueError('unknown_account_alias')  # fail closed: aliases are frozen from work metadata
+                section_aliases[section['id']] = alias_map[identity]
         pairs = pair_rows(primary['transactions'], csvs[0][1]['transactions']) if pdfs and csvs else {}
         rows = []
         for tx in primary['transactions']:
