@@ -19,6 +19,8 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 **Public benchmarks:** [Survey and top five](docs/benchmarks.md#4-public-benchmarks-and-datasets) added 2026-10-30; permission gates recorded, no datasets acquired or local runs.
 
+**Business categorizer (2026-11-02):** on unseen US public business vendors the current categorizer covers 0.01-0.07; ledger-aware M2 / M0-first cascade reach 0.23-0.37 coverage but at 0.87-0.93 precision (below 0.95), so not adopted. See [cascade plan](planning/plans/2026-11-02-cascade-calibration.md), [report](reports/public-business-ledgers.md).
+
 ## Money
 
 Together balance about $6.19. Spent on 4B training: 3 pilots × $4 + full run

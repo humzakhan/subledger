@@ -1,6 +1,6 @@
 # M0-first cascade with unseen-vendor calibration, tested on fresh Delaware years
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; step 1 data build ran before r2 but no scoring)
+- Status: completed 2026-11-02: cascade not adopted (G1 precision fail; G2 insufficient fill rows)
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet python-engineer subagents; Opus reviews
 - Related: [public business ledgers plan](2026-11-02-public-business-ledgers.md) §11, [report](../../reports/public-business-ledgers.md),
@@ -96,6 +96,44 @@ STATUS.md scoreboard update; one commit on main, pushed.
 
 ## 9. Results (filled after execution)
 
+- F (fresh/): 672,847 API rows (count matched), 668,562 rows in 989 ledgers, 539,361 mappable; F-new 117,343 rows (93,820 mappable,
+  45,559 payee groups); F-new unseen mappable 49,747. Map sha 6314e252... unchanged. Runtime: build 2m44s, cascade eval 8m10s.
+- Equivalence: M0/M1 refit equals cached priors (drift 0.0); A-dev M2 t 0.90 with identical tune stats; DC_unseen M2 0.3766 / 0.889 exact.
+- Thresholds: t_i 0.955 (feasible, 33,302 rows), t_ii 0.900 (feasible, 1,066 rows), t_fill 0.955 (public side binds). t_M0 0.99 public, 0.695 household.
+
+| Slice | Rows | M0 cov / prec | Cascade cov / prec [CI] | Cov gain [CI] | Step 1/2/3 cov (prec) |
+| --- | --- | --- | --- | --- | --- |
+| F-new unseen (primary) | 49,747 | 0.072 / 0.937 | 0.303 / 0.874 [0.822, 0.915] | +0.231 [0.206, 0.255] | 0.036 (0.955) / 0.262 (0.868) / 0.005 (0.623) |
+| F-new all | 93,820 | 0.049 / 0.896 | 0.615 / 0.962 [0.947, 0.975] | +0.565 [0.536, 0.591] | 0.028 / 0.582 / 0.004 |
+| F-new unseen, no A-train unit (ungated) | 816 | 0.025 / 0.900 | 0.129 / 0.914 [0.827, 0.977] | +0.104 [0.054, 0.194] | 0.010 / 0.116 / 0.003 |
+| Household dev all | 476 | 0.790 / 0.955 | 0.792 / 0.955 | +0.002 [0.000, 0.007] | 0.546 (1.0) / 0.130 (0.984) / 0.116 (0.709) |
+
+Household metrics: `private/lab/v7/cascade-eval.json` (local). Public: `v7/public_ledgers/fresh/eval-cascade.{json,md}` (local).
+
 ## 10. Expected vs actual
 
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| F-new rows (mappable) | 40k-200k; >= 2k groups | 93,820; 45,559 groups | hit |
+| F-new unseen M0 coverage | 0.00-0.05 | 0.072 | miss (higher) |
+| F-new unseen cascade cov / prec | 0.15-0.35 / 0.92-0.96 | 0.303 / 0.874 | coverage hit, precision miss |
+| Cascade - M0 coverage | +0.12 to +0.30, CI lb > 0 | +0.231 [0.206, 0.255] | hit |
+| Household dev all gain | +0.00 to +0.05 | +0.002 | hit |
+| Household dev cascade precision | >= 0.94 | 0.955 | hit |
+| t_fill binding side | household more likely | public (0.955 vs 0.900) | miss |
+| G1 | - | precision 0.874 < 0.94, lb 0.822 < 0.90 | **fail** |
+| G2 | - | 1 differing row (< 30) | **insufficient = fail** |
+
+Falsified per §5 (precision < 0.93). The fill step held 0.95 on A-dev unseen (2023-10+) but realized 0.868 on older-year unseen
+vendors: M2 confidence does not transfer across time/vendor mix, so a threshold tuned on one unseen slice is not a calibration. The
+cascade fixes the household loss (it no longer changes household decisions) but adds nothing there either.
+
 ## 11. Deviations and follow-ups
+
+- Step 1 used the literal `conf >= .998` (1,904 F rows are high-confidence LR, not lookup hits). Tuning set (ii) = household train CV
+  rows with M0 conf < .998, no extra unseen filter. Equivalence checked on A-dev and DC only. F existing-group set built from full
+  parsed files (stricter F-new); A-train seen keys from `split_of('A', pg) == 'train'` on parsed 2023-10+ rows.
+- Step 1 ran before the r2 review fixes were applied; r2 changed no step-1 rule except the seen/source tagging, which matched r2.
+- Follow-ups: (1) calibrate M2 on a multi-period unseen pool (e.g. isotonic over several years of unseen vendors) and test on another
+  held-out period; (2) investigate why older-year fill precision drops (label-map drift vs vendor mix); (3) Canadian business source.
+  DC and Delaware F are now both spent as tests for this cascade.

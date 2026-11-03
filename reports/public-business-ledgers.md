@@ -51,3 +51,9 @@ and misses 0.80 for DC (0.749). G4: M2 is not adopted; keep M0 for household and
 US government p-cards in USD with no income side, no Canadian bank formats and no small-business mix; this is not evidence of bank coverage.
 The post-hoc unseen-threshold supplement was not pre-registered. Follow-ups: calibration on unseen vendors; an M0-first cascade tested on fresh
 data (Delaware 2014-2023, other states), since DC is now spent; a Canadian business source; the BC silver tier.
+
+## Addendum 2026-11-02: M0-first cascade on fresh Delaware years
+
+Plan [2026-11-02-cascade-calibration](../planning/plans/2026-11-02-cascade-calibration.md). On 49,747 unseen fresh-vendor rows, the cascade
+raised coverage from 0.072 to 0.303 (+0.231 [0.206, 0.255]) at realized precision 0.874 [0.822, 0.915], below the 0.94 gate; household dev
+was unchanged (+0.002). Not adopted. The tuned fill threshold did not transfer across periods.
