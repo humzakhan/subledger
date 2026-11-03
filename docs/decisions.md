@@ -19,3 +19,5 @@ new entry that supersedes it. Each entry: date, decision, why, source.
 | D-012 | 2026-11-02 | Matcher: exact-amount rule with one-to-one assignment proposes links; the user confirms (no silent auto-match). Business clients: no household/synthetic lookup for silent filing (B0); public business lookup only as review suggestions (B1) | Work split 26/26, 0 errors, CP lb 0.868 < 0.99 (n too small); public F2 silent precision 0.9745 -> 0.9987 with B0, B1 review 0.988 | [matcher-proof plan](../planning/plans/2026-11-02-matcher-proof.md) |
 
 Note 2026-11-02 on D-012: the 26/26 evidence was row-order-dependent; order-independent abstain-on-ties gives 22/26, 0 FP (see `reports/rc1-not-fresh.md`). The decision stands.
+
+Note 2026-11-03 (rc1 holdout): the user authorized Claude Opus 5.5 to label the holdout on their behalf; holdout numbers are agreement with the Claude labelling policy, not user gold. See `planning/plans/2026-11-02-rc1-train-and-bench.md` section 11.
