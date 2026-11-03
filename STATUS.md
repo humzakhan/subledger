@@ -13,7 +13,7 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 | **4B LLM** | v5.3 full LoRA, job `ft-1c366916-c561` | **0/1,112 Amex rows** (FT); base 11/1,112. 0 statements reconcile | Headline 0.981; recall 0.930, precision 0.927 (fails 0.98 gate) | Real-data benchmark first; then training inputs that look like real text |
 | **9B LLM** | Base only, not fine-tuned | Not tested | Base 0.741 | Wait until a 4B works on real data |
 | **Categorizer** | v3-lite e5-small, `models/categorizer-v3-lite-20261029` | Not tested: needs user label review | cat-1k L3 0.769 [0.718, 0.817] (target 0.79) | User reviews `labels/review.csv` via `python -m finlab.lab.review` |
-| **Matcher** | Exact rule + one-to-one; LightGBM `matcher-v6.joblib` | **Work split: 26/26 pairs, 0 FP, 0 FN (exhaustive 2-pass gold); CP lower bound 0.868** | Test F1 0.997, OOD 1.000 (no CI) | Ships as confirm-suggestions (D-012); proof needs >= 59 pairs (design partners) |
+| **Matcher** | Exact rule + one-to-one; LightGBM `matcher-v6.joblib` | **Work split, order-independent (rc1): abstain-on-ties 22/26, 0 FP (prec. lb 0.846); tiebreak 22 TP / 4 FP. Earlier 26/26 depended on row order** | Test F1 0.997, OOD 1.000 (no CI) | Ships as confirm-suggestions (D-012); proof needs >= 59 pairs (design partners) |
 
 **Lab tooling (2026-10-30):** `finlab.lab` review UI, data registry/patch/sample, evaluate, replay, train/ledger/plan/gate merged to main; verified on fictional fixtures only (TF-IDF path); E5/LightGBM trainers unrun.
 

@@ -169,3 +169,7 @@ GB1: B0 ships for business clients; B1 adds flagged review suggestions (0.988, u
 - Household not re-measured (not simulated in tiers_eval).
 - Follow-ups: a matcher proof needs >= 59 (ideally ~300) error-free pairs: design partners' multi-account ledgers or more household
   months; add FX/partial-payment cases.
+- **Correction 2026-11-02 (rc1 plan):** the 26/26 result depended on the input row order of `pair-rows.jsonl` for equal-lag
+  ties among repeated amounts. Order-independent variants on the same gold: tiebreak (lag, date, id) 22 TP / 4 FP / 4 FN;
+  abstain-on-ties 22 TP / 0 FP / 4 FN (precision lb 0.846). See `reports/rc1-not-fresh.md`. D-012 (confirm-suggestions) stands;
+  tied candidates should be shown together, not resolved silently.

@@ -118,6 +118,11 @@ manifests (local), `reports/rc1-not-fresh.md`, this plan completed, STATUS/GOAL/
 
 ## 9. Results (filled after execution)
 
+G2 record, committed before the holdout pack is handed to the user (manifest sha256, first 16 hex):
+household-cat-rc1 89e2886ed6c62bc1, household-cat-rc1-full c0677e54c9546e58, business-cat-rc1 06bd2c183a7b5c20,
+matcher-rc1 e6ad279b41bb5a22 (variants `tiebreak` and `abstain`, both scored on the holdout); holdout pack-manifest
+e3e1f8358e4055e2 (678 rows, 285 mk2 groups, 13 statements, 90 candidate pairs). G1 passed (see `reports/rc1-not-fresh.md`).
+
 ## 10. Expected vs actual
 
 ## 11. Deviations and follow-ups
