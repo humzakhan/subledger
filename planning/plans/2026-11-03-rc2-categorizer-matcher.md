@@ -1,6 +1,6 @@
 # rc2: first-occurrence household categorizer, matcher tie handling, and the training release that freezes them
 
-- Status: frozen r2 (Opus-high review applied 2026-11-03)
+- Status: completed 2026-11-03 (frozen r2 at 975be30; results in sections 9-11): PM-level household categorizer shipped, no new lever passed G3; matcher ranking shipped
 - Written: 2026-11-03 by Claude Sonnet 5.5 (drafter); reviewed by Claude Opus 5.5 high, 12 changes applied
 - Executor: Claude Sonnet worker on the user's desktop (local exec, CPU + RTX 3080 Ti); no spend, no cloud, no LLM fine-tune
 - Related: [rc1 datasheet](../../docs/datasets/rc1.md), [rc1 train and bench](2026-11-02-rc1-train-and-bench.md),
@@ -141,6 +141,56 @@ whether a frozen rc2 should ever be scored on the spent holdout, D-010).
 - Matcher gold is tiny and model-labelled; thresholds unprovable to 0.99; D-012 confirm-suggestions either way.
 - Places and Overture licences are not re-verified; features stay private, nothing redistributed.
 
-## 9-11. Results, expected vs actual, deviations
+## 9. Results (filled after execution 2026-11-03)
 
-(Filled after execution.)
+Wording (required): grouped-CV (train, Claude-policy labels, nested/cross-fitted selection, 1,155 configurations) unseen-merchant coverage
+0.108 -> 0.500 (A0 -> A0p/PM) at precision lower bound >= 0.95 (CP lower 0.982); projected overall 0.781 on the dev mix; dev (not fresh, used
+>= 6 times) 0.710 @ 0.985 (unseen 0.340 @ 0.944); no fresh evaluation. STATUS keeps the rc1 holdout 0.552 @ 0.979 as the last fresh measurement.
+
+- Full tables: [reports/rc2-cv.md](../../reports/rc2-cv.md); datasheet [rc2](../../docs/datasets/rc2.md). Artifacts (private, D-009) under
+  `private/lab/models/rc2/`: `household-cat-rc2` manifest sha256 prefix 4ecabcb4519ade3b, `matcher-rc2` 299a747c326e62c8. Release manifests (two builds
+  identical): public 7de67f07a2e7, private a7780c288b3e. Fold file sha256 183d054dd1b8. Runtime: CV 2,590 s (250 LR fits, 20 workers), dev 456 s.
+- Household (grouped CV, unseen scale): A0 0.108 @ 0.993 (reproduces the earlier 140/139); A0p (PM) 0.500 @ 0.992 [CP lb 0.982], group-weighted
+  0.376; A0p_nl 0.409; A1 (places on A0) 0.240; A1p 0.505 (+0.005 [0.001, 0.012] rows, +0.013 [0.000, 0.028] group-weighted over A0p); A3 0.495.
+  Singleton merchants: A0 0.159, A0p 0.353, A1p 0.367.
+- Dev (not fresh): A0 0.616 @ 0.997 (unseen 0.124 @ 1.00); A0p 0.710 @ 0.985 (unseen 0.340 @ 0.944, lb 0.862); A0p_nl 0.727 @ 0.988; A1p identical to
+  A0p (gain 0.000); A3 0.750 @ 0.969 but unseen precision 0.889.
+- Places: 31 of 558 distinct real keys map at score >= 0.85 (0.056); lexicon-exact real keys: train 8/389, dev 6/270.
+- Matcher: rule tiebreak 22 TP / 4 FP, abstain 22 / 0 (26 gold, 30 rule candidates). LightGBM ranking (leave-component-out): preselected 22 TP / 0 FP at
+  t = 0.5, 0.8, 0.95; tie groups (2 components, 4 gold) ranking 4/4 vs tiebreak 0/4; recall@3 26/26; order invariance 20/20. Shipped ranking.
+- Selection: A1p was CV-best but failed the dev gain condition; A3 failed dev unseen precision; no new lever passed G3. The shipped household artifact is
+  the registered fallback, PM (A0p): it beats the rc1 equivalent A0 on CV (+0.39 coverage, unseen scale) and dev (+0.095, unseen +0.215) and passes the
+  safety criteria. Equivalence: train-only artifact reproduces the frozen dev predictions exactly; reload equal.
+
+## 10. Expected vs actual
+
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| A0 CV coverage / precision | 0.03-0.12 / 0.98-0.995 | 0.108 / 0.993 | hit |
+| A0p (PM) CV coverage / precision | 0.25-0.42 / 0.93-0.97 | 0.500 / 0.992 | miss (higher); earlier v6 CV had PM at 0.457-0.460, which the plan should have used |
+| A0p_nl CV coverage | 0.18-0.38 | 0.409 | miss (higher) |
+| A1p gain over max(A0, A0p), pooled | +0.00 to +0.06 | +0.005 [0.001, 0.012] | hit (small) |
+| A3 gain over A0p | -0.02 to +0.03 | -0.005 | hit |
+| Places match rate (>= 0.85) | 0.10-0.35 | 0.056 | miss (lower; not below the 0.05 falsifier) |
+| CV-projected overall, best arm | 0.68-0.75 | 0.781 (A0p), 0.783 (A1p) | miss (higher) |
+| Dev overall coverage / precision, best arm | 0.70-0.76 / 0.96-0.99 | 0.710 / 0.985 (A0p) | hit |
+| Dev unseen coverage / silent precision | 0.37-0.45 / 0.93-0.97 | 0.340 / 0.944 | coverage miss (lower), precision hit |
+| Matcher preselected FP (non-gold candidates + one-sided) | 0 | 0 | hit |
+| Matcher tie-group top-1, ranking vs tiebreak | >= tiebreak | 4/4 vs 0/4 (n = 4, 2 components) | hit, tiny sample |
+| Matcher recall@3 | 0.92-1.00 | 26/26 | hit |
+| Matcher order invariance | identical | 20/20 | hit |
+| Two rc2 builds | identical manifests | identical | hit |
+
+## 11. Deviations and follow-ups
+
+- **G2 on A0p** (expected 0.25-0.42) was exceeded (0.500). Checked rather than assumed: A0 reproduces exactly (140/139), and the v6 CV report has PM at 0.457-0.460 with
+  earlier labels, so this is a mis-registered range, not a protocol bug. Proceeded.
+- **Stacker dropped** (decision D3): the places feature is a gated tier, not stacked features. **e5 arm cut** as registered. **v7 pair sample not used** in the matcher
+  (v5 synthetic 20k only). Matcher folds are 6 hashed connected-component folds (not statement/month); candidates are the rule's exact-amount candidates, so the
+  186 same-account hard negatives never enter (they cannot be rule candidates); non-gold candidates 4 plus 49 one-sided records.
+- The M class weights come from full-train class counts (v6 precedent), a mild prior leak into CV. Places features were looked up on a representative raw description and the
+  cleaned key (best score), not only the cleaned key; 4 more keys mapped.
+- Selection interpretation: G3 applies to new levers; with none passing, the shipped model is PM per the registered fallback. rc2 ships a PM artifact, not a new lever.
+- **Bar:** the 0.70 bar is CV-projected only (0.781) and dev-observed 0.710 @ 0.985 (not fresh). It is not met on any fresh evaluation, and the unseen-merchant dev
+  precision lower bound is 0.862. The next fresh number needs new user statements (hard-blocked from training) or a D-010 decision on the spent holdout.
+- Follow-ups: places add little on real household descriptors (5.6% match); confirm-suggestions UI for equal-lag ties (D-012); n = 4 tie pairs cannot establish the matcher gain.
