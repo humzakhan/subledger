@@ -51,3 +51,5 @@ private financial content to this OVH workspace or to authorize any workload.
 ## 2026-10-30: private local training
 
 - **Local LoRA of 4B on real data?** Requires explicit user approval; default is fictional-only LLM extraction training. See [playbook](playbook.md#privacy-consequences-as-decisions).
+
+- 2026-11-02: Onboarding must record whether a client is a business, household or mixed (sole proprietor). The business lookup gate (matcher-proof plan B-D1) depends on it; mixed clients lose household-key coverage.
