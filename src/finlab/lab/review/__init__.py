@@ -29,10 +29,15 @@ def holdout_dir() -> Path:
     return (lab_root() / 'holdout' / 'rc1').resolve()
 
 
+FRESH_SET = re.compile(r'fresh-[1-9][0-9]{0,2}')
+
+
 def holdout_path(path: Path) -> Path:
-    """Gate holdout access to the single rc1 pack directory; every other holdout path stays refused."""
+    """Gate holdout access to the rc1 pack directory and one directory per fresh set (private/lab/fresh/fresh-N)."""
     resolved = Path(path).resolve()
-    if resolved.parent != holdout_dir():
+    fresh_root = (lab_root() / 'fresh').resolve()
+    if resolved.parent != holdout_dir() and not (
+            resolved.parent.parent == fresh_root and FRESH_SET.fullmatch(resolved.parent.name)):
         raise HoldoutRefused('holdout_path_outside_pack')
     return check_path(resolved, gate=True)
 

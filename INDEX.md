@@ -15,8 +15,10 @@ file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 | What was tried, what worked, what failed | [notebook/](notebook/README.md) (`timeline`, `what-worked`, `what-failed`) |
 | Plans with pre-registered expectations | [planning/plans/](planning/plans/README.md) |
 | Run reports (results, costs, pilots) | [planning/reports/](planning/reports/) |
+| How do we run the next fresh test? | [docs/fresh-tests.md](docs/fresh-tests.md) (`experiments/fresh/`) |
 | Privacy, holdout, money and commit rules | [AGENTS.md](AGENTS.md) |
 | Open questions for the user | [docs/questions.md](docs/questions.md) |
+| Where are the final model weights Tickmark uses? | `F:/projects/finance-models-data/private/lab/models/final/` (`FINAL.json` lists sha256; private, never in the repo) |
 
 ## Code
 
