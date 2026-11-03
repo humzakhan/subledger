@@ -462,3 +462,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** two independent Claude passes labelled every work row's links (exhaustive gold, 26 card-payment/transfer pairs, agreement 1.0); scored the exact rule and matcher-v6. Business clients lose household/synthetic lookup for silent filing (B0); public business lookup as review suggestions (B1), checked on spent F2.
 - **Outcome:** rule + one-to-one 26/26, 0 FP, 0 FN (CP lower bound 0.868), too few pairs to prove 0.99, so links ship as confirm-suggestions (D-012). B0 silent 0.623 of rows at 0.9987 (upper bound), from 0.647 at 0.9745; B1 review 0.063 at 0.988.
 - **Links:** [plan](../planning/plans/2026-11-02-matcher-proof.md).
+
+### 2026-11-02: household answer memory tested; training release rc1 built
+- **What:** statement-level causal simulation of per-merchant answer memory on the work split; frozen hashed release rc1 for categorizer and matcher training (public/fictional and private parts).
+- **Outcome:** memory gain -0.015 [-0.047] (coverage 0.565 vs 0.580, precision 0.996): 200 of 209 unseen dev rows are first occurrences. rc1 builds deterministically (84 hashes identical), 0 holdout rows, permission state per source.
+- **Links:** [plan](../planning/plans/2026-11-02-household-memory-and-release.md), [datasheet](../docs/datasets/rc1.md).

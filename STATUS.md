@@ -25,7 +25,8 @@ All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 1. ~~**Matcher proof.**~~ Done 2026-11-02 ([plan](planning/plans/2026-11-02-matcher-proof.md)): 26/26, 0 errors, too few pairs to
    prove 0.99; ships as confirm-suggestions. Business lookup gate B0 adopted (silent 0.999 upper bound), B1 as review suggestions.
-2. **Household categorizer coverage 0.58 -> 0.70.** Measure whether per-client answer memory closes the gap (time-ordered work split).
+2. **Household categorizer coverage 0.58 -> 0.70.** Memory tested 2026-11-02: no gain (95.7% of unseen dev merchants are first
+   occurrences). Route now: better first-occurrence categorization. Training release rc1 built ([datasheet](docs/datasets/rc1.md)).
 3. **Canadian business source.** No public transaction-level source passed the gate; likely design partners' anonymized ledgers,
    local only.
 4. **LLM fine-tune** (v4 data ready). Only step that spends money; needs user approval.

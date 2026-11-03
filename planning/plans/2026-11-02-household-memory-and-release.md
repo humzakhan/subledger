@@ -1,6 +1,6 @@
 # Household answer memory, then the release-candidate training datasets
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; nothing run)
+- Status: completed 2026-11-02: A-G1 fail (memory does not help the household; current categorizer kept); B-G1 pass (rc1 built, deterministic, 0 holdout rows)
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet subagents; Opus reviews
 - Related: [v5 real-full plan](2026-11-02-v5-real-full-dataset.md), [per-client tiers](2026-11-02-per-client-tiers.md),
@@ -109,6 +109,56 @@ Two scripts, local metrics/manifests, `docs/datasets/rc1.md`, this plan complete
 
 ## 9. Results (filled after execution)
 
+Part A (`experiments/v7/household_memory.py`, local metrics `private/lab/v7/household-memory.json`):
+
+- Equivalence: memory off on the pinned file (sha 46ffacc1) gives 276 covered / 275 correct of 476 dev rows (0.580 / 0.996), exact.
+  The current file (`labelled-v2.jsonl`, sha 9357c2ea) has identical dev gold and an identical baseline.
+- 36 statements (12 dev); closing date proxied by the latest row date.
+
+| Variant | Coverage | Precision | Gain [lower bound] |
+| --- | --- | --- | --- |
+| Memory off | 0.580 | 0.996 | - |
+| Primary (silent rows write filed label) | 0.565 | 0.996 | -0.015 [-0.047] |
+| Secondary (confirmed only) | 0.565 | 0.996 | -0.015 [-0.047] |
+| Causal lookup, memory off / on | 0.492 / 0.494 | 1.000 / 1.000 | +0.002 [-0.045] |
+| Exploratory, not pre-registered: remembered "Other" falls through | 0.595 | 0.996 | +0.015 [+0.003] |
+
+- Incremental memory rows (primary): 7, all correct (3 same-item, 4 different-item same-mk2). 14 rows that were filed silently
+  become questions because their remembered label is "Other". 200 of 209 unseen dev rows (0.957) are first occurrences.
+- Questions: 207 non-silent rows = 174 distinct questions after grouping same-statement repeats.
+
+Part B (`experiments/release/build_rc1.py`, datasheet `docs/datasets/rc1.md`):
+
+- Public/fictional part `release/rc1/` (6.40 GB logical, 6.31 GB hard links to unchanged sources, 82.5 MB copied); private part
+  `private/lab/release/rc1/` (1.26 MB). Manifests: public 1e43bc8a..., private 770bb33c....
+- Contents: household 1,770 rows (train 1,294 / dev 476, tiers incl. user-gold 269 and user-confirmed 228); real pairs 212
+  candidates with gold (26 positives) + 49 one_sided + 5 refund records + 331 leg rows; v7 full 4,783 ledgers / 5,049,391 rows /
+  7,476,774 candidate pairs; public ledgers A+DC 677,492, F 668,562, F2 994,634 rows; v5 synthetic pairs 69,040 with 86,300 legs.
+- Holdout: 19 holdout and 56 work statement ids (`private/real-v1/manifest.jsonl`, id/split only), disjoint; all 1,770 rows and
+  331 leg rows in the work set. Two builds: all 84 output hashes identical. Every source has a permission state.
+
 ## 10. Expected vs actual
 
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| Dev coverage, memory on | 0.60-0.68 | 0.565 | miss (lower) |
+| Coverage gain | +0.02 to +0.10 | -0.015 [-0.047] | miss |
+| Incremental memory rows / precision | 10-50 / 0.90-1.00 | 7 / 1.00 | count miss, precision hit |
+| Bar met | p ~ 0.2 | no | - |
+| First-occurrence share of unseen | 0.50-0.80 | 0.957 | miss (higher) |
+| rc1 deterministic, 0 holdout rows | yes | yes | hit |
+
+A-G1 fails and the fallback adoption rule also fails (gain lower bound <= 0): the household categorizer stays lookup -> LR >= 0.95 ->
+ask. Falsified per section 5. In this household almost every unseen merchant appears once in the dev period, so memory has nothing
+to reuse; the 0.70 bar needs better first-occurrence categorization (a model for unseen merchants), not memory. Unlike public
+business clients, this household's repeat merchants are already in the train lookup.
+
 ## 11. Deviations and follow-ups
+
+- Dates joined from `pair-rows.jsonl`; bootstraps resample per-row outcomes (no re-simulation); the causal-lookup variant restricts
+  only the lookup, LR still fit on all train; the "Other" rule read literally (exploratory variant reported, not adopted).
+- rc1: files over 50 MB are hard links (generator order, not sorted); the release depends on sources staying unchanged; v7 ledger
+  features not shipped (recomputable, version recorded); `pass_a`/`pass_b` excluded; 3 CSV-only statement ids checked via the
+  work-only ledger export.
+- Follow-ups: train the categorizer and matcher from rc1 locally; first-occurrence household coverage (unseen-merchant model,
+  e.g. ledger-aware M2 calibrated on household train) as the route to 0.70.
