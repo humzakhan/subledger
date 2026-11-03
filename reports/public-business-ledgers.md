@@ -57,3 +57,9 @@ data (Delaware 2014-2023, other states), since DC is now spent; a Canadian busin
 Plan [2026-11-02-cascade-calibration](../planning/plans/2026-11-02-cascade-calibration.md). On 49,747 unseen fresh-vendor rows, the cascade
 raised coverage from 0.072 to 0.303 (+0.231 [0.206, 0.255]) at realized precision 0.874 [0.822, 0.915], below the 0.94 gate; household dev
 was unchanged (+0.002). Not adopted. The tuned fill threshold did not transfer across periods.
+
+## Addendum 2026-11-02: multi-source calibration (early stop)
+
+Plan [2026-11-02-multisource-calibration](../planning/plans/2026-11-02-multisource-calibration.md). A confidence model over M2 failed the
+leave-one-source-out check (held-out precision 0.917 / 0.893 / 0.641 against 0.93), so fresh Delaware 2014-2019 was not scored. M2's top-3
+contains the right category for 0.72-0.87 of the rows it does not auto-file.

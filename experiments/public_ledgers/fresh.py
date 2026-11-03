@@ -6,6 +6,7 @@ Output: DATA/fresh/{raw,parsed,rows,ledger_features,ledgers.jsonl,receipt.json}.
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import math
@@ -21,9 +22,21 @@ import parse as P
 FRESH = B.DATA / 'fresh'
 START, END = '2019-10-01', '2023-10-01'
 WINDOW_STARTS = ['2019-10-01', '2020-10-01', '2021-10-01', '2022-10-01']
+PREFIX, TIER, SPLIT, LATER_FRESH = 'PF', 'F', 'F', False   # overridden by configure() for other tiers (F2); defaults = original F build
 FROZEN_SHA = '6314e252ae2c287ef70aef82589996ee9df7aad7fb8749cbbbf4df5be183df4f'
 SHARD = B.SHARD
 CODE_VERSION = 'fresh-1'
+
+
+def configure(start: str, end: str, out_dir: str, tier: str, split: str) -> None:
+    """Re-target the build (used for F2). Ledger windows start Oct 1 of each year; the first window is nominal (partial).
+    Later-fresh context: Delaware rows dated >= 2019-10-01 in the F tier (fresh/) also count as 'existing' for F-new."""
+    global FRESH, START, END, WINDOW_STARTS, PREFIX, TIER, SPLIT, CODE_VERSION, LATER_FRESH
+    from pathlib import Path
+    FRESH, START, END, TIER, SPLIT = Path(out_dir), start, end, tier, split
+    PREFIX, LATER_FRESH, CODE_VERSION = 'P' + tier, True, f'fresh-{tier.lower()}-1'
+    y0 = int(start[:4]) - (0 if start[5:] >= '10-01' else 1)
+    WINDOW_STARTS = [f'{y}-10-01' for y in range(y0, int(end[:4]) + 1) if f'{y}-10-01' < end]
 
 
 def map_sha() -> str:
@@ -70,6 +83,10 @@ def existing_context() -> tuple[set[str], set[str], set[str]]:
                 (groups_a if src == 'A' else groups_b).add(pg)
                 if src == 'A' and B.split_of('A', pg) == 'train':
                     atrain.add(B.merchant_key_v2(d[:50]))
+    if LATER_FRESH:   # F2: Delaware rows of the F tier (2019-10..2023-09) are also later than the target window
+        with (B.DATA / 'fresh' / 'parsed' / 'delaware_state_cards.jsonl').open(encoding='utf-8') as f:
+            for line in f:
+                groups_a.add(B.payee_group(json.loads(line)['raw_description']))
     return groups_a, groups_b, atrain
 
 
@@ -78,7 +95,7 @@ def build() -> None:
     msha = map_sha()
     man = download()
     P.DATA = FRESH
-    P.WINDOW = (START, '2023-09-30')
+    P.WINDOW = (START, (datetime.date.fromisoformat(END) - datetime.timedelta(days=1)).isoformat())
     (FRESH / 'parsed').mkdir(exist_ok=True)
     rep = P.parse_source('A')
     with (FRESH / 'parsed' / 'delaware_state_cards.jsonl').open(encoding='utf-8') as f:
@@ -118,11 +135,11 @@ def build() -> None:
         for r in rs:
             parts[int(hashlib.sha256(B.feature_key(r['raw_description']).encode()).hexdigest(), 16) % k if k > 1 else 0].append(r)
         for sub in sorted(parts):
-            lid = f'PF{counter:05d}'
+            lid = f'{PREFIX}{counter:05d}'
             counter += 1
             pr = parts[sub]
-            ledgers.append(dict(ledger_id=lid, source='A', tier='F', unit=unit, window=w, window_start=WINDOW_STARTS[w], k=k, sub=sub,
-                                rows=len(pr), f_new_rows=sum(r['f_new'] for r in pr), version='public-ledgers-fresh-1'))
+            ledgers.append(dict(ledger_id=lid, source='A', tier=TIER, unit=unit, window=w, window_start=WINDOW_STARTS[w], k=k, sub=sub,
+                                rows=len(pr), f_new_rows=sum(r['f_new'] for r in pr), version='public-ledgers-fresh-1' if TIER == 'F' else f'public-ledgers-fresh-{TIER.lower()}-1'))
             for i, r in enumerate(pr):
                 r['ledger_id'], r['account_id'], r['row_id'] = lid, f'{lid}-cc', f'{lid}:{i:06d}'
             ledger_rows.append(pr)
@@ -145,7 +162,7 @@ def build() -> None:
             ff = (FRESH / 'ledger_features' / f'{shard:05d}.jsonl').open('w', encoding='utf-8', newline='\n')
             shard += 1; in_shard = 0
         for r, o, f in zip(pr, obs, feats):
-            out = dict(o, row_id=r['row_id'], source='A', licence=r['licence'], src_row_hash=r['src_row_hash'], split='F', unit=r['unit'],
+            out = dict(o, row_id=r['row_id'], source='A', licence=r['licence'], src_row_hash=r['src_row_hash'], split=SPLIT, unit=r['unit'],
                        window=r['window'], category=r['category'], guide_mappable=r['guide_mappable'], biz_class=r['biz_class'],
                        src_label=r['src_label'], label_source=r['label_source'], payee_group=r['payee_group'], mk2=r['mk2'],
                        seen=r['seen'], seen_pm_syn=r['seen_pm_syn'], seen_pool=r['seen_pool'], seen_atrain=r['seen_atrain'],
@@ -186,6 +203,13 @@ def build() -> None:
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['build']:
+        build()
+    elif sys.argv[1:2] == ['build'] and len(sys.argv) > 2:
+        import argparse
+        ap = argparse.ArgumentParser(); ap.add_argument('cmd'); ap.add_argument('--start', required=True); ap.add_argument('--end', required=True)
+        ap.add_argument('--out-dir', required=True); ap.add_argument('--tier-name', required=True); ap.add_argument('--split-label', required=True)
+        a = ap.parse_args()
+        configure(a.start, a.end, a.out_dir, a.tier_name, a.split_label)
         build()
     elif sys.argv[1:] == ['cascade']:
         from cascade_eval import cascade
