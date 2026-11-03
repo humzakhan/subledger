@@ -467,3 +467,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** statement-level causal simulation of per-merchant answer memory on the work split; frozen hashed release rc1 for categorizer and matcher training (public/fictional and private parts).
 - **Outcome:** memory gain -0.015 [-0.047] (coverage 0.565 vs 0.580, precision 0.996): 200 of 209 unseen dev rows are first occurrences. rc1 builds deterministically (84 hashes identical), 0 holdout rows, permission state per source.
 - **Links:** [plan](../planning/plans/2026-11-02-household-memory-and-release.md), [datasheet](../docs/datasets/rc1.md).
+
+### 2026-11-02: rc1 model artifacts and not-fresh bench; holdout review pack ready
+- **What:** trained/packaged hashed artifacts from release rc1 (household categorizer train-only and train+dev, business D-011 stack, exact-amount matcher with tiebreak and abstain variants); not-fresh bench on dev and spent public F2; built a blind holdout review pack (no suggestions) and a user-only holdout review mode.
+- **Outcome:** equivalence passed (household dev 0.580 / 0.996; business F2 B0 silent 0.623 @ 0.9987). The earlier matcher 26/26 was row-order-dependent: order-independent tiebreak 22 TP / 4 FP, abstain-on-ties 22 TP / 0 FP. Holdout scoring waits for the user's review.
+- **Links:** [plan](../planning/plans/2026-11-02-rc1-train-and-bench.md), [report](../reports/rc1-not-fresh.md).
