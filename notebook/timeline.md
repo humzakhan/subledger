@@ -447,3 +447,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** cascade (M0 lookup -> M2 above t_fill -> M0 LR) with t_fill tuned on unseen lookup-miss rows (A-dev and household train CV, stricter wins = 0.955), scored once on fresh Delaware 2019-10..2023-09 vendors never seen in 2023-10+ or DC data.
 - **Outcome:** F-new unseen coverage 0.072 -> 0.303 (+0.231 [0.206, 0.255]) but precision 0.874 [0.822, 0.915] (G1 fail); household dev unchanged (+0.002, precision 0.955); G2 insufficient. Not adopted.
 - **Links:** [plan](../planning/plans/2026-11-02-cascade-calibration.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh/eval-cascade.json`.
+
+### 2026-11-02: multi-source calibration of M2; early stop (G0 fail)
+- **What:** confidence model K (M2 top-1, margin, category, payee/ledger counts) fit across three unseen-vendor slices (Delaware 2023+, Delaware 2019-23, DC), leave-one-source-out check before spending fresh Delaware 2014-2019 test (F2).
+- **Outcome:** held-out precision 0.917 / 0.893 / 0.641 (need >= 0.93): no portable threshold. F2 not scored (still fresh). M2 top-3 accuracy on not-auto-filed rows 0.72-0.87.
+- **Links:** [plan](../planning/plans/2026-11-02-multisource-calibration.md); local evidence `F:/projects/finance-models-data/v7/public_ledgers/fresh2/eval-calib.json`.

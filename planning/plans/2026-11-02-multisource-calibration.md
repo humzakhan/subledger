@@ -1,6 +1,6 @@
 # Multi-source confidence calibration for M2, tested on fresh Delaware 2014-2019
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; F2 data build ran before r2, nothing scored)
+- Status: completed 2026-11-02: G0 fail (LOSO), early stop; F2 left unscored and still fresh; C2 not adopted
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet python-engineer subagents; Opus reviews
 - Related: [cascade plan](2026-11-02-cascade-calibration.md) (§9-11), [public ledgers plan](2026-11-02-public-business-ledgers.md),
@@ -101,6 +101,40 @@ notebook entries, STATUS.md update; one results commit on main, pushed.
 
 ## 9. Results (filled after execution)
 
+- F2 (fresh2/): 1,003,528 API rows; 994,634 rows in 1,599 ledgers, 799,149 mappable; F2-new 200,171 mappable (88,476 groups),
+  F2-new unseen mappable 118,797. Map sha unchanged; prior data hashes unchanged. Build 228 s; calibration eval 493 s.
+- Equivalence: pass (drift 0.0; t_M0 0.99 public, 0.695 household).
+- Pool (unseen, mappable, M0 conf < .998): S_A 33,302; S_F 47,946; S_DC 31,566; M2 top-1 accuracy 0.609 / 0.661 / 0.618.
+
+| Held-out | t_s | Held-out precision | Held-out coverage | Verdict |
+| --- | --- | --- | --- | --- |
+| S_A | 0.880 | 0.917 | 0.137 | fail |
+| S_F | 0.905 | 0.893 | 0.117 | fail |
+| S_DC | 0.920 | 0.641 | 0.009 | fail |
+
+- No t_K: no grid threshold gives final-K precision >= 0.95 on all three sources. G0 fail -> F2 not scored; S_H not computed.
+- D6 top-3 (LOSO held-out, not auto-filed): S_A 0.723 (28,735 rows), S_F 0.845 (42,354), S_DC 0.865 (31,271).
+- Clip shares: S_A 2.5%, S_F ~0.01%, S_DC 11.1% (ledger-size feature). Local evidence: `v7/public_ledgers/fresh2/eval-calib.json`.
+
 ## 10. Expected vs actual
 
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| LOSO feasible on all 3 | yes (p ~ 0.6) | no (0.917 / 0.893 / 0.641) | miss |
+| t_K binding slice | S_F or S_DC | none exists | miss |
+| F2-new unseen mappable | 30k-150k | 118,797 | hit |
+| F2 metrics, G1, G2 | see §5 | not scored (early stop) | n/a |
+| Top-3 accuracy | 0.65-0.85 | 0.72-0.87 (pool, LOSO) | hit (upper edge) |
+
+Falsified per §5 (D4 early stop). Even with ledger/margin features and source-balanced fitting, M2 confidence does not carry
+a 0.95 threshold to an unseen source (DC: 0.64) or period (F: 0.89). Auto-filing unseen business vendors from M2 is not supported by
+this evidence. The right category is in M2's top 3 for 72-87% of the rows it does not auto-file, which supports a suggester role.
+
 ## 11. Deviations and follow-ups
+
+- LOSO fitting-source weights normalised to mean 1; DC audit-slice exclusion was a no-op (separate splits); household ledger-rows
+  feature is a constant and would clip. The negative margin coefficient (-3.56 vs top-1 +11.0) suggests collinearity; not investigated.
+- F2 remains an unspent fresh test.
+- Follow-up: adopt M2 as a top-3 suggester in the ask-user flow (no auto-file for unseen vendors), measured on F2 top-3 in a short
+  plan; keep auto-filing to M0 lookups. Auto-filing unseen vendors needs a better source of signal (e.g. user confirmations per client,
+  which the app collects), not a better threshold.
