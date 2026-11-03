@@ -5,6 +5,7 @@ pack-manifest.json -> gold-freeze.json -> score.started, score.json, SPENT.
 """
 from __future__ import annotations
 
+import ast
 import csv
 from datetime import datetime, timezone
 import hashlib
@@ -12,13 +13,18 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 REPO = Path(__file__).resolve().parents[2]
 for extra in (REPO / 'src', REPO / 'experiments' / 'release'):
     sys.path.insert(0, str(extra))
 
-SET_RE = re.compile(r'fresh-[1-9][0-9]{0,2}')
+from finlab.lab.fresh import SET_RE, earlier_sets, statement_tokens, training_blocked_statements  # noqa: E402,F401
+
+EXPECTED_MODELS = ('business-cat-rc1', 'household-cat-rc2', 'matcher-rc2')
+CODE_ROOTS = ('household_cat2', 'matcher_m2', 'realfull_match', 'matcher_rule', 'train_v6', 'realfull_cat2', 'finlab.lab.diagnose')
+CODE_DIRS = ('experiments/rc2', 'experiments/v5', 'experiments/v6', 'experiments/statement-trial', 'experiments/release')
 CATEGORIES = ['Income', 'Internal transfer', 'Credit card payment', 'Groceries',
               'Dining & coffee', 'Transportation', 'Fuel', 'Shopping & retail',
               'Housing', 'Utilities & telecom', 'Subscriptions & software',
@@ -85,61 +91,109 @@ def utc() -> str:
 
 
 def statement_date(row: dict) -> str:
-    """Statement date from metadata only: period_end, else statement_date."""
-    value = row.get('period_end') or row.get('statement_date')
+    """Statement date from metadata only: period_end, else statement_date, else cycle_close (as ledger.py)."""
+    value = row.get('period_end') or row.get('statement_date') or row.get('cycle_close')
     if not value:
         raise ValueError('statement_date_missing')
     return str(value)[:10]
 
 
-def earlier_sets(lab: Path, exclude: str | None = None) -> dict[str, dict]:
-    """Every existing fresh set (its register.json), keyed by name, with a `spent` flag."""
-    root = lab / 'fresh'
-    out: dict[str, dict] = {}
-    if root.is_dir():
-        for child in sorted(root.iterdir()):
-            if child.is_dir() and SET_RE.fullmatch(child.name) and child.name != exclude and (child / REGISTER).is_file():
-                reg = json.loads((child / REGISTER).read_text(encoding='utf-8'))
-                reg['spent'] = (child / SPENT).is_file()
-                out[child.name] = reg
-    return out
+CATEGORY_IMMUTABLE = ('txn_id', 'account', 'split', 'statement_id', 'merchant_clean', 'mk2', 'txn_date', 'posted_date',
+                      'raw_description', 'amount', 'ledger_amount')
+LINK_IMMUTABLE = ('pair_id', 'a_txn_id', 'a_account', 'a_date', 'a_amount', 'a_description',
+                  'b_txn_id', 'b_account', 'b_date', 'b_amount', 'b_description')
 
 
-def training_blocked_statements(lab: Path, *, release_is_new: bool) -> set[str]:
-    """Statement ids a training builder must exclude.
+def immutable_hash(rows: list[dict], fields: tuple[str, ...]) -> str:
+    """sha256 of the columns a reviewer must not change (rows sorted by first field), so labels are the only edits."""
+    ordered = sorted(([r[f] for f in fields] for r in rows), key=lambda v: v[0])
+    return hashlib.sha256(json.dumps(ordered, ensure_ascii=False).encode('utf-8')).hexdigest()
 
-    Unspent fresh sets are always blocked. Spent sets are train-eligible only for a NEW release (rc3+); a builder for
-    the frozen final passes release_is_new=False (the final models are in any case pinned by FINAL.json hashes).
-    """
-    blocked: set[str] = set()
-    for reg in earlier_sets(lab).values():
-        if release_is_new and reg['spent']:
-            continue
-        blocked |= {s['id'] for s in reg['statements']}
-    return blocked
+
+def is_read_only(path: Path) -> bool:
+    st = path.stat()
+    attrs = getattr(st, 'st_file_attributes', None)
+    return bool(attrs & stat.FILE_ATTRIBUTE_READONLY) if attrs is not None else not st.st_mode & 0o222
 
 
 def verify_final(models_dir: Path) -> dict:
-    """Check every FINAL.json file (sha256 and size) and each model manifest's artifact hash; return the FINAL.json value."""
+    """Check FINAL.json against the folder: exactly the expected models, no unlisted subfolders or files, every file's sha256 and
+    size, each model manifest's artifact hash, and matcher-rc2 rule_sha256 == matcher_rule.py. Returns FINAL.json plus
+    `writable_files` (count of files not read-only; a warning, not a failure)."""
     final = json.loads((models_dir / 'FINAL.json').read_text(encoding='utf-8'))
-    if final.get('schema') != 'final-models-1' or not final.get('models'):
+    if final.get('schema') != 'final-models-1' or set(final.get('models', ())) != set(EXPECTED_MODELS):
         raise ValueError('final_schema')
+    if sorted(p.name for p in models_dir.iterdir() if p.is_dir()) != sorted(EXPECTED_MODELS):
+        raise ValueError('final_unlisted_folder')
+    if sorted(p.name for p in models_dir.iterdir() if p.is_file()) != ['FINAL.json', 'README.txt']:
+        raise ValueError('final_unlisted_file')
+    writable = 0
     for name, model in final['models'].items():
         folder = (models_dir / name).resolve()
         if folder.parent != models_dir.resolve():
             raise ValueError('final_path')
-        actual = sorted(p.name for p in folder.iterdir() if p.is_file())
-        if actual != sorted(model['files']):
+        if sorted(p.name for p in folder.iterdir()) != sorted(model['files']):
             raise ValueError('final_files')
         for fname, info in model['files'].items():
             path = folder / fname
             if path.stat().st_size != info['bytes'] or sha_file(path) != info['sha256']:
                 raise ValueError('final_hash')
+            writable += not is_read_only(path)
         manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
         for fname, info in (manifest.get('artifact') or {}).items():
             if model['files'].get(fname, {}).get('sha256') != info.get('sha256'):
                 raise ValueError('final_manifest_artifact')
-    return final
+    matcher = json.loads((models_dir / 'matcher-rc2' / 'manifest.json').read_text(encoding='utf-8'))
+    if matcher.get('rule_sha256') != sha_file(REPO / 'experiments' / 'release' / 'matcher_rule.py'):
+        raise ValueError('matcher_rule_changed')
+    if writable:
+        print(f'warning: {writable} final model files are not read-only')
+    return {**final, 'writable_files': writable}
+
+
+def _resolve(name: str) -> list[Path]:
+    """Repo files a dotted import name denotes (module plus package __init__ files); stdlib/third party resolve to nothing."""
+    parts = name.split('.')
+    if parts[0] == 'finlab':
+        base = REPO / 'src'
+        found = [base.joinpath(*parts[:i], '__init__.py') for i in range(1, len(parts))]
+        found.append(base.joinpath(*parts[:-1], parts[-1] + '.py') if base.joinpath(*parts[:-1], parts[-1] + '.py').is_file()
+                     else base.joinpath(*parts, '__init__.py'))
+        return [p for p in found if p.is_file()]
+    for directory in CODE_DIRS:
+        path = REPO / directory / (parts[0] + '.py')
+        if path.is_file():
+            return [path]
+    return []
+
+
+def model_code_hashes() -> dict[str, str]:
+    """sha256 of every repo module the final models execute: the import closure (static, via ast) of CODE_ROOTS, package __init__ files included but not expanded."""
+    seen: dict[str, str] = {}
+    todo = list(CODE_ROOTS)
+    while todo:
+        for path in _resolve(todo.pop()):
+            rel = path.relative_to(REPO).as_posix()
+            if rel in seen:
+                continue
+            seen[rel] = sha_file(path)
+            if path.name == '__init__.py':
+                continue  # package initialisers are hashed, but their imports are not model code
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8-sig'))):
+                if isinstance(node, ast.Import):
+                    todo += [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                    todo.append(node.module)
+                    todo += [f'{node.module}.{a.name}' for a in node.names]
+    return dict(sorted(seen.items()))
+
+
+def require_pinned(register: dict, final_json_sha256: str) -> None:
+    """The register pins FINAL.json and the model code; both must be unchanged."""
+    if register.get('final_json_sha256') != final_json_sha256:
+        raise ValueError('final_json_changed')
+    if register.get('model_code_sha256') != model_code_hashes():
+        raise ValueError('model_code_changed')
 
 
 def fail(label: str, error: BaseException) -> int:

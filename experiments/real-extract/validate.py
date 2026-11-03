@@ -287,11 +287,11 @@ def csv_crosscheck(pdfs: list[dict[str, Any]], csvs: list[dict[str, Any]], resul
 def run(root: Path, split: str, diagnostics: bool = False) -> int:
     manifest_hash = API['digest'](root / 'manifest.jsonl')
     records = API['load_manifest'](root)
-    if split == 'holdout':
-        receipt = json.loads((root / 'holdout-extraction-run.json').read_text(encoding='utf-8'))
+    if split in ('holdout', 'fresh'):
+        receipt = json.loads((root / API['receipt_name'](split, manifest_hash, 'extraction')).read_text(encoding='utf-8'))
         if receipt['manifest_sha256'] != manifest_hash or receipt['validator_sha256'] != API['digest'](Path(__file__)) or receipt['extractor_sha256'] != API['digest'](Path(__file__).with_name('extract.py')):
             raise ValueError('holdout_freeze_changed')
-        with (root / 'holdout-validation-run.json').open('x', encoding='utf-8') as stream:
+        with (root / API['receipt_name'](split, manifest_hash, 'validation')).open('x', encoding='utf-8') as stream:
             json.dump(receipt, stream)
     selected = [r for r in records if r['split'] == split and (r['kind'] == 'pdf' or r['bank'] == 'amex')]
     results, documents = {}, []
@@ -322,7 +322,7 @@ def run(root: Path, split: str, diagnostics: bool = False) -> int:
     accounts = defaultdict(list)
     for out in pdfs:
         accounts[(out['bank'], out['account'])].append(out)
-    if split == 'holdout':
+    if split in ('holdout', 'fresh'):
         # Read only already-extracted work predecessors; no holdout-dependent reruns.
         for r in records:
             if r['split'] != 'work' or r['kind'] != 'pdf':
@@ -388,7 +388,7 @@ def run(root: Path, split: str, diagnostics: bool = False) -> int:
         raise ValueError('manifest_changed_during_run')
     (folder / f'report-{split}.json').write_text(json.dumps(report, sort_keys=True) + '\n', encoding='utf-8')
     combined = {'schema': 'real-statement-reports-1', 'splits': {}}
-    for name in ('work', 'holdout'):
+    for name in ('work', 'holdout', 'fresh'):
         path = folder / f'report-{name}.json'
         if path.exists():
             combined['splits'][name] = json.loads(path.read_text(encoding='utf-8'))
@@ -399,7 +399,7 @@ def run(root: Path, split: str, diagnostics: bool = False) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT)
-    parser.add_argument('--split', choices=('work', 'holdout'), default='work')
+    parser.add_argument('--split', choices=('work', 'holdout', 'fresh'), default='work')
     parser.add_argument('--diagnostics', action='store_true')
     args = parser.parse_args()
     if args.diagnostics and args.split != 'work':

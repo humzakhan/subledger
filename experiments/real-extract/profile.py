@@ -59,7 +59,7 @@ def work_inputs(root: Path) -> dict[str, Any]:
     if not 1 <= len(records) <= 1000 or len({r['id'] for r in records}) != len(records):
         raise ValueError('manifest_contract')
     for r in records:
-        if (not re.fullmatch(r'[0-9a-f]{12}', r['id']) or r['split'] not in ('work', 'holdout')
+        if (not re.fullmatch(r'[0-9a-f]{12}', r['id']) or r['split'] not in ('work', 'holdout', 'fresh')
                 or (r['bank'], r['account']) not in (('amex', 'credit-card'),
                     ('tangerine', 'credit-card'), ('tangerine', 'chequing'))
                 or r['kind'] not in ('pdf', 'csv')):
@@ -96,9 +96,9 @@ def work_inputs(root: Path) -> dict[str, Any]:
             if txn_id in all_ids or not re.fullmatch(r'[0-9a-f]{64}', txn_id):
                 raise ValueError('transaction_identity')
             all_ids.add(txn_id)
-            if len(all_ids) > MAX_ROWS or row['split'] not in ('work', 'holdout') or row['account'] != account:
+            if len(all_ids) > MAX_ROWS or row['split'] not in ('work', 'holdout', 'fresh') or row['account'] != account:
                 raise ValueError('ledger_contract')
-            if row['split'] == 'holdout':
+            if row['split'] in ('holdout', 'fresh'):
                 holdout_txns.add(txn_id)
                 continue
             refs = row['source_refs']

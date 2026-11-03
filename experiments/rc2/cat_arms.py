@@ -50,6 +50,8 @@ def _init() -> None:
     import os
     os.environ['OMP_NUM_THREADS'] = '1'
     rows = [json.loads(l) for l in ROWS.read_text(encoding='utf-8').splitlines() if l.strip()]
+    from finlab.lab.fresh import refuse_blocked  # fresh-set statements never enter a build (docs/fresh-tests.md)
+    refuse_blocked(rows, release_is_new=False)
     train = [r for r in rows if r['split'] == 'train']
     dev = [r for r in rows if r['split'] == 'dev']
     syn = v6.load_syn(SYN, None)

@@ -6,7 +6,8 @@ Inputs: <lab>/fresh/<set>/register.json and the code-parsed ledger rows of exact
 (statement hashes are re-checked against the manifest). Outputs, only in <lab>/fresh/<set>/: category-queue.csv (review-UI
 holdout format; category and confidence blank/constant, mk2 by code), link-queue.csv + link-candidates.jsonl (candidate pairs
 from the rc1 generator logic, blank labels; the sidecar also carries the leg fields the matcher needs), pack-manifest.json.
-Refuses an unregistered, spent or already-packed set. Nobody but the user opens the outputs. Failures print only the class name.
+Refuses an unregistered, spent or already-packed set, a registered statement with no rows, a changed FINAL.json or model code,
+and any statement or row whose split is not `fresh`. Nobody but the user opens the outputs. Failures print only the class name.
 """
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from common import (PACK_FILES, REGISTER, SPENT, fail, read_jsonl, roots, set_dir, sha_file, utc, write_atomic)
+from common import (CATEGORY_IMMUTABLE, LINK_IMMUTABLE, PACK_FILES, REGISTER, SPENT, fail, immutable_hash, read_jsonl,
+                    require_pinned, roots, set_dir, sha_file, statement_tokens, utc, verify_final, write_atomic)
 import holdout_pack as hp
 
 SCHEMA = 'fresh-pack-1'
@@ -32,26 +34,35 @@ def build(name: str) -> dict:
     if (out / SPENT).exists() or any((out / f).exists() for f in PACK_FILES):
         raise FileExistsError('pack_exists_or_spent')
     register = json.loads((out / REGISTER).read_text(encoding='utf-8'))
+    models_dir = lab / 'models' / 'final'
+    verify_final(models_dir)
+    require_pinned(register, sha_file(models_dir / 'FINAL.json'))
     wanted = {s['id']: s for s in register['statements']}
     manifest = {r['id']: r for r in read_jsonl(real / 'manifest.jsonl')}
     for sid, s in wanted.items():
         if sid not in manifest or manifest[sid]['sha256'] != s['sha256']:
             raise ValueError('manifest_hash_mismatch')
-        if manifest[sid].get('split') in ('work', 'holdout'):
-            raise ValueError('statement_in_known_split')
+        if manifest[sid].get('split') != 'fresh':
+            raise ValueError('statement_not_fresh')
+    token_of = {tok: s['id'] for s in register['statements'] for tok in statement_tokens(s)}
     ledger_files = sorted((real / 'ledger').glob('*.jsonl'))
     rows: list[dict] = []
+    covered: set[str] = set()
     for path in ledger_files:
         for r in read_jsonl(path):
-            if hp.statement_of(r) in wanted:
-                if r.get('split') in ('work', 'holdout'):
-                    raise ValueError('row_in_known_split')
+            owners = {token_of[x] for x in {hp.statement_of(r), *(ref['source_id'] for ref in r.get('source_refs') or [])}
+                      if x in token_of}
+            if owners:
+                if r.get('split') != 'fresh':
+                    raise ValueError('row_not_fresh')
                 rows.append(r)
+                covered |= owners
     if not rows:
         raise ValueError('no_rows')
     if len({r['txn_id'] for r in rows}) != len(rows):
         raise ValueError('duplicate_txn_id')
-    missing = len(wanted) - len({hp.statement_of(r) for r in rows})
+    if covered != set(wanted):
+        raise ValueError('registered_statement_without_rows')
 
     cat_rows = []
     for r in rows:
@@ -101,11 +112,14 @@ def build(name: str) -> dict:
                    'ledger_files': {p.name: sha_file(p) for p in ledger_files}},
         'code': {'pack_sha256': sha_file(Path(__file__).resolve()), 'holdout_pack_sha256': sha_file(Path(hp.__file__).resolve()),
                  'merchant_key_v2': 'finlab.lab.diagnose.merchant_key_v2'},
+        'immutable_sha256': {'category': immutable_hash(cat_rows, CATEGORY_IMMUTABLE),
+                             'link': immutable_hash(link_rows, LINK_IMMUTABLE)},
+        'final_json_sha256': register['final_json_sha256'], 'model_code_sha256': register['model_code_sha256'],
         'outputs_initial_sha256': {n: hashlib.sha256(b).hexdigest() for n, b in blobs.items()},
         'txn_ids_sha256': hashlib.sha256('\n'.join(sorted(c['txn_id'] for c in cat_rows)).encode()).hexdigest(),
         'constants': {'confidence': CONSTANT_CONFIDENCE, 'review_reason': CONSTANT_REASON},
         'counts': {'rows': len(cat_rows), 'groups_mk2': len(descriptions), 'statements': len({c['statement_id'] for c in cat_rows}),
-                   'registered_statements_without_rows': missing, 'candidate_pairs': len(link_rows),
+                   'candidate_pairs': len(link_rows),
                    'pairs_by_kind': dict(Counter(s['kind'] for s in side)),
                    'rows_by_account': dict(Counter(c['account'] for c in cat_rows))},
         'suggestions': 'none: category blank, confidence and review_reason constant'}
