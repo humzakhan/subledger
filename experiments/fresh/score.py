@@ -22,8 +22,8 @@ from pathlib import Path
 import pickle
 import sys
 
-from common import (FREEZE, LABELS, MARKER, REGISTER, REPO, SCORE, SPENT, fail, read_csv, roots, set_dir, sha_file, utc,
-                    verify_final, write_atomic, write_once)
+from common import (FREEZE, LABELS, MARKER, REGISTER, REPO, SCORE, SPENT, fail, model_code_hashes, read_csv, require_pinned,
+                    roots, set_dir, sha_file, utc, verify_final, write_atomic, write_once)
 
 for extra in ('experiments/rc2', 'experiments/v5', 'experiments/v6', 'experiments/statement-trial', 'experiments/release'):
     sys.path.insert(0, str(REPO / extra))
@@ -141,6 +141,9 @@ def run(name: str) -> None:
         if sha_file(pack / fname) != expected:
             raise ValueError('gold_changed')
     final = verify_final(models_dir)
+    require_pinned(json.loads((pack / REGISTER).read_text(encoding='utf-8')), freeze['final_json_sha256'])
+    if freeze['model_code_sha256'] != model_code_hashes():
+        raise ValueError('model_code_changed')
     if sha_file(models_dir / 'FINAL.json') != freeze['final_json_sha256'] or \
             {m: {f: i['sha256'] for f, i in v['files'].items()} for m, v in final['models'].items()} != freeze['model_files_sha256']:
         raise ValueError('models_changed')
@@ -159,9 +162,12 @@ def run(name: str) -> None:
         'schema': 'fresh-score-1', 'set': name, 'scored_utc': utc(), 'final_json_sha256': freeze['final_json_sha256'],
         'inputs': {'freeze_sha256': sha_file(freeze_path), 'gold_sha256': freeze['sha256'],
                    'score_script_sha256': sha_file(Path(__file__).resolve())},
-        'models_verified': sorted(final['models']),
+        'models_verified': sorted(final['models']), 'final_files_not_read_only': final['writable_files'],
+        'model_code_sha256': freeze['model_code_sha256'],
+        'unseen_definition': 'unseen = merchant key (mk2) not in the household-cat-rc2 lookup/conflict keys, i.e. not among its '
+                             'real train+dev fit rows (the model reports `seen` per row)',
         'statistics': {'interval': 'Clopper-Pearson 95% + cluster bootstrap (categorizer: statement and mk2; matcher: statement)',
-                       'draws': hs.DRAWS, 'seed': SEED, 'gate_bound': 'lowest lower bound across the intervals',
+                       'draws': hs.DRAWS, 'seeds': {'categorizer_intervals': hs.SEED, 'matcher_intervals': SEED}, 'gate_bound': 'lowest lower bound across the intervals',
                        'unsure': 'gold unsure is never correct; a silent prediction on it is a wrong filing'},
         'results': {'household-cat-rc2': categorizer, 'matcher-rc2': matcher}}
     descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # second run refused from here on

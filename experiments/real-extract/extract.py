@@ -1,7 +1,7 @@
 """Local deterministic statement extraction. Never print content or exception messages.
 
 Private artifacts contain verbatim evidence. Console output is an allowlisted
-count/ID channel. Only work files are processed unless --split holdout is explicit.
+count/ID channel. Only work files are processed unless --split holdout or --split fresh is explicit.
 No network, OCR, or model calls. Coordinates: PDF points, top-left, pages 1-based.
 """
 from __future__ import annotations
@@ -152,7 +152,7 @@ def load_manifest(root: Path) -> list[dict[str, Any]]:
     if len(records) > 1000 or len({r['id'] for r in records}) != len(records):
         raise ValueError('manifest_count')
     for r in records:
-        if not re.fullmatch('[0-9a-f]{12}', r['id']) or r.get('split') not in {'work', 'holdout'}:
+        if not re.fullmatch('[0-9a-f]{12}', r['id']) or r.get('split') not in {'work', 'holdout', 'fresh'}:
             raise ValueError('manifest_contract')
         if r['bank'] not in {'amex', 'tangerine'} or r['account'] not in {'credit-card', 'chequing'}:
             raise ValueError('manifest_account')
@@ -745,14 +745,24 @@ def write_output(root: Path, r: dict[str, Any], out: dict[str, Any]) -> None:
     tmp.replace(csv_path)
 
 
+def receipt_name(split: str, manifest_hash: str, kind: str) -> str:
+    """Exclusive run receipt: one fixed name for the holdout, one per manifest hash for fresh sets."""
+    if split == 'holdout':
+        return f'holdout-{kind}-run.json'
+    if split == 'fresh':
+        return f'fresh-{kind}-run-{manifest_hash[:12]}.json'
+    raise ValueError('receipt_split')
+
+
 def run(root: Path, split: str) -> int:
     logging.disable(logging.CRITICAL)
     warnings.filterwarnings('ignore')
     manifest_hash = digest(root / 'manifest.jsonl')
     records = load_manifest(root)  # Re-read assignment every invocation.
-    if split == 'holdout':
-        # Exclusive receipt intentionally prevents an accidental second holdout run.
-        with (root / 'holdout-extraction-run.json').open('x', encoding='utf-8') as stream:
+    if split in ('holdout', 'fresh'):
+        # Exclusive receipt intentionally prevents an accidental second holdout run. `fresh` (statements that arrived after
+        # the holdout, see docs/fresh-tests.md) has one receipt per manifest hash, so a later fresh set gets its own run.
+        with (root / receipt_name(split, manifest_hash, 'extraction')).open('x', encoding='utf-8') as stream:
             json.dump({'schema': 'real-holdout-run-1', 'manifest_sha256': manifest_hash,
                        'extractor_sha256': digest(Path(__file__)),
                        'validator_sha256': digest(Path(__file__).with_name('validate.py'))}, stream)
@@ -791,7 +801,7 @@ def run(root: Path, split: str) -> int:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root', type=Path, default=ROOT)
-    p.add_argument('--split', choices=('work', 'holdout'), default='work')
+    p.add_argument('--split', choices=('work', 'holdout', 'fresh'), default='work')
     args = p.parse_args()
     try:
         return run(args.root, args.split)

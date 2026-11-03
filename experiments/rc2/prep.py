@@ -29,6 +29,8 @@ CAP = 1500
 def main() -> None:
     RC2.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(l) for l in ROWS.read_text(encoding='utf-8').splitlines() if l.strip()]
+    from finlab.lab.fresh import refuse_blocked  # fresh-set statements never enter a build (docs/fresh-tests.md)
+    refuse_blocked(rows, release_is_new=False)
     train = [r for r in rows if r['split'] == 'train']
     dev = [r for r in rows if r['split'] == 'dev']
     folds = {k: c2.fold_of(k, 5, 'outer') for k in sorted({r['mk2'] for r in train})}

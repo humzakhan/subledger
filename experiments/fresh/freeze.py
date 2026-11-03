@@ -4,7 +4,8 @@
 
 Reports the reviewed share (every category row, including `unsure`, and every link pair). Only at 100% reviewed, with unchanged
 immutable columns (ids, descriptors, blank suggestions, constant confidence/reason) and valid labels, it writes gold-freeze.json
-holding sha256 of both reviewed queues, the sidecar, the pack manifest, the register, FINAL.json and every model file. The models
+holding sha256 of both reviewed queues, the sidecar, the pack manifest, the register, FINAL.json, every model file and the model
+code modules; the immutable columns must still match the pack, so labels are the only edits. The models
 are verified against FINAL.json first, so a model changed after the freeze is detected by score.py. Refuses to overwrite a
 freeze or to freeze a spent set. Failures print only the exception class.
 """
@@ -15,8 +16,8 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from common import (FREEZE, LABELS, LINK_LABELS, REGISTER, SPENT, fail, read_csv, roots, set_dir, sha_file, utc, verify_final,
-                    write_once)
+from common import (CATEGORY_IMMUTABLE, FREEZE, LABELS, LINK_IMMUTABLE, LINK_LABELS, REGISTER, SPENT, fail, immutable_hash,
+                    read_csv, require_pinned, roots, set_dir, sha_file, utc, verify_final, write_once)
 
 
 def review_state(pack: Path, manifest: dict) -> dict:
@@ -43,6 +44,9 @@ def review_state(pack: Path, manifest: dict) -> dict:
     ids = hashlib.sha256('\n'.join(sorted(r['txn_id'] for r in cats)).encode()).hexdigest()
     if ids != manifest['txn_ids_sha256']:
         bad += 1
+    if immutable_hash(cats, CATEGORY_IMMUTABLE) != manifest['immutable_sha256']['category'] \
+            or immutable_hash(links, LINK_IMMUTABLE) != manifest['immutable_sha256']['link']:
+        bad += 1  # a reviewer changed a descriptor, id, amount, date or link leg
     link_done = sum(bool(r['label']) for r in links)
     bad += sum(bool(r['label']) and r['label'] not in LINK_LABELS for r in links)
     return {'category_rows': len(cats), 'category_reviewed': reviewed, 'category_unsure': unsure,
@@ -59,6 +63,9 @@ def freeze(name: str) -> int:
     manifest = json.loads((pack / 'pack-manifest.json').read_text(encoding='utf-8'))
     if manifest['register_sha256'] != sha_file(pack / REGISTER):
         raise ValueError('register_changed')
+    models_dir = lab / 'models' / 'final'
+    register = json.loads((pack / REGISTER).read_text(encoding='utf-8'))
+    require_pinned(register, sha_file(models_dir / 'FINAL.json'))
     state = review_state(pack, manifest)
     share = {'category': state['category_reviewed'] / state['category_rows'] if state['category_rows'] else 0.0,
              'link': state['link_reviewed'] / state['link_pairs'] if state['link_pairs'] else 1.0}
@@ -66,12 +73,12 @@ def freeze(name: str) -> int:
     if state['invalid_rows'] or share['category'] < 1.0 or share['link'] < 1.0 or not state['category_rows']:
         print('Not frozen: review incomplete or invalid; no freeze written.')
         return 2
-    models_dir = lab / 'models' / 'final'
     final = verify_final(models_dir)
     value = {'schema': 'fresh-gold-freeze-1', 'set': name, 'frozen_utc': utc(),
              'sha256': {n: sha_file(pack / n) for n in ('category-queue.csv', 'link-queue.csv', 'link-candidates.jsonl',
                                                        'pack-manifest.json', REGISTER)},
              'final_json_sha256': sha_file(models_dir / 'FINAL.json'),
+             'model_code_sha256': register['model_code_sha256'],
              'model_files_sha256': {m: {f: i['sha256'] for f, i in v['files'].items()} for m, v in final['models'].items()},
              'counts': state, 'reviewed_share': share, 'freeze_script_sha256': sha_file(Path(__file__).resolve())}
     write_once(pack / FREEZE, value)

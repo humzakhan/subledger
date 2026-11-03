@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 ROOT = Path('/mnt/f/projects/finance-models-data/private/real-v1')
 ACCOUNTS = ('amex-credit-card', 'tangerine-credit-card', 'tangerine-chequing')
-SPLITS = ('work', 'holdout')
+SPLITS = ('work', 'holdout', 'fresh')  # `fresh`: post-holdout statements, scored once (docs/fresh-tests.md)
 VERSION = 'real-ledger-v1'
 MAX_ROWS = 100_000
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 DATA_ENV = 'FINLAB_DATA_ROOT'
 REAL_ENV = 'FINLAB_REAL_ROOT'
-SPLITS = ('work', 'holdout')
+SPLITS = ('work', 'holdout', 'fresh')  # fresh: post-holdout statements, gated like holdout
 DEV_SPLIT = 'work'
 HOLDOUT_NAMES = frozenset({'review_holdout.csv'})
 
@@ -47,7 +47,7 @@ def lab_root() -> Path:
 
 
 def check_split(split: str, *, gate: bool = False) -> str:
-    """Allow the dev split freely; holdout only through the release gate."""
+    """Allow the dev split freely; holdout and fresh only through the release gate."""
     if split not in SPLITS:
         raise ValueError(f'unknown_split:{split}')
     if split != DEV_SPLIT and not gate:

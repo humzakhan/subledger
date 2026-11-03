@@ -157,7 +157,7 @@ def review_queues(root: Path, rows: list[dict[str, Any]], labels: dict[str, dict
               'review_reason', 'txn_date', 'posted_date', 'raw_description', 'amount',
               'is_refund', 'is_recurring', 'is_fx', 'is_business_candidate', 'method',
               'corrected_category', 'corrected_merchant', 'reviewed', 'reviewer', 'notes']
-    for split in SPLITS:
+    for split in ('work', 'holdout'):
         output[split].sort(key=lambda r: (r['account'], r['category'],
                                          merchant_key(r['merchant_clean']), r['txn_date'], r['txn_id']))
         name = 'review.csv' if split == 'work' else 'review_holdout.csv'
@@ -172,7 +172,7 @@ def review_queues(root: Path, rows: list[dict[str, Any]], labels: dict[str, dict
 
 def run(root: Path, *, classifier: Callable[..., list[Any]] | None = None,
         model_sha: str | None = None, start_model: bool = True) -> dict[str, Any]:
-    rows = load_ledgers(root)
+    rows = [r for r in load_ledgers(root) if r["split"] != "fresh"]  # fresh rows are never labelled, queued or sent to a model here
     folder = root / 'labels'
     folder.mkdir(exist_ok=True)
     # All code and input hashes frozen BEFORE any real holdout classification.
@@ -226,7 +226,7 @@ def run(root: Path, *, classifier: Callable[..., list[Any]] | None = None,
     try:
         if start_model and pending:
             localmodel.start_server()
-        for split in SPLITS:
+        for split in ('work', 'holdout'):
             selected = [r for r in pending if r['split'] == split]
             completed = 0
             for batch in bounded_batches(selected):
