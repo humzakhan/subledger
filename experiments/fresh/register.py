@@ -49,7 +49,10 @@ def register(name: str, after: str | None, banks: list[str] | None) -> dict:
     if len(set(ids)) != len(ids):
         raise ValueError('duplicate_statement_id')
     earlier = earlier_sets(lab)
-    after = after or default_after_date(manifest, earlier)
+    floor = default_after_date(manifest, earlier)
+    if after is not None and after < floor:
+        raise ValueError('after_date_before_default')
+    after = after or floor
     known_hashes = {r['sha256'] for r in manifest if r.get('split') in KNOWN_SPLITS}
     earlier_ids = {s['id'] for reg in earlier.values() for s in reg['statements']}
     earlier_hashes = {s['sha256'] for reg in earlier.values() for s in reg['statements']}
@@ -61,7 +64,9 @@ def register(name: str, after: str | None, banks: list[str] | None) -> dict:
             raise ValueError('statement_in_earlier_fresh_set')
         if r['sha256'] in known_hashes:
             raise ValueError('statement_already_known')
-        if r.get('period_start') and r['period_start'] <= after:
+        if not r.get('period_start'):
+            raise ValueError('period_start_missing')
+        if r['period_start'] <= after:
             raise ValueError('period_starts_before_cutoff')
         selected.append({'id': r['id'], 'key': ledger_key(r), 'sha256': r['sha256'], 'bank': r['bank'], 'account': r.get('account'),
                          'kind': r.get('kind'), 'period_start': r.get('period_start'), 'period_end': statement_date(r)})

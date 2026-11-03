@@ -21,7 +21,7 @@ def correction(value: str) -> str:
 
 
 def apply(root: Path, review: Path, reviewer: str) -> dict[str, Any]:
-    rows = load_ledgers(root)
+    rows = [r for r in load_ledgers(root) if r['split'] != 'fresh']  # fresh rows are never labelled here
     by_id = {r['txn_id']: r for r in rows}
     path = root / 'labels' / 'categories.jsonl'
     original_sha = sha(path)

@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 from common import (CATEGORY_IMMUTABLE, FREEZE, LABELS, LINK_IMMUTABLE, LINK_LABELS, REGISTER, SPENT, fail, immutable_hash,
-                    read_csv, require_pinned, roots, set_dir, sha_file, utc, verify_final, write_once)
+                    read_csv, require_pinned, tooling_hashes, roots, set_dir, sha_file, utc, verify_final, write_once)
 
 
 def review_state(pack: Path, manifest: dict) -> dict:
@@ -78,7 +78,7 @@ def freeze(name: str) -> int:
              'sha256': {n: sha_file(pack / n) for n in ('category-queue.csv', 'link-queue.csv', 'link-candidates.jsonl',
                                                        'pack-manifest.json', REGISTER)},
              'final_json_sha256': sha_file(models_dir / 'FINAL.json'),
-             'model_code_sha256': register['model_code_sha256'],
+             'model_code_sha256': register['model_code_sha256'], 'tooling_sha256': tooling_hashes(),
              'model_files_sha256': {m: {f: i['sha256'] for f, i in v['files'].items()} for m, v in final['models'].items()},
              'counts': state, 'reviewed_share': share, 'freeze_script_sha256': sha_file(Path(__file__).resolve())}
     write_once(pack / FREEZE, value)

@@ -145,7 +145,7 @@ def find(rows: list[dict[str, Any]], labels: dict[str, dict[str, Any]],
 
 
 def run(root: Path) -> dict[str, Any]:
-    rows = load_ledgers(root)
+    rows = [r for r in load_ledgers(root) if r['split'] != 'fresh']  # fresh rows are never labelled here
     label_path = root / 'labels' / 'categories.jsonl'
     label_sha = sha(label_path)
     values = read_jsonl(label_path)

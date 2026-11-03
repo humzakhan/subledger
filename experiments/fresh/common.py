@@ -188,6 +188,14 @@ def model_code_hashes() -> dict[str, str]:
     return dict(sorted(seen.items()))
 
 
+TOOLING = ('experiments/fresh/score.py', 'experiments/fresh/pack.py', 'experiments/fresh/common.py',
+           'experiments/release/holdout_score_rc1.py', 'experiments/release/holdout_pack.py')
+
+
+def tooling_hashes() -> dict[str, str]:
+    return {rel: sha_file(REPO / rel) for rel in TOOLING}
+
+
 def require_pinned(register: dict, final_json_sha256: str) -> None:
     """The register pins FINAL.json and the model code; both must be unchanged."""
     if register.get('final_json_sha256') != final_json_sha256:
