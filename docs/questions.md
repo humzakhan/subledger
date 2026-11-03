@@ -53,3 +53,8 @@ private financial content to this OVH workspace or to authorize any workload.
 - **Local LoRA of 4B on real data?** Requires explicit user approval; default is fictional-only LLM extraction training. See [playbook](playbook.md#privacy-consequences-as-decisions).
 
 - 2026-11-02: Onboarding must record whether a client is a business, household or mixed (sole proprietor). The business lookup gate (matcher-proof plan B-D1) depends on it; mixed clients lose household-key coverage.
+
+## 2026-11-03: rc2 planning
+
+- **Why did rc1 ship arm a (lookup + TF-IDF) and not the v6 PM model?** PM scored higher on real dev (0.723-0.729 @ 0.986-0.988; unseen 0.368-0.383 @ 0.950-0.961, `reports/v7-ledger-dataset.md`) but rc1 packaged the earlier `Models` arm a with no synthetic tiers. The rc2 plan scores PM as baseline A0p; record the reason when the user answers.
+- **Should a frozen rc2 ever be scored on the spent holdout (D-010)?** The holdout was scored once for rc1 and its gold is Opus-labelled. Not tonight; a decision is needed before any rc2 holdout score, and the result would not be a fresh measurement.
