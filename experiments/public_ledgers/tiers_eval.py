@@ -240,9 +240,13 @@ def pick_tc(c: np.ndarray, correct: np.ndarray, n_min: int, grid: np.ndarray) ->
     return float(grid[np.argmax(ok)]) if ok.any() else np.nan
 
 
-def simulate(D: dict, S: dict, m: int, n_min: int, other: int, grid: np.ndarray, tier1: bool = True, tc_fixed=None) -> dict:
+def simulate(D: dict, S: dict, m: int, n_min: int, other: int, grid: np.ndarray, tier1: bool = True, tc_fixed=None,
+             d011: bool = False, gate: str = 'none', b1=None) -> dict:
+    """d011: tier 3 (per-client M2 silent) is folded into the review tier. gate B0/B1: no silent filing via the M0 lookup tier (tier 2);
+    B1 additionally routes public-lookup hits (b1 = per-row category index or -1) to the flagged review tier with the lookup category."""
     n = D['n']
     tier, ok, cum = np.zeros(n, np.int8), np.zeros(n, bool), np.zeros(n, np.int32)
+    isb1 = np.zeros(n, bool)
     tcs = np.full(len(D['clients']), np.nan)
     gold, p0, c0, pm, cm, lc = D['gold'], S['p0'], S['c0'], S['pm'], S['cm'], D['lc']
     for ci, cl in enumerate(D['clients']):
@@ -261,11 +265,17 @@ def simulate(D: dict, S: dict, m: int, n_min: int, other: int, grid: np.ndarray,
             mem = last[lcj] if tier1 else np.full(e - s, -1)
             t1 = (mem >= 0) & (mem != other)
             t2 = ~t1 & (c0[s:e] >= LOOK_CONF) & (p0[s:e] != other)
+            if gate != 'none':
+                t2 = np.zeros(e - s, bool)
             t3 = ~t1 & ~t2 & (j > m) & (not np.isnan(tc)) & (cmj >= (tc if not np.isnan(tc) else 2)) & (pmj != other)
-            t4 = ~t1 & ~t2 & ~t3 & (cmj >= T_REVIEW) & (pmj != other)
+            if d011:
+                t3 = np.zeros(e - s, bool)
+            hb = (~t1 & ~t2 & (b1[s:e] >= 0)) if gate == 'B1' else np.zeros(e - s, bool)
+            t4 = ~t1 & ~t2 & ~t3 & (((cmj >= T_REVIEW) & (pmj != other)) | hb)
             t5 = ~(t1 | t2 | t3 | t4)
             tier[s:e] = np.where(t1, 1, np.where(t2, 2, np.where(t3, 3, np.where(t4, 4, 5))))
-            filed = np.where(t1, mem, np.where(t2, p0[s:e], pmj))
+            filed = np.where(t1, mem, np.where(t2, p0[s:e], np.where(hb, b1[s:e] if b1 is not None else pmj, pmj)))
+            isb1[s:e] = hb
             ok[s:e] = (filed == g) & (g >= 0) & ~t5
             cum[s:e] = nlab
             li = np.flatnonzero((t4 | t5) & (g >= 0))
@@ -279,7 +289,7 @@ def simulate(D: dict, S: dict, m: int, n_min: int, other: int, grid: np.ndarray,
                     labc.append(cmj[q].astype(np.float64)); labok.append(pmj[q] == g[q])
         if not tc_done and labc and tc_fixed is None:
             pass   # client never passed burn-in: no t_c
-    return dict(tier=tier, ok=ok, cum=cum, tc=tcs)
+    return dict(tier=tier, ok=ok, cum=cum, tc=tcs, b1=isb1)
 
 
 # ------------------------------------------------------------------ metrics
@@ -317,6 +327,11 @@ def summ(D: dict, S: dict, R: dict, sel: np.ndarray, with_boot: bool = True) -> 
     out['silent'] = dict(rows=int(sil.sum()), share=r4(sil.mean()), precision=r4(ok[sil].mean()) if sil.any() else None)
     rv = t == 4
     out['review'] = dict(rows=int(rv.sum()), share=r4(rv.mean()), precision=r4(ok[rv].mean()) if rv.any() else None)
+    if 'b1' in R:
+        bb = R['b1'][sel]
+        out['review_b1'] = dict(rows=int(bb.sum()), share=r4(bb.mean()), precision=r4(ok[bb].mean()) if bb.any() else None)
+        rm = rv & ~bb
+        out['review_m2'] = dict(rows=int(rm.sum()), share=r4(rm.mean()), precision=r4(ok[rm].mean()) if rm.any() else None)
     ask = t == 5
     out['ask'] = dict(rows=int(ask.sum()), share=r4(ask.mean()), top3=r4(hit[ask].mean()) if ask.any() else None)
     out['questions_per_100'] = r4(100 * ask.mean())
@@ -532,6 +547,121 @@ def test() -> None:
         print(sn, json.dumps(res['m7_12'][sn]))
 
 
+# ------------------------------------------------------------------ B-D1/B-D2: business lookup gate (plan 2026-11-02-matcher-proof)
+B1_SUPPORT, B1_PURITY = 5, .95
+
+
+def _label_rows(root: Path, only_source: str, split: str | None, E):
+    """Yield (unit, mk2, category index) for labelled non-audit rows; reads the row files only."""
+    for pr in sorted((root / 'rows').glob('*.jsonl')):
+        with pr.open(encoding='utf-8') as fr:
+            for a in fr:
+                r = json.loads(a)
+                if r['source'] != only_source or (split and r['split'] != split) or not r['category'] or str(r['split']).startswith('dc_audit'):
+                    continue
+                yield r['unit'], r['mk2'], E.CI[r['category']]
+
+
+def f2_units() -> set:
+    return {json.loads(a)['unit'] for pr in sorted((F2 / 'rows').glob('*.jsonl')) for a in pr.open(encoding='utf-8')}
+
+
+def build_b1(E, excl_units: set, other: int) -> tuple[dict, dict]:
+    """payee key (mk2) -> majority category: support >= 5, purity >= .95, Other excluded. Sources: A-train, F (fresh/), DC; rows of any unit in F2 are dropped."""
+    from collections import Counter, defaultdict
+    hist = defaultdict(Counter)
+    info = {}
+    for nm, root, src, split in (('A_train', PUB, 'A', 'train'), ('F', F1, 'A', None), ('DC', PUB, 'B', None)):
+        n_in = n_ex = 0
+        for unit, mk, c in _label_rows(root, src, split, E):
+            if unit in excl_units:
+                n_ex += 1
+                continue
+            n_in += 1
+            if mk:
+                hist[mk][c] += 1
+        info[nm] = dict(rows_used=n_in, rows_excluded_f2_units=n_ex)
+    look = {}
+    for mk, cn in hist.items():
+        tot = sum(cn.values())
+        c, k = cn.most_common(1)[0]
+        if tot >= B1_SUPPORT and k / tot >= B1_PURITY and c != other:
+            look[mk] = c
+    info['keys'] = len(look)
+    return look, info
+
+
+def b1_coverage(D, R, sel, b1) -> dict:
+    g = D['gold']
+    h = sel & (b1 >= 0)
+    routed = sel & R['b1']
+    cu = D['unit']
+    return dict(scored_rows=int(sel.sum()), hit_rows_any=int(h.sum()), hit_share_any=r4(h.sum() / max(1, sel.sum())),
+                hit_precision_any=r4((b1[h] == g[h]).mean()) if h.any() else None,
+                routed_rows=int(routed.sum()), routed_share=r4(routed.sum() / max(1, sel.sum())),
+                routed_precision=r4((b1[routed] == g[routed]).mean()) if routed.any() else None,
+                units_total=len({cu[i] for i in np.flatnonzero(sel)}), units_with_hit=len({cu[i] for i in np.flatnonzero(h)}),
+                units_with_routed=len({cu[i] for i in np.flatnonzero(routed)}))
+
+
+def lookupgate(which: list[tuple[str, str]]) -> None:
+    import evaluate as E
+    import stage2 as s2
+    log, t0 = make_logger()
+    dev_res = json.loads((F2 / 'tiers-dev.json').read_text(encoding='utf-8'))
+    m, nm = dev_res['frozen']['m'], dev_res['frozen']['n_min']
+    assert (m, nm) == (6, 40), (m, nm)
+    M = refit(E, log)
+    names = (s2.CAD, s2.CTX, s2.ATYPES)
+    OTHER = E.CI['Other']
+    grid = np.array(E.thresholds_grid())
+    D = finalize(load_set(F2, 'F2', 'A', 1, E, False))
+    D['seen'] = D['seen'] | np.array([k in M['hh_keys'] for k in D['mk2']])
+    S = score_rows(M, E, D, prefix_features(D, names), log)
+    excl = f2_units()
+    look, info = build_b1(E, excl, OTHER)
+    info['f2_units_excluded'] = len(excl)
+    log('B1', json.dumps(info))
+    b1 = np.array([look.get(k, -1) if k else -1 for k in D['mk2']], np.int64)
+    W = window_masks(D, m)['m7_12']
+    sls = slices_of(D, m)
+    runs = {}
+    for cfg, gate in which:
+        R = simulate(D, S, m, nm, OTHER, grid, d011=(cfg == 'd011'), gate=gate, b1=b1)
+        key = f'{cfg}+{gate}'
+        runs[key] = {sn: summ(D, S, R, sm & W, with_boot=True) for sn, sm in sls.items()}
+        if gate == 'B1':
+            runs[key]['b1_coverage'] = {'m7_12_all_scored': b1_coverage(D, R, D['scored'] & W, b1),
+                                        'm7_12_new_unseen': b1_coverage(D, R, sls['new_unseen'] & W, b1),
+                                        'm1_12_all_scored': b1_coverage(D, R, D['scored'], b1)}
+        log('ran', key, json.dumps(tier_json({k: runs[key]['all'][k] for k in ('silent', 'tier1', 'tier2', 'review', 'ask')})))
+    out = tier_json(dict(version='tiers-lookupgate-1', frozen=dict(m=m, n_min=nm, t_review=T_REVIEW, look_conf=LOOK_CONF), b1_build=info,
+                         b1_rule=dict(support=B1_SUPPORT, purity=B1_PURITY), equivalence=M['eq'],
+                         rows=dict(total=D['n'], scored=int(D['scored'].sum()), clients=len(D['clients'])),
+                         window='months 7..12', runs=runs, runtime_seconds=round(time.time() - t0)))
+    (F2 / 'tiers-lookupgate.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
+    (F2 / 'tiers-lookupgate.md').write_text(render_gate_md(out), encoding='utf-8')
+    log('DONE')
+
+
+def render_gate_md(o: dict) -> str:
+    def c(x, k='precision'):
+        return f"{x['share']}/{x.get(k)}" if x and x.get('rows') else '0/-'
+    L = ['# Business lookup gate on fresh Delaware F2 (public aggregate, months 7..12)', '',
+         'Config d011 (tier 3 folded into review; m=6, n_min=40, t_review=0.90). Cells are share/precision. B1 precision is an upper bound (labels are merchant-code derived).', '',
+         '| run | slice | rows | memory | lookup | review total | review M2 | review B1 | silent | ask share/top3 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+    for key, r in o['runs'].items():
+        for sn in ('all', 'new_unseen'):
+            x = r[sn]
+            ask = f"{x['ask']['share']}/{x['ask']['top3']}"
+            L.append(f"| {key} | {sn} | {x['rows']} | {c(x['tier1'])} | {c(x['tier2'])} | {c(x['review'])} | {c(x.get('review_m2'))} | {c(x.get('review_b1'))} | {c(x['silent'])} | {ask} |")
+    L += ['', f"B1 build: {json.dumps(o['b1_build'])}"]
+    for key, r in o['runs'].items():
+        if 'b1_coverage' in r:
+            L.append(f"B1 coverage ({key}): {json.dumps(r['b1_coverage'])}")
+    return '\n'.join(L) + '\n'
+
+
 def render_md(o: dict) -> str:
     f = o['frozen']
     L = [f"# Per-client three-tier categorizer on fresh Delaware F2 (public aggregate)", '',
@@ -555,9 +685,16 @@ def render_md(o: dict) -> str:
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['dev']:
-        dev()
-    elif sys.argv[1:] == ['test']:
-        test()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('stage', choices=['dev', 'test'])
+    ap.add_argument('--config', choices=['default', 'd011'], default='default')
+    ap.add_argument('--lookup-gate', choices=['none', 'B0', 'B1', 'all'], default='none',
+                    help="with --config d011 (test only): 'all' runs none, B0, B1 in one process and writes fresh2/tiers-lookupgate.{json,md}")
+    a = ap.parse_args()
+    if a.config == 'default' and a.lookup_gate == 'none':
+        dev() if a.stage == 'dev' else test()
+    elif a.stage == 'test' and a.config == 'd011':
+        lookupgate([('d011', g) for g in (['none', 'B0', 'B1'] if a.lookup_gate == 'all' else [a.lookup_gate])])
     else:
-        sys.exit('usage: python tiers_eval.py dev|test')
+        sys.exit('--lookup-gate/--config d011 apply to the test stage with --config d011')

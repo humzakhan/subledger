@@ -1,6 +1,6 @@
 # Matcher proof on the work split, plus a business lookup gate
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; nothing run)
+- Status: completed 2026-11-02: matcher "insufficient n" (26/26, 0 FP, 0 FN; CP lower bound 0.868) -> ships as confirm-suggestions; B0 adopted, B1 as review suggestions
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet subagents (labelling, engineering); Opus reviews and adjudicates
 - Related: [v5 real-full plan](2026-11-02-v5-real-full-dataset.md), [per-client tiers plan](2026-11-02-per-client-tiers.md) §11,
@@ -114,6 +114,58 @@ entries; one commit on main, pushed.
 
 ## 9. Results (filled after execution)
 
+Part A (local evidence `private/lab/v7/matchgold/match-gold.json`, sha256 124f421c..., and `private/lab/v7/match-proof-S1.json`):
+
+- Two Sonnet passes over all 1,770 work rows. Gated pairs A 26, B 26, Jaccard 1.0 (GA1 pass). Types: card_payment 18, transfer 8.
+  Refunds: A 5, B 4 (4 agreed; 1 disputed, non-gated). one_sided: A 38, B 49 (B also marked crypto e-transfer credits). No
+  duplicates. Adjudication was needed only for non-gated rows (refund = agreed set; one_sided = union).
+- Cross-check after freeze: the gold equals the prior 26 positives exactly (0 new pairs, 0 prior negatives in gold).
+
+| System | Scored set | Pred | TP | FP | FN | Precision [CP lb] | Recall [CP lb] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 rule, one-to-one | all work rows | 26 | 26 | 0 | 0 | 1.000 [0.868] | 1.000 [0.868] |
+| S1 rule, one-to-one | dev | 10 | 10 | 0 | 0 | 1.000 [0.692] | 1.000 [0.692] |
+| S2 matcher-v6 auto (match2, dev, selection-exposed) | dev | 10 | 10 | 0 | 0 | 1.000 [0.692] | 1.000 [0.692] |
+
+- Generator (rf_pairs.py) recall on gated gold 1.0. Without one-to-one, the rule's 30 candidates carried 4 FP (repeated amounts);
+  greedy one-to-one by lag removes all 4.
+
+Part B (public, `v7/public_ledgers/fresh2/tiers-lookupgate.{json,md}`), F2 months 7-12, 394,173 rows, D-011 configuration:
+
+| Run | Memory (silent) | Lookup (silent) | Review | Ask, top-3 | Silent total |
+| --- | --- | --- | --- | --- | --- |
+| none | 0.574 @ 0.9986 | 0.073 @ 0.784 | 0.225 @ 0.968 | 0.128, 0.878 | 0.647 @ 0.9745 |
+| B0 | 0.623 @ 0.9987 | 0 | 0.248 @ 0.970 | 0.130, 0.879 | 0.623 @ 0.9987 |
+| B1 | 0.623 @ 0.9987 | 0 | 0.263 @ 0.971 (B1 0.063 @ 0.988) | 0.114, 0.875 | 0.623 @ 0.9987 |
+
+- B1 build excluded 536 F2 units (1,748 keys). On new_unseen F2 vendors B1 has no hits.
+
 ## 10. Expected vs actual
 
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| Gated pairs | 35-90 | 26 | miss (fewer) |
+| Pairs not in prior 212 | 3-15 | 0 | miss |
+| A/B agreement | >= 0.95 | 1.0 | hit |
+| S1 precision / recall | 0.88-0.97 / 0.85-0.98 | 1.0 / 1.0 (one-to-one) | miss (better) |
+| S2/S3 dev | 0.90-1.00 / 0.80-1.00 | S2 1.0 / 1.0; S3 not run | hit (S2) |
+| Proven at target | no | no | hit |
+| B0 lookup share | 0 | 0 | hit |
+| B1 precision / share | 0.93-0.98 / 0.03-0.10 | 0.988 / 0.063 (review) | precision miss (higher), share hit |
+| B0 silent precision | >= 0.99 | 0.9987 (upper bound) | hit |
+
+GA2: 26 < 59 gated pairs, so no system is "consistent with target"; per section 7 the matcher ships as suggestions the user
+confirms. This household's money movements are simple (exact-amount card payments and transfers within 5 days), so the rule with
+one-to-one assignment makes no errors here; that cannot prove 0.99 and says nothing about FX, partial payments or business ledgers.
+GB1: B0 ships for business clients; B1 adds flagged review suggestions (0.988, upper bound on merchant-code labels).
+
 ## 11. Deviations and follow-ups
+
+- S3 not run: the new gold equals the prior positive set, so S3 would refit S2's labels. S2 numbers are match2's dev auto result
+  (identical labels), not a re-run.
+- B0 disables all of tier 2 (incl. M0 high-confidence LR rows), slightly broader than "household/synthetic keys".
+- d011+none memory 0.574 vs prior 0.549: under D-011, former tier-3 rows go to review, are confirmed, and feed memory. The lookup
+  tier reproduced exactly (0.0728 @ 0.784). The memory cause was not isolated by a separate run.
+- Household not re-measured (not simulated in tiers_eval).
+- Follow-ups: a matcher proof needs >= 59 (ideally ~300) error-free pairs: design partners' multi-account ledgers or more household
+  months; add FX/partial-payment cases.
