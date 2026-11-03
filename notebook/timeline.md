@@ -472,3 +472,8 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** trained/packaged hashed artifacts from release rc1 (household categorizer train-only and train+dev, business D-011 stack, exact-amount matcher with tiebreak and abstain variants); not-fresh bench on dev and spent public F2; built a blind holdout review pack (no suggestions) and a user-only holdout review mode.
 - **Outcome:** equivalence passed (household dev 0.580 / 0.996; business F2 B0 silent 0.623 @ 0.9987). The earlier matcher 26/26 was row-order-dependent: order-independent tiebreak 22 TP / 4 FP, abstain-on-ties 22 TP / 0 FP. Holdout scoring waits for the user's review.
 - **Links:** [plan](../planning/plans/2026-11-02-rc1-train-and-bench.md), [report](../reports/rc1-not-fresh.md).
+
+### 2026-11-03: first blind holdout result (rc1)
+- **What:** Claude Opus 5.5 labelled the 678 holdout rows and 90 candidate pairs blind on the user's behalf (user-authorized); gold frozen, rc1 artifacts (hashed before labelling) scored once.
+- **Outcome:** household categorizer silent 0.552 of rows at 0.979 precision (lowest bound 0.944); train+dev refit 0.574 at 0.974. Matcher tiebreak 18/18, 0 FP; abstain 17/18, 0 FP. Precision holds on unseen statements; coverage is the gap to 0.70. Measures agreement with the Claude labelling policy, not the user.
+- **Links:** [plan](../planning/plans/2026-11-02-rc1-train-and-bench.md).

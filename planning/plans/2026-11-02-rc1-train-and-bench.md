@@ -1,6 +1,6 @@
 # Train the categorizer and matcher from rc1; not-fresh bench and one blind holdout run
 
-- Status: frozen r2 (Opus-high review fixes applied 2026-11-02; nothing run)
+- Status: completed 2026-11-03: holdout household 0.552 @ 0.979 (not falsified; bar 0.70 unmet); matcher 18/18, 0 FP (tiebreak); gold by Opus on the user's behalf (deviation)
 - Written: 2026-11-02 by Claude Opus 5.5 (orchestrator)
 - Executor: Claude Sonnet subagents (code + runs); the user reviews holdout labels; Opus reviews
 - Related: [rc1 datasheet](../../docs/datasets/rc1.md), [household memory + release](2026-11-02-household-memory-and-release.md),
@@ -123,6 +123,20 @@ household-cat-rc1 89e2886ed6c62bc1, household-cat-rc1-full c0677e54c9546e58, bus
 matcher-rc1 e6ad279b41bb5a22 (variants `tiebreak` and `abstain`, both scored on the holdout); holdout pack-manifest
 e3e1f8358e4055e2 (678 rows, 285 mk2 groups, 13 statements, 90 candidate pairs). G1 passed (see `reports/rc1-not-fresh.md`).
 
+Holdout run (once; gold freeze sha256 a0741d9b..., score.json sha256 a1a89df9...; gold = Claude Opus 5.5 high labels, see section 11):
+
+- Category rows 678 (13 statements), all reviewed, 2 `unsure`; 22 of 23 categories used. Link candidates 90: 18 yes, 72 no.
+
+| Artifact | Silent coverage [lowest bound] | Silent precision [lowest bound] | Wrong silent |
+| --- | --- | --- | --- |
+| household-cat-rc1 (train only) | 0.552 (374/678) [0.447] | 0.979 (366/374) [0.944] | 8 |
+| household-cat-rc1-full (train + dev) | 0.574 (389/678) [0.477] | 0.974 (379/389) [0.939] | 10 |
+
+| Matcher variant | Pred | TP | FP | FN | Precision [CP lb] | Recall vs generator [CP lb] |
+| --- | --- | --- | --- | --- | --- | --- |
+| tiebreak | 18 | 18 | 0 | 0 | 1.000 [0.815] | 1.000 [0.815] |
+| abstain | 17 | 17 | 0 | 1 | 1.000 [0.805] | 0.944 [0.727] |
+
 ## 10. Expected vs actual
 
 Not-fresh part (holdout rows pending the user's review):
@@ -133,4 +147,31 @@ Not-fresh part (holdout rows pending the user's review):
 | Business F2 from artifact | eq pass; 0.623 @ 0.9987; review 0.248 @ 0.970; top-3 0.879 | pass; 0.6225 @ 0.9987; 0.2478 @ 0.9699; 0.879 | hit |
 | Matcher rule on work split | 26/26, 0 FP | 26/26 only in `pair-rows.jsonl` order; order-independent tiebreak 22 TP / 4 FP, abstain 22 TP / 0 FP | miss: the prior result was order-dependent |
 
+Holdout part:
+
+| Metric | Expected | Actual | Verdict |
+| --- | --- | --- | --- |
+| Holdout category rows scored | 550-700, 100% reviewed | 678, 100% | hit |
+| `unsure` share | 0.00-0.08 | 0.003 | hit |
+| Coverage, rc1 / full | 0.45-0.60 / 0.48-0.63 | 0.552 / 0.574 | hit |
+| Silent precision, both | 0.90-0.98 | 0.979 / 0.974 | hit |
+| Bar met (>= 0.95 at >= 0.70) | no | no (coverage 0.55-0.57) | hit |
+| Gold pairs | 4-15 | 18 | miss (more) |
+| Rule precision / recall | 0.90-1.00 / 0.85-1.00 | tiebreak 1.000 / 1.000; abstain 1.000 / 0.944 | hit |
+
+Not falsified: silent precision lowest bound 0.944 (rc1) and 0.939 (full) is above 0.90 and also meets the G4 precision part
+(lowest bound >= 0.93). G4 fails on coverage only. Silent filing at 0.95 held on unseen statements; the gap to the
+product bar is coverage. The train+dev refit adds 0.022 coverage at -0.005 precision. On the holdout the tiebreak variant made no
+errors (no equal-lag ties of the kind that broke it on the work split); abstain missed one pair.
+
 ## 11. Deviations and follow-ups
+- **Gold source deviation (G3):** the plan required the user's review. On 2026-11-03 the user declined to review and authorized
+  Claude Opus 5.5 to label the holdout on their behalf. Opus labelled blind (no model predictions, no suggestions, each row
+  individually) under the same category guide as the training labels. The holdout result therefore measures agreement with the
+  Claude labelling policy on unseen statements, not with the user; it is still the first number on data no model or threshold was
+  tuned on. Everything else in G3 held: code-built pack, 100% reviewed, models hashed and committed (38b0b6a) before labelling, gold
+  frozen before scoring, one score run.
+- Holdout has 13 parsed statements (the split manifest lists 19 holdout ids; 6 have no parsed rows). The guide has 23 categories
+  incl. Other (plan said 22). The `confidence` column held a constant "low" (no information).
+- Follow-ups: first-occurrence household coverage 0.55 -> 0.70 remains the main gap; matcher tie handling: show equal-lag candidates
+  together (D-012 confirm-suggestions).
