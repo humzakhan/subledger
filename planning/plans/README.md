@@ -34,3 +34,5 @@ change) gets one plan file here, **before** the work starts.
 | 2026-10-27 | [Places reference database and taxonomy v2](2026-10-27-places-reference-taxonomy.md) | failed |
 | 2026-10-27 | [Categorizer dataset v4](2026-10-27-categorizer-dataset-v4.md) | done |
 | 2026-10-31 | [v5 dataset: diagnose, merchant keys, maybe generate](2026-10-31-v5-dataset.md) | in-progress |
+| 2026-11-14 | [rc3 r2: burden metric, replay, levers](2026-11-14-rc3.md) | abandoned (superseded) |
+| 2026-11-14 | [rc3 v2: 80% silent at 95%, pilot first](2026-11-14-rc3-v2.md) | ready |
