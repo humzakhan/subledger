@@ -1,0 +1,1434 @@
+#insurance CA
+Intact Insurance|INTACT;INTACT INSURANCE;INTACT ASSURANCE
+Desjardins Insurance|DESJARDINS ASSURANCES;DESJARDINS INSURANCE;DESJ ASSUR
+Desjardins General Insurance|DESJARDINS ASSURANCES GENERALES
+Belair Direct|BELAIR DIRECT
+Aviva Canada|AVIVA
+Economical Insurance|ECONOMICAL INSURANCE
+Co-operators|CO-OPERATORS;COOPERATORS
+Wawanesa|WAWANESA
+Definity Financial|DEFINITY
+Sonnet Insurance|SONNET
+Kanetix|KANETIX
+Surex|SUREX
+Allstate Canada|ALLSTATE
+State Farm Canada|STATE FARM
+TD Insurance|TD INSURANCE;TD ASSURANCE
+RBC Insurance|RBC INSURANCE;RBC ASSURANCES
+BMO Insurance|BMO INSURANCE
+Scotia Insurance|SCOTIA INSURANCE
+CIBC Insurance|CIBC INSURANCE
+Manulife|MANULIFE;MANULIFE FINANCIAL
+Sun Life|SUN LIFE;SUN LIFE ASSURANCE;SUNLIFE
+Great-West Life|GREAT-WEST LIFE;GREAT WEST LIFE
+Canada Life|CANADA LIFE
+iA Financial Group|IA FINANCIAL;INDUSTRIELLE ALLIANCE
+Industrial Alliance|INDUSTRIAL ALLIANCE
+Empire Life|EMPIRE LIFE
+Equitable Life|EQUITABLE LIFE
+RBC Life|RBC LIFE
+Blue Cross Canada|BLUE CROSS;CROIX BLEUE
+Croix Bleue du Quebec|CROIX BLEUE
+Medavie Blue Cross|MEDAVIE
+Green Shield Canada|GREEN SHIELD
+Alberta Blue Cross|ALBERTA BLUE CROSS
+Pacific Blue Cross|PACIFIC BLUE CROSS
+Sun Life Health|SUN LIFE HEALTH
+Johnson Insurance|JOHNSON INSURANCE
+Cowan Insurance|COWAN INSURANCE
+Aviva Insurance
+La Capitale|LA CAPITALE
+SSQ Assurance|SSQ;SSQ ASSURANCE
+Beneva|BENEVA
+La Personnelle|LA PERSONNELLE
+L'Unique Assurances|LUNIQUE
+Promutuel Assurance|PROMUTUEL
+Assurance Hector|HECTOR
+Industrielle Alliance Auto
+Pembridge Insurance|PEMBRIDGE
+The Personal|THE PERSONAL
+Rec Insurance
+BrokerLink|BROKERLINK
+Zurich Canada|ZURICH
+Travelers Canada|TRAVELERS
+Chubb Canada|CHUBB
+CAA Insurance|CAA INSURANCE
+Canada Pet Insurance|PETS PLUS US
+Petsecure|PETSECURE
+Trupanion|TRUPANION
+Pets Plus Us
+Assurance Prevoyance
+Insurance Bureau Canada
+Insurance Premium Finance
+Ontario Auto Insurance
+ICBC|ICBC;INSURANCE CORP OF BC;INSURANCE CORPORATION OF BRITISH COLUMBIA
+SGI Saskatchewan|SGI
+MPI Manitoba|MPI;MANITOBA PUBLIC INSURANCE
+CIBC Creditor Insurance|CREDITOR INSURANCE
+Securian Canada|SECURIAN
+RBC Travel Insurance|TRAVEL INSURANCE
+Allianz Global Assistance Canada|ALLIANZ
+Manulife Travel Insurance
+Tugo|TUGO
+Blue Cross Travel
+Medipac|MEDIPAC
+Echelon Insurance|ECHELON
+Gore Mutual|GORE MUTUAL
+Peace Hills Insurance|PEACE HILLS
+Lloyd's Canada|LLOYDS
+SCOR Canada|SCOR
+Foresters Financial|FORESTERS
+Assumption Life|ASSUMPTION
+Canada Protection Plan|CPP INSURANCE
+#insurance US
+State Farm|STATE FARM;STATE FARM INSURANCE;STATE FARM INS
+GEICO|GEICO;GEICO AUTO
+Progressive Insurance|PROGRESSIVE;PROGRESSIVE INS;PROGRESSIVE CASUALTY
+Allstate|ALLSTATE;ALLSTATE INS
+USAA|USAA;USAA INSURANCE
+Liberty Mutual|LIBERTY MUTUAL
+Farmers Insurance|FARMERS INS;FARMERS INSURANCE
+Nationwide Insurance|NATIONWIDE
+Travelers|TRAVELERS
+American Family Insurance|AMERICAN FAMILY;AMFAM
+Erie Insurance|ERIE INSURANCE
+Auto-Owners|AUTO-OWNERS
+Mercury Insurance|MERCURY INSURANCE
+Root Insurance|ROOT INSURANCE
+Lemonade|LEMONADE
+Hippo Insurance|HIPPO
+MetLife|METLIFE
+Prudential|PRUDENTIAL
+New York Life|NEW YORK LIFE
+Northwestern Mutual|NORTHWESTERN MUTUAL
+MassMutual|MASSMUTUAL
+Lincoln Financial|LINCOLN FINANCIAL
+Principal Financial|PRINCIPAL
+Aflac|AFLAC
+Unum|UNUM
+Cigna|CIGNA
+Aetna|AETNA
+UnitedHealthcare|UNITEDHEALTHCARE;UNITED HEALTHCARE
+Anthem Blue Cross|ANTHEM;ANTHEM BLUE CROSS
+Blue Cross Blue Shield|BCBS;BLUE CROSS BLUE SHIELD
+Humana|HUMANA
+Kaiser Permanente Premium|KAISER
+Oscar Health|OSCAR HEALTH
+Molina Healthcare|MOLINA
+Centene|CENTENE
+Delta Dental|DELTA DENTAL
+MetLife Dental|METLIFE DENTAL
+VSP Vision|VSP
+EyeMed|EYEMED
+Geico Home
+The Hartford|THE HARTFORD
+Chubb|CHUBB
+AIG|AIG
+Hartford Steam Boiler|HSB
+Zurich American|ZURICH
+Amica|AMICA
+Country Financial|COUNTRY FINANCIAL
+Shelter Insurance|SHELTER INSURANCE
+Esurance|ESURANCE
+Direct General|DIRECT GENERAL
+The General|THE GENERAL
+Dairyland|DAIRYLAND
+Kemper|KEMPER
+Safeco|SAFECO
+Elephant Insurance|ELEPHANT INSURANCE
+Metromile|METROMILE
+Clearcover|CLEARCOVER
+Bestow|BESTOW
+Ladder Life|LADDER
+Policygenius|POLICYGENIUS
+Pet Insurance Healthy Paws|HEALTHY PAWS
+Embrace Pet Insurance|EMBRACE PET
+Nationwide Pet|NATIONWIDE PET
+ASPCA Pet Insurance|ASPCA PET
+Fetch Pet Insurance|FETCH PET
+Trupanion US|TRUPANION
+American Home Shield|AMERICAN HOME SHIELD
+Choice Home Warranty|CHOICE HOME WARRANTY
+Assurant|ASSURANT
+SquareTrade|SQUARETRADE
+Allstate Protection Plans|ALLSTATE PROTECTION
+Flood Insurance NFIP|NFIP
+Medicare Premium*|MEDICARE
+Medigap|MEDIGAP
+#fees_interest CA
+RBC Royal Bank Fees|RBC ROYAL BANK;RBC FEES
+TD Canada Trust Fees|TD CANADA TRUST;TD FEES
+Scotiabank Fees|SCOTIABANK;SCOTIABANK FEES
+BMO Fees|BMO BANK OF MONTREAL;BMO FEES
+CIBC Fees|CIBC;CIBC FEES
+National Bank Fees|NATIONAL BANK;BANQUE NATIONALE
+Desjardins Fees|DESJARDINS;CAISSE POPULAIRE
+Tangerine Fees|TANGERINE
+Simplii Financial Fees|SIMPLII
+EQ Bank Fees|EQ BANK
+Laurentian Bank Fees|LAURENTIAN BANK;BANQUE LAURENTIENNE
+HSBC Canada Fees|HSBC CANADA
+ATB Financial Fees|ATB FINANCIAL
+Meridian Credit Union Fees|MERIDIAN
+Vancity Fees|VANCITY
+Coast Capital Fees|COAST CAPITAL
+Servus Credit Union Fees|SERVUS
+Alterna Savings Fees|ALTERNA
+Wealthsimple Fees|WEALTHSIMPLE
+Questrade Fees|QUESTRADE
+Interac e-Transfer Fee|INTERAC E-TRANSFER FEE;E-TRANSFER FEE
+Monthly Account Fee|MONTHLY ACCOUNT FEE;MONTHLY FEE;MONTHLY PLAN FEE
+Overdraft Fee|OVERDRAFT FEE;OD FEE
+Overdraft Interest|OVERDRAFT INTEREST
+NSF Fee|NSF FEE;NSF CHARGE
+Service Charge|SERVICE CHARGE;SERVICE FEE
+Annual Fee|ANNUAL FEE;CARD ANNUAL FEE
+Foreign Exchange Fee|FOREIGN EXCHANGE FEE;FX FEE;FOREIGN TRANSACTION FEE
+Interest Charge|INTEREST CHARGE;PURCHASE INTEREST;INTEREST
+Cash Advance Fee|CASH ADVANCE FEE
+Cash Advance Interest|CASH ADVANCE INTEREST
+Late Payment Fee|LATE FEE;LATE PAYMENT FEE
+Over Limit Fee|OVER LIMIT FEE
+Paper Statement Fee|PAPER STATEMENT FEE
+Wire Transfer Fee|WIRE FEE
+Safe Deposit Box|SAFE DEPOSIT BOX
+Stop Payment Fee|STOP PAYMENT
+Frais de Service|FRAIS DE SERVICE;FRAIS MENSUELS
+Frais Mensuels|FRAIS MENSUELS
+Interet Debiteur|INTERET
+Frais de Decouvert|FRAIS DE DECOUVERT
+Cotisation Annuelle|COTISATION ANNUELLE
+Frais de Change|FRAIS DE CHANGE
+Frais de Transaction|FRAIS DE TRANSACTION
+Frais Interac|FRAIS INTERAC
+Frais de Paiement|FRAIS DE PAIEMENT
+Ligne de Credit Interet|INTERET LIGNE DE CREDIT
+Loan Interest|LOAN INTEREST
+Mortgage Interest*|MORTGAGE INTEREST
+Student Loan Interest|STUDENT LOAN INTEREST
+Line of Credit Interest|LINE OF CREDIT INTEREST;LOC INTEREST
+Overdraft Protection|OVERDRAFT PROTECTION
+Currency Exchange Fee|CURRENCY EXCHANGE FEE
+Western Union Fee|WESTERN UNION
+MoneyGram|MONEYGRAM
+Wise Fees|WISE;TRANSFERWISE
+Remitly|REMITLY
+Xoom|XOOM
+Ria Money Transfer|RIA MONEY TRANSFER
+WorldRemit|WORLDREMIT
+Flywire|FLYWIRE
+OFX|OFX
+Moneris Fee|MONERIS
+Square Fees|SQUARE FEES
+Stripe Fees|STRIPE FEES
+PayPal Fees|PAYPAL FEES
+Payment Processing Fee|PROCESSING FEE
+Account Maintenance Fee|ACCOUNT MAINTENANCE
+Debit Card Fee|DEBIT CARD FEE
+Cheque Fee|CHEQUE FEE;CHEQUE ORDER
+Returned Item Fee|RETURNED ITEM
+Account Closing Fee|ACCOUNT CLOSING
+Card Replacement Fee|CARD REPLACEMENT
+Inactivity Fee|INACTIVITY FEE
+Minimum Balance Fee|MINIMUM BALANCE FEE
+Mutual Fund Fee|MUTUAL FUND FEE
+Management Fee|MANAGEMENT FEE
+Trading Commission|TRADING COMMISSION
+Margin Interest|MARGIN INTEREST
+RRSP Fee|RRSP FEE
+TFSA Fee|TFSA FEE
+Interac Debit Fee|INTERAC FEE
+#fees_interest US
+Chase Bank Fees|CHASE;CHASE FEES
+Bank of America Fees|BANK OF AMERICA;BOFA FEES
+Wells Fargo Fees|WELLS FARGO;WELLS FARGO FEES
+Citibank Fees|CITIBANK;CITI FEES
+US Bank Fees|US BANK
+PNC Bank Fees|PNC BANK
+Capital One Fees|CAPITAL ONE;CAPITAL ONE FEES
+TD Bank US Fees|TD BANK
+Truist Fees|TRUIST
+Regions Bank Fees|REGIONS
+Fifth Third Fees|FIFTH THIRD
+KeyBank Fees|KEYBANK
+Ally Bank Fees|ALLY BANK
+Discover Bank Fees|DISCOVER
+American Express Fees|AMERICAN EXPRESS;AMEX FEES
+Synchrony Bank Fees|SYNCHRONY
+Barclays US Fees|BARCLAYS
+Goldman Sachs Marcus|MARCUS
+Charles Schwab Bank Fees|SCHWAB BANK
+Fidelity Fees|FIDELITY
+Navy Federal Fees|NAVY FEDERAL
+Monthly Maintenance Fee|MONTHLY MAINTENANCE FEE;MONTHLY SERVICE FEE
+Overdraft Fee US|OVERDRAFT FEE;OVERDRAFT ITEM FEE
+Insufficient Funds Fee|INSUFFICIENT FUNDS FEE;NSF FEE
+Foreign Transaction Fee|FOREIGN TRANSACTION FEE;INTL TRANSACTION FEE
+ATM Fee|ATM FEE;ATM SURCHARGE;NON-NETWORK ATM FEE
+Interest Charged|INTEREST CHARGED;PURCHASE INTEREST CHARGE;INTEREST CHARGE ON PURCHASES
+Late Fee|LATE FEE;LATE PAYMENT FEE
+Annual Membership Fee|ANNUAL MEMBERSHIP FEE;ANNUAL FEE
+Wire Transfer Fee US|WIRE TRANSFER FEE
+Cash Advance Fee US|CASH ADVANCE FEE
+Balance Transfer Fee|BALANCE TRANSFER FEE
+Returned Payment Fee|RETURNED PAYMENT FEE
+Paper Statement Fee US|PAPER STATEMENT FEE
+Stop Payment Fee US|STOP PAYMENT FEE
+Zelle Fee|ZELLE FEE
+Venmo Instant Fee|VENMO INSTANT
+PayPal Fee|PAYPAL FEE
+Cash App Fee|CASH APP FEE
+Western Union|WESTERN UNION;WU
+MoneyGram US|MONEYGRAM
+Wise US|WISE
+Remitly US|REMITLY
+Ria Money|RIA
+Student Loan Interest US|STUDENT LOAN INTEREST
+Navient|NAVIENT
+Nelnet|NELNET
+Sallie Mae|SALLIE MAE
+MOHELA|MOHELA
+Great Lakes Servicing|GREAT LAKES
+FedLoan|FEDLOAN
+Affirm|AFFIRM;AFFIRM INC
+Klarna|KLARNA
+Afterpay|AFTERPAY
+Sezzle|SEZZLE
+Zip Pay|ZIP PAY;QUADPAY
+PayBright|PAYBRIGHT
+Fairstone|FAIRSTONE
+Easyfinancial|EASYFINANCIAL;EASY FINANCIAL
+Money Mart|MONEY MART
+Cash Money|CASH MONEY
+Pawn Shop*|PAWN
+Payday Loan|PAYDAY LOAN
+Mogo|MOGO
+Borrowell|BORROWELL
+Credit Karma|CREDIT KARMA
+Equifax|EQUIFAX
+TransUnion|TRANSUNION
+Experian|EXPERIAN
+Credit Monitoring|CREDIT MONITORING
+Credit Strong|CREDIT STRONG
+Self Lender|SELF LENDER
+Dave Inc|DAVE INC
+Earnin|EARNIN
+Brigit|BRIGIT
+MoneyLion|MONEYLION
+Chime Fees|CHIME
+SoFi Fees|SOFI
+LendingClub|LENDINGCLUB
+Upstart|UPSTART
+Prosper|PROSPER
+Avant|AVANT
+OneMain Financial|ONEMAIN
+Santander Consumer|SANTANDER CONSUMER
+Ally Financial|ALLY FINANCIAL
+GM Financial|GM FINANCIAL
+Toyota Financial|TOYOTA FINANCIAL
+Ford Credit|FORD CREDIT
+Honda Financial|HONDA FINANCIAL
+Nissan Motor Acceptance|NISSAN MOTOR ACCEPTANCE
+Hyundai Capital|HYUNDAI CAPITAL
+BMW Financial|BMW FINANCIAL
+Mercedes-Benz Financial|MERCEDES-BENZ FINANCIAL
+Volkswagen Credit|VW CREDIT
+Wells Fargo Auto|WELLS FARGO AUTO
+Chase Auto|CHASE AUTO
+#government_taxes CA
+Canada Revenue Agency|CRA;CANADA REVENUE AGENCY;REVENU CANADA;CRA-ARC;ARC
+Revenu Quebec|REVENU QUEBEC;REVENU QC;MINISTRE DU REVENU
+Service Canada|SERVICE CANADA
+Employment Insurance|EI;ASSURANCE EMPLOI
+Canada Pension Plan|CPP;RPC
+Quebec Pension Plan|RRQ;REGIE DES RENTES
+Old Age Security|OAS
+Canada Child Benefit|CCB
+GST/HST Remittance|GST;HST;TPS/TVQ
+SAAQ|SAAQ;SOCIETE DE L'ASSURANCE AUTOMOBILE DU QUEBEC;SAAQ PERMIS
+Ministry of Transportation Ontario|MTO;SERVICE ONTARIO;SERVICEONTARIO
+ServiceOntario|SERVICE ONTARIO
+Service BC|SERVICE BC
+Service Alberta|SERVICE ALBERTA
+Registraire des Entreprises|REGISTRAIRE DES ENTREPRISES;REQ
+Passport Canada|PASSPORT CANADA;IRCC PASSPORT
+Immigration Canada|IRCC;IMMIGRATION REFUGEES AND CITIZENSHIP
+Canada Border Services Agency|CBSA
+Transport Canada|TRANSPORT CANADA
+Parks Canada Fees|PARKS CANADA
+Ville de Montreal|VILLE DE MONTREAL;MONTREAL TAXES;TAXES MUNICIPALES
+Ville de Quebec|VILLE DE QUEBEC
+Ville de Laval|VILLE DE LAVAL
+Ville de Longueuil|VILLE DE LONGUEUIL
+Ville de Gatineau|VILLE DE GATINEAU
+Ville de Sherbrooke|VILLE DE SHERBROOKE
+Ville de Trois-Rivieres|VILLE DE TROIS-RIVIERES
+City of Toronto|CITY OF TORONTO;TORONTO PROPERTY TAX
+City of Ottawa|CITY OF OTTAWA
+City of Calgary|CITY OF CALGARY
+City of Edmonton|CITY OF EDMONTON
+City of Vancouver|CITY OF VANCOUVER
+City of Winnipeg|CITY OF WINNIPEG
+City of Hamilton|CITY OF HAMILTON
+City of Mississauga|CITY OF MISSISSAUGA
+City of Brampton|CITY OF BRAMPTON
+City of Surrey|CITY OF SURREY
+Property Tax|PROPERTY TAX;TAXES FONCIERES
+School Tax|SCHOOL TAX;TAXE SCOLAIRE
+Provincial Tax|PROVINCIAL TAX
+Municipal Parking Ticket|PARKING TICKET;CONSTAT D'INFRACTION
+Ontario Court|ONTARIO COURT
+Cour du Quebec|COUR DU QUEBEC
+Court Fines|COURT FINE;AMENDE
+Bureau des Infractions|BUREAU DES INFRACTIONS
+Photo Radar Fine|PHOTO RADAR
+Tribunal administratif|TAQ
+CNESST|CNESST
+WSIB|WSIB
+WorkSafeBC|WORKSAFEBC
+Land Titles Office|LAND TITLES
+Ministere des Finances|MINISTERE DES FINANCES
+Receveur General|RECEVEUR GENERAL;RECEIVER GENERAL
+Receiver General for Canada|RECEIVER GENERAL
+Canada Student Loans|CANADA STUDENT LOANS
+Aide financiere aux etudes|AFE
+OSAP|OSAP
+Medicare Quebec RAMQ|RAMQ;REGIE DE L'ASSURANCE MALADIE
+OHIP|OHIP
+MSP BC|MSP
+Elections Canada|ELECTIONS CANADA
+Corporations Canada|CORPORATIONS CANADA
+Canada Post Stamps*|CANADA POST;POSTES CANADA
+CanadaPost|CANADAPOST
+Nav Canada Fees|NAV CANADA
+Library Fines|LIBRARY FINE
+Bibliotheque|BIBLIOTHEQUE
+Passeport Canada|PASSEPORT CANADA
+Biometrics Fee|BIOMETRICS
+NEXUS|NEXUS
+Gouvernement du Quebec|GOUVERNEMENT DU QUEBEC;GOUV QC
+Gouvernement de l'Ontario|GOVERNMENT OF ONTARIO
+Government of Canada|GOVERNMENT OF CANADA;GC;GOUVERNEMENT DU CANADA
+Receveur General du Canada|RECEVEUR GENERAL
+Registre foncier|REGISTRE FONCIER
+Droits de Mutation|DROITS DE MUTATION;TAXE DE BIENVENUE
+Land Transfer Tax|LAND TRANSFER TAX
+Tribunal de la Famille|TRIBUNAL
+Emploi-Quebec|EMPLOI-QUEBEC
+Retraite Quebec|RETRAITE QUEBEC
+CCQ|CCQ
+RBQ|RBQ;REGIE DU BATIMENT
+Barreau du Quebec|BARREAU DU QUEBEC
+Ordre des Comptables|ORDRE DES COMPTABLES
+Ordre des Infirmieres|OIIQ
+Collège des Médecins|COLLEGE DES MEDECINS
+Ordre des Ingenieurs|OIQ
+Ordre des Architectes|OAQ
+Law Society of Ontario|LAW SOCIETY
+#government_taxes US
+Internal Revenue Service|IRS;IRS USATAXPYMT;IRS TREAS 310;US TREASURY
+US Treasury|US TREASURY;TREAS 310
+IRS Installment|IRS INSTALLMENT
+EFTPS|EFTPS
+State Tax Payment|STATE TAX;STATE REVENUE
+California Franchise Tax Board|FRANCHISE TAX BOARD;FTB
+NY State Tax|NYS DTF;NY STATE TAX
+Texas Comptroller|TEXAS COMPTROLLER
+Florida Department of Revenue|FLORIDA DEPT OF REVENUE
+Social Security Administration|SSA;SOCIAL SECURITY
+Medicare|MEDICARE
+DMV|DMV;DEPT OF MOTOR VEHICLES
+Department of Motor Vehicles|DEPARTMENT OF MOTOR VEHICLES
+California DMV|CA DMV
+Texas DPS|TEXAS DPS
+Florida HSMV|FLHSMV
+NY DMV|NY DMV
+USPS|USPS;US POSTAL SERVICE;USPS PO
+US Postal Service|US POSTAL SERVICE
+US Passport|US PASSPORT;DEPARTMENT OF STATE
+US Customs|US CUSTOMS;CBP
+USCIS|USCIS
+Immigration USCIS|USCIS
+TSA|TSA
+County Tax Collector|COUNTY TAX COLLECTOR
+County Treasurer|COUNTY TREASURER
+City Property Tax|PROPERTY TAX
+Property Tax Payment|PROPERTY TAX PAYMENT
+School District Tax|SCHOOL DISTRICT
+Court Fines US|COURT FINE
+Traffic Ticket|TRAFFIC TICKET
+Parking Citation|PARKING CITATION;PARKING VIOLATION
+Municipal Court|MUNICIPAL COURT
+County Court|COUNTY COURT
+Federal Student Aid|FEDERAL STUDENT AID
+FAFSA|FAFSA
+Unemployment Insurance State|UNEMPLOYMENT
+Secretary of State|SECRETARY OF STATE
+Business License Fee|BUSINESS LICENSE
+Fishing License|FISHING LICENSE
+Hunting License|HUNTING LICENSE
+Marriage License|MARRIAGE LICENSE
+Vital Records|VITAL RECORDS
+Recorder of Deeds|RECORDER OF DEEDS
+Clerk of Court|CLERK OF COURT
+Department of Revenue|DEPARTMENT OF REVENUE;DEPT OF REVENUE
+Franchise Tax|FRANCHISE TAX
+Sales Tax Payment|SALES TAX
+Estimated Tax Payment|ESTIMATED TAX
+Treasury Direct|TREASURYDIRECT
+Veterans Affairs|VETERANS AFFAIRS;VA
+Selective Service|SELECTIVE SERVICE
+E-ZPass Violations
+#gifts_donations CA
+Centraide|CENTRAIDE
+United Way|UNITED WAY;UNITED WAY CENTRAIDE
+Canadian Red Cross|RED CROSS;CROIX-ROUGE;CANADIAN RED CROSS
+Croix-Rouge canadienne|CROIX-ROUGE
+Salvation Army|SALVATION ARMY;ARMEE DU SALUT
+Armee du Salut|ARMEE DU SALUT
+Heart & Stroke Foundation|HEART & STROKE;FONDATION DES MALADIES DU COEUR
+Canadian Cancer Society|CANADIAN CANCER SOCIETY;SOCIETE CANADIENNE DU CANCER
+Societe canadienne du cancer|SOCIETE CANADIENNE DU CANCER
+Terry Fox Foundation|TERRY FOX
+Princess Margaret Foundation|PRINCESS MARGARET
+SickKids Foundation|SICKKIDS FOUNDATION
+Hospital for Sick Children Foundation|SICK KIDS
+Fondation du CHUM|FONDATION DU CHUM
+Fondation CHU Sainte-Justine|FONDATION SAINTE-JUSTINE
+Fondation de l'Hopital General|FONDATION HOPITAL
+Fondation Charles-Bruneau|CHARLES-BRUNEAU
+Fondation Rondeau
+Fondation OLO|FONDATION OLO
+Moisson Montreal|MOISSON MONTREAL
+Food Banks Canada|FOOD BANKS CANADA
+Second Harvest|SECOND HARVEST
+Daily Bread Food Bank|DAILY BREAD
+Les Banques alimentaires du Quebec|BANQUES ALIMENTAIRES
+Les Petits Dejeuners|PETITS DEJEUNERS
+Centre d'action benevole|CENTRE ACTION BENEVOLE
+SPCA|SPCA;SPCA MONTREAL
+Humane Society Canada|HUMANE SOCIETY
+WWF Canada|WWF CANADA
+Nature Conservancy of Canada|NATURE CONSERVANCY
+Ducks Unlimited Canada|DUCKS UNLIMITED
+Greenpeace Canada|GREENPEACE
+David Suzuki Foundation|DAVID SUZUKI
+Amnesty International Canada|AMNESTY
+Doctors Without Borders|MEDECINS SANS FRONTIERES;MSF;DOCTORS WITHOUT BORDERS
+Plan International Canada|PLAN INTERNATIONAL
+World Vision Canada|WORLD VISION
+UNICEF Canada|UNICEF
+Oxfam|OXFAM
+CARE Canada|CARE CANADA
+Habitat for Humanity|HABITAT FOR HUMANITY
+Make-A-Wish Canada|MAKE-A-WISH
+Rotary Club|ROTARY
+Lions Club|LIONS CLUB
+Knights of Columbus|KNIGHTS OF COLUMBUS
+Kiwanis|KIWANIS
+Scouts Canada|SCOUTS
+Girl Guides|GIRL GUIDES
+Big Brothers Big Sisters|BIG BROTHERS BIG SISTERS
+Boys & Girls Club|BOYS & GIRLS CLUB
+Movember|MOVEMBER
+Canadian Diabetes Association|DIABETES CANADA
+Alzheimer Society|ALZHEIMER SOCIETY
+Parkinson Canada|PARKINSON
+MS Society of Canada|MS SOCIETY
+Autism Speaks Canada|AUTISM
+Wounded Warriors Canada|WOUNDED WARRIORS
+Royal Canadian Legion|ROYAL CANADIAN LEGION;LEGION
+Canadian Wildlife Federation|CANADIAN WILDLIFE
+GoFundMe|GOFUNDME
+Kickstarter|KICKSTARTER
+Indiegogo|INDIEGOGO
+CanadaHelps|CANADAHELPS
+Canada Helps Donation|CANADA HELPS
+Wikimedia Foundation|WIKIMEDIA
+Mozilla Foundation|MOZILLA
+Archdiocese|ARCHDIOCESE
+Diocese de Montreal|DIOCESE
+Eglise|EGLISE
+Church Donation|CHURCH
+Mosque Donation|MOSQUE
+Synagogue Donation|SYNAGOGUE
+Temple Donation|TEMPLE
+Gurdwara Donation|GURDWARA
+Mission Bon Accueil|MISSION BON ACCUEIL
+Old Brewery Mission|OLD BREWERY MISSION
+Mission Old Brewery
+Dans la rue|DANS LA RUE
+Accueil Bonneau|ACCUEIL BONNEAU
+Fondation Dr Julien|DR JULIEN
+Fondation Mira|MIRA
+Fondation Lucie et Andre Chagnon|CHAGNON
+La Tablee des Chefs|TABLEE DES CHEFS
+Sun Youth|SUN YOUTH
+Dollar for Scholars
+Pennies for Pets
+Tree Canada|TREE CANADA
+Candy Cane Campaign
+Pledge Canada
+Hockey Canada Foundation
+Kids Help Phone|KIDS HELP PHONE
+Jeunesse J'ecoute|JEUNESSE J'ECOUTE
+Bell Let's Talk
+Hope Air|HOPE AIR
+Camp Quality|CAMP QUALITY
+Camp Day Tim Hortons Foundation|CAMP DAY
+Tim Hortons Foundation|TIM HORTONS FOUNDATION
+Sparks Fundraising
+Hallmark Cards|HALLMARK
+Moo Cards|MOO
+Giftcards.ca|GIFTCARDS
+Gift Card Granny|GIFT CARD
+Flower Shop|FLOWER SHOP
+1-800-Flowers|1-800-FLOWERS;1800FLOWERS
+FTD|FTD
+Teleflora|TELEFLORA
+Proflowers|PROFLOWERS
+Edible Arrangements|EDIBLE ARRANGEMENTS
+Harry & David|HARRY & DAVID
+Hickory Farms|HICKORY FARMS
+Fleurs d'Ici|FLEURS D'ICI
+Fleuriste|FLEURISTE
+Roses Direct|ROSES DIRECT
+UrbanStems|URBANSTEMS
+Bouqs|BOUQS
+Etsy Gifts
+Shutterfly|SHUTTERFLY
+Snapfish|SNAPFISH
+Vistaprint|VISTAPRINT
+#gifts_donations US
+American Red Cross|AMERICAN RED CROSS;RED CROSS
+Salvation Army US|SALVATION ARMY
+United Way Worldwide|UNITED WAY
+Goodwill Industries|GOODWILL INDUSTRIES
+St. Jude Children's|ST JUDE;ST JUDE CHILDRENS RESEARCH HOSPITAL
+American Cancer Society|AMERICAN CANCER SOCIETY
+American Heart Association|AMERICAN HEART ASSOCIATION
+Susan G. Komen|SUSAN G KOMEN
+Doctors Without Borders US|DOCTORS WITHOUT BORDERS;MSF USA
+Wounded Warrior Project|WOUNDED WARRIOR PROJECT
+Habitat for Humanity US|HABITAT FOR HUMANITY
+Feeding America|FEEDING AMERICA
+Direct Relief|DIRECT RELIEF
+UNICEF USA|UNICEF
+World Food Programme USA|WFP
+Save the Children|SAVE THE CHILDREN
+World Wildlife Fund|WWF
+Nature Conservancy|NATURE CONSERVANCY
+Sierra Club|SIERRA CLUB
+ACLU|ACLU
+Planned Parenthood Donation|PLANNED PARENTHOOD
+NPR Donation|NPR
+PBS Donation|PBS
+Wikipedia Wikimedia|WIKIMEDIA
+Mozilla|MOZILLA
+GoFundMe US|GOFUNDME
+Kickstarter US|KICKSTARTER
+Patreon Donation
+Charity Navigator|CHARITY NAVIGATOR
+Direct Giving|GIVEDIRECTLY
+GiveDirectly|GIVEDIRECTLY
+Samaritan's Purse|SAMARITANS PURSE
+World Vision US|WORLD VISION
+Compassion International|COMPASSION INTERNATIONAL
+Make-A-Wish Foundation|MAKE-A-WISH
+Boys & Girls Clubs of America|BOYS & GIRLS CLUBS
+Big Brothers Big Sisters US|BIG BROTHERS BIG SISTERS
+Boy Scouts of America|BOY SCOUTS
+Girl Scouts|GIRL SCOUTS
+YMCA Donation
+Special Olympics|SPECIAL OLYMPICS
+Alzheimer's Association|ALZHEIMERS ASSOCIATION
+Autism Society|AUTISM SOCIETY
+ASPCA|ASPCA
+Humane Society of the US|HUMANE SOCIETY
+Best Friends Animal Society|BEST FRIENDS
+Rotary International|ROTARY
+Lions Clubs International|LIONS CLUBS
+Knights of Columbus US|KNIGHTS OF COLUMBUS
+Catholic Charities|CATHOLIC CHARITIES
+Church Tithe|TITHE;TITHE.LY
+Planning Center Giving|PLANNING CENTER
+Pushpay|PUSHPAY
+Tithely|TITHELY
+Venmo Gift
+1-800-Flowers US|1-800-FLOWERS
+FTD US|FTD
+Edible Arrangements US|EDIBLE ARRANGEMENTS
+Hallmark|HALLMARK
+American Greetings|AMERICAN GREETINGS
+Shutterfly US|SHUTTERFLY
+Gift Card Mall|GIFT CARD MALL
+Blackhawk Network|BLACKHAWK
+Visa Gift Card|VISA GIFT CARD
+Amazon Gift Card|AMAZON GIFT
+Etsy Gift
+Harry & David US|HARRY & DAVID
+Cheryl's Cookies|CHERYLS
+Godiva|GODIVA
+Lindt|LINDT
+See's Candies|SEES CANDIES
+Rocky Mountain Chocolate|ROCKY MOUNTAIN CHOCOLATE
+Hickory Farms US|HICKORY FARMS
+Teleflora US|TELEFLORA
+UrbanStems US|URBANSTEMS
+#professional_services CA
+H&R Block Canada|H&R BLOCK
+Liberty Tax|LIBERTY TAX;JACKSON HEWITT
+Jackson Hewitt|JACKSON HEWITT
+TurboTax Canada|TURBOTAX
+Ufile|UFILE
+Wealthsimple Tax|WEALTHSIMPLE TAX
+Notaire|NOTAIRE;ETUDE NOTARIALE
+Etude Notariale|ETUDE NOTARIALE
+Law Office|LAW OFFICE;BUREAU D'AVOCATS
+Avocat|AVOCAT
+Barristers|BARRISTERS
+Legal Aid|LEGAL AID
+LegalZoom Canada|LEGALZOOM
+Rocket Lawyer|ROCKET LAWYER
+Accountant|ACCOUNTANT;COMPTABLE
+CPA Canada|CPA
+Deloitte|DELOITTE
+KPMG|KPMG
+PwC|PWC;PRICEWATERHOUSECOOPERS
+Ernst & Young|EY;ERNST & YOUNG
+BDO Canada|BDO
+Raymond Chabot Grant Thornton|RAYMOND CHABOT
+MNP|MNP
+Grant Thornton|GRANT THORNTON
+Collins Barrow|COLLINS BARROW
+Century 21 Canada|CENTURY 21
+RE/MAX|REMAX;RE/MAX
+Royal LePage|ROYAL LEPAGE
+Keller Williams|KELLER WILLIAMS
+Sotheby's Realty|SOTHEBYS REALTY
+Coldwell Banker|COLDWELL BANKER
+Engel & Volkers|ENGEL & VOLKERS
+Via Capitale|VIA CAPITALE
+Proprio Direct|PROPRIO DIRECT
+Realtor Commission|REALTOR
+Inspector Home Inspection|HOME INSPECTION
+Appraisal Services|APPRAISAL
+Surveyor Services|ARPENTEUR
+Courtier Immobilier|COURTIER IMMOBILIER
+Dominion Lending Centres|DOMINION LENDING
+Mortgage Intelligence|MORTGAGE INTELLIGENCE
+Mortgage Broker|MORTGAGE BROKER
+Financial Planner|FINANCIAL PLANNER
+Wealth Management|WEALTH MANAGEMENT
+Investors Group|INVESTORS GROUP
+Edward Jones Canada|EDWARD JONES
+Quadrus|QUADRUS
+FedEx Office Canada|FEDEX OFFICE;FEDEX KINKOS
+UPS Store|UPS STORE
+Purolator|PUROLATOR
+Canada Post Services|CANADA POST
+Canpar|CANPAR
+DHL Express|DHL
+FedEx|FEDEX;FEDEX*
+UPS|UPS;UNITED PARCEL SERVICE
+Staples Print|STAPLES PRINT
+Copy Place|COPY PLACE
+Mail Boxes Etc|MAIL BOXES ETC
+Pack & Ship|PACK & SHIP
+Uber Freight
+Veterinary Clinic|VETERINAIRE;VET CLINIC;CLINIQUE VETERINAIRE
+Banfield Pet Hospital|BANFIELD
+VCA Animal Hospital|VCA
+Anicura|ANICURA
+Petsecure Vet
+Dr. Vet
+Daycare Garderie|GARDERIE
+Kumon|KUMON
+Sylvan Learning|SYLVAN
+Huntington Learning|HUNTINGTON
+Oxford Learning|OXFORD LEARNING
+Mathnasium|MATHNASIUM
+Club Piscine|CLUB PISCINE
+Molly Maid|MOLLY MAID
+Merry Maids|MERRY MAIDS
+Maid Brigade|MAID BRIGADE
+Handy Canada|HANDY
+TaskRabbit|TASKRABBIT
+HomeStars|HOMESTARS
+Thumbtack|THUMBTACK
+Angi|ANGI;ANGIES LIST
+HomeAdvisor|HOMEADVISOR
+Rover|ROVER
+Wag|WAG
+Care.com|CARE.COM
+Sitters|SITTERS
+Dry Cleaner|DRY CLEANER;NETTOYEUR
+Nettoyeur a Sec
+Alterations Tailor|TAILOR
+Shoe Repair|SHOE REPAIR
+Locksmith|LOCKSMITH
+Movers|MOVERS;DEMENAGEUR
+U-Haul|U-HAUL;UHAUL
+Budget Truck Rental|BUDGET TRUCK
+Penske Truck Rental|PENSKE
+Two Men and a Truck|TWO MEN AND A TRUCK
+Public Storage*|PUBLIC STORAGE
+Extra Space Storage*|EXTRA SPACE STORAGE
+CubeSmart*|CUBESMART
+Life Storage*|LIFE STORAGE
+Sentinel Self-Storage*|SENTINEL
+Dollar Self Storage*
+Storage Mart|STORAGEMART
+Access Storage|ACCESS STORAGE
+Fiverr|FIVERR
+Upwork|UPWORK
+Freelancer|FREELANCER
+LegalShield|LEGALSHIELD
+Notary Services|NOTARY
+Immigration Consultant|IMMIGRATION CONSULTANT
+Translation Services|TRANSLATION
+Photography Studio|PHOTOGRAPHY
+Portrait Studios|PORTRAIT STUDIOS
+Walmart Portrait|WALMART PORTRAIT
+Sears Portrait|SEARS PORTRAIT
+CVS Photo|CVS PHOTO
+Shutterfly Prints|SHUTTERFLY
+WeWork|WEWORK
+Regus|REGUS
+Spaces|SPACES
+Industrious|INDUSTRIOUS
+Cowork Space|COWORK
+Deluxe Business Checks|DELUXE
+Wave Payroll|WAVE PAYROLL
+ADP|ADP
+Ceridian|CERIDIAN;DAYFORCE
+Payworks|PAYWORKS
+Gusto|GUSTO
+Paychex|PAYCHEX
+Zenefits|ZENEFITS
+Bamboo HR|BAMBOOHR
+Indeed|INDEED
+LinkedIn Recruiter|LINKEDIN
+Monster|MONSTER
+Glassdoor|GLASSDOOR
+Dun & Bradstreet|DUN & BRADSTREET
+#professional_services US
+H&R Block|H&R BLOCK;HRBLOCK
+Jackson Hewitt US|JACKSON HEWITT
+Liberty Tax US|LIBERTY TAX
+TurboTax|TURBOTAX
+TaxAct|TAXACT
+FreeTaxUSA|FREETAXUSA
+LegalZoom|LEGALZOOM
+Rocket Lawyer US|ROCKET LAWYER
+LegalShield US|LEGALSHIELD
+Nolo|NOLO
+Avvo|AVVO
+Deloitte US|DELOITTE
+KPMG US|KPMG
+PwC US|PWC
+Ernst & Young US|EY
+BDO USA|BDO
+RSM US|RSM
+Grant Thornton US|GRANT THORNTON
+Baker Tilly|BAKER TILLY
+Edward Jones|EDWARD JONES
+Ameriprise|AMERIPRISE
+Raymond James|RAYMOND JAMES
+Merrill Lynch|MERRILL LYNCH;MERRILL EDGE
+Morgan Stanley|MORGAN STANLEY
+Fidelity Investments Advisory|FIDELITY
+Charles Schwab|SCHWAB;CHARLES SCHWAB
+Vanguard|VANGUARD
+Betterment|BETTERMENT
+Wealthfront|WEALTHFRONT
+Personal Capital|PERSONAL CAPITAL
+Robinhood|ROBINHOOD
+E*Trade|E*TRADE;ETRADE
+TD Ameritrade|TD AMERITRADE
+Interactive Brokers|INTERACTIVE BROKERS
+Coinbase|COINBASE
+Kraken|KRAKEN
+Gemini|GEMINI
+Binance US|BINANCE
+Zillow|ZILLOW
+Redfin|REDFIN
+Realtor.com|REALTOR.COM
+Compass Real Estate|COMPASS
+eXp Realty|EXP REALTY
+RE/MAX US|REMAX
+Keller Williams US|KELLER WILLIAMS
+Coldwell Banker US|COLDWELL BANKER
+Century 21|CENTURY 21
+Berkshire Hathaway HomeServices|BERKSHIRE HATHAWAY HOMESERVICES
+Home Inspection US
+Title Company|TITLE COMPANY
+First American Title|FIRST AMERICAN TITLE
+Fidelity National Title|FIDELITY NATIONAL TITLE
+Stewart Title|STEWART TITLE
+Escrow Services|ESCROW
+FedEx Office|FEDEX OFFICE
+The UPS Store|UPS STORE
+FedEx US|FEDEX
+UPS US|UPS
+DHL US|DHL
+Pitney Bowes|PITNEY BOWES
+Stamps.com|STAMPS.COM
+Mailchimp Services
+Care.com US|CARE.COM
+Rover US|ROVER
+Wag US|WAG
+TaskRabbit US|TASKRABBIT
+Thumbtack US|THUMBTACK
+Angi US|ANGI
+HomeAdvisor US|HOMEADVISOR
+Handy|HANDY
+Molly Maid US|MOLLY MAID
+Merry Maids US|MERRY MAIDS
+Stanley Steemer|STANLEY STEEMER
+Chem-Dry|CHEM-DRY
+ServiceMaster|SERVICEMASTER
+Roto-Rooter|ROTO-ROOTER
+Mr. Rooter|MR ROOTER
+One Hour Heating|ONE HOUR HEATING
+Terminix US|TERMINIX
+Orkin US|ORKIN
+TruGreen|TRUGREEN
+Lawn Doctor|LAWN DOCTOR
+Scotts LawnService|SCOTTS LAWNSERVICE
+Public Storage US|PUBLIC STORAGE
+Extra Space Storage US|EXTRA SPACE STORAGE
+CubeSmart US|CUBESMART
+U-Haul US|U-HAUL
+Penske|PENSKE
+Budget Truck|BUDGET TRUCK
+PODS|PODS
+Banfield Pet Hospital US|BANFIELD
+VCA Animal Hospitals|VCA
+BluePearl Pet Hospital|BLUEPEARL
+Kumon US|KUMON
+Sylvan Learning US|SYLVAN
+Huntington Learning Center|HUNTINGTON
+Mathnasium US|MATHNASIUM
+Fiverr US|FIVERR
+Upwork US|UPWORK
+Indeed US|INDEED
+ZipRecruiter|ZIPRECRUITER
+LinkedIn Jobs|LINKEDIN
+ADP US|ADP
+Paychex US|PAYCHEX
+Gusto US|GUSTO
+Justworks|JUSTWORKS
+TriNet|TRINET
+Regus US|REGUS
+WeWork US|WEWORK
+Dry Cleaners US|DRY CLEAN
+Tide Dry Cleaners|TIDE CLEANERS
+Zips Dry Cleaners|ZIPS
+Local Notary|NOTARY
+Passport Photo|PASSPORT PHOTO
+Western Union Services
+#education CA
+McGill University|MCGILL;MCGILL UNIVERSITY;UNIVERSITE MCGILL
+Universite de Montreal|UNIVERSITE DE MONTREAL;UDEM;UDEM PAIEMENT
+Universite Laval|UNIVERSITE LAVAL
+Universite de Sherbrooke|UNIVERSITE DE SHERBROOKE
+UQAM|UQAM;UNIVERSITE DU QUEBEC A MONTREAL
+Concordia University|CONCORDIA;CONCORDIA UNIVERSITY
+HEC Montreal|HEC MONTREAL
+Polytechnique Montreal|POLYTECHNIQUE
+ETS Montreal|ETS;ECOLE DE TECHNOLOGIE SUPERIEURE
+UQTR|UQTR
+UQAC|UQAC
+UQO|UQO
+Universite du Quebec|UNIVERSITE DU QUEBEC
+Bishop's University|BISHOPS UNIVERSITY
+University of Toronto|UNIVERSITY OF TORONTO;UOFT;U OF T
+York University|YORK UNIVERSITY
+Ryerson University|RYERSON
+Toronto Metropolitan University|TMU
+McMaster University|MCMASTER
+University of Waterloo|UNIVERSITY OF WATERLOO;UWATERLOO
+Wilfrid Laurier University|LAURIER
+Queen's University|QUEENS UNIVERSITY
+Western University|WESTERN UNIVERSITY;UWO
+University of Ottawa|UNIVERSITY OF OTTAWA;UOTTAWA
+Carleton University|CARLETON
+University of British Columbia|UBC;UNIVERSITY OF BRITISH COLUMBIA
+Simon Fraser University|SFU;SIMON FRASER
+University of Victoria|UVIC
+University of Alberta|UNIVERSITY OF ALBERTA;UOFA
+University of Calgary|UNIVERSITY OF CALGARY;UOFC
+University of Manitoba|UNIVERSITY OF MANITOBA
+University of Saskatchewan|USASK
+Dalhousie University|DALHOUSIE
+Memorial University|MEMORIAL UNIVERSITY
+Guelph University|UNIVERSITY OF GUELPH
+Brock University|BROCK
+Trent University|TRENT
+Ontario Tech University|ONTARIO TECH
+OCAD University|OCAD
+Seneca College|SENECA
+Humber College|HUMBER
+George Brown College|GEORGE BROWN
+Centennial College|CENTENNIAL
+Sheridan College|SHERIDAN
+Algonquin College|ALGONQUIN
+Conestoga College|CONESTOGA
+Fanshawe College|FANSHAWE
+Mohawk College|MOHAWK COLLEGE
+Durham College|DURHAM COLLEGE
+Georgian College|GEORGIAN
+Vanier College|VANIER
+Dawson College|DAWSON
+John Abbott College|JOHN ABBOTT
+Champlain College|CHAMPLAIN
+Cegep du Vieux Montreal|CEGEP DU VIEUX MONTREAL
+Cegep de Maisonneuve|CEGEP DE MAISONNEUVE
+Cegep Andre-Laurendeau|CEGEP ANDRE-LAURENDEAU
+Cegep Marie-Victorin|MARIE-VICTORIN
+Cegep de Saint-Laurent|CEGEP SAINT-LAURENT
+Cegep Garneau|GARNEAU
+Cegep Limoilou|LIMOILOU
+Cegep de Sherbrooke|CEGEP DE SHERBROOKE
+Cegep Lionel-Groulx|LIONEL-GROULX
+Cegep de Rosemont|CEGEP ROSEMONT
+Cegep du Vieux Montreal Fees|CEGEP
+Commission scolaire de Montreal|CSDM
+Centre de services scolaire|CENTRE DE SERVICES SCOLAIRE
+Toronto District School Board|TDSB
+Peel District School Board|PEEL DSB
+Ottawa-Carleton District School Board|OCDSB
+Vancouver School Board|VANCOUVER SCHOOL BOARD
+Edmonton Public Schools|EDMONTON PUBLIC SCHOOLS
+SPVM Photos
+BCIT|BCIT
+Langara College|LANGARA
+Douglas College|DOUGLAS COLLEGE
+SAIT|SAIT
+NAIT|NAIT
+Red River College|RED RIVER COLLEGE
+Lambton College|LAMBTON
+Niagara College|NIAGARA COLLEGE
+Boreal College|BOREAL
+Cambrian College|CAMBRIAN
+Canadore College|CANADORE
+Lakehead University|LAKEHEAD
+Laurentian University|LAURENTIAN UNIVERSITY
+Nipissing University|NIPISSING
+University of Windsor|UNIVERSITY OF WINDSOR
+Lakehead Fees
+Coursera Canada
+Udemy Canada
+ESL Language School|LANGUAGE SCHOOL
+Berlitz|BERLITZ
+ILSC Language Schools|ILSC
+EF Education First|EF EDUCATION
+Kaplan|KAPLAN
+Princeton Review|PRINCETON REVIEW
+IELTS|IELTS
+TOEFL|TOEFL;ETS TOEFL
+GMAT|GMAT
+LSAT|LSAT
+MCAT|MCAT
+SAT College Board|COLLEGE BOARD
+Pearson VUE|PEARSON VUE
+Prometric|PROMETRIC
+Driving School|DRIVING SCHOOL;ECOLE DE CONDUITE
+Ecole de Conduite Tecnic|TECNIC
+Ecole de Conduite Qualite|ECOLE DE CONDUITE
+CAA Driving School
+Aristotle Education
+Study Abroad
+Campus Bookstore|CAMPUS BOOKSTORE
+University Bookstore|UNIVERSITY BOOKSTORE
+Coop Zone|COOPZONE;COOP ZONE
+Coopsco|COOPSCO
+Librairie Coopsco|COOPSCO
+Textbooks|TEXTBOOKS
+Chegg|CHEGG
+Pearson Education|PEARSON
+McGraw-Hill|MCGRAW-HILL
+Cengage|CENGAGE
+Brightspace|BRIGHTSPACE
+Student Union Fees|STUDENT UNION
+ASEQ Etudiant|ASEQ
+Montessori School|MONTESSORI
+Private School Tuition|PRIVATE SCHOOL
+College Jean-de-Brebeuf|BREBEUF
+Collège Notre-Dame|COLLEGE NOTRE-DAME
+Selwyn House|SELWYN HOUSE
+Lower Canada College|LOWER CANADA COLLEGE
+Trafalgar School|TRAFALGAR
+Jean-Eudes
+Culinary Institute|CULINARY INSTITUTE
+Institut de Tourisme et d'Hotellerie|ITHQ
+Cours de Danse|COURS DE DANSE
+Dance Studio|DANCE STUDIO
+Music Lessons|MUSIC LESSONS
+Long & McQuade|LONG & MCQUADE
+Yamaha Music School|YAMAHA MUSIC
+Ecole de Musique|ECOLE DE MUSIQUE
+Swimming Lessons|SWIMMING LESSONS;COURS DE NATATION
+Piscine Lessons|PISCINE
+Camp de Jour|CAMP DE JOUR
+Day Camp|DAY CAMP
+Summer Camp|SUMMER CAMP
+Code Ninjas|CODE NINJAS
+iD Tech|ID TECH
+Scouts Camp
+Kids Learning Centre
+#education US
+Harvard University|HARVARD
+Stanford University|STANFORD
+MIT|MIT;MASSACHUSETTS INSTITUTE OF TECHNOLOGY
+Yale University|YALE
+Princeton University|PRINCETON
+Columbia University|COLUMBIA UNIVERSITY
+Cornell University|CORNELL
+University of Pennsylvania|UPENN
+Duke University|DUKE UNIVERSITY
+Northwestern University|NORTHWESTERN
+University of Chicago|UCHICAGO;UNIVERSITY OF CHICAGO
+NYU|NYU;NEW YORK UNIVERSITY
+Boston University|BOSTON UNIVERSITY
+Northeastern University|NORTHEASTERN
+UC Berkeley|UC BERKELEY
+UCLA|UCLA
+UC San Diego|UCSD
+UC Davis|UC DAVIS
+University of Michigan|UMICH;UNIVERSITY OF MICHIGAN
+Ohio State University|OHIO STATE
+Penn State|PENN STATE
+University of Texas|UT AUSTIN;UNIVERSITY OF TEXAS
+Texas A&M|TEXAS A&M
+University of Florida|UF;UNIVERSITY OF FLORIDA
+Florida State University|FSU
+Arizona State University|ASU
+University of Arizona|UNIVERSITY OF ARIZONA
+University of Washington|UW;UNIVERSITY OF WASHINGTON
+University of Illinois|UIUC
+Indiana University|INDIANA UNIVERSITY
+Purdue|PURDUE
+University of Wisconsin|UW MADISON
+University of Minnesota|UMN
+University of Georgia|UGA
+Georgia Tech|GEORGIA TECH
+University of North Carolina|UNC
+University of Virginia|UVA
+Virginia Tech|VIRGINIA TECH
+University of Maryland|UMD
+Rutgers|RUTGERS
+CUNY|CUNY
+SUNY|SUNY
+Community College|COMMUNITY COLLEGE
+College Tuition|TUITION
+University Bursar|BURSAR
+Student Accounts|STUDENT ACCOUNTS
+Sallie Mae Education
+College Board|COLLEGE BOARD
+Common App|COMMON APP
+ETS|ETS
+ACT Inc|ACT INC
+Pearson VUE US
+Kaplan US|KAPLAN
+Princeton Review US|PRINCETON REVIEW
+Chegg US|CHEGG
+Course Hero|COURSE HERO
+Quizlet|QUIZLET
+Barnes & Noble College|BARNES & NOBLE COLLEGE
+Follett|FOLLETT
+Campus Bookstore US
+McGraw Hill US|MCGRAW HILL
+Cengage US|CENGAGE
+Pearson US|PEARSON
+Coursera US|COURSERA
+Udemy US|UDEMY
+edX|EDX
+Udacity|UDACITY
+General Assembly|GENERAL ASSEMBLY
+Codecademy|CODECADEMY
+DataCamp|DATACAMP
+Khan Academy US|KHAN ACADEMY
+Outschool|OUTSCHOOL
+Kumon North America|KUMON
+Montessori US|MONTESSORI
+KinderCare|KINDERCARE
+Bright Horizons|BRIGHT HORIZONS
+Goddard School|GODDARD SCHOOL
+La Petite Academy|LA PETITE
+Primrose Schools|PRIMROSE
+Learning Care Group|LEARNING CARE
+Tutor.com|TUTOR.COM
+Varsity Tutors|VARSITY TUTORS
+Wyzant|WYZANT
+School Lunch Payments|MYSCHOOLBUCKS
+MySchoolBucks|MYSCHOOLBUCKS
+LunchMoney|LUNCHMONEY
+ParentSquare|PARENTSQUARE
+PTA Dues|PTA
+Scholastic|SCHOLASTIC
+Driving School US|DRIVING SCHOOL
+Pearson Driving
+Berlitz US|BERLITZ
+Rosetta Stone Education
+Music Lessons US
+Guitar Center Lessons|GUITAR CENTER
+School of Rock|SCHOOL OF ROCK
+Gymboree Play & Music|GYMBOREE PLAY
+Camp Registration|CAMP REGISTRATION
+Girl Scouts Cookies*|GIRL SCOUTS COOKIES
+#housing CA
+Rent Payment|RENT;LOYER
+Loyer|LOYER;PAIEMENT LOYER
+Cogir|COGIR
+Cogir Immobilier|COGIR IMMOBILIER
+Groupe Sélection|GROUPE SELECTION
+Homestead Property Management|HOMESTEAD
+Greystone Managed Investments|GREYSTONE
+Tricon Residential|TRICON
+CAPREIT|CAPREIT
+Minto Apartments|MINTO
+Killam Apartment REIT|KILLAM
+Boardwalk Rentals|BOARDWALK
+Mainstreet Equity|MAINSTREET EQUITY
+Starlight Investments|STARLIGHT
+Realstar|REALSTAR
+Equiton|EQUITON
+Rentals.ca|RENTALS.CA
+Zumper|ZUMPER
+Rentfaster|RENTFASTER
+PadMapper|PADMAPPER
+Kijiji Rentals|KIJIJI RENTALS
+Condo Fees|CONDO FEES;FRAIS DE CONDO;FRAIS DE COPROPRIETE
+Strata Fees|STRATA FEES
+Syndicat de Copropriete|SYNDICAT DE COPROPRIETE
+Mortgage Payment|MORTGAGE PAYMENT;HYPOTHEQUE;PAIEMENT HYPOTHECAIRE
+Mortgage|MORTGAGE
+Hypotheque|HYPOTHEQUE
+First National Mortgage|FIRST NATIONAL
+MCAP|MCAP
+RMG Mortgages|RMG
+CMHC|CMHC;SCHL
+Canada Mortgage and Housing|CANADA MORTGAGE AND HOUSING
+Genworth Canada|GENWORTH
+Home Capital|HOME CAPITAL
+Equitable Bank|EQUITABLE BANK
+Manulife Bank Mortgage|MANULIFE BANK
+Property Management Fees|PROPERTY MANAGEMENT
+Home Warranty|HOME WARRANTY
+HomeServe|HOMESERVE
+Reliance Home Comfort Housing
+Direct Energy Home Protection
+Tenant Insurance*|TENANT INSURANCE
+Student Residence|STUDENT RESIDENCE
+Residence McGill|MCGILL RESIDENCE
+Rent Cheque|RENT CHEQUE
+Lease Payment*|LEASE
+Commission des Normes
+Tribunal administratif du logement|TAL
+Landlord and Tenant Board|LTB
+Maison Retraite|RETIREMENT HOME
+Chartwell Retirement|CHARTWELL
+Revera|REVERA
+Sienna Senior Living|SIENNA
+Residence pour Aines|RESIDENCE POUR AINES
+Cogir Retirement
+Hotel Extended Stay Housing
+Airbnb Long Stay
+Furnished Finder|FURNISHED FINDER
+Bridgewater Apartments
+Concordia Residence
+#housing US
+Rent Payment US|RENT;RENT PAYMENT
+AppFolio|APPFOLIO
+Buildium|BUILDIUM
+Zelle Rent
+Cozy Rent|COZY
+Avail|AVAIL
+RentCafe|RENTCAFE
+Zillow Rentals|ZILLOW RENTALS
+Apartments.com|APARTMENTS.COM
+Trulia|TRULIA
+HotPads|HOTPADS
+Greystar|GREYSTAR
+Equity Residential|EQUITY RESIDENTIAL
+AvalonBay|AVALONBAY
+Camden Property Trust|CAMDEN
+UDR|UDR
+Essex Property|ESSEX PROPERTY
+MAA Apartments|MAA
+Invitation Homes|INVITATION HOMES
+American Homes 4 Rent|AMERICAN HOMES 4 RENT
+Mortgage Payment US|MORTGAGE PAYMENT
+Wells Fargo Home Mortgage|WELLS FARGO HOME MORTGAGE
+Chase Mortgage|CHASE MORTGAGE
+Bank of America Mortgage|BANK OF AMERICA MORTGAGE
+Rocket Mortgage|ROCKET MORTGAGE;QUICKEN LOANS
+Mr. Cooper|MR COOPER
+Freedom Mortgage|FREEDOM MORTGAGE
+PennyMac|PENNYMAC
+loanDepot|LOANDEPOT
+Carrington Mortgage|CARRINGTON
+Newrez|NEWREZ
+Shellpoint Mortgage|SHELLPOINT
+Cenlar|CENLAR
+Lakeview Loan Servicing|LAKEVIEW
+HOA Dues|HOA;HOA DUES
+Homeowners Association|HOMEOWNERS ASSOCIATION
+Condo Association|CONDO ASSOCIATION
+PayLease|PAYLEASE
+Property Management US|PROPERTY MANAGEMENT
+Home Warranty US
+American Home Shield Housing|AMERICAN HOME SHIELD
+Fannie Mae|FANNIE MAE
+Freddie Mac|FREDDIE MAC
+FHA|FHA
+USDA Rural Housing|USDA RURAL
+Habitat for Humanity Mortgage
+Student Housing|STUDENT HOUSING
+University Housing|UNIVERSITY HOUSING
+Extended Stay Housing
+Airbnb Monthly
+Sonder Monthly
+Corporate Housing
+#cash_atm CAUS
+ATM Withdrawal|ATM WITHDRAWAL;ATM WDL;ATM CASH;GUICHET AUTOMATIQUE;RETRAIT GAB
+Cash Withdrawal|CASH WITHDRAWAL;RETRAIT
+Cash Deposit|CASH DEPOSIT;DEPOT;DEPOT EN ESPECES
+ATM Deposit|ATM DEPOSIT
+Retrait Guichet|RETRAIT GUICHET
+Cash Advance|CASH ADVANCE;AVANCE DE FONDS
+Branch Withdrawal|BRANCH WITHDRAWAL
+Interac Cash|INTERAC CASH
+Cirrus ATM|CIRRUS
+Plus ATM|PLUS ATM
+Allpoint ATM|ALLPOINT
+Cardtronics|CARDTRONICS
+Brinks ATM|BRINKS ATM
+Euronet ATM|EURONET
+Travelex|TRAVELEX
+Currency Exchange|CURRENCY EXCHANGE
+Calforex|CALFOREX
+Western Union Cash|WESTERN UNION
+Cash App Cash Out|CASH APP
+Money Order|MONEY ORDER
+Traveller's Cheques|TRAVELLERS CHEQUES
+Chequing Cash
+#credit_card_payment CAUS
+Credit Card Payment|CREDIT CARD PAYMENT;CARD PAYMENT;PAYMENT THANK YOU;PAIEMENT MERCI
+Payment Thank You|PAYMENT THANK YOU;PAYMENT - THANK YOU
+Paiement Recu Merci|PAIEMENT RECU
+Visa Payment|VISA PAYMENT;PAIEMENT VISA
+Mastercard Payment|MASTERCARD PAYMENT;PAIEMENT MASTERCARD
+Amex Payment|AMEX PAYMENT;AMERICAN EXPRESS PAYMENT;PAIEMENT AMEX
+RBC Visa Payment|RBC VISA;RBC MASTERCARD
+TD Visa Payment|TD VISA;TD CREDIT CARD
+Scotiabank Visa Payment|SCOTIABANK VISA;SCOTIA VISA
+BMO Mastercard Payment|BMO MASTERCARD;BMO MC
+CIBC Visa Payment|CIBC VISA;CIBC MASTERCARD
+National Bank Mastercard Payment|BNC MASTERCARD;NATIONAL BANK MASTERCARD
+Desjardins Visa Payment|DESJARDINS VISA;DESJARDINS MASTERCARD
+Tangerine Card Payment|TANGERINE CARD
+MBNA Payment|MBNA
+Capital One Payment|CAPITAL ONE PAYMENT
+Chase Card Payment|CHASE CARD;CHASE CREDIT CARD
+Citi Card Payment|CITI CARD
+Discover Card Payment|DISCOVER PAYMENT
+Bank of America Card Payment|BANK OF AMERICA CARD
+Wells Fargo Card Payment|WELLS FARGO CARD
+Synchrony Payment|SYNCHRONY
+Canadian Tire Mastercard Payment|CANADIAN TIRE MASTERCARD
+PC Financial Mastercard Payment|PC FINANCIAL
+Triangle Mastercard|TRIANGLE
+Costco Mastercard Payment|COSTCO MASTERCARD
+Walmart Rewards Mastercard|WALMART MASTERCARD
+Home Depot Credit Card|HOME DEPOT CREDIT
+Apple Card Payment|APPLE CARD
+Amazon Store Card|AMAZON STORE CARD
+Brim Financial Payment|BRIM
+Rogers Bank Payment|ROGERS BANK
+Fido Mastercard
+Neo Financial Payment|NEO FINANCIAL
+Wealthsimple Card Payment
+KOHO Payment|KOHO
+#internal_transfer CAUS
+Transfer to Savings|TRANSFER TO SAVINGS;VIREMENT EPARGNE
+Transfer from Savings|TRANSFER FROM SAVINGS
+Transfer to Chequing|TRANSFER TO CHEQUING
+Transfer to Checking|TRANSFER TO CHECKING
+Online Transfer|ONLINE TRANSFER;VIREMENT EN LIGNE
+Internal Transfer|INTERNAL TRANSFER;VIREMENT INTERNE
+Account Transfer|ACCOUNT TRANSFER
+Virement entre comptes|VIREMENT ENTRE COMPTES
+Mobile Transfer|MOBILE TRANSFER
+Transfer to TFSA|TRANSFER TO TFSA
+Transfer to RRSP|TRANSFER TO RRSP
+Transfer to FHSA|TRANSFER TO FHSA
+Transfer to Brokerage|TRANSFER TO BROKERAGE
+Wealthsimple Transfer|WEALTHSIMPLE
+Questrade Transfer|QUESTRADE
+Self-Directed Transfer
+Move Money|MOVE MONEY
+Between Accounts|BETWEEN ACCOUNTS
+Savings Goal Transfer
+#income CAUS
+Payroll Deposit|PAYROLL;PAYROLL DEPOSIT;DEPOT PAIE;DEPOT DIRECT PAIE;DIRECT DEPOSIT
+Direct Deposit|DIRECT DEPOSIT;DIRECT DEP
+Salary|SALARY;SALAIRE
+ADP Payroll|ADP PAYROLL
+Ceridian Payroll|CERIDIAN
+Paychex Payroll|PAYCHEX
+Gusto Payroll|GUSTO
+Employment Insurance Deposit|EI DEPOSIT;GC EI
+Canada Child Benefit Deposit|CCB DEPOSIT
+GST/HST Credit|GST CREDIT;GST/HST CREDIT
+Tax Refund|TAX REFUND;REMBOURSEMENT D'IMPOT;CRA REFUND
+IRS Refund|IRS TREAS 310 TAX REF;IRS REFUND
+Interest Earned|INTEREST EARNED;INTERETS GAGNES;INTEREST PAID;INTEREST CREDIT
+Dividend|DIVIDEND;DIVIDENDE
+Pension Deposit|PENSION;PENSION DEPOSIT
+CPP Deposit|CPP DEPOSIT
+OAS Deposit|OAS DEPOSIT
+RRQ Depot|RRQ DEPOT
+Social Security Deposit|SSA TREAS 310;SOCIAL SECURITY DEPOSIT
+Unemployment Deposit|UNEMPLOYMENT
+Cashback Reward|CASHBACK;CASH BACK REWARD
+Rewards Redemption|REWARDS REDEMPTION
+Interac e-Transfer Received|E-TRANSFER RECEIVED;INTERAC E-TRANSFER FROM;VIREMENT INTERAC RECU
+Venmo Cashout*|VENMO CASHOUT
+Zelle Received*|ZELLE FROM
+PayPal Transfer*|PAYPAL TRANSFER
+Stripe Payout|STRIPE PAYOUT;STRIPE TRANSFER
+Square Deposit|SQUARE DEPOSIT;SQ DEPOSIT
+Uber Driver Payout|UBER PAYOUT
+DoorDash Dasher Payout|DOORDASH PAYOUT
+Etsy Payout|ETSY PAYOUT
+Shopify Payout|SHOPIFY PAYOUT
+Amazon Seller Payout|AMAZON PAYMENTS
+Upwork Payout|UPWORK PAYOUT
+Fiverr Payout|FIVERR PAYOUT
+Rental Income Deposit|RENTAL INCOME
+Student Grant Deposit|STUDENT GRANT
+OSAP Deposit|OSAP DEPOSIT
+Bursary Deposit|BURSARY
+Insurance Claim Deposit|INSURANCE CLAIM
+Refund|REFUND;REMBOURSEMENT*
+#other CAUS
+Paypal Transfer|PAYPAL;PP *
+Etransfer Sent|E-TRANSFER SENT;INTERAC E-TRANSFER TO;VIREMENT INTERAC ENVOYE
+Zelle Sent|ZELLE TO
+Venmo Payment|VENMO
+Cash App Payment|CASH APP
+Apple Cash|APPLE CASH
+Google Pay Send|GOOGLE PAY
+Cheque|CHEQUE;CHECK
+Check Paid|CHECK PAID
+Miscellaneous Debit|MISC DEBIT
+Pre-Authorized Debit|PRE-AUTHORIZED DEBIT;PREAUTHORIZED DEBIT;PAD
+Bill Payment|BILL PAYMENT;PAIEMENT FACTURE
+Pre-Authorized Payment|PRE-AUTHORIZED PAYMENT
+Adjustment|ADJUSTMENT;AJUSTEMENT
+Correction|CORRECTION
+Reversal|REVERSAL;ANNULATION
+Chargeback|CHARGEBACK

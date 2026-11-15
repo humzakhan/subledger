@@ -1,0 +1,815 @@
+#shopping_retail CA
+Walmart*|WAL-MART;WALMART;WM SUPERCENTER
+Canadian Tire*|CANADIAN TIRE;CDN TIRE
+Costco*|COSTCO WHSE;COSTCO
+Giant Tiger*|GIANT TIGER
+Dollarama*|DOLLARAMA
+Dollar Tree Canada*|DOLLAR TREE
+Hart Stores|HART
+Winners|WINNERS
+HomeSense|HOMESENSE
+Marshalls Canada|MARSHALLS
+Simons|SIMONS;LA MAISON SIMONS
+La Baie d'Hudson|HUDSONS BAY;LA BAIE;THE BAY
+Holt Renfrew|HOLT RENFREW
+Nordstrom Rack Canada|NORDSTROM RACK
+Sail|SAIL
+Mountain Equipment Company|MEC;MOUNTAIN EQUIPMENT
+Sport Chek|SPORT CHEK;SPORTCHEK
+Atmosphere|ATMOSPHERE
+Sports Experts|SPORTS EXPERTS
+Hockey Experts|HOCKEY EXPERTS
+Play It Again Sports|PLAY IT AGAIN SPORTS
+Decathlon|DECATHLON
+Golf Town|GOLF TOWN
+Pro Hockey Life|PRO HOCKEY LIFE
+Lululemon|LULULEMON
+Roots|ROOTS
+Aritzia|ARITZIA
+Reitmans|REITMANS
+Penningtons|PENNINGTONS
+Addition Elle|ADDITION ELLE
+Le Chateau|LE CHATEAU
+Ricki's|RICKIS
+Cleo|CLEO
+Bluenotes|BLUENOTES
+Garage|GARAGE
+Dynamite|DYNAMITE
+Joe Fresh*|JOE FRESH
+Gap Canada|GAP
+Old Navy Canada|OLD NAVY
+Banana Republic Canada|BANANA REPUBLIC
+H&M|H&M;H & M
+Zara|ZARA
+Uniqlo|UNIQLO
+American Eagle|AMERICAN EAGLE;AEO
+Urban Outfitters|URBAN OUTFITTERS
+Forever 21|FOREVER 21
+Pacsun|PACSUN
+Hollister|HOLLISTER
+Abercrombie & Fitch|ABERCROMBIE
+Express|EXPRESS
+Guess|GUESS
+Tommy Hilfiger|TOMMY HILFIGER
+Calvin Klein|CALVIN KLEIN
+Ralph Lauren|RALPH LAUREN
+Michael Kors|MICHAEL KORS
+Coach|COACH
+Kate Spade|KATE SPADE
+Lacoste|LACOSTE
+Levi's|LEVIS
+Mexx|MEXX
+Suzy Shier|SUZY SHIER
+Stitches|STITCHES
+West 49|WEST 49
+Tilly's|TILLYS
+Zumiez|ZUMIEZ
+Browns Shoes|BROWNS SHOES
+Aldo|ALDO
+Call It Spring|CALL IT SPRING
+Payless ShoeSource Canada|PAYLESS
+Foot Locker|FOOT LOCKER
+Famous Footwear|FAMOUS FOOTWEAR
+Skechers|SKECHERS
+Nike|NIKE
+Adidas|ADIDAS
+Puma|PUMA
+Under Armour|UNDER ARMOUR
+Columbia Sportswear|COLUMBIA SPORTSWEAR
+The North Face|THE NORTH FACE
+Arc'teryx|ARCTERYX
+Canada Goose|CANADA GOOSE
+Moose Knuckles|MOOSE KNUCKLES
+La Vie en Rose|LA VIE EN ROSE
+Victoria's Secret|VICTORIAS SECRET
+Bath & Body Works|BATH & BODY WORKS
+Soma|SOMA
+Aerie|AERIE
+Thyme Maternity|THYME MATERNITY
+Pink Salon
+Bed Bath & Beyond Canada|BED BATH BEYOND
+Linen Chest|LINEN CHEST
+Structube|STRUCTUBE
+Bouclair|BOUCLAIR
+Brault & Martineau|BRAULT & MARTINEAU
+Leon's|LEONS
+The Brick|THE BRICK;BRICK
+Ashley HomeStore|ASHLEY HOMESTORE
+EQ3|EQ3
+Article|ARTICLE
+IKEA|IKEA
+Wayfair|WAYFAIR
+Pier 1 Imports|PIER 1
+HomeGoods|HOMEGOODS
+Crate & Barrel|CRATE & BARREL
+Pottery Barn|POTTERY BARN
+West Elm|WEST ELM
+Williams Sonoma|WILLIAMS SONOMA
+RH|RH
+Restoration Hardware|RESTORATION HARDWARE
+Jysk|JYSK
+Sleep Country|SLEEP COUNTRY
+Mattress Mart|MATTRESS MART
+Endy|ENDY
+Casper|CASPER
+Best Buy|BEST BUY;BESTBUY
+Future Shop|FUTURE SHOP
+The Source|THE SOURCE
+Staples|STAPLES
+Bureau en Gros|BUREAU EN GROS
+Office Depot|OFFICE DEPOT
+Apple Store|APPLE STORE
+Microsoft Store|MICROSOFT STORE
+Samsung|SAMSUNG
+GameStop|GAMESTOP
+EB Games|EB GAMES
+Telus Store|TELUS STORE
+Rogers Store|ROGERS STORE
+Memory Express|MEMORY EXPRESS
+Canada Computers|CANADA COMPUTERS
+NCIX|NCIX
+Newegg|NEWEGG
+Amazon*|AMAZON;AMZN MKTP;AMAZON.CA;AMZN MKTP CA
+eBay|EBAY;EBAY O
+Etsy|ETSY
+AliExpress|ALIEXPRESS
+Temu|TEMU
+Shein|SHEIN
+Wish|WISH
+Kijiji|KIJIJI
+Facebook Marketplace|FB MARKETPLACE
+Indigo Books|INDIGO;CHAPTERS INDIGO;CHAPTERS
+Renaud-Bray|RENAUD-BRAY
+Archambault|ARCHAMBAULT
+Librairie Pantoute|PANTOUTE
+Coles|COLES
+Toys R Us Canada|TOYS R US
+Mastermind Toys|MASTERMIND TOYS
+Toys R Us|TOYS R US
+Lego Store|LEGO
+Build-A-Bear|BUILD-A-BEAR
+Disney Store|DISNEY STORE
+Michaels|MICHAELS
+Michaels Stores|MICHAELS STORES
+Hobby Lobby|HOBBY LOBBY
+Jo-Ann Fabrics|JOANN;JO-ANN
+Fabricland|FABRICLAND
+Dollar Store With More|DOLLAR STORE WITH MORE
+Pet Valu|PET VALU
+PetSmart|PETSMART
+Petco|PETCO
+Global Pet Foods|GLOBAL PET FOODS
+Chico|CHICO
+Mondou|MONDOU
+Ren's Pets|RENS PETS
+Bentley Pet Supply|BENTLEY
+Tractor Supply|TRACTOR SUPPLY
+Peavey Mart|PEAVEY MART
+Home Depot|HOME DEPOT;THE HOME DEPOT;HOMEDEPOT
+Lowe's|LOWES
+RONA|RONA
+Reno-Depot|RENO-DEPOT;RENO DEPOT
+Home Hardware|HOME HARDWARE
+Home Hardware Building Centre|HOME BUILDING CENTRE
+Castle Building Centres|CASTLE
+Timber Mart|TIMBER MART
+Patrick Morin|PATRICK MORIN
+BMR|BMR
+Canac|CANAC
+Matériaux Lanaudière|LANAUDIERE
+Taiga|TAIGA
+Peavey|PEAVEY
+Princess Auto|PRINCESS AUTO
+Harbor Freight
+Lee Valley Tools|LEE VALLEY
+Sherwin-Williams|SHERWIN-WILLIAMS
+Benjamin Moore|BENJAMIN MOORE
+Behr|BEHR
+CIL Paints|CIL PAINTS
+Dulux|DULUX
+Ace Hardware|ACE HARDWARE
+Do It Best|DO IT BEST
+True Value|TRUE VALUE
+Floor & Decor|FLOOR & DECOR
+Tile Shop|TILE SHOP
+Lumber Liquidators|LUMBER LIQUIDATORS;LL FLOORING
+Pottery Barn Kids|POTTERY BARN KIDS
+Birks|BIRKS
+Peoples Jewellers|PEOPLES JEWELLERS
+Ben Moss Jewellers|BEN MOSS
+Pandora|PANDORA
+Swarovski|SWAROVSKI
+Tiffany & Co|TIFFANY
+Mark's Work Wearhouse|MARKS WORK WEARHOUSE;MARKS
+L'Equipeur|LEQUIPEUR
+Mark's|MARKS
+Work Authority|WORK AUTHORITY
+Carters|CARTERS
+OshKosh B'Gosh|OSHKOSH
+The Children's Place|CHILDRENS PLACE
+Gymboree|GYMBOREE
+Justice|JUSTICE
+Claire's|CLAIRES
+Hot Topic|HOT TOPIC
+Spencer's|SPENCERS
+Lids|LIDS
+New Era|NEW ERA
+Jean Coutu Boutique*|JEAN COUTU
+Archiduc|ARCHIDUC
+Eddie Bauer|EDDIE BAUER
+Jack & Jones|JACK & JONES
+Vero Moda|VERO MODA
+Only|ONLY
+Naturalizer|NATURALIZER
+Rack Room Shoes|RACK ROOM
+Hudson's Bay Company|HBC
+Brooks Brothers|BROOKS BROTHERS
+Moores Clothing for Men|MOORES
+Tip Top Tailors|TIP TOP TAILORS
+Harry Rosen|HARRY ROSEN
+Kit and Ace|KIT AND ACE
+Frank And Oak|FRANK AND OAK
+Naked and Famous Denim|NAKED & FAMOUS
+Warehouse One|WAREHOUSE ONE
+Jean Machine|JEAN MACHINE
+Maison Birks|MAISON BIRKS
+Toys 'R' Us|TOYS R US
+Value Village|VALUE VILLAGE
+Salvation Army Thrift|SALVATION ARMY THRIFT
+Goodwill|GOODWILL
+Renaissance Thrift|RENAISSANCE
+Frip-Ethic|FRIP-ETHIC
+Guenille|GUENILLE
+Uniprix Boutique*|UNIPRIX
+Cashmere & Silk
+Birchwood Fashions
+Triumph Intimates|TRIUMPH
+Wacoal|WACOAL
+Fossil|FOSSIL
+Swatch|SWATCH
+Vogue Optical*|VOGUE OPTICAL
+Lenscrafters*|LENSCRAFTERS
+Clearly|CLEARLY
+Warby Parker*|WARBY PARKER
+Specsavers*|SPECSAVERS
+Greiche & Scaff*|GREICHE & SCAFF
+Hakim Optical*|HAKIM OPTICAL
+Iris Optical*|IRIS
+Costco Optical*|COSTCO OPTICAL
+Peoples Drug|PEOPLES DRUG
+Sally Beauty|SALLY BEAUTY
+Sephora|SEPHORA
+Ulta Beauty|ULTA
+Murale|MURALE
+Mac Cosmetics|MAC COSMETICS
+Lush|LUSH
+The Body Shop|THE BODY SHOP
+Kiehl's|KIEHLS
+Aveda|AVEDA
+Rexall*|REXALL
+Dollar Giant|DOLLAR GIANT
+Tuesday Morning|TUESDAY MORNING
+Christmas Tree Shops|CHRISTMAS TREE SHOPS
+Party City|PARTY CITY
+Party Packagers|PARTY PACKAGERS
+Dollar Store Canada*|DOLLAR STORE
+Rossy|ROSSY
+Liquidation World|LIQUIDATION WORLD
+Costco Business Centre*|COSTCO BUSINESS
+Hudson's Bay|HUDSONS BAY
+Zellers|ZELLERS
+Target Canada|TARGET
+Sears Canada|SEARS
+Canadian Tire Financial|CANADIAN TIRE BANK
+Pet Supplies Plus|PET SUPPLIES PLUS
+Lowes Canada|LOWES
+Wholesale Sports|WHOLESALE SPORTS
+Bass Pro Shops|BASS PRO
+Cabela's|CABELAS
+Cabelas Canada|CABELAS
+Sail Outdoors|SAIL OUTDOORS
+Gear Up|GEAR UP
+Bike Stores Lococycles|LOCO CYCLES
+Bicycles Quilicot|QUILICOT
+Peter Jaeger
+Dollar Value|DOLLAR VALUE
+#shopping_retail US
+Walmart*|WAL-MART;WALMART;WM SUPERCENTER;WALMART.COM
+Target*|TARGET;TARGET.COM
+Amazon*|AMAZON;AMZN MKTP US;AMAZON.COM;AMAZON PRIME*
+eBay|EBAY
+Etsy|ETSY
+Best Buy|BEST BUY
+Home Depot|HOME DEPOT
+Lowe's|LOWES
+Macy's|MACYS
+Nordstrom|NORDSTROM
+Nordstrom Rack|NORDSTROM RACK
+Kohl's|KOHLS
+JCPenney|JCPENNEY;JC PENNEY
+Dillard's|DILLARDS
+Bloomingdale's|BLOOMINGDALES
+Saks Fifth Avenue|SAKS FIFTH AVENUE
+Neiman Marcus|NEIMAN MARCUS
+Burlington|BURLINGTON
+Ross Dress for Less|ROSS STORES;ROSS DRESS FOR LESS
+TJ Maxx|TJ MAXX;TJMAXX;T J MAXX
+Marshalls|MARSHALLS
+HomeGoods|HOMEGOODS
+Old Navy|OLD NAVY
+Gap|GAP;GAP.COM
+Banana Republic|BANANA REPUBLIC
+J.Crew|J CREW;JCREW
+Abercrombie & Fitch|ABERCROMBIE
+Hollister Co|HOLLISTER
+American Eagle Outfitters|AMERICAN EAGLE
+Aeropostale|AEROPOSTALE
+Express|EXPRESS
+Forever 21|FOREVER 21
+H&M|H&M
+Zara|ZARA
+Uniqlo|UNIQLO
+Urban Outfitters|URBAN OUTFITTERS
+Anthropologie|ANTHROPOLOGIE
+Free People|FREE PEOPLE
+Lululemon|LULULEMON
+Athleta|ATHLETA
+Nike|NIKE
+Adidas|ADIDAS
+Foot Locker|FOOT LOCKER
+Finish Line|FINISH LINE
+Dick's Sporting Goods|DICKS SPORTING GOODS
+Academy Sports|ACADEMY SPORTS
+Big 5 Sporting Goods|BIG 5
+REI|REI
+Bass Pro Shops|BASS PRO
+Cabela's|CABELAS
+Sportsman's Warehouse|SPORTSMANS WAREHOUSE
+Victoria's Secret|VICTORIAS SECRET
+Bath & Body Works|BATH & BODY WORKS
+Sephora*|SEPHORA
+Ulta Beauty*|ULTA
+Bed Bath & Beyond|BED BATH & BEYOND
+Container Store|CONTAINER STORE
+Pottery Barn|POTTERY BARN
+Williams Sonoma|WILLIAMS SONOMA
+West Elm|WEST ELM
+Crate & Barrel|CRATE & BARREL
+Pier 1|PIER 1
+IKEA|IKEA
+Wayfair|WAYFAIR
+Overstock|OVERSTOCK
+Ashley Furniture|ASHLEY FURNITURE
+Rooms To Go|ROOMS TO GO
+La-Z-Boy|LAZBOY
+Mattress Firm|MATTRESS FIRM
+Sleep Number|SLEEP NUMBER
+Staples|STAPLES
+Office Depot|OFFICE DEPOT;OFFICEMAX
+Michaels|MICHAELS
+Hobby Lobby|HOBBY LOBBY
+Jo-Ann Fabrics|JOANN
+Joann|JOANN
+Barnes & Noble|BARNES & NOBLE
+Books-A-Million|BOOKS A MILLION
+Half Price Books|HALF PRICE BOOKS
+GameStop|GAMESTOP
+Apple Store|APPLE STORE
+Microsoft Store|MICROSOFT STORE
+Micro Center|MICRO CENTER
+Newegg|NEWEGG
+B&H Photo|B&H PHOTO
+Adorama|ADORAMA
+PetSmart|PETSMART
+Petco|PETCO
+Chewy|CHEWY
+Tractor Supply|TRACTOR SUPPLY
+Harbor Freight|HARBOR FREIGHT
+Ace Hardware|ACE HARDWARE
+True Value|TRUE VALUE
+Menards|MENARDS
+Sherwin-Williams|SHERWIN-WILLIAMS
+Floor & Decor|FLOOR & DECOR
+Dollar General*|DOLLAR GENERAL
+Dollar Tree*|DOLLAR TREE
+Family Dollar*|FAMILY DOLLAR
+Five Below|FIVE BELOW
+Big Lots*|BIG LOTS
+Ollie's Bargain Outlet|OLLIES
+Tuesday Morning
+Party City|PARTY CITY
+Spirit Halloween|SPIRIT HALLOWEEN
+Claire's|CLAIRES
+Hot Topic|HOT TOPIC
+Spencer's|SPENCERS
+Zumiez|ZUMIEZ
+Tilly's|TILLYS
+PacSun|PACSUN
+Journeys|JOURNEYS
+Famous Footwear|FAMOUS FOOTWEAR
+DSW|DSW
+Shoe Carnival|SHOE CARNIVAL
+Payless ShoeSource|PAYLESS SHOESOURCE
+Skechers|SKECHERS
+Vans|VANS
+Converse|CONVERSE
+Timberland|TIMBERLAND
+Columbia Sportswear|COLUMBIA SPORTSWEAR
+The North Face|THE NORTH FACE
+Patagonia|PATAGONIA
+L.L.Bean|LL BEAN
+Eddie Bauer|EDDIE BAUER
+Lands' End|LANDS END
+Duluth Trading|DULUTH TRADING
+Carhartt|CARHARTT
+Under Armour|UNDER ARMOUR
+Champs Sports|CHAMPS SPORTS
+Carter's|CARTERS
+OshKosh B'Gosh|OSHKOSH
+The Children's Place|CHILDRENS PLACE
+Gymboree|GYMBOREE
+Buy Buy Baby|BUY BUY BABY
+Toys R Us|TOYS R US
+Build-A-Bear Workshop|BUILD-A-BEAR
+LEGO Store|LEGO
+American Girl|AMERICAN GIRL
+Disney Store|DISNEY STORE
+Tiffany & Co|TIFFANY
+Kay Jewelers|KAY JEWELERS
+Zales|ZALES
+Jared|JARED
+Pandora|PANDORA
+Signet|SIGNET
+Fossil|FOSSIL
+Coach|COACH
+Michael Kors|MICHAEL KORS
+Kate Spade|KATE SPADE
+Tory Burch|TORY BURCH
+Ralph Lauren|RALPH LAUREN
+Tommy Hilfiger|TOMMY HILFIGER
+Calvin Klein|CALVIN KLEIN
+Levi's|LEVIS
+Guess|GUESS
+Lacoste|LACOSTE
+Brooks Brothers|BROOKS BROTHERS
+Men's Wearhouse|MENS WEARHOUSE
+Jos. A. Bank|JOS A BANK
+Stein Mart|STEIN MART
+Belk|BELK
+Boscov's|BOSCOVS
+Bon-Ton|BON-TON
+Meijer General*|MEIJER
+Fred Meyer General*|FRED MEYER
+Sam's Club Merch*|SAMS CLUB
+BJ's Merchandise*|BJS
+Costco.com*|COSTCO.COM
+Temu|TEMU
+Shein|SHEIN
+AliExpress|ALIEXPRESS
+Wish|WISH
+Poshmark|POSHMARK
+Mercari|MERCARI
+ThredUp|THREDUP
+The RealReal|THE REALREAL
+Depop|DEPOP
+Goodwill|GOODWILL
+Salvation Army|SALVATION ARMY THRIFT
+Savers|SAVERS
+Value Village|VALUE VILLAGE
+Wayfair US
+QVC|QVC
+HSN|HSN
+Zulily|ZULILY
+Groupon*|GROUPON
+Wish.com
+Shopify Store|SHOPIFY
+Square Online Store|SQ *
+Mattress Warehouse|MATTRESS WAREHOUSE
+Lumber Liquidators|LL FLOORING
+Pottery Barn Teen|PB TEEN
+RH|RH
+Restoration Hardware|RESTORATION HARDWARE
+Cost Plus World Market|WORLD MARKET;COST PLUS
+At Home|AT HOME
+Kirkland's|KIRKLANDS
+Big Lots US
+Bealls|BEALLS
+Citi Trends|CITI TRENDS
+Rue21|RUE21
+Torrid|TORRID
+Lane Bryant|LANE BRYANT
+Catherines|CATHERINES
+Chico's|CHICOS
+White House Black Market|WHITE HOUSE BLACK MARKET
+Ann Taylor|ANN TAYLOR
+Loft|LOFT
+Talbots|TALBOTS
+J.Jill|J JILL
+Soma Intimates|SOMA
+Aerie|AERIE
+Torrid US
+Hanes Outlet|HANES
+Carter's Outlet
+Vera Bradley|VERA BRADLEY
+Yankee Candle|YANKEE CANDLE
+Bath Body|BATH & BODY
+Lids US
+Fanatics|FANATICS
+Dick's House of Sport
+Cricut|CRICUT
+Apple Online Store|APPLE ONLINE
+Dell|DELL
+HP Store|HP STORE
+Lenovo|LENOVO
+Samsung Store|SAMSUNG
+Sony Store|SONY
+Bose|BOSE
+Sonos|SONOS
+GoPro|GOPRO
+Fitbit|FITBIT
+Garmin|GARMIN
+Casper US|CASPER
+Purple Mattress|PURPLE
+Tempur-Pedic|TEMPUR
+Harry's|HARRYS
+Dollar Shave Club|DOLLAR SHAVE CLUB
+Warby Parker*|WARBY PARKER
+Lenscrafters US*|LENSCRAFTERS
+Pearle Vision*|PEARLE VISION
+America's Best*|AMERICAS BEST
+Costco Optical US*|COSTCO OPTICAL
+#health_pharmacy CA
+Shoppers Drug Mart|SHOPPERS DRUG MART;SHOPPERS;SDM
+Jean Coutu|JEAN COUTU;PJC JEAN COUTU
+Pharmaprix|PHARMAPRIX
+Uniprix|UNIPRIX
+Familiprix|FAMILIPRIX
+Brunet|BRUNET;PHARMACIE BRUNET
+Proxim|PROXIM
+Rexall|REXALL
+Rexall Pharma Plus|PHARMA PLUS
+London Drugs*|LONDON DRUGS
+Guardian Pharmacy|GUARDIAN
+IDA Pharmacy|IDA
+Lawtons Drugs|LAWTONS
+Pharmasave|PHARMASAVE
+Medicine Shoppe|MEDICINE SHOPPE
+Remedy's RX|REMEDYS RX
+Costco Pharmacy|COSTCO PHARMACY
+Walmart Pharmacy|WALMART PHARMACY
+Loblaw Pharmacy|LOBLAW PHARMACY
+Sobeys Pharmacy|SOBEYS PHARMACY
+Safeway Pharmacy Canada|SAFEWAY PHARMACY
+Superstore Pharmacy|SUPERSTORE PHARMACY
+Metro Pharmacy|METRO PHARMACIE
+Pharmacie Jean Coutu Familiprix
+Rose Pharmacie
+Pharmacie Proxim
+Clinique Proxim
+Medisys|MEDISYS
+Dynacare|DYNACARE
+LifeLabs|LIFELABS
+Biron Sante|BIRON
+CBI Health|CBI HEALTH
+Physio-Sante
+GoodLife Fitness*|GOODLIFE
+Telus Health|TELUS HEALTH
+Maple|MAPLE
+Dialogue|DIALOGUE
+Rocket Doctor|ROCKET DOCTOR
+Rexall Clinic
+Dentalcorp|DENTALCORP
+Clinique Dentaire
+Clinique Medicale|CLINIQUE MEDICALE
+Clinique Optique
+Dental Centre
+Vision Direct
+CAMH|CAMH
+Hospital Parking|HOSPITAL PARKING
+Sante Quebec|SANTE QUEBEC
+CHUM|CHUM
+McGill University Health Centre|MUHC
+Hopital Sainte-Justine|SAINTE-JUSTINE
+SickKids|SICKKIDS
+Mount Sinai Hospital|MOUNT SINAI
+Orthopedic Appliances
+Hearing Life|HEARING LIFE
+Connect Hearing|CONNECT HEARING
+Medical Cannabis Canada*|CANNABIS
+Organigram*|ORGANIGRAM
+SQDC*|SQDC
+OCS Ontario Cannabis*|OCS
+Tweed*|TWEED
+Canopy Growth*|CANOPY
+Spirit Leaf*|SPIRIT LEAF
+Fire & Flower*|FIRE & FLOWER
+Tokyo Smoke*|TOKYO SMOKE
+Pharmachoice|PHARMACHOICE
+Drug Basics|DRUG BASICS
+Wellwise|WELLWISE
+Nutrition House*|NUTRITION HOUSE
+Vitamin Shoppe*|VITAMIN SHOPPE
+GNC*|GNC
+Iron Man Supplements*|IRON
+Naturopathic Clinic
+Chiropractor Clinic
+Massage Addict|MASSAGE ADDICT
+Orthodontic Clinic
+Physiotherapy Clinic
+Psychologue Clinic
+Telehealth|TELEHEALTH
+#health_pharmacy US
+CVS Pharmacy|CVS;CVS/PHARMACY;CVS PHARMACY
+Walgreens|WALGREENS;WALGREEN
+Rite Aid|RITE AID;RITEAID
+Duane Reade|DUANE READE
+Bartell Drugs|BARTELL
+Longs Drugs|LONGS DRUGS
+Kinney Drugs|KINNEY DRUGS
+Fred's Pharmacy|FREDS PHARMACY
+Costco Pharmacy|COSTCO PHARMACY
+Walmart Pharmacy|WALMART PHARMACY
+Kroger Pharmacy|KROGER PHARMACY
+Publix Pharmacy|PUBLIX PHARMACY
+Safeway Pharmacy|SAFEWAY PHARMACY
+Albertsons Pharmacy|ALBERTSONS PHARMACY
+H-E-B Pharmacy|HEB PHARMACY
+Meijer Pharmacy|MEIJER PHARMACY
+Hy-Vee Pharmacy|HYVEE PHARMACY
+Express Scripts|EXPRESS SCRIPTS
+CVS Caremark|CAREMARK
+Optum Rx|OPTUM RX
+Cigna Healthcare Pharmacy|CIGNA PHARMACY
+Humana Pharmacy|HUMANA PHARMACY
+Amazon Pharmacy|AMAZON PHARMACY
+Capsule Pharmacy|CAPSULE
+GoodRx|GOODRX
+Hims & Hers|HIMS;HERS
+Ro|RO
+Teladoc|TELADOC
+MDLive|MDLIVE
+One Medical|ONE MEDICAL
+Quest Diagnostics|QUEST DIAGNOSTICS
+LabCorp|LABCORP
+Planned Parenthood|PLANNED PARENTHOOD
+MinuteClinic|MINUTECLINIC
+Urgent Care|URGENT CARE
+CityMD|CITYMD
+Kaiser Permanente|KAISER PERMANENTE
+Mayo Clinic|MAYO CLINIC
+Cleveland Clinic|CLEVELAND CLINIC
+Johns Hopkins Hospital|JOHNS HOPKINS
+Mass General|MASS GENERAL
+Cedars-Sinai|CEDARS-SINAI
+NYU Langone|NYU LANGONE
+Sutter Health|SUTTER HEALTH
+HCA Healthcare|HCA
+Aspen Dental|ASPEN DENTAL
+Smile Direct Club|SMILEDIRECTCLUB
+Invisalign|INVISALIGN
+Pearle Vision|PEARLE VISION
+Lenscrafters|LENSCRAFTERS
+Warby Parker|WARBY PARKER
+Vitamin Shoppe|VITAMIN SHOPPE
+GNC|GNC
+Vitamin World|VITAMIN WORLD
+Herbalife*|HERBALIFE
+Hearing Aid Express|HEARING AID EXPRESS
+Zocdoc|ZOCDOC
+Cerebral|CEREBRAL
+BetterHelp|BETTERHELP
+Talkspace|TALKSPACE
+Headspace Health|HEADSPACE
+Noom|NOOM
+WW Weight Watchers|WEIGHT WATCHERS;WW
+Medifast|MEDIFAST
+Everlywell|EVERLYWELL
+23andMe|23ANDME
+Labcorp OnDemand
+LifeStance|LIFESTANCE
+Banner Health|BANNER HEALTH
+Providence Health|PROVIDENCE
+Ascension Health|ASCENSION
+HealthPartners|HEALTHPARTNERS
+Atrium Health|ATRIUM HEALTH
+Northwell Health|NORTHWELL
+Mount Sinai Health|MOUNT SINAI
+#personal_care CA
+Great Clips|GREAT CLIPS
+Supercuts|SUPERCUTS
+Sport Clips|SPORT CLIPS
+Hair Cuttery|HAIR CUTTERY
+Regis Salon|REGIS
+Fantastic Sams|FANTASTIC SAMS
+Cost Cutters|COST CUTTERS
+Snip Its|SNIP ITS
+Chatters Salon|CHATTERS
+Magic Hair|MAGIC HAIR
+Coiffure Pro|COIFFURE PRO
+Barber Shop|BARBER SHOP
+Spa Eastman|SPA EASTMAN
+Bota Bota|BOTA BOTA
+Scandinave Spa|SCANDINAVE
+Strom Spa|STROM SPA
+Nordik Spa|NORDIK SPA
+Body Blitz Spa|BODY BLITZ
+Cortona Spa|CORTONA
+Dermatologie Esthetique
+Laser Clinic Canada|LASER CLINIC
+Pure Aesthetics
+Ongles|ONGLES
+Nails Studio
+LaserDerm
+Brow Studio
+Benefit Brow Bar|BENEFIT
+Sally Hansen
+Elizabeth Arden Spa|ELIZABETH ARDEN
+Massage Envy|MASSAGE ENVY
+Hand and Stone|HAND AND STONE
+European Wax Center|EUROPEAN WAX CENTER
+Waxing the City|WAXING THE CITY
+Planet Beach|PLANET BEACH
+Tan Tan|TANTAN
+Pure Spa
+Cuts Fitness
+Anytime Fitness*|ANYTIME FITNESS
+Planet Fitness*|PLANET FITNESS
+GoodLife Fitness*|GOODLIFE FITNESS;GOODLIFE
+Fit4Less*|FIT4LESS
+Econofitness*|ECONOFITNESS
+World Gym*|WORLD GYM
+Energie Cardio*|ENERGIE CARDIO
+Nautilus Plus*|NAUTILUS PLUS
+Club Sportif MAA*|MAA
+YMCA|YMCA;YMCA DU QUEBEC
+YWCA|YWCA
+Orangetheory Fitness|ORANGETHEORY
+F45 Training|F45
+Barry's Bootcamp|BARRYS
+SoulCycle|SOULCYCLE
+CorePower Yoga|COREPOWER YOGA
+Moksha Yoga|MOKSHA
+Yoga Tree|YOGA TREE
+Crunch Fitness|CRUNCH FITNESS
+LA Fitness|LA FITNESS
+24 Hour Fitness|24 HOUR FITNESS
+Equinox|EQUINOX
+Lifetime Fitness|LIFETIME FITNESS;LIFE TIME
+Gold's Gym|GOLDS GYM
+Snap Fitness|SNAP FITNESS
+Curves|CURVES
+Pure Barre|PURE BARRE
+Peloton|PELOTON
+Mindbody|MINDBODY
+ClassPass|CLASSPASS
+Beachbody|BEACHBODY
+#personal_care US
+Great Clips|GREAT CLIPS
+Supercuts|SUPERCUTS
+Sport Clips|SPORT CLIPS
+Fantastic Sams|FANTASTIC SAMS
+Regis Salon|REGIS
+Ulta Salon|ULTA SALON
+Drybar|DRYBAR
+Massage Envy|MASSAGE ENVY
+Hand & Stone|HAND & STONE
+European Wax Center|EUROPEAN WAX CENTER
+Elements Massage|ELEMENTS MASSAGE
+Planet Fitness*|PLANET FITNESS
+Anytime Fitness*|ANYTIME FITNESS
+LA Fitness*|LA FITNESS
+24 Hour Fitness*|24 HOUR FITNESS
+Equinox*|EQUINOX
+Gold's Gym*|GOLDS GYM
+Crunch Fitness*|CRUNCH
+Orangetheory Fitness*|ORANGETHEORY
+F45 Training*|F45
+SoulCycle*|SOULCYCLE
+Barry's*|BARRYS
+Life Time*|LIFE TIME
+YMCA|YMCA
+Snap Fitness|SNAP FITNESS
+Pure Barre|PURE BARRE
+CorePower Yoga|COREPOWER YOGA
+Lifetime Fitness|LIFETIME FITNESS
+UFC Gym|UFC GYM
+Blink Fitness|BLINK FITNESS
+Chuze Fitness|CHUZE
+EoS Fitness|EOS FITNESS
+Vasa Fitness|VASA
+Retro Fitness|RETRO FITNESS
+Xponential Fitness|XPONENTIAL
+Club Pilates|CLUB PILATES
+CycleBar|CYCLEBAR
+Rumble Boxing|RUMBLE
+Cost Cutters|COST CUTTERS
+Hair Cuttery|HAIR CUTTERY
+Floyd's 99 Barbershop|FLOYDS 99
+Sephora Spa
+Glamsquad|GLAMSQUAD
+Vagaro|VAGARO
+Booksy|BOOKSY
+StyleSeat|STYLESEAT
+Fresha|FRESHA
+Square Appointments|SQ *
+Schedulicity|SCHEDULICITY

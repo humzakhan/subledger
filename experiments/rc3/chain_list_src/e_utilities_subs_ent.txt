@@ -1,0 +1,818 @@
+#utilities_telecom CA
+Bell Canada|BELL;BELL CANADA;BELL MOBILITE;BELL MOBILITY
+Rogers|ROGERS;ROGERS WIRELESS;ROGERS COMMUNICATIONS
+Telus|TELUS;TELUS MOBILITY;TELUS COMMUNICATIONS
+Videotron|VIDEOTRON
+Fido|FIDO
+Koodo|KOODO;KOODO MOBILE
+Virgin Plus|VIRGIN PLUS;VIRGIN MOBILE CANADA
+Freedom Mobile|FREEDOM MOBILE
+Public Mobile|PUBLIC MOBILE
+Chatr|CHATR
+Lucky Mobile|LUCKY MOBILE
+SaskTel|SASKTEL
+Eastlink|EASTLINK
+Cogeco|COGECO
+Shaw|SHAW;SHAW CABLE;SHAW COMMUNICATIONS
+Telus Optik|TELUS OPTIK
+Bell Fibe|BELL FIBE
+Bell Aliant|BELL ALIANT
+MTS|MTS
+Manitoba Telecom|MTS ALLSTREAM
+Distributel|DISTRIBUTEL
+TekSavvy|TEKSAVVY
+Start.ca|START.CA
+Acanac|ACANAC
+Ebox|EBOX
+Fizz|FIZZ
+Oxio|OXIO
+PC Mobile|PC MOBILE
+President's Choice Mobile|PC MOBILE
+Cityfone|CITYFONE
+Primus Canada|PRIMUS
+Vonage Canada|VONAGE
+Ooma|OOMA
+Hydro-Quebec|HYDRO-QUEBEC;HYDRO QUEBEC;HYDRO QUE
+Hydro One|HYDRO ONE
+Toronto Hydro|TORONTO HYDRO
+Ottawa Hydro|HYDRO OTTAWA
+Alectra|ALECTRA
+BC Hydro|BC HYDRO
+FortisBC|FORTISBC
+Fortis Alberta|FORTISALBERTA
+ATCO Energy|ATCO
+ENMAX|ENMAX
+EPCOR|EPCOR
+Direct Energy|DIRECT ENERGY
+Just Energy|JUST ENERGY
+Reliant Energy|RELIANT ENERGY
+Enbridge Gas|ENBRIDGE GAS;ENBRIDGE
+Union Gas|UNION GAS
+Energir|ENERGIR;GAZ METRO
+Gaz Metro|GAZ METRO
+Nova Scotia Power|NS POWER;NOVA SCOTIA POWER
+NB Power|NB POWER
+Newfoundland Power|NEWFOUNDLAND POWER
+Manitoba Hydro|MANITOBA HYDRO
+SaskPower|SASKPOWER
+SaskEnergy|SASKENERGY
+Hydro Ottawa|HYDRO OTTAWA
+London Hydro|LONDON HYDRO
+Hamilton Hydro|HORIZON UTILITIES
+Waterloo North Hydro|WATERLOO NORTH HYDRO
+Veridian|VERIDIAN
+Bluewater Power|BLUEWATER POWER
+PowerStream|POWERSTREAM
+Epcor Water|EPCOR WATER
+Ville de Montreal Eau|VILLE DE MONTREAL EAU
+City of Toronto Utilities|TORONTO UTILITIES
+Waste Management Canada|WASTE MANAGEMENT
+GFL Environmental|GFL
+Progressive Waste|PROGRESSIVE WASTE
+Capital Environmental|CAPITAL ENVIRONMENTAL
+Superior Propane|SUPERIOR PROPANE
+Suncor Energy Home|SUNCOR
+Sun-Canadian Oil|SUN-CANADIAN
+Parkland Heating|PARKLAND HEATING
+Mazout Chauffage|MAZOUT
+Chauffage Boisvert|BOISVERT
+Sonic Chauffage|SONIC CHAUFFAGE
+Ultramar Chauffage|ULTRAMAR CHAUFFAGE
+Reliance Home Comfort|RELIANCE HOME COMFORT
+Enercare|ENERCARE
+Direct Energy Home Services|DIRECT ENERGY HOME
+Hydrosolution|HYDROSOLUTION
+Telus Home Security*|TELUS HOME SECURITY
+Alarme Sentinelle|ALARME SENTINELLE
+ADT Security Canada*|ADT CANADA
+Protectron|PROTECTRON
+Brinks Home Canada*|BRINKS HOME
+Vivint Canada*|VIVINT
+Cable Cogeco Quebec|COGECO QUEBEC
+Rogers Ignite|ROGERS IGNITE
+Bell Internet|BELL INTERNET
+Starlink|STARLINK
+Xplornet|XPLORNET
+Xplore|XPLORE
+Northwestel|NORTHWESTEL
+Ice Wireless|ICE WIRELESS
+Tbaytel|TBAYTEL
+Execulink|EXECULINK
+Cooptel|COOPTEL
+Sogetel|SOGETEL
+Telebec|TELEBEC
+Ebox Videotron
+Telus Mobility Roaming
+Rogers Roam Like Home
+Bell World|BELL WORLD
+WIND Mobile|WIND MOBILE
+Mobilicity|MOBILICITY
+Hello Mobile
+Bell Satellite TV|BELL TV
+Shaw Direct|SHAW DIRECT
+Eastlink TV
+Sasktel Maxtv|MAXTV
+Canada Post Parcel*|CANADA POST
+Fido Solutions|FIDO SOLUTIONS
+Hydro Sherbrooke|HYDRO SHERBROOKE
+Hydro Westmount|HYDRO WESTMOUNT
+Energie Valero Home|VALERO HOME
+#utilities_telecom US
+AT&T|AT&T;ATT;AT&T MOBILITY;ATT*BILL PAYMENT;AT&T*BILL PAYMENT
+Verizon|VERIZON;VERIZON WIRELESS;VZWRLSS*
+T-Mobile|T-MOBILE;TMOBILE;T-MOBILE*PCS
+Sprint|SPRINT
+US Cellular|US CELLULAR
+Cricket Wireless|CRICKET WIRELESS
+Metro by T-Mobile|METRO BY T-MOBILE;METROPCS
+Boost Mobile|BOOST MOBILE
+Visible|VISIBLE
+Mint Mobile|MINT MOBILE
+Google Fi|GOOGLE FI
+Ting Mobile|TING
+Straight Talk|STRAIGHT TALK
+Tracfone|TRACFONE
+Consumer Cellular|CONSUMER CELLULAR
+Comcast Xfinity|XFINITY;COMCAST;COMCAST CABLE
+Spectrum|SPECTRUM;CHARTER COMMUNICATIONS;CHARTER SPECTRUM
+Cox Communications|COX COMMUNICATIONS;COX
+Optimum Altice|OPTIMUM;ALTICE
+Frontier Communications|FRONTIER COMMUNICATIONS
+CenturyLink|CENTURYLINK
+Lumen|LUMEN
+Windstream|WINDSTREAM
+Mediacom|MEDIACOM
+WOW Internet|WOW;WOW INTERNET
+RCN|RCN
+Google Fiber|GOOGLE FIBER
+Verizon Fios|VERIZON FIOS;FIOS
+AT&T Fiber|ATT FIBER
+Xfinity Mobile|XFINITY MOBILE
+Starlink US|STARLINK
+HughesNet|HUGHESNET
+Viasat|VIASAT
+DirecTV|DIRECTV
+Dish Network|DISH NETWORK;DISH
+Sling TV|SLING TV
+Pacific Gas & Electric|PG&E;PGE;PACIFIC GAS
+Southern California Edison|SCE;SOUTHERN CALIFORNIA EDISON
+San Diego Gas & Electric|SDG&E
+Con Edison|CON EDISON;CONED
+National Grid|NATIONAL GRID
+PSE&G|PSEG;PSE&G
+Duke Energy|DUKE ENERGY
+Dominion Energy|DOMINION ENERGY
+Florida Power & Light|FPL
+Georgia Power|GEORGIA POWER
+Xcel Energy|XCEL ENERGY
+ComEd|COMED
+Ameren|AMEREN
+DTE Energy|DTE ENERGY
+Consumers Energy|CONSUMERS ENERGY
+Entergy|ENTERGY
+CenterPoint Energy|CENTERPOINT
+Oncor|ONCOR
+TXU Energy|TXU ENERGY
+Reliant Energy|RELIANT
+Direct Energy US|DIRECT ENERGY
+Constellation Energy|CONSTELLATION
+NRG Energy|NRG
+Green Mountain Energy|GREEN MOUNTAIN ENERGY
+Eversource|EVERSOURCE
+Avangrid|AVANGRID
+PPL Electric|PPL ELECTRIC
+PECO|PECO
+Baltimore Gas & Electric|BGE
+Pepco|PEPCO
+AEP|AEP
+FirstEnergy|FIRSTENERGY
+Puget Sound Energy|PUGET SOUND ENERGY;PSE
+Avista|AVISTA
+Portland General Electric|PGE PORTLAND
+Pacificorp|PACIFICORP
+Arizona Public Service|APS
+Salt River Project|SRP
+NV Energy|NV ENERGY
+LADWP|LADWP
+SoCalGas|SOCALGAS
+Atmos Energy|ATMOS ENERGY
+Piedmont Natural Gas|PIEDMONT NATURAL GAS
+Spire|SPIRE
+Nicor Gas|NICOR GAS
+Peoples Gas|PEOPLES GAS
+Waste Management|WASTE MANAGEMENT;WM
+Republic Services|REPUBLIC SERVICES
+Waste Connections|WASTE CONNECTIONS
+American Water|AMERICAN WATER
+Aqua America|AQUA AMERICA
+Essential Utilities|ESSENTIAL UTILITIES
+City Water Utility|CITY WATER
+Municipal Utilities|MUNICIPAL UTILITIES
+ADT Security*|ADT
+Vivint*|VIVINT
+Ring Protect*|RING
+SimpliSafe*|SIMPLISAFE
+Brinks Home*|BRINKS HOME
+Frontpoint*|FRONTPOINT
+Suburban Propane|SUBURBAN PROPANE
+AmeriGas|AMERIGAS
+Ferrellgas|FERRELLGAS
+Terminix*|TERMINIX
+Orkin*|ORKIN
+Rollins*|ROLLINS
+#subscriptions_software CAUS
+Netflix|NETFLIX;NETFLIX.COM
+Disney Plus|DISNEY PLUS;DISNEYPLUS
+Hulu|HULU
+HBO Max|HBO MAX;MAX.COM
+Max|MAX
+Paramount Plus|PARAMOUNT+;PARAMOUNT PLUS
+Peacock|PEACOCK
+Apple TV Plus|APPLE TV+;APPLE.COM/BILL
+Apple Services|APPLE.COM/BILL;APPLE ICLOUD
+iCloud|ICLOUD
+Apple Music|APPLE MUSIC
+Apple One|APPLE ONE
+Apple Arcade|APPLE ARCADE
+App Store|APP STORE;ITUNES.COM/BILL;ITUNES
+Amazon Prime|AMAZON PRIME;PRIME VIDEO;AMZN PRIME
+Prime Video|PRIME VIDEO
+Crave|CRAVE;CRAVETV
+Club Illico|CLUB ILLICO;ILLICO
+TVA+|TVA+
+Tou.tv|TOU.TV;ICI TOU.TV EXTRA
+CBC Gem|CBC GEM
+Noovo|NOOVO
+Spotify|SPOTIFY;SPOTIFY USA
+Apple Podcasts|APPLE PODCASTS
+Amazon Music|AMAZON MUSIC
+YouTube Premium|YOUTUBE PREMIUM;GOOGLE*YOUTUBE;YOUTUBEPREMIUM
+YouTube TV|YOUTUBE TV
+Google One|GOOGLE ONE;GOOGLE*GOOGLE ONE
+Google Play|GOOGLE PLAY;GOOGLE *PLAY
+Google Workspace|GOOGLE WORKSPACE;GSUITE
+Google Storage|GOOGLE STORAGE
+Google Nest Aware|NEST AWARE
+Tidal|TIDAL
+Deezer|DEEZER
+SiriusXM|SIRIUSXM;SIRIUS XM
+Audible|AUDIBLE
+Kindle Unlimited|KINDLE UNLIMITED
+Scribd|SCRIBD
+Everand|EVERAND
+Medium|MEDIUM
+Substack|SUBSTACK
+Patreon|PATREON
+OnlyFans|ONLYFANS
+Twitch|TWITCH
+Discord Nitro|DISCORD
+Crunchyroll|CRUNCHYROLL
+Funimation|FUNIMATION
+DAZN|DAZN
+ESPN Plus|ESPN+;ESPN PLUS
+Fubo TV|FUBO
+NBA League Pass|NBA LEAGUE PASS
+MLB.tv|MLB.TV
+NHL Gamecenter|NHL
+TSN Direct|TSN;TSN DIRECT
+Sportsnet Now|SPORTSNET
+RDS Direct|RDS
+Peloton App|PELOTON
+Strava|STRAVA
+MyFitnessPal|MYFITNESSPAL
+Calm|CALM
+Headspace|HEADSPACE
+Duolingo|DUOLINGO
+Babbel|BABBEL
+Rosetta Stone|ROSETTA STONE
+Microsoft 365|MICROSOFT 365;MICROSOFT*MICROSOFT 365;MSFT *
+Office 365|OFFICE 365
+Microsoft Xbox|XBOX;MICROSOFT*XBOX
+Xbox Game Pass|XBOX GAME PASS
+PlayStation Network|PLAYSTATION NETWORK;SONY PLAYSTATION;PSN
+PlayStation Plus|PLAYSTATION PLUS
+Nintendo Switch Online|NINTENDO
+Steam|STEAM;STEAMGAMES.COM;STEAM PURCHASE
+Epic Games|EPIC GAMES
+EA Play|EA PLAY;ELECTRONIC ARTS
+Ubisoft|UBISOFT
+Blizzard|BLIZZARD
+Riot Games|RIOT GAMES
+Roblox|ROBLOX
+Minecraft|MINECRAFT
+Dropbox|DROPBOX
+Box|BOX.COM
+OneDrive|ONEDRIVE
+Adobe|ADOBE;ADOBE *CREATIVE;ADOBE SYSTEMS
+Adobe Creative Cloud|ADOBE CREATIVE CLOUD
+Canva|CANVA
+Figma|FIGMA
+Notion|NOTION;NOTION LABS
+Evernote|EVERNOTE
+Todoist|TODOIST
+Slack|SLACK
+Zoom|ZOOM;ZOOM.US
+Microsoft Teams|MS TEAMS
+GitHub|GITHUB
+GitLab|GITLAB
+OpenAI|OPENAI;OPENAI *CHATGPT
+ChatGPT Plus|CHATGPT;CHATGPT SUBSCRIPTION
+Anthropic|ANTHROPIC;CLAUDE.AI
+Claude Pro|CLAUDE.AI SUBSCRIPTION
+Midjourney|MIDJOURNEY
+Perplexity|PERPLEXITY
+Cursor|CURSOR
+JetBrains|JETBRAINS
+Atlassian|ATLASSIAN
+Jira|JIRA
+Trello|TRELLO
+Asana|ASANA
+Monday.com|MONDAY.COM
+ClickUp|CLICKUP
+Airtable|AIRTABLE
+Zapier|ZAPIER
+HubSpot|HUBSPOT
+Salesforce|SALESFORCE
+Mailchimp|MAILCHIMP
+Squarespace|SQUARESPACE
+Wix|WIX;WIX.COM
+Shopify|SHOPIFY
+Webflow|WEBFLOW
+WordPress.com|WORDPRESS
+Automattic|AUTOMATTIC
+GoDaddy|GODADDY
+Namecheap|NAMECHEAP
+Cloudflare|CLOUDFLARE
+Google Domains|GOOGLE DOMAINS
+Amazon Web Services|AWS;AMAZON WEB SERVICES;AMZN AWS
+DigitalOcean|DIGITALOCEAN
+Heroku|HEROKU
+Vercel|VERCEL
+Netlify|NETLIFY
+Linode|LINODE
+Microsoft Azure|MICROSOFT AZURE;AZURE
+Google Cloud|GOOGLE CLOUD
+Twilio|TWILIO
+SendGrid|SENDGRID
+Stripe Billing|STRIPE
+Intuit QuickBooks|QUICKBOOKS;INTUIT *QUICKBOOKS
+TurboTax|TURBOTAX;INTUIT *TURBOTAX
+H&R Block|H&R BLOCK;HRBLOCK
+Wave Accounting|WAVE
+FreshBooks|FRESHBOOKS
+Xero|XERO
+Sage|SAGE
+Zoho|ZOHO
+Bitwarden|BITWARDEN
+1Password|1PASSWORD
+LastPass|LASTPASS
+Dashlane|DASHLANE
+NordVPN|NORDVPN
+ExpressVPN|EXPRESSVPN
+Surfshark|SURFSHARK
+ProtonMail|PROTON;PROTONMAIL
+Proton VPN|PROTON VPN
+Norton|NORTON;NORTON LIFELOCK
+McAfee|MCAFEE
+Kaspersky|KASPERSKY
+Malwarebytes|MALWAREBYTES
+Bitdefender|BITDEFENDER
+Avast|AVAST
+Backblaze|BACKBLAZE
+Carbonite|CARBONITE
+IDrive|IDRIVE
+LinkedIn Premium|LINKEDIN PREMIUM;LINKEDIN
+Coursera|COURSERA
+Udemy|UDEMY
+Skillshare|SKILLSHARE
+MasterClass|MASTERCLASS
+Pluralsight|PLURALSIGHT
+LinkedIn Learning|LINKEDIN LEARNING
+Brilliant|BRILLIANT
+Khan Academy|KHAN ACADEMY
+New York Times|NYTIMES;NEW YORK TIMES;NYT DIGITAL
+Washington Post|WASHINGTON POST
+Wall Street Journal|WSJ;WALL STREET JOURNAL
+The Globe and Mail|GLOBE AND MAIL;GLOBEANDMAIL
+Toronto Star|TORONTO STAR
+La Presse|LA PRESSE
+Le Devoir|LE DEVOIR
+National Post|NATIONAL POST
+Financial Times|FINANCIAL TIMES
+The Economist|ECONOMIST
+The Athletic|THE ATHLETIC
+Bloomberg|BLOOMBERG
+Wired|WIRED
+The Atlantic|THE ATLANTIC
+New Yorker|NEW YORKER
+Apple News Plus|APPLE NEWS
+Zinio|ZINIO
+Magzter|MAGZTER
+Tinder|TINDER
+Bumble|BUMBLE
+Hinge|HINGE
+Match.com|MATCH.COM
+eHarmony|EHARMONY
+Plenty of Fish|PLENTY OF FISH
+Grindr|GRINDR
+Ancestry|ANCESTRY
+Findmypast|FINDMYPAST
+MyHeritage|MYHERITAGE
+PayPal Subscription|PAYPAL
+Sirius Satellite|SIRIUS
+Rogers Sportsnet+|SPORTSNET+
+Telus Optik TV Subscription
+CBC News Subscription
+Lastpass Premium
+YNAB|YNAB;YOU NEED A BUDGET
+Mint|MINT
+Monarch Money|MONARCH
+Copilot Money|COPILOT
+Quicken|QUICKEN
+Setapp|SETAPP
+Grammarly|GRAMMARLY
+Dropbox Sign|DROPBOX SIGN
+DocuSign|DOCUSIGN
+Smartsheet|SMARTSHEET
+Loom|LOOM
+Calendly|CALENDLY
+Linktree|LINKTREE
+Typeform|TYPEFORM
+SurveyMonkey|SURVEYMONKEY
+Eventbrite Pro|EVENTBRITE
+Buzzsprout|BUZZSPROUT
+Squarespace Domains
+Roku|ROKU
+Plex|PLEX
+Pluto TV|PLUTO
+Tubi|TUBI
+AMC Plus|AMC+
+Starz|STARZ
+Showtime|SHOWTIME
+BritBox|BRITBOX
+Acorn TV|ACORN TV
+Shudder|SHUDDER
+Criterion Channel|CRITERION CHANNEL
+MUBI|MUBI
+Kanopy|KANOPY
+Hoopla|HOOPLA
+Libby OverDrive|OVERDRIVE
+Philo|PHILO
+Hulu Live TV|HULU LIVE
+FuboTV|FUBOTV
+Vudu|VUDU
+Fandango at Home|FANDANGO AT HOME
+Kobo Plus|KOBO PLUS
+Kobo|KOBO
+Pocket Casts|POCKET CASTS
+Stitcher|STITCHER
+iHeartRadio|IHEARTRADIO
+Pandora Premium|PANDORA
+SoundCloud|SOUNDCLOUD
+Bandcamp|BANDCAMP
+Qobuz|QOBUZ
+Napster|NAPSTER
+Peacock Premium
+Microsoft Store Subs
+Samsung Cloud
+Adobe Acrobat|ADOBE ACROBAT
+Apple Fitness+|APPLE FITNESS
+Fitbit Premium|FITBIT PREMIUM
+Whoop|WHOOP
+Oura|OURA
+Wyze|WYZE
+Ring Subscription|RING
+Arlo|ARLO
+Tile|TILE
+Life360|LIFE360
+Bumble Boost
+Tinder Gold
+Telegram Premium|TELEGRAM
+X Premium|X PREMIUM;TWITTER
+Snapchat+|SNAPCHAT
+Reddit Premium|REDDIT
+Meta Verified|META VERIFIED
+Pinterest|PINTEREST
+Tumblr|TUMBLR
+Quora|QUORA
+Wikipedia Donations*|WIKIMEDIA
+Wordle|WORDLE
+Words With Friends|WORDS WITH FRIENDS
+Candy Crush|CANDY CRUSH;KING.COM
+Clash of Clans|CLASH OF CLANS;SUPERCELL
+Fortnite|FORTNITE
+Genshin Impact|GENSHIN
+World of Warcraft|WORLD OF WARCRAFT
+EVE Online|EVE ONLINE
+Humble Bundle|HUMBLE BUNDLE
+GOG|GOG.COM
+Itch.io|ITCH.IO
+Nexon|NEXON
+Warner Bros Games|WB GAMES
+Take-Two|TAKE-TWO
+Activision|ACTIVISION
+Valve|VALVE
+Twitter Blue
+#entertainment CA
+Cineplex|CINEPLEX;CINEPLEX ODEON;SCOTIABANK THEATRE
+Cinema Guzzo|GUZZO;CINEMA GUZZO
+Cinema du Parc|CINEMA DU PARC
+Cinema Beaubien|CINEMA BEAUBIEN
+Cinema Banque Scotia|CINEMA BANQUE SCOTIA
+Landmark Cinemas|LANDMARK CINEMAS
+Cineplex VIP|CINEPLEX VIP
+Cineplex Rec Room|REC ROOM;THE REC ROOM
+Playdium|PLAYDIUM
+Dave & Buster's|DAVE & BUSTERS
+Cineplex Starburst
+Cinema Starcite|STARCITE
+Cinema Quartier Latin|QUARTIER LATIN
+Cinema RGFM|CINEMA RGFM
+Cineplex Odeon Quartier Latin
+Imax|IMAX
+Ticketmaster|TICKETMASTER;TM *TICKETMASTER;TICKETMASTER CANADA
+Ticketweb|TICKETWEB
+Evenko|EVENKO
+Admission|ADMISSION
+Lepointdevente|LEPOINTDEVENTE
+Eventbrite|EVENTBRITE
+StubHub|STUBHUB
+SeatGeek|SEATGEEK
+Vivid Seats|VIVID SEATS
+Live Nation|LIVE NATION
+AEG Presents|AEG PRESENTS
+Bell Centre|BELL CENTRE;CENTRE BELL
+Scotiabank Arena|SCOTIABANK ARENA
+Rogers Centre|ROGERS CENTRE
+Rogers Place|ROGERS PLACE
+Scotiabank Saddledome|SADDLEDOME
+Canadian Tire Centre|CANADIAN TIRE CENTRE
+Rogers Arena|ROGERS ARENA
+Place Bell|PLACE BELL
+Videotron Centre|CENTRE VIDEOTRON
+Stade Olympique|STADE OLYMPIQUE
+Stade Saputo|STADE SAPUTO
+BMO Field|BMO FIELD
+Montreal Canadiens|MONTREAL CANADIENS;CANADIENS DE MONTREAL
+Toronto Maple Leafs|MAPLE LEAFS
+Toronto Raptors|RAPTORS
+Toronto Blue Jays|BLUE JAYS
+Montreal Alouettes|ALOUETTES
+Toronto Argonauts|ARGONAUTS
+Hamilton Tiger-Cats|TIGER-CATS
+Canadian Football League|CFL
+Cirque du Soleil|CIRQUE DU SOLEIL
+Casino de Montreal|CASINO DE MONTREAL
+Casino du Lac-Leamy|CASINO LAC LEAMY
+Casino de Charlevoix|CASINO CHARLEVOIX
+Casino Rama|CASINO RAMA
+Fallsview Casino|FALLSVIEW CASINO
+Casino Niagara|CASINO NIAGARA
+Great Canadian Casino|GREAT CANADIAN CASINO
+River Rock Casino|RIVER ROCK
+Loto-Quebec|LOTO-QUEBEC;LOTO QUEBEC
+OLG|OLG;OLG LOTTERY
+Atlantic Lottery|ATLANTIC LOTTERY
+WCLC Western Canada Lottery|WCLC
+BCLC|BCLC;PLAYNOW
+Espacejeux|ESPACEJEUX
+Pro-Line|PROLINE
+Lotto 6/49|LOTTO 6/49
+DraftKings|DRAFTKINGS
+FanDuel|FANDUEL
+BetMGM|BETMGM
+Bet365|BET365
+theScore Bet|THESCORE BET
+PointsBet|POINTSBET
+Sports Interaction|SPORTS INTERACTION
+Betway|BETWAY
+Bodog|BODOG
+PokerStars|POKERSTARS
+Wonderland Amusement Park|CANADAS WONDERLAND
+La Ronde|LA RONDE;SIX FLAGS LA RONDE
+Calypso Park|CALYPSO
+Parc Safari|PARC SAFARI
+Granby Zoo|ZOO DE GRANBY
+Biodome|BIODOME;ESPACE POUR LA VIE
+Montreal Science Centre|CENTRE DES SCIENCES
+Montreal Museum of Fine Arts|MUSEE DES BEAUX-ARTS;MBAM
+Musee Pointe-a-Calliere|POINTE-A-CALLIERE
+Royal Ontario Museum|ROM;ROYAL ONTARIO MUSEUM
+Art Gallery of Ontario|AGO
+Ontario Science Centre|ONTARIO SCIENCE CENTRE
+Ripley's Aquarium|RIPLEYS AQUARIUM
+CN Tower|CN TOWER
+Toronto Zoo|TORONTO ZOO
+Vancouver Aquarium|VANCOUVER AQUARIUM
+Royal BC Museum|ROYAL BC MUSEUM
+Telus World of Science|TELUS WORLD OF SCIENCE
+Calgary Zoo|CALGARY ZOO
+Calgary Stampede|CALGARY STAMPEDE
+West Edmonton Mall*|WEST EDMONTON MALL
+Rec Room|REC ROOM
+Bowlero|BOWLERO
+Bowling Strike|STRIKE BOWLING
+Lucky Strike|LUCKY STRIKE
+Cineplex Rec Room Bowling
+Laser Quest|LASER QUEST
+Zone Entertainment
+Escape Manor|ESCAPE MANOR
+Trapped Escape Room|TRAPPED
+Axe Throwing Club|AXE THROWING
+Topgolf|TOPGOLF
+Drive Shack|DRIVE SHACK
+Golf Town Range
+Aquaparc|AQUAPARC
+Super Aqua Club|SUPER AQUA CLUB
+Village Vacances Valcartier|VALCARTIER
+Bora Parc|BORA PARC
+Mont Saint-Sauveur Aquaparc
+Sky Zone|SKY ZONE
+Rebounderz|REBOUNDERZ
+Playground Arcade
+Ontario Place|ONTARIO PLACE
+Niagara Falls Attractions|NIAGARA PARKS;NIAGARA FALLS
+Hornblower Niagara Cruises|HORNBLOWER
+Journey Behind the Falls
+Cavendish Beach Music Festival
+Osheaga|OSHEAGA
+Montreal Jazz Festival|JAZZ FESTIVAL;FESTIVAL DE JAZZ
+Just for Laughs|JUST FOR LAUGHS;JUSTE POUR RIRE
+Fete des Neiges
+Francos de Montreal|FRANCOFOLIES
+Festival d'ete de Quebec|FEQ
+Lollapalooza
+Bonnaroo
+Coachella
+Boston Pizza Sports Bar*
+Cage aux Sports Bar*
+Brasseurs RJ*|BRASSEURS RJ
+Brasseurs du Monde*
+Dieu du Ciel*|DIEU DU CIEL
+Mckibbins Irish Pub*|MCKIBBINS
+Fionn MacCool's*|FIONN MACCOOLS
+O'Malley's Pub*
+Sports Bar Canada*
+Brewery Taproom*|TAPROOM
+Wheelhouse Bar*
+Pub Brouhaha*
+La Taverne
+Cabaret Mado*|CABARET MADO
+Stereo Nightclub*|STEREO
+Datcha*
+New City Gas*|NEW CITY GAS
+Biftek Bar*
+Bar Le Boxer*
+Les 3 Brasseurs*|3 BRASSEURS
+Le Cheval Blanc*
+Foufounes Electriques*|FOUFOUNES
+Les Foufs
+Bar Le Dep*
+Pub Saint-Paul*
+Pub Ste-Catherine*
+Pub Quartier Latin*
+Pub Burger Bar*
+Bier Markt*|BIER MARKT
+Hooters Canada*|HOOTERS
+Real Sports Bar & Grill*|REAL SPORTS BAR
+Wayne Gretzky's*|WAYNE GRETZKYS
+Loose Moose*|LOOSE MOOSE
+Madison's Pub*
+Lone Star*
+Jack Astor's Bar*
+Beer Store*|THE BEER STORE;BEER STORE
+LCBO*|LCBO
+SAQ*|SAQ;SAQ DEPOT;SOCIETE DES ALCOOLS
+BC Liquor Stores*|BC LIQUOR
+Alberta Liquor*|LIQUOR
+Nova Scotia Liquor*|NSLC
+NB Liquor*|ANBL
+Manitoba Liquor Mart*|LIQUOR MART
+Wine Rack*|WINE RACK
+Vintages*|VINTAGES
+Wine Kitz*|WINE KITZ
+#entertainment US
+AMC Theatres|AMC THEATRES;AMC THEATERS
+Regal Cinemas|REGAL CINEMAS;REGAL
+Cinemark|CINEMARK
+Alamo Drafthouse|ALAMO DRAFTHOUSE
+Fandango|FANDANGO
+Atom Tickets|ATOM TICKETS
+Ticketmaster|TICKETMASTER;TM *TICKETMASTER
+Live Nation|LIVE NATION
+StubHub|STUBHUB
+SeatGeek|SEATGEEK
+Vivid Seats|VIVID SEATS
+AXS|AXS
+Eventbrite|EVENTBRITE
+Dave & Buster's|DAVE & BUSTERS
+Main Event|MAIN EVENT
+Topgolf|TOPGOLF
+Bowlero|BOWLERO
+Lucky Strike|LUCKY STRIKE
+AMF Bowling|AMF BOWLING
+Chuck E. Cheese
+Round1|ROUND1
+Dave and Busters
+Sky Zone|SKY ZONE
+Urban Air|URBAN AIR
+Escape Room|ESCAPE ROOM
+DraftKings|DRAFTKINGS
+FanDuel|FANDUEL
+BetMGM|BETMGM
+Caesars Sportsbook|CAESARS SPORTSBOOK
+ESPN Bet|ESPN BET
+Fanatics Sportsbook|FANATICS SPORTSBOOK
+PrizePicks|PRIZEPICKS
+Underdog Fantasy|UNDERDOG
+Yahoo Fantasy|YAHOO FANTASY
+Powerball|POWERBALL
+Mega Millions|MEGA MILLIONS
+State Lottery|STATE LOTTERY
+Bellagio Casino|BELLAGIO CASINO
+MGM Grand|MGM GRAND
+Caesars Palace|CAESARS PALACE
+Mohegan Sun|MOHEGAN SUN
+Foxwoods|FOXWOODS
+Hard Rock Casino|HARD ROCK CASINO
+Borgata|BORGATA
+Harrah's|HARRAHS
+Wynn Resorts|WYNN
+Venetian Casino|VENETIAN
+Walt Disney World|WALT DISNEY WORLD;WDW
+Disneyland Resort|DISNEYLAND
+Universal Studios|UNIVERSAL STUDIOS
+SeaWorld|SEAWORLD
+Busch Gardens|BUSCH GARDENS
+Six Flags|SIX FLAGS
+Cedar Fair|CEDAR FAIR
+Knott's Berry Farm|KNOTTS BERRY FARM
+Legoland|LEGOLAND
+Hersheypark|HERSHEYPARK
+Dollywood|DOLLYWOOD
+Great Wolf Lodge|GREAT WOLF LODGE
+Smithsonian|SMITHSONIAN
+Metropolitan Museum of Art|MET MUSEUM
+MoMA|MOMA
+American Museum of Natural History|AMNH
+Art Institute of Chicago|ART INSTITUTE CHICAGO
+Field Museum|FIELD MUSEUM
+California Academy of Sciences|CAL ACADEMY OF SCIENCES
+San Diego Zoo|SAN DIEGO ZOO
+Georgia Aquarium|GEORGIA AQUARIUM
+Shedd Aquarium|SHEDD AQUARIUM
+Monterey Bay Aquarium|MONTEREY BAY AQUARIUM
+Bronx Zoo|BRONX ZOO
+Broadway Tickets|BROADWAY
+Telecharge|TELECHARGE
+Lincoln Center|LINCOLN CENTER
+Kennedy Center|KENNEDY CENTER
+Madison Square Garden|MSG;MADISON SQUARE GARDEN
+Yankee Stadium|YANKEE STADIUM
+Fenway Park|FENWAY PARK
+Dodger Stadium|DODGER STADIUM
+NFL Tickets|NFL
+NBA Store|NBA
+MLB Tickets|MLB
+NHL Tickets|NHL
+MLS Tickets|MLS
+WWE Events|WWE
+UFC Events|UFC
+Formula 1 Tickets|FORMULA 1
+NASCAR Tickets|NASCAR
+USTA US Open|US OPEN
+Pebble Beach Golf|PEBBLE BEACH
+Topgolf Swing Suite
+Bar Louie*|BAR LOUIE
+Buffalo Wild Wings Bar*
+Yard House Bar*
+Total Wine & More*|TOTAL WINE
+BevMo*|BEVMO
+Specs*|SPECS
+ABC Fine Wine & Spirits*|ABC FINE WINE
+Binny's*|BINNYS
+Liquor Barn*
+BottleRock Napa
+SXSW|SXSW
+Burning Man|BURNING MAN
+Tomorrowland
+Ultra Music Festival|ULTRA MUSIC
+Gamestop Events
+PlayStation Store|PLAYSTATION STORE
+Nintendo eShop|NINTENDO ESHOP
+Valve Steam Store
+Board Game Cafe
+Escape Games Canada
+VR Arcade|VR ARCADE
+Zero Latency|ZERO LATENCY
+Putt-Putt|PUTT-PUTT
+Mini Golf|MINI GOLF
+Go-Karts|GO KARTS
+K1 Speed|K1 SPEED
+Andretti Indoor Karting|ANDRETTI
+Spare Time Entertainment|SPARE TIME
+Pinstripes|PINSTRIPES
+Punch Bowl Social|PUNCH BOWL SOCIAL
+Flight Club|FLIGHT CLUB
+Pinball Museum
+Museum Admission|MUSEUM
