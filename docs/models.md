@@ -91,3 +91,18 @@ Replace only by copying a newer, scored release in and updating `FINAL.json`;
 archive the previous final under `models/final-archive/<date>/`. Never train into
 this folder. Fresh tests (`experiments/fresh/`, [protocol](fresh-tests.md))
 verify these hashes before scoring.
+
+## Interim release rc2.1 (2026-11-15, packaged, not yet scored on a fresh set)
+
+Checkpoint B of [the rc3 plan](../planning/plans/2026-11-15-rc3-v3.md) shipped an interim
+**rc2.1**, not rc3: the rc2 household categorizer + H0 memory provenance and
+confirmed-only calibration + the H3 local 9B reranker (suggest-only; it only
+reorders what the app shows). `models/final/` stays rc2. rc2.1 lives in
+`private/lab/models/rc2.1/` (copies of the rc2 household, matcher and business
+models, the frozen H3 prompt, chain list and category guide; `RC21.json` pins
+every file, the Qwen3.5-9B GGUF and llama-server by sha256, the replay inputs, the
+git blob of each rc3 module and the confirm-03 ticket). H0 and H3 are code in
+`experiments/rc3/`. Its tune and confirm evidence is `reports/rc3/`; confirm-03
+(749 confirm rows, paired) gave silent precision 96.68%, coverage 76.50%
+and top-1 including suggestions 85.58% -> 87.32% with the reranker. A fresh test
+of rc2.1 is described in [fresh-tests](fresh-tests.md#rc21).

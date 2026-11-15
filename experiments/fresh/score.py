@@ -1,6 +1,7 @@
-"""One-shot score of a frozen fresh set against the final models. Aggregates only; refuses a second run.
+"""One-shot score of a frozen fresh set against the final models (or the interim rc2.1). Aggregates only; refuses a second run.
 
-  python experiments/fresh/score.py --set fresh-1 --models final
+  python experiments/fresh/score.py --set fresh-1 --models final|rc2.1
+  python experiments/fresh/score.py --models rc2.1 --dry-run-scope tune     (no set; verifies rc2.1, replays TUNE rows, writes nowhere under fresh/)
 
 Requires gold-freeze.json (freeze.py, written only at 100% reviewed). Verifies the gold hashes, FINAL.json and every model file
 (sha256 and size) against both FINAL.json and the freeze, then scores
@@ -10,6 +11,9 @@ Requires gold-freeze.json (freeze.py, written only at 100% reviewed). Verifies t
   matcher-rc2: preselected pairs (rule-unique AND p >= 0.5): TP/FP and precision, recall relative to the pack's candidate
     generator, ranking vs tiebreak vs abstain on equal-lag tie groups.
 business-cat-rc1 is verified by hash only: it needs per-client history and is scored by its own protocol.
+--models rc2.1 verifies RC21.json (every file, the 9B GGUF, the replay inputs, the rc3 module blobs, the confirm-03 ticket) and scores the same two
+blocks, plus the household categorizer under the H0 warm replay with the H3 reranker (experiments/fresh/rc21.py): top-1 incl. suggestions (base
+without rerank vs with rerank, paired, cluster bootstrap CI90), asked-row top-1/top-3, burden per 100 rows and the parse-fallback count.
 Writes score.json and a `score.started` marker, then SPENT. Never prints row values; failures print only the class name.
 """
 from __future__ import annotations
@@ -22,8 +26,10 @@ from pathlib import Path
 import pickle
 import sys
 
-from common import (FREEZE, LABELS, MARKER, REGISTER, REPO, SCORE, SPENT, fail, model_code_hashes, read_csv, tooling_hashes, require_pinned,
-                    roots, set_dir, sha_file, utc, verify_final, write_atomic, write_once)
+from common import (FREEZE, LABELS, MARKER, MODEL_SETS, REGISTER, REPO, SCORE, SPENT, fail, model_code_hashes, model_files_snapshot,
+                    models_dir_of, models_json_sha, pin_key, read_csv, tooling_hashes, require_pinned, roots, set_dir, sha_file, utc,
+                    verify_models, write_atomic, write_once)
+import rc21
 
 for extra in ('experiments/rc2', 'experiments/v5', 'experiments/v6', 'experiments/statement-trial', 'experiments/release'):
     sys.path.insert(0, str(REPO / extra))
@@ -127,10 +133,10 @@ def score_matcher(models_dir: Path, links: list[dict], side: list[dict]) -> dict
                  'abstain_correct': len(abstain & gold_ties), 'show_all_tied_contains_gold': len(gold_ties & cand_ties)}}
 
 
-def run(name: str) -> None:
+def run(name: str, models: str = 'final', workers: int = 20) -> None:
     _data, _real, lab = roots()
     pack = set_dir(lab, name)
-    models_dir = lab / 'models' / 'final'
+    models_dir = models_dir_of(lab, models)
     marker, out, spent = pack / MARKER, pack / SCORE, pack / SPENT
     if marker.exists() or out.exists() or spent.exists():
         raise FileExistsError('already_scored')
@@ -142,15 +148,19 @@ def run(name: str) -> None:
     for fname, expected in freeze['sha256'].items():
         if sha_file(pack / fname) != expected:
             raise ValueError('gold_changed')
-    final = verify_final(models_dir)
-    require_pinned(json.loads((pack / REGISTER).read_text(encoding='utf-8')), freeze['final_json_sha256'])
-    if freeze['tooling_sha256'] != tooling_hashes():
+    if freeze.get('models', 'final') != models:
+        raise ValueError('models_mismatch')
+    final = verify_models(lab, models)
+    register = json.loads((pack / REGISTER).read_text(encoding='utf-8'))
+    require_pinned(register, freeze[pin_key(models)], models)
+    if freeze['tooling_sha256'] != tooling_hashes(models):
         raise ValueError('tooling_changed')
-    if freeze['model_code_sha256'] != model_code_hashes():
+    if freeze['model_code_sha256'] != model_code_hashes(models):
         raise ValueError('model_code_changed')
-    if sha_file(models_dir / 'FINAL.json') != freeze['final_json_sha256'] or \
-            {m: {f: i['sha256'] for f, i in v['files'].items()} for m, v in final['models'].items()} != freeze['model_files_sha256']:
+    if models_json_sha(lab, models) != freeze[pin_key(models)] or model_files_snapshot(final) != freeze['model_files_sha256']:
         raise ValueError('models_changed')
+    if models != 'final':
+        rc21.assert_frozen(models_dir / 'h3-rerank')
 
     rows = [{'txn_id': r['txn_id'], 'statement_id': r['statement_id'], 'mk2': r['mk2'], 'raw_description': r['raw_description'],
              'gold': r['corrected_category'], 'labelled_as': r['labelled_as']} for r in read_csv(pack / 'category-queue.csv')]
@@ -162,8 +172,9 @@ def run(name: str) -> None:
         raise ValueError('pair_sets')
     categorizer = score_categorizer(models_dir, rows)
     matcher = score_matcher(models_dir, links, side)
+    household_h0 = rc21.score_fresh(lab, pack, register, workers) if models != 'final' else None  # long: before the marker, nothing is printed
     report = {
-        'schema': 'fresh-score-1', 'set': name, 'scored_utc': utc(), 'final_json_sha256': freeze['final_json_sha256'],
+        'schema': 'fresh-score-1', 'set': name, 'scored_utc': utc(), pin_key(models): freeze[pin_key(models)],
         'inputs': {'freeze_sha256': sha_file(freeze_path), 'gold_sha256': freeze['sha256'],
                    'score_script_sha256': sha_file(Path(__file__).resolve())},
         'models_verified': sorted(final['models']), 'final_files_not_read_only': final['writable_files'],
@@ -174,21 +185,55 @@ def run(name: str) -> None:
                        'draws': hs.DRAWS, 'seeds': {'categorizer_intervals': hs.SEED, 'matcher_intervals': SEED}, 'gate_bound': 'lowest lower bound across the intervals',
                        'unsure': 'gold unsure is never correct; a silent prediction on it is a wrong filing'},
         'results': {'household-cat-rc2': categorizer, 'matcher-rc2': matcher}}
+    if household_h0 is not None:
+        report['models'] = models
+        report['results']['household-rc2.1-h0-h3'] = household_h0
+        report['household_h0_h3_semantics'] = {
+            'replay': 'rc21.py docstring: one H0 warm replay over pool.jsonl (rc2 fit rows + the spent rc1 holdout) then the set; evaluated on the set only',
+            'unsure': 'fresh rows with gold unsure are excluded from the replay and counted (the pool convention); the categorizer block above scores them as wrong if filed silently',
+            'bootstrap': 'merchant (mk2) clusters, harness.SEED 20261114, 1000 draws, CI90 for paired deltas',
+            'gates': 'plan section 7 verdicts are not applied; compare with the pre-registered fresh-1 expectations'}
     descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # second run refused from here on
     os.close(descriptor)
     write_atomic(out, (json.dumps(report, indent=2, sort_keys=True) + '\n').encode('utf-8'))
     write_once(spent, {'schema': 'fresh-spent-1', 'set': name, 'spent_utc': utc(), 'score_sha256': sha_file(out),
                        'rule': 'train-eligible only for a NEW release (rc3+); never for the frozen final'})
-    print(json.dumps(report['results'], sort_keys=True))
+    shown = {k: ({'summary': v['summary'], 'warmup': v['warmup'], 'fresh_rows_replayed': v['fresh_rows_replayed'],
+                  'fresh_rows_unsure_excluded': v['fresh_rows_unsure_excluded']} if k == 'household-rc2.1-h0-h3' else v)
+             for k, v in report['results'].items()}
+    print(json.dumps(shown, sort_keys=True))
     print(json.dumps({'score_sha256': sha_file(out)}))
+
+
+def dry_run(workers: int) -> None:
+    """rc2.1 on TUNE rows: verifies RC21.json, replays/reranks/reports with the fresh code path, compares with the stored tune artifacts.
+    Writes only under private/lab/rc3/h3/rc21-dryrun/; no marker, no SPENT, nothing under private/lab/fresh/."""
+    _data, _real, lab = roots()
+    models_dir = models_dir_of(lab, 'rc2.1')
+    verify_models(lab, 'rc2.1')
+    rc21.assert_frozen(models_dir / 'h3-rerank')
+    result = rc21.tune_dry_run(workers)
+    print(json.dumps(result, sort_keys=True))
+    if not result['pass']:
+        raise ValueError('dry_run_mismatch')
 
 
 def main() -> int:
     try:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--set', required=True, dest='name')
-        parser.add_argument('--models', required=True, choices=['final'])
-        run(parser.parse_args().name)
+        parser.add_argument('--set', dest='name')
+        parser.add_argument('--models', required=True, choices=MODEL_SETS)
+        parser.add_argument('--dry-run-scope', choices=['tune'])
+        parser.add_argument('--workers', type=int, default=20)
+        args = parser.parse_args()
+        if args.dry_run_scope:
+            if args.name or args.models != 'rc2.1':
+                parser.error('--dry-run-scope tune takes --models rc2.1 and no --set')
+            dry_run(args.workers)
+            return 0
+        if not args.name:
+            parser.error('--set is required')
+        run(args.name, args.models, args.workers)
         return 0
     except SystemExit:
         raise

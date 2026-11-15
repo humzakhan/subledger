@@ -1,6 +1,6 @@
 """Build the blind review pack for a registered fresh set (counts only on stdout).
 
-  python experiments/fresh/pack.py --set fresh-1
+  python experiments/fresh/pack.py --set fresh-1 [--models final|rc2.1]   (must equal the set pinned by the register)
 
 Inputs: <lab>/fresh/<set>/register.json and the code-parsed ledger rows of exactly those statements in <real>/ledger/*.jsonl
 (statement hashes are re-checked against the manifest). Outputs, only in <lab>/fresh/<set>/: category-queue.csv (review-UI
@@ -17,15 +17,16 @@ import hashlib
 import json
 from pathlib import Path
 
-from common import (CATEGORY_IMMUTABLE, LINK_IMMUTABLE, PACK_FILES, REGISTER, SPENT, fail, immutable_hash, read_jsonl,
-                    require_pinned, roots, set_dir, sha_file, statement_tokens, utc, verify_final, write_atomic)
+from common import (CATEGORY_IMMUTABLE, LINK_IMMUTABLE, MODEL_SETS, PACK_FILES, REGISTER, SPENT, fail, immutable_hash, pin_key, read_jsonl,
+                    register_models, require_pinned, roots, set_dir, sha_file, statement_tokens, utc, verify_models, models_json_sha,
+                    write_atomic)
 import holdout_pack as hp
 
 SCHEMA = 'fresh-pack-1'
 CONSTANT_CONFIDENCE, CONSTANT_REASON = 'low', 'fresh_full_review'
 
 
-def build(name: str) -> dict:
+def build(name: str, models: str | None = None) -> dict:
     from finlab.lab.diagnose import merchant_key_v2
     _data, real, lab = roots()
     out = set_dir(lab, name)
@@ -34,9 +35,9 @@ def build(name: str) -> dict:
     if (out / SPENT).exists() or any((out / f).exists() for f in PACK_FILES):
         raise FileExistsError('pack_exists_or_spent')
     register = json.loads((out / REGISTER).read_text(encoding='utf-8'))
-    models_dir = lab / 'models' / 'final'
-    verify_final(models_dir)
-    require_pinned(register, sha_file(models_dir / 'FINAL.json'))
+    models = register_models(register) if models is None else models
+    verify_models(lab, models)
+    require_pinned(register, models_json_sha(lab, models), models)
     wanted = {s['id']: s for s in register['statements']}
     manifest = {r['id']: r for r in read_jsonl(real / 'manifest.jsonl')}
     for sid, s in wanted.items():
@@ -114,7 +115,8 @@ def build(name: str) -> dict:
                  'merchant_key_v2': 'finlab.lab.diagnose.merchant_key_v2'},
         'immutable_sha256': {'category': immutable_hash(cat_rows, CATEGORY_IMMUTABLE),
                              'link': immutable_hash(link_rows, LINK_IMMUTABLE)},
-        'final_json_sha256': register['final_json_sha256'], 'model_code_sha256': register['model_code_sha256'],
+        pin_key(models): register[pin_key(models)], 'model_code_sha256': register['model_code_sha256'],
+        **({} if models == 'final' else {'models': models}),
         'outputs_initial_sha256': {n: hashlib.sha256(b).hexdigest() for n, b in blobs.items()},
         'txn_ids_sha256': hashlib.sha256('\n'.join(sorted(c['txn_id'] for c in cat_rows)).encode()).hexdigest(),
         'constants': {'confidence': CONSTANT_CONFIDENCE, 'review_reason': CONSTANT_REASON},
@@ -131,7 +133,9 @@ def main() -> int:
     try:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--set', required=True, dest='name')
-        print(json.dumps(build(parser.parse_args().name), sort_keys=True))
+        parser.add_argument('--models', choices=MODEL_SETS, default=None)
+        args = parser.parse_args()
+        print(json.dumps(build(args.name, args.models), sort_keys=True))
         return 0
     except SystemExit:
         raise

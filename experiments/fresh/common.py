@@ -25,6 +25,13 @@ from finlab.lab.fresh import SET_RE, earlier_sets, statement_tokens, training_bl
 EXPECTED_MODELS = ('business-cat-rc1', 'household-cat-rc2', 'matcher-rc2')
 CODE_ROOTS = ('household_cat2', 'matcher_m2', 'realfull_match', 'matcher_rule', 'train_v6', 'realfull_cat2', 'finlab.lab.diagnose')
 CODE_DIRS = ('experiments/rc2', 'experiments/v5', 'experiments/v6', 'experiments/statement-trial', 'experiments/release')
+# rc2.1 = rc2 household categorizer + H0 harness + H3 9B reranker (suggest-only); its import closure adds the rc3 modules
+MODEL_SETS = ('final', 'rc2.1')
+RC21_MODELS = (*EXPECTED_MODELS, 'h3-rerank')
+RC21_CODE_ROOTS = (*CODE_ROOTS, 'harness', 'candidates', 'rerank', 'build_chain_list', 'pool')
+RC21_CODE_DIRS = ('experiments/rc3', *CODE_DIRS)
+MODELS_INFO = {'final': {'dir': 'final', 'json': 'FINAL.json', 'pin': 'final_json_sha256'},
+               'rc2.1': {'dir': 'rc2.1', 'json': 'RC21.json', 'pin': 'rc21_json_sha256'}}
 CATEGORIES = ['Income', 'Internal transfer', 'Credit card payment', 'Groceries',
               'Dining & coffee', 'Transportation', 'Fuel', 'Shopping & retail',
               'Housing', 'Utilities & telecom', 'Subscriptions & software',
@@ -151,7 +158,91 @@ def verify_final(models_dir: Path) -> dict:
     return {**final, 'writable_files': writable}
 
 
-def _resolve(name: str) -> list[Path]:
+def models_dir_of(lab: Path, models: str) -> Path:
+    return lab / 'models' / MODELS_INFO[models]['dir']
+
+
+def models_json_sha(lab: Path, models: str) -> str:
+    return sha_file(models_dir_of(lab, models) / MODELS_INFO[models]['json'])
+
+
+def pin_key(models: str) -> str:
+    return MODELS_INFO[models]['pin']
+
+
+def git_blob(path: Path) -> str:
+    """Git blob id of the working-tree file (as experiments/rc3/harness.git_blob; the confirm tickets record these)."""
+    import subprocess
+    return subprocess.run(['git', 'hash-object', str(path)], capture_output=True, text=True, check=True, cwd=REPO).stdout.strip()
+
+
+def _check_file(path: Path, info: dict) -> None:
+    if path.stat().st_size != info['bytes'] or sha_file(path) != info['sha256']:
+        raise ValueError('rc21_hash')
+
+
+def verify_rc21(models_dir: Path) -> dict:
+    """RC21.json against the folder and the world: exactly the expected model folders and files, every file's sha256/size, each model
+    manifest's artifact hash, matcher_rule.py, the external 9B GGUF and llama-server (paths under the data root), the replay inputs,
+    the frozen H3 assets against the repo copies, the pinned repo modules (git blob and sha256) and the confirm-03 ticket.
+    Returns RC21.json plus `writable_files`."""
+    data, _real, _lab = roots()
+    release = json.loads((models_dir / 'RC21.json').read_text(encoding='utf-8'))
+    if release.get('schema') != 'rc21-models-1' or set(release.get('models', ())) != set(RC21_MODELS):
+        raise ValueError('rc21_schema')
+    if sorted(p.name for p in models_dir.iterdir() if p.is_dir()) != sorted(RC21_MODELS):
+        raise ValueError('rc21_unlisted_folder')
+    if sorted(p.name for p in models_dir.iterdir() if p.is_file()) != ['RC21.json', 'README.txt']:
+        raise ValueError('rc21_unlisted_file')
+    writable = 0
+    for name, model in release['models'].items():
+        folder = (models_dir / name).resolve()
+        if folder.parent != models_dir.resolve():
+            raise ValueError('rc21_path')
+        if sorted(p.name for p in folder.iterdir()) != sorted(model['files']):
+            raise ValueError('rc21_files')
+        for fname, info in model['files'].items():
+            _check_file(folder / fname, info)
+            writable += not is_read_only(folder / fname)
+        if name in EXPECTED_MODELS:
+            manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+            for fname, info in (manifest.get('artifact') or {}).items():
+                if model['files'].get(fname, {}).get('sha256') != info.get('sha256'):
+                    raise ValueError('rc21_manifest_artifact')
+    matcher = json.loads((models_dir / 'matcher-rc2' / 'manifest.json').read_text(encoding='utf-8'))
+    if matcher.get('rule_sha256') != sha_file(REPO / 'experiments' / 'release' / 'matcher_rule.py'):
+        raise ValueError('matcher_rule_changed')
+    for group in ('external', 'replay_inputs'):
+        for info in release[group].values():
+            _check_file(data / info['path'], info)
+    h3 = models_dir / 'h3-rerank'
+    for fname, repo_rel in (('chain_list.jsonl', 'experiments/rc3/chain_list.jsonl'), ('category-guide.md', 'docs/category-guide.md')):
+        if sha_file(h3 / fname) != sha_file(REPO / repo_rel):
+            raise ValueError('rc21_h3_asset_changed')
+    for rel, info in release['repo_modules'].items():
+        if sha_file(REPO / rel) != info['sha256'] or git_blob(REPO / rel) != info['git_blob']:
+            raise ValueError('rc21_module_changed')
+    ticket = release['ticket']
+    if sha_file(data / ticket['path']) != ticket['sha256']:
+        raise ValueError('rc21_ticket_changed')
+    if writable:
+        print(f'warning: {writable} rc2.1 model files are not read-only')
+    return {**release, 'writable_files': writable}
+
+
+def verify_models(lab: Path, models: str) -> dict:
+    """Verify the pinned model folder of `models` ('final' | 'rc2.1'); both results carry `models` (per-model file info) and `writable_files`."""
+    if models not in MODELS_INFO:
+        raise ValueError('models_set')
+    folder = models_dir_of(lab, models)
+    return verify_final(folder) if models == 'final' else verify_rc21(folder)
+
+
+def model_files_snapshot(info: dict) -> dict:
+    return {m: {f: i['sha256'] for f, i in v['files'].items()} for m, v in info['models'].items()}
+
+
+def _resolve(name: str, dirs: tuple[str, ...] = CODE_DIRS) -> list[Path]:
     """Repo files a dotted import name denotes (module plus package __init__ files); stdlib/third party resolve to nothing."""
     parts = name.split('.')
     if parts[0] == 'finlab':
@@ -160,19 +251,21 @@ def _resolve(name: str) -> list[Path]:
         found.append(base.joinpath(*parts[:-1], parts[-1] + '.py') if base.joinpath(*parts[:-1], parts[-1] + '.py').is_file()
                      else base.joinpath(*parts, '__init__.py'))
         return [p for p in found if p.is_file()]
-    for directory in CODE_DIRS:
+    for directory in dirs:
         path = REPO / directory / (parts[0] + '.py')
         if path.is_file():
             return [path]
     return []
 
 
-def model_code_hashes() -> dict[str, str]:
-    """sha256 of every repo module the final models execute: the import closure (static, via ast) of CODE_ROOTS, package __init__ files included but not expanded."""
+def model_code_hashes(models: str = 'final') -> dict[str, str]:
+    """sha256 of every repo module the pinned models execute: the import closure (static, via ast) of CODE_ROOTS (rc2.1: plus the rc3
+    harness/candidates/rerank roots), package __init__ files included but not expanded."""
     seen: dict[str, str] = {}
-    todo = list(CODE_ROOTS)
+    todo = list(CODE_ROOTS if models == 'final' else RC21_CODE_ROOTS)
+    dirs = CODE_DIRS if models == 'final' else RC21_CODE_DIRS
     while todo:
-        for path in _resolve(todo.pop()):
+        for path in _resolve(todo.pop(), dirs):
             rel = path.relative_to(REPO).as_posix()
             if rel in seen:
                 continue
@@ -192,15 +285,25 @@ TOOLING = ('experiments/fresh/score.py', 'experiments/fresh/pack.py', 'experimen
            'experiments/release/holdout_score_rc1.py', 'experiments/release/holdout_pack.py')
 
 
-def tooling_hashes() -> dict[str, str]:
-    return {rel: sha_file(REPO / rel) for rel in TOOLING}
+TOOLING_RC21 = (*TOOLING, 'experiments/fresh/rc21.py')
 
 
-def require_pinned(register: dict, final_json_sha256: str) -> None:
-    """The register pins FINAL.json and the model code; both must be unchanged."""
-    if register.get('final_json_sha256') != final_json_sha256:
-        raise ValueError('final_json_changed')
-    if register.get('model_code_sha256') != model_code_hashes():
+def tooling_hashes(models: str = 'final') -> dict[str, str]:
+    return {rel: sha_file(REPO / rel) for rel in (TOOLING if models == 'final' else TOOLING_RC21)}
+
+
+def register_models(register: dict) -> str:
+    """Model set a register pins; a register without the field (written before rc2.1 existed) is `final`."""
+    return register.get('models', 'final')
+
+
+def require_pinned(register: dict, models_json_sha256: str, models: str = 'final') -> None:
+    """The register pins FINAL.json / RC21.json and the model code; both must be unchanged, and the set must be the one requested."""
+    if register_models(register) != models:
+        raise ValueError('models_mismatch')
+    if register.get(pin_key(models)) != models_json_sha256:
+        raise ValueError('final_json_changed' if models == 'final' else 'rc21_json_changed')
+    if register.get('model_code_sha256') != model_code_hashes(models):
         raise ValueError('model_code_changed')
 
 

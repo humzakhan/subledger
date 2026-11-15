@@ -1,12 +1,13 @@
 """Register a fresh test set by statement metadata only (never reads rows).
 
-  python experiments/fresh/register.py --set fresh-1 [--after-date YYYY-MM-DD] [--bank NAME ...]
+  python experiments/fresh/register.py --set fresh-1 [--after-date YYYY-MM-DD] [--bank NAME ...] [--models final|rc2.1]
 
 The user marks newly arrived statements with manifest split `fresh` (extract.py --split fresh, ledger.py and the work tools
 treat it like holdout). This script selects exactly the `fresh` statements whose period end is after --after-date (default: the
 latest period end among holdout statements AND every earlier fresh set), and refuses a statement whose period start is not after
 that date. Writes <lab>/fresh/<set>/register.json: statement ids and ledger keys, sha256, bank, dates, plus the sha256 of
-FINAL.json and of every repo module the final models execute. Refuses when the set exists, nothing is selected, a selected
+FINAL.json (or RC21.json with --models rc2.1, which also pins the rc3 harness/candidates/rerank closure) and of every repo module
+the pinned models execute. Refuses when the set exists, nothing is selected, a selected
 statement is already in an earlier fresh set or shares a file hash with a work/holdout/earlier statement, or the final models
 do not verify. Stdout is counts.
 """
@@ -17,8 +18,8 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from common import (KNOWN_SPLITS, REGISTER, earlier_sets, fail, model_code_hashes, read_jsonl, roots, set_dir, sha_file,
-                    statement_date, utc, verify_final, write_atomic)
+from common import (KNOWN_SPLITS, MODEL_SETS, REGISTER, earlier_sets, fail, model_code_hashes, models_dir_of, models_json_sha, pin_key,
+                    read_jsonl, roots, set_dir, sha_file, statement_date, utc, verify_models, write_atomic)
 
 
 def default_after_date(manifest: list[dict], earlier: dict[str, dict]) -> str:
@@ -37,13 +38,12 @@ def ledger_key(record: dict) -> str:
     return f"{record['bank']}-{record['account']}:{cycle}"
 
 
-def register(name: str, after: str | None, banks: list[str] | None) -> dict:
+def register(name: str, after: str | None, banks: list[str] | None, models: str = 'final') -> dict:
     _data, real, lab = roots()
     target = set_dir(lab, name)
     if target.exists():
         raise FileExistsError('set_exists')
-    models_dir = lab / 'models' / 'final'
-    verify_final(models_dir)
+    verify_models(lab, models)
     manifest = read_jsonl(real / 'manifest.jsonl')
     ids = [r['id'] for r in manifest]
     if len(set(ids)) != len(ids):
@@ -76,7 +76,8 @@ def register(name: str, after: str | None, banks: list[str] | None) -> dict:
         raise ValueError('duplicate_statement')
     value = {'schema': 'fresh-register-2', 'set': name, 'registered_utc': utc(), 'after_date': after,
              'banks': sorted(banks) if banks else None, 'statements': selected,
-             'final_json_sha256': sha_file(models_dir / 'FINAL.json'), 'model_code_sha256': model_code_hashes(),
+             pin_key(models): models_json_sha(lab, models), 'model_code_sha256': model_code_hashes(models),
+             **({} if models == 'final' else {'models': models}),  # an absent field means `final` (registers written before rc2.1)
              'register_script_sha256': sha_file(Path(__file__).resolve()),
              'rule': 'manifest split fresh, metadata and file hash only; rows were not read'}
     target.mkdir(parents=True)
@@ -91,8 +92,9 @@ def main() -> int:
         parser.add_argument('--set', required=True, dest='name')
         parser.add_argument('--after-date')
         parser.add_argument('--bank', action='append')
+        parser.add_argument('--models', choices=MODEL_SETS, default='final')
         args = parser.parse_args()
-        print(json.dumps(register(args.name, args.after_date, args.bank), sort_keys=True))
+        print(json.dumps(register(args.name, args.after_date, args.bank, args.models), sort_keys=True))
         return 0
     except SystemExit:
         raise

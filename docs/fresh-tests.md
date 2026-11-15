@@ -53,6 +53,45 @@ in `experiments/fresh/`; all outputs stay under `private/lab/fresh/<set>/`
    it with `release_is_new=False`; an rc3 builder must call it with `True`. The next
    test needs a new set: `fresh-2`, from statements that arrived later.
 
+## rc2.1 (interim release) <a id="rc21"></a>
+
+`--models rc2.1` on `register.py`, `pack.py`, `freeze.py` and `score.py` pins and scores the interim
+release in `private/lab/models/rc2.1/` (rc2 household categorizer + H0 harness + H3 9B reranker, suggest-only;
+see [models](models.md)) instead of `final`. `--models final` is unchanged, and a register without a `models`
+field is `final`. A set is bound to one model set: the register records `models` and `rc21_json_sha256`
+(the sha256 of `RC21.json`) and pack, freeze and score refuse a different `--models`. `RC21.json` is verified
+before every step like `FINAL.json`: every file's sha256/size, the Qwen3.5-9B GGUF and llama-server by path
+under the data root, the replay inputs (`pool.jsonl`, `split.json`, the rc2 fit rows and synthetic inputs),
+the git blob and sha256 of the rc3 modules, the packaged chain list and category guide against the repo, and the
+confirm-03 ticket sha256. The register also pins the import closure of `harness`, `candidates`, `rerank`,
+`build_chain_list` and `pool` (24 files for rc2.1, 16 for final); `experiments/fresh/rc21.py` joins the pinned tooling.
+The package is built once by `experiments/fresh/package_rc21.py`.
+
+`score.py --models rc2.1` writes the same two blocks as `final` (household-cat-rc2 cold-start model: silent
+coverage and precision; matcher) plus `household-rc2.1-h0-h3`, the household categorizer under the **H0 warm
+replay** as in confirm-03 (`experiments/fresh/rc21.py`):
+
+- One full-timeline replay: each month is fitted on earlier months only, with the labels the app would hold
+  (gold for asked rows, its own output for silent rows). The base is rc2.1 **without** the reranker; the candidate
+  reranks every asked fresh row with the frozen H3 v2 prompt (temperature 0, seed 0). Silent rows do not change.
+- Reported: top-1 including suggestions (base vs with rerank, paired, merchant-cluster bootstrap CI90 with the
+  harness seed 20261114, 1,000 draws), asked-row top-1 and top-3 (pick first), burden per 100 rows (paired delta,
+  also relative), silent coverage and precision by source, and the parse-fallback count (invalid 9B picks fall back
+  to the H0 list). The plan section 7 gates are not applied; compare with the pre-registered fresh-1 expectations.
+- **Warm-up rows**: all usable rows of `private/lab/rc3/pool.jsonl`: the rc2 fit rows (train + dev) and the
+  **spent** rc1 holdout (cleared for rc3+ use by plan D6; the same rows confirm-03 replayed). The scorer asserts that
+  every pool source is `work`, `dev` or `holdout`, that the rc1 holdout has its `score.json`, that no pool statement
+  belongs to any registered fresh set, and that every fresh row is dated after the latest pool row and is not in the
+  pool. Earlier spent fresh sets are not added as warm-up. The replay is initialised with the pool rows only.
+- Fresh rows with gold `unsure` are left out of the replay (the pool convention) and counted; the cold-start
+  block still scores a silent prediction on them as wrong. Replay artifacts with row ids go to
+  `private/lab/fresh/<set>/rc21/`, never into stdout.
+
+Dry run without a set (spends nothing, writes under `private/lab/rc3/h3/rc21-dryrun/` only, never under `fresh/`):
+`uv run --extra lab-train python experiments/fresh/score.py --models rc2.1 --dry-run-scope tune` verifies
+`RC21.json`, runs the same replay, rerank and report code on the tune rows, and checks it reproduces the stored
+H0 records, top-10, candidate lists, measured 9B prompts and picks, and the h3.md paired numbers.
+
 ## Guarantees and limits
 
 - The final models are pinned by sha256 in `FINAL.json` (exactly the three
