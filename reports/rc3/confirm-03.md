@@ -1,4 +1,4 @@
-# rc3 confirm use 3 of 6 (assembled: rc2 under H0 + H3 v2 suggest-only rerank): counts only
+# rc3 confirm ticket 03, use 2 of 6 (assembled: rc2 under H0 + H3 v2 suggest-only rerank): counts only
 
 Ticket `private/lab/rc3/tickets/03-assembled.json` sha256 `358b1e6589125565d46a03e650cf609be2c7e71fa3f0f449eeca70113dcaccf9` (with copied harness/rerank/candidates sources).
 Frozen: chain list `8d27a7a7...981f`, prompt `533797c3...7b7c`, category guide `16c33e58...156d`; git blobs harness `39e7f476`, rerank `90ad7f17`, candidates `d36bc85d`.
@@ -29,9 +29,10 @@ Silent precision by source (base): mem_conf 98.57% (344/349), mem_prov 93.30% (1
 | coverage >= 78% | 0.765020 | **FAIL** |
 | burden delta CI90 upper <= +5% of base | -2.68% | PASS |
 
-rc3 does not promote on this run: three gates fail. Confirm use 3 of 6 is spent; no re-tuning.
+rc3 does not promote on this run: three gates fail. Confirm ticket 03 is spent; no re-tuning. Ledger: ticket 02 (H1) was never spent, so this is use 2 of 6; the ticket JSON and `rerank.py` keep the label "3 of 6" (asserted by the ticket, left unchanged).
 
 ## Notes
-- The tune projection (+4.33 pts top-1) did not hold on confirm (+1.74); the asked-row gain (+7.39) is about a third of tune's (+19.2) but its CI90 excludes 0.
-- Coverage 76.5% is below the 78% gate with H1 dropped; precision comes from the base harness, unchanged by suggest-only H3.
+- The tune projection (+4.33 pts top-1) did not hold on confirm (+1.74); the asked-row gain (+7.39) is 38% of tune's (+19.2) but its CI90 excludes 0. Tune was optimistic (CI90s do not overlap). Every H3 and assembled value landed inside the plan §5 pre-registered ranges.
+- Coverage 76.5% is below the 78% gate (H1 would not have helped: it cost 6.36 pts on tune); precision comes from the base harness, unchanged by suggest-only H3.
+- Provisional memory causes 12 of the 19 silent errors (93.30% vs 98.5% on tune).
 - Unverified: single-annotator labels; one confirm run; the CP bound is two-sided 95% as in the harness.
