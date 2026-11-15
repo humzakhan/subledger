@@ -2,11 +2,12 @@
 
 Local, private: reads private/lab/rc3/pool.jsonl + split.json (G1 mode reads the rc2 train rows through experiments/rc2/cat_arms).
 Stdout and reports hold counts and metrics only; per-row records stay under private/lab/rc3/.
-Run: uv run --quiet --extra lab-train python experiments/rc3/harness.py --mode g1|baseline|confirm1|levers [--workers 20] [--levers]
+Run: uv run --quiet --extra lab-train python experiments/rc3/harness.py --mode g1|baseline|confirm1|levers|h0 [--workers 20] [--levers] [--outdir DIR]
   g1        G1 reproduction on the 1,294 rc2 rows (unchanged)
   baseline  S0 step 4 on TUNE rows only: grouped-by-mk2 CV, forward-chained warm replay (memory-only + rc2 method), month-1 cold start
   confirm1  CONFIRM USE 1: rc2-method warm replay over the full timeline, aggregates for confirm rows; refuses without a matching ticket
   levers    paired base vs experiments/rc3/levers.py on tune (same folds / replay), merchant-cluster bootstrap 90% CI of the coverage delta
+  h0        H0 harness (plan 2026-11-15-rc3-v3 step 6.1) on TUNE only: provenance memory, confirmed-only calibration, source split, earlier-only cold start
 
 Leakage rules: memory, model fit and calibration at a replay point use only rows dated earlier than that point's month (memory also updates
 inside the month); tune modes never load confirm rows; CV folds are by the ORIGINAL mk2 (`grp`) even when levers re-key rows.
@@ -33,6 +34,7 @@ import train_v6 as v6  # noqa: E402
 from finlab.lab.diagnose import merchant_key_v2  # noqa: E402
 
 OUT = ca.DATA / 'private/lab/rc3'
+WOUT = OUT  # write directory for per-run artifacts (--outdir); inputs (pool, split, ticketed baselines) always come from OUT
 POOL = OUT / 'pool.jsonl'
 SPLIT = OUT / 'split.json'
 LEVERS_PATH = Path(__file__).resolve().parent / 'levers.py'
@@ -154,6 +156,8 @@ def _cv_job(args: tuple):
 def _chain_fit(args: tuple):
     """Replay fit on earlier-month rows (labels = filed/asked labels); scores one slice."""
     train, held = args
+    if not held:
+        return []
     model = v6.ModelX(train, 'aG', m_extra(train, CFG[1]))
     return _lr_rows(model, held)
 
@@ -248,7 +252,7 @@ def run_cv(pool: ProcessPoolExecutor, rows: list[dict], tag: str, seed: int = 0)
     recs = cv_rc2_method(pool, 'grp', f'rc3-outer-{seed}', f'rc3-inner-{seed}', 'grp', meta)
     rep = {'rc2_method': cv_stats(recs) | cv_boot(recs) | top1_stats(recs), 'rules': rule_stats(recs),
            'memory_only': cv_stats(recs, 'pred_mem') | {'note': 'memory cannot file a merchant it has not seen: grouped-CV unseen coverage is 0 by construction'}}
-    (OUT / f'cv-recs-{tag}.json').write_text(json.dumps(recs), encoding='utf-8')
+    (WOUT / f'cv-recs-{tag}.json').write_text(json.dumps(recs), encoding='utf-8')
     return rep, recs
 
 
@@ -260,72 +264,99 @@ def months_of(rows: list[dict]) -> list[str]:
 
 
 class Chain:
-    """Forward-chained replay for one method. Memory (key -> filed/asked labels) is updated online inside a month; the model, calibration
+    """Forward-chained replay for one method. Memory (key -> {label: provenance}) is updated online inside a month; the model, calibration
     and thresholds see only rows of EARLIER months, with the labels the app would have: gold for asked rows, its own output for silent rows.
-    Order of precedence for a row: conflicting memory -> ask; single-label memory -> silent; lever rule hit -> silent; model/gate -> silent or ask."""
+    Order of precedence for a row: conflicting memory -> ask; single-label memory -> silent; lever rule hit -> silent; model/gate -> silent or ask.
 
-    def __init__(self, rows: list[dict], method: str, pool: ProcessPoolExecutor):
+    h0=False is the legacy S0 behaviour (confirm use 1 ran on it). h0=True (plan step 6.1) adds provenance: a label is 'conf' (asked row ->
+    gold) or 'prov' (silent output). A confirmed label replaces the key's provisional entries. The model still TRAINS on every label the app
+    holds, but thresholds / synthetic gate are fitted on confirmed rows only, and MIN_PRIOR counts confirmed rows."""
+
+    def __init__(self, rows: list[dict], method: str, pool: ProcessPoolExecutor, h0: bool = False):
         self.months = months_of(rows)
         self.rows = {m: sorted((r for r in rows if r['month'] == m), key=lambda r: (r['date'], r['id'])) for m in self.months}
-        self.method, self.pool = method, pool
-        self.memory: dict[str, set] = defaultdict(set)
+        self.method, self.pool, self.h0 = method, pool, h0
+        self.memory: dict[str, dict[str, str]] = defaultdict(dict)
         self.train: list[dict] = []
         self.seen_keys: set[str] = set()
+        self.month_info: list[dict] = []
 
-    def _month_model(self, month_rows: list[dict]) -> tuple[dict, dict]:
-        """Fit on prior rows and tune the gate/threshold on prior rows only; returns (scored rows by id, params)."""
+    def _month_model(self, month_rows: list[dict]) -> tuple[dict, dict, dict]:
+        """Fit on prior rows and tune the gate/threshold on prior rows only; returns (scored rows by id, params, calibration info)."""
         n = len(self.train)
+        n_cal = sum(r['conf'] for r in self.train) if self.h0 else n  # calibration rows: confirmed only under H0
         tasks = [(self.train, month_rows)]
-        if n >= MIN_PRIOR:
+        if n_cal >= MIN_PRIOR:
             for j in range(4):
+                held = [r for r in self.train if c2.fold_of(r['grp'], 4, 'rc3-chain-inner') == j]
                 tasks.append(([r for r in self.train if c2.fold_of(r['grp'], 4, 'rc3-chain-inner') != j],
-                              [r for r in self.train if c2.fold_of(r['grp'], 4, 'rc3-chain-inner') == j]))
+                              [r for r in held if r['conf']] if self.h0 else held))
         got = [f.result() for f in [self.pool.submit(_chain_fit, t) for t in tasks]]
         scored = {r['id']: r for r in got[0]}
-        if n >= MIN_PRIOR:
+        if n_cal >= MIN_PRIOR:
             p, _ = ca.tune([r for part in got[1:] for r in part], 'syn', False, 0.)
         else:
             p = {'key': 'syn', 'syn': set(), 'pl': set(), 's': 0., 't': FALLBACK_T}
-        return scored, p
+        return scored, p, {'train_rows': n, 'calibration_rows': n_cal, 'calibration': 'tuned' if n_cal >= MIN_PRIOR else 'fallback',
+                           'threshold': p['t'], 'gated_categories': len(p['syn'])}
 
     def run(self) -> list[dict]:
         out: list[dict] = []
         for mi, month in enumerate(self.months):
             rows = self.rows[month]
-            scored, p = self._month_model(rows) if self.method == 'rc2' else (None, None)
+            scored, p, info = self._month_model(rows) if self.method == 'rc2' else (None, None, {})
+            self.month_info.append({'month_index': mi, 'rows': len(rows)} | info)
+            fallback = info.get('calibration') == 'fallback'
             new_train = []
             for r in rows:
-                key, mem = r['mk2'], self.memory.get(r['mk2'], set())
+                key, mem = r['mk2'], self.memory.get(r['mk2'], {})
                 first = key not in self.seen_keys
                 top3 = scored[r['id']]['top3'] if scored is not None else []
+                mpred = ca.predict(scored[r['id']], p) if scored is not None else None  # model decision ignoring memory (cold-start view)
                 rc, rid = r['rule']
                 label, src = None, None
                 if len(mem) > 1:
                     action = 'ask'  # conflicting memory: ask
                 elif len(mem) == 1:
-                    action, label, src = 'silent', next(iter(mem)), 'mem'
+                    label = next(iter(mem))
+                    action, src = 'silent', ('mem' if not self.h0 else 'mem_conf' if mem[label] == 'conf' else 'mem_prov')
                 elif rc:
                     action, label, src = 'silent', rc, 'rule'
                 elif scored is not None:
-                    q = ca.predict(scored[r['id']], p)
-                    action, label, src = ('silent', q, 'model') if q is not None else ('ask', None, None)
+                    action, label, src = ('silent', mpred, 'model') if mpred is not None else ('ask', None, None)
                 else:
                     action = 'ask'
                 if action == 'silent':
                     cost, trained = (0 if label == r['gold'] else COSTS['silent_wrong']), label
                     top1 = label
+                    self.memory[key].setdefault(label, 'prov')  # silent output is provisional; an existing entry keeps its provenance
                 else:
                     cost, trained = ask_cost(r['gold'], top3), r['gold']
                     top1 = top3[0] if top3 else None
-                self.memory[key].add(trained)
+                    d = self.memory[key]
+                    if self.h0:  # confirmed label replaces provisional entries so a resolved key stops asking
+                        for l in [l for l, v in d.items() if v == 'prov']:
+                            del d[l]
+                    d[trained] = 'conf'
                 self.seen_keys.add(key)
-                new_train.append({'id': r['id'], 'raw_description': r['raw_description'], 'mk2': key, 'grp': r['grp'], 'gold': trained})
+                new_train.append({'id': r['id'], 'raw_description': r['raw_description'], 'mk2': key, 'grp': r['grp'], 'gold': trained,
+                                  'conf': action == 'ask'})
                 out.append({'id': r['id'], 'mk2': key, 'grp': r['grp'], 'month': month, 'month_index': mi, 'gold': r['gold'], 'first_seen': first,
                             'action': action, 'label': label, 'src': src, 'rule_id': rid if src == 'rule' else None, 'cost': cost,
                             'correct': action == 'silent' and label == r['gold'], 'top1': top1, 'top1_ok': top1 == r['gold'],
-                            'top3_ok': r['gold'] in top3, 'm3': r['m3'], 'sp': r['sp']})
+                            'top3_ok': r['gold'] in top3, 'm3': r['m3'], 'sp': r['sp'], 'mpred': mpred,
+                            'mtop1': top3[0] if top3 else None, 'calib_fallback': fallback})
             self.train += new_train
         return out
+
+
+def by_source(sil: list[dict]) -> dict:
+    """Silent rows and precision per source (mem / mem_prov / mem_conf / model / rule)."""
+    by: dict = defaultdict(lambda: [0, 0])
+    for r in sil:
+        by[r['src']][0] += 1
+        by[r['src']][1] += r['correct']
+    return {k: {'silent': a, 'correct': b, 'precision': round(b / a, 4), 'cp_lower95': cp_lower(b, a)} for k, (a, b) in sorted(by.items())}
 
 
 def agg(recs: list[dict]) -> dict:
@@ -344,7 +375,7 @@ def agg(recs: list[dict]) -> dict:
             'silent_precision_cp_lower95': cp_lower(ok, len(sil)), 'top1_incl_suggestions': share(recs, lambda r: r['top1_ok']),
             'top1_incl_suggestions_unseen': share(first, lambda r: r['top1_ok']), 'asks': len(asks),
             'top3_on_asked': share(asks, lambda r: r['top3_ok']), 'top1_on_asked': share(asks, lambda r: r['top1_ok']),
-            'burden_per_100': round(100 * sum(r['cost'] for r in recs) / n, 2), 'first_seen_rows': len(first)}
+            'burden_per_100': round(100 * sum(r['cost'] for r in recs) / n, 2), 'first_seen_rows': len(first), 'by_source': by_source(sil)}
 
 
 def agg_boot(recs: list[dict], n_boot: int = BOOT, seed: int = SEED) -> dict:
@@ -404,6 +435,32 @@ def cold_start(cv: list[dict], rows: list[dict]) -> dict:
             'accounts': len({r['account'] for r in rows})}
 
 
+def cold_start_h0(recs: list[dict], rows: list[dict]) -> dict:
+    """H0 month-1 cold start (tune): per account, its first pool statement in date order with EMPTY memory keyed by mk2 (as in replay). The model
+    decision is the replay's own (`mpred`/`mtop1`): fitted on rows of strictly EARLIER months only, calibrated on confirmed rows only."""
+    by = {r['id']: r for r in recs}
+    first_sid: dict = {}
+    for r in sorted(rows, key=lambda r: (r['date'], r['id'])):
+        first_sid.setdefault(r['account'], r['statement_id'])
+    mem: dict = defaultdict(set)
+    out = []
+    for r in sorted((r for r in rows if r['statement_id'] == first_sid[r['account']]), key=lambda r: (r['account'], r['date'], r['id'])):
+        c = by[r['id']]
+        m = mem[(r['account'], r['mk2'])]
+        label = next(iter(m)) if len(m) == 1 else (None if m else c['mpred'])
+        silent = label is not None
+        out.append({'silent': silent, 'correct': silent and label == r['gold'], 'top1_ok': (label if silent else c['mtop1']) == r['gold'],
+                    'fallback': c['calib_fallback'], 'month_index': c['month_index']})
+        mem[(r['account'], r['mk2'])].add(label if silent else r['gold'])
+    sil = [x for x in out if x['silent']]
+    ok = sum(x['correct'] for x in sil)
+    return {'rows': len(out), 'silent': len(sil), 'silent_coverage': round(len(sil) / len(out), 4) if out else None,
+            'silent_correct': ok, 'silent_precision': round(ok / len(sil), 4) if sil else None, 'silent_precision_cp_lower95': cp_lower(ok, len(sil)),
+            'top1_incl_suggestions': round(sum(x['top1_ok'] for x in out) / len(out), 4) if out else None,
+            'accounts': len({r['account'] for r in rows}), 'rows_in_fallback_calibration_months': sum(x['fallback'] for x in out),
+            'rows_in_first_replay_month': sum(x['month_index'] == 0 for x in out)}
+
+
 def run_replays(pool: ProcessPoolExecutor, rows: list[dict], methods: tuple[str, ...]) -> dict:
     with ThreadPoolExecutor(len(methods)) as threads:
         jobs = {m: threads.submit(lambda m=m: Chain(rows, m, pool).run()) for m in methods}
@@ -436,9 +493,26 @@ def run_baseline(workers: int) -> dict:
         rep['tune_cv_grouped'], cvrecs = run_cv(pool, rows, 'base')
         recs = run_replays(pool, rows, ('memory', 'rc2'))
     for m, rs in recs.items():
-        (OUT / f'replay-recs-tune-{m}.json').write_text(json.dumps(rs), encoding='utf-8')
+        (WOUT / f'replay-recs-tune-{m}.json').write_text(json.dumps(rs), encoding='utf-8')
     rep['tune_replay'] = {m: populations(rs) for m, rs in recs.items()}
     rep['cold_start_month1'] = cold_start(cvrecs, rows)
+    rep['runtime_seconds'] = round(time.time() - t0, 1)
+    return rep
+
+
+def run_h0(workers: int) -> dict:
+    """H0 on TUNE only: grouped CV (unchanged protocol, all labels are gold), provenance warm replay of rc2, earlier-only cold start."""
+    t0 = time.time()
+    rows = load_pool('tune')
+    rep: dict = {'scope': 'tune', 'rows': len(rows), 'split_sha256': hashlib.sha256(SPLIT.read_bytes()).hexdigest(), 'harness': 'H0'}
+    with ProcessPoolExecutor(workers, initializer=_winit, initargs=('pool', rows, False)) as pool:
+        rep['tune_cv_grouped'], _ = run_cv(pool, rows, 'h0')
+        chain = Chain(rows, 'rc2', pool, h0=True)
+        recs = chain.run()
+    (WOUT / 'replay-recs-tune-rc2-h0.json').write_text(json.dumps(recs), encoding='utf-8')
+    rep['tune_replay_h0'] = populations(recs)
+    rep['calibration_by_month'] = chain.month_info
+    rep['cold_start_month1_h0'] = cold_start_h0(recs, rows)
     rep['runtime_seconds'] = round(time.time() - t0, 1)
     return rep
 
@@ -485,23 +559,29 @@ def run_levers(workers: int) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--mode', choices=('g1', 'baseline', 'confirm1', 'levers'), required=True)
+    ap.add_argument('--mode', choices=('g1', 'baseline', 'confirm1', 'levers', 'h0'), required=True)
     ap.add_argument('--workers', type=int, default=20)
     ap.add_argument('--levers', action='store_true', help='levers mode: import experiments/rc3/levers.py (normalize, apply_rules)')
     ap.add_argument('--ticket', type=Path)
+    ap.add_argument('--outdir', type=Path, help='write outputs here instead of private/lab/rc3 (e.g. private/lab/rc3/h0)')
     a = ap.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
+    global WOUT
+    if a.outdir:
+        WOUT = a.outdir
+    WOUT.mkdir(parents=True, exist_ok=True)
     if a.mode == 'g1':
         rep, name = run_g1(a.workers), 'g1.json'
     elif a.mode == 'baseline':
         rep, name = run_baseline(a.workers), 'baseline-tune.json'
     elif a.mode == 'confirm1':
         rep, name = run_confirm1(a.workers, a.ticket), 'confirm-use-01.json'
+    elif a.mode == 'h0':
+        rep, name = run_h0(a.workers), 'h0-tune.json'
     else:
         if not a.levers or not LEVERS_PATH.exists():
             raise SystemExit('levers mode needs --levers and experiments/rc3/levers.py')
         rep, name = run_levers(a.workers), 'levers-paired.json'
-    (OUT / name).write_text(json.dumps(rep, indent=1), encoding='utf-8')
+    (WOUT / name).write_text(json.dumps(rep, indent=1), encoding='utf-8')
     print(json.dumps(rep), flush=True)
 
 
