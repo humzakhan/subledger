@@ -6,6 +6,9 @@ import json
 import math
 import random
 import heapq
+import tempfile
+from collections import OrderedDict
+from collections.abc import Iterable, Iterator
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -43,15 +46,19 @@ def enrich(rows: list[dict], keys: VendorKeys) -> list[dict]:
         r['ledger_id'] = r['source'] + ':' + r['ledger_unit']
     return sorted(rows, key=lambda r: (r['ledger_id'], r['date'], r['row_id']))
 
-def episodes(rows: list[dict], target: str, *, k: int = 0, subset: bool = False, unseen: bool = False):
+def episodes(rows: Iterable[dict], target: str, *, k: int = 0, subset: bool = False, unseen: bool = False, candidate_cap: int = 30):
     """Yield before updating history: same-date order is row_id, never future rows."""
+    if not 2 <= candidate_cap <= 30: raise ValueError('Candidate cap must be 2..30')
     if not 0 <= k <= 8:
         raise ValueError('k must be 0..8')
     history = defaultdict(list)
     vendors = defaultdict(Counter)
     stats = defaultdict(lambda: [0, 0.0, 0.0])
     maps = {}
+    previous_ledger = None
     for r in rows:
+        if r['ledger_id'] != previous_ledger:
+            history.clear(); vendors.clear(); stats.clear(); previous_ledger = r['ledger_id']
         source = r['source']
         name = NATIVE[source] if target == 'native' else target
         if name not in maps:
@@ -72,7 +79,7 @@ def episodes(rows: list[dict], target: str, *, k: int = 0, subset: bool = False,
         candidates = [dict(c, cat_id=str(c['cat_id'])) for c in cats]
         if subset and len(candidates) > 2:
             others = [c for c in candidates if c['cat_id'] != gold]
-            candidates = [c for c in candidates if c['cat_id'] == gold] + rng.sample(others, rng.randint(1, min(31, len(others))))
+            candidates = [c for c in candidates if c['cat_id'] == gold] + rng.sample(others, rng.randint(1, min(candidate_cap-1, len(others))))
             rng.shuffle(candidates)
         ids = {c['cat_id'] for c in candidates}
         examples = [e for e in prior if e['gold_cat_id'] in ids][-k:] if k else []
@@ -141,33 +148,95 @@ def load_public(sources: list[str], limit: int | None = None) -> tuple[list[dict
     reserved['train_vendor_keys']=sorted({r['vendor_key'] for r in rows if r['split']=='train'})
     return enrich(rows,keys),reserved
 
+
+class DiskRows:
+    """One source pass, <=32 open writers, one ledger resident during iteration."""
+    def __init__(self, sources: list[str], limit: int | None, directory: str):
+        self.paths = {}; self.counts = Counter(); self.bytes = Counter()
+        self.reserved = None
+        handles = OrderedDict()
+        keys = VendorKeys(); agencies=set(); vendors=set(); train_vendors=set(); inputs={}
+        try:
+            for source in sources:
+                if source not in ('delaware','dc','ct','la'): raise ValueError('Public source required')
+                path=guard(DATA/'norm'/(source+'.jsonl')); mapper=Mapper(source)
+                # Hash while streaming: no second source scan.
+                hasher=hashlib.sha256()
+                with path.open('rb') as f:
+                    for i,line in enumerate(f):
+                        if limit is not None and i>=limit: break
+                        hasher.update(line); r=json.loads(line)
+                        if r['source']!=source: raise ValueError('Unexpected source')
+                        r['vendor_key']=keys.vendor_key(r['vendor_raw'])
+                        if not r['vendor_key']: continue
+                        r['mapped']=mapper.apply(r['native_label'],r['vendor_raw'],r.get('native_label_2',''))
+                        r['ledger_id']=source+':'+r['ledger_unit']; r['split']=split(r)
+                        a=agency_key(source,r['ledger_unit'])
+                        if bucket('agency',a)>=70: agencies.add(a)
+                        if bucket('vendor',r['vendor_key'])>=80: vendors.add(r['vendor_key'])
+                        lid=r['ledger_id']; shard=self.paths.setdefault(lid,Path(directory)/(digest('ledger',lid)+'.jsonl'))
+                        if lid not in handles:
+                            if len(handles)>=32: handles.popitem(last=False)[1].close()
+                            handles[lid]=shard.open('a',encoding='utf-8')
+                        handles.move_to_end(lid)
+                        payload=json.dumps(r,ensure_ascii=False)+'\n'; handles[lid].write(payload)
+                        self.counts[lid]+=1; self.bytes[lid]+=len(payload.encode('utf-8'))
+                inputs[source]=dict(sha256=hasher.hexdigest(),scope='full' if limit is None else 'limited-prefix',limit=limit)
+        finally:
+            for f in handles.values(): f.close()
+        legacy=DATA/'edev-v0/reserved.json'
+        old=json.loads(legacy.read_text(encoding='utf-8')) if legacy.exists() else {}
+        agencies.update(u for values in old.get('dev_agency_units',{}).values() for u in values)
+        vendors.update(old.get('dev_vendor_keys',[]))
+        self.agencies=agencies; self.vendors=vendors
+        for r in self:
+            if r['split']=='train': train_vendors.add(r['vendor_key'])
+        contracts={str(p.relative_to(TAX.parent)):sha256(p) for p in list(TAX.glob('*-v1.yaml'))+list((TAX.parent/'map').glob('*-v*.yaml'))+[(TAX.parent/'map/nsi-aliases-v1.json'),(TAX.parent/'map/build.py'),Path(__file__)]}
+        self.reserved=dict(version=1,seed=SEED,agency_keys=sorted(agencies),vendor_keys=sorted(vendors),train_vendor_keys=sorted(train_vendors),inputs=inputs,contracts=contracts)
+        if legacy.exists(): self.reserved['legacy_reserved_sha256']=sha256(legacy)
+    def __iter__(self) -> Iterator[dict]:
+        for lid,path in sorted(self.paths.items()):
+            with path.open(encoding='utf-8') as f: rows=[json.loads(line) for line in f]
+            rows.sort(key=lambda r:(r['date'],r['row_id']))
+            for r in rows:
+                if r['split']=='train' and (agency_key(r['source'],r['ledger_unit']) in self.agencies or r['vendor_key'] in self.vendors): r['split']='excluded'
+                yield r
+            del rows
+
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--out',type=Path,required=True); p.add_argument('--mode',choices=['train','edev'],required=True)
     p.add_argument('--sources',nargs='+',default=['delaware','dc','ct','la']); p.add_argument('--limit',type=int)
-    p.add_argument('--base-rows',type=int,default=80); a=p.parse_args()
-    if a.base_rows < 1 or (a.mode=='edev' and a.base_rows > 80): raise ValueError('Positive base rows; edev capped at 80')
-    rows,reserved=load_public(a.sources,a.limit); out=guard(a.out)
-    out.mkdir(parents=True,exist_ok=False); (out/'reserved.json').write_text(json.dumps(reserved,indent=2),encoding='utf-8')
-    report={}
-    for s in (['train'] if a.mode=='train' else ['select','calib']):
-        pool=[r for r in rows if r['split']==s]
-        def generate():
-            for target in ('guide23','schedc','t2125','native'):
-                for k in ([0,4] if a.mode=='edev' else [0,4,8]):
-                    stream=episodes(pool,target,k=k,subset=a.mode=='train')
-                    selected=[]
-                    # Reservoirs retain only the smallest seeded ranks per source.
-                    reservoirs=defaultdict(list)
-                    quota=a.base_rows//len(a.sources)
-                    for e in stream:
-                        h=reservoirs[e['source']]; rank=-int(digest('sample',e['episode_id']),16)
-                        if len(h)<quota: heapq.heappush(h,(rank,e['episode_id'],e))
-                        elif rank>h[0][0]: heapq.heapreplace(h,(rank,e['episode_id'],e))
-                    for source in a.sources: selected.extend(t[2] for t in sorted(reservoirs[source],reverse=True))
-                    for e in selected:
-                        yield e
-                        yield renamed(e)
-        report[s]=write_set(out/s,generate(),provenance=reserved)
-    print(json.dumps(report))
+    p.add_argument('--base-rows',type=int,default=320); p.add_argument('--native-candidate-cap',type=int,default=30); a=p.parse_args()
+    if (a.limit is not None and a.limit<1) or a.base_rows < len(a.sources) or not 2<=a.native_candidate_cap<=30 or len(set(a.sources))!=len(a.sources): raise ValueError('Invalid row/candidate caps or duplicate sources')
+    out=guard(a.out)
+    temporary=tempfile.TemporaryDirectory(prefix='opencat-ledgers-')
+    try:
+        rows=DiskRows(a.sources,a.limit,temporary.name); reserved=rows.reserved
+        out.mkdir(parents=True,exist_ok=False); (out/'reserved.json').write_text(json.dumps(reserved,indent=2),encoding='utf-8')
+        report={}
+        for s in (['train'] if a.mode=='train' else ['select','calib']):
+            def generate():
+                for target in ('guide23','schedc','t2125','native'):
+                    for k in ([0,4] if a.mode=='edev' else [0,4,8]):
+                        stream=episodes((r for r in rows if r['split']==s),target,k=k,subset=a.mode=='train' or target=='native',candidate_cap=a.native_candidate_cap)
+                        selected=[]
+                        # Reservoirs retain only the smallest seeded ranks per source.
+                        reservoirs=defaultdict(list)
+                        quota=a.base_rows//len(a.sources)
+                        for e in stream:
+                            h=reservoirs[e['source']]; rank=-int(digest('sample',e['episode_id']),16)
+                            if len(h)<quota: heapq.heappush(h,(rank,e['episode_id'],e))
+                            elif rank>h[0][0]: heapq.heapreplace(h,(rank,e['episode_id'],e))
+                        for source in a.sources: selected.extend(t[2] for t in sorted(reservoirs[source],reverse=True))
+                        for e in selected:
+                            yield e
+                            yield renamed(e)
+            report[s]=write_set(out/s,generate(),provenance=reserved)
+        import psutil
+        report['resources']=dict(peak_rss_bytes=psutil.Process().memory_info().peak_wset,largest_ledger_rows=max(rows.counts.values(),default=0),largest_ledger_bytes=max(rows.bytes.values(),default=0),ledger_count=len(rows.paths))
+        (out/'build-receipt.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
+        print(json.dumps(report))
+    finally:
+        temporary.cleanup()
 
 if __name__=='__main__': main()
