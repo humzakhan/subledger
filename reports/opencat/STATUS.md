@@ -18,7 +18,7 @@
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (S2a fetch/normalize) | GPT Sol / Opus | S2a `…a29a4d63` | Data frozen, rates measured |
+| S2 | Pipeline build + label audit + throughput timing | running (S2a done; S2b maps next) | GPT Sol / Opus | S2a `…a29a4d63` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -52,3 +52,6 @@
 - 2026-11-16: S0d runners built (stock rerank 0.6B/4B bf16, TF-IDF on the train pool, 9B via llama.cpp Q4_K_M).
   Full Day-0 on edev-v0 is running in the background → finance-models-data/opencat/day0. When it finishes, score
   each system on its eligible subset (TF-IDF canonical only; 9B on the 3k cap) and compare on shared IDs.
+- 2026-11-16: S2a done. Normalized after PII drops: CT 2.23M (231k sole-proprietor drops), LA 2.17M,
+  Delaware 575k, DC 107k, Toronto 866k (sealed, counts only). Currency for US sources comes from accounting
+  context (USD); single-member LLCs are kept. The name heuristic is imperfect; the S7 PII review re-checks it.
