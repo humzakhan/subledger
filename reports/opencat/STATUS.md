@@ -18,7 +18,7 @@
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (S2a done; S2b maps running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58` | Data frozen, rates measured |
+| S2 | Pipeline build + label audit + throughput timing | running (S2a, S2b drafts done; Opus label audit running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`, `c4241c9` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -57,3 +57,7 @@
   context (USD); single-member LLCs are kept. The name heuristic is imperfect; the S7 PII review re-checks it.
 - 2026-11-16: launched S2b (taxonomy bank guide23/schedc/t2125 + native lists; maps with a U bucket; Toronto map
   from its label list only; NSI vendor keys; 300-row audit sample). Opus label audit follows; then S2c (edev-v1).
+- 2026-11-16: S2b drafts done (`c4241c9`). Row coverage guide23/schedc: Delaware 82/33%, DC 75/26%, CT 38/43%,
+  LA 11/11% (LA is 72% "supplies & other services" → U). NSI match 4–12% of rows. Maps look over-conservative;
+  the Opus audit checks the top labels for U defaults that should map. Toronto NSI rate is deferred to the S2c
+  sealed builder (counts only). The CRA page timed out, so the T2125 lines still need checking against the source.
