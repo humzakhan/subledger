@@ -17,8 +17,8 @@
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
-| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (v0 shakedown stopped at 4B; scoring 0.6B/TF-IDF/4B-partial; real Day-0 on edev-v1) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (maps frozen; smokes pass `10f2874`; r3: 0.6B parity + batched training + final data build) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
+| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (Day-0 on edev-v1 select: stock 0.6B/4B, TF-IDF, 9B ≤ 3k) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175`; v1 `…8dca590a` | Day-0 table filled |
+| S2 | Pipeline build + label audit + throughput timing | running (data frozen `853c082`; S2d: shuffled stratified train mixes) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f`; r3 `…03f09e7c`; S2d `…8dca590a` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -88,3 +88,9 @@
 - 2026-11-16: S2c r3 in progress: parity matrix and batched 0.6B/4B throughput runs written; the final train-pairs build
   (pairs-v1) is running. Cloud: GPU-rental scout done (`10f51b2`, RunPod Secure recommended, about $10/4B run modeled);
   Together/Fireworks managed fine-tune scout running (Luna). No spend without the user's approval.
+- 2026-11-16: S2c r3 done (`853c082`). No 0.6B scoring bug: the official format reproduces 11.9% on edev-v0 (0/300 on the
+  guide23 k0 prefix vs 4B 44%); orientation A frozen. Batched throughput: 0.6B 183.6k pairs/h (19x), 4B 37.2k pairs/h (5.9x).
+  Frozen v1: edev select 5,120 / calib 5,100 episodes; etest 3,200 sealed (+600 baseline subset); train 42.0M episodes →
+  300.6M pairs (12.6 GB), reserved v1 violations 0. Defect: the pair stream is ordered, so a pairs-budget run trains on a
+  skewed prefix. Launched S2d (Sol): nested shuffled stratified mixes (2M pilot ⊂ 20M full) + Day-0 on edev-v1 select +
+  0.6B degeneracy diagnostic. Together/Fireworks scout (`502e9a2`): raw GPU is the better fit (custom loss, base model).
