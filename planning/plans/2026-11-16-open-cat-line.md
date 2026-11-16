@@ -404,3 +404,13 @@ overnight 4B pilot), S4 (same day), S5 (2) and S6–S7 (1). These are estimates 
   - **R3:** no real small-business/nonprofit ledger passed. Open Collective failed because its ToS requires
     written consent; Atlanta has no licence. R3 is dropped from S0d/S6, and its fresh-2 role and the model
     card's "real small business unmeasured" note stand.
+
+### 2026-11-16 S2 label audit outcome (Opus)
+
+- Audit 1 (300 rows) → 326 rule edits + regex word-boundary fix (maps v2). Re-audit (300 fresh rows, the single
+  planned re-audit) → 11 exclusion edits + 1 optional LA exclusion, all applied; maps frozen (`map/FROZEN.json`).
+- Weighted mapped-row noise after exclusions: DE 0%, DC ≤ 2.1%, CT ≤ 2.2%; pooled ≈ 1.2% / 3.2% / 3.0%
+  (guide23 / schedc / t2125), so the pooled ≤ 5% target is met.
+- **Deviation:** LA alone stays above 5% (≈ 6.5–8.6% ± 3, vendor-level contamination inside mostly correct broad
+  labels). LA is kept because pooled noise passes and LA native-list episodes are noise-free by construction.
+  Per-source dev slices for LA are reported with this caveat.
