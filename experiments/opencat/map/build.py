@@ -43,15 +43,18 @@ def brand_index()->dict[str,str]:
  (HERE/'nsi-aliases-v1.json').write_text(json.dumps(result,ensure_ascii=False,sort_keys=True,indent=2),encoding='utf-8')
  return result
 class Mapper:
- def __init__(self,source:str):
+ def __init__(self,source:str,version:str="v2"):
   if source not in ('delaware','dc','ct','la','toronto'):raise ValueError('unknown source')
-  self.source=source;self.data=yaml.safe_load((HERE/(source+'-v1.yaml')).read_text(encoding='utf-8'))
+  if version not in ('v1','v2'):raise ValueError('unknown map version')
+  self.source=source;self.data=yaml.safe_load((HERE/(source+'-'+version+'.yaml')).read_text(encoding='utf-8'))
   self.old=yaml.safe_load((ROOT/'experiments/public_ledgers/label_map.yaml').read_text(encoding='utf-8'))
   legacy=self.data.get('legacy_guide23')
   if legacy and hashlib.sha256((ROOT/legacy['path']).read_bytes()).hexdigest()!=legacy['sha256']:raise ValueError('frozen public-map-1 hash changed')
- def apply(self,label:str,vendor:str='')->dict[str,str]:
+ def apply(self,label:str,vendor:str='',native_label_2:str='')->dict[str,str]:
   if self.source=='toronto' and vendor:raise ValueError('sealed source permits labels only')
   e=self.data['entries'].get(label,dict(guide23='U',schedc='U',t2125='U',rule_id='unlisted')).copy()
+  if self.source=='la':
+   e=self.data.get('secondary_entries',{}).get(label+'||'+native_label_2,e).copy()
   if self.source in ('delaware','dc'):
    key=old_key(vendor)
    over=self.old['key_overrides'].get(key,{})
@@ -81,7 +84,7 @@ def run()->None:
     row=json.loads(line);vendor=row['vendor_raw'];label=row['native_label'];labels[label]+=1;total+=1
     if vendor not in cache:cache[vendor]=keys.vendor_key(vendor)
     matched+=normalize_name(vendor) in index
-    e=mapper.apply(label,vendor)
+    e=mapper.apply(label,vendor,row.get("native_label_2", ""))
     for target in ('guide23','schedc','t2125'):
      counts[target]+=e[target]!='U'
      stratum=(source,target,label,e[target]=='U');seen[stratum]+=1

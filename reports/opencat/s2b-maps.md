@@ -145,3 +145,37 @@ Top 20 highest-volume native labels with at least one U assignment (operational 
 - CRA line list awaits publisher-source verification after timeout.
 - Toronto NSI aggregate requires explicit permission to process vendor strings without exposing them.
 - No business purpose or tax eligibility is inferred from merchant industry alone; broad MCC retail labels usually remain U in tax maps.
+
+## v2 after audit
+
+Applied all 326 exact audit entry edits: Delaware 39, DC 120, CT 93, LA 74. Accepted vehicle-insurance, employee-benefit, membership, training, rent, licenses and other-expense rule IDs. v1 files are preserved; Mapper defaults to v2 and supports explicit v1. Delaware/DC guide23 public-map-1 label and vendor overrides are unchanged. No maps are frozen and no episodes were built.
+
+Coverage is non-U assignment, not accuracy; all percentages are row-weighted. v1 and v2 were recomputed over the same permitted public inputs; Toronto uses only its label-count aggregate.
+
+| Source | guide23 % v1 ? v2 | schedc % v1 ? v2 | t2125 % v1 ? v2 | NSI match % |
+|---|---:|---:|---:|---:|
+| delaware | 81.912 ? 81.912 | 32.829 ? 54.099 | 32.829 ? 54.099 | 11.726 |
+| dc | 74.851 ? 74.851 | 25.678 ? 50.387 | 25.678 ? 50.387 | 4.140 |
+| ct | 38.174 ? 48.756 | 42.930 ? 63.618 | 42.930 ? 63.618 | 3.914 |
+| la | 10.973 ? 21.325 | 11.224 ? 26.991 | 11.224 ? 26.991 | 6.413 |
+| toronto | 4.839 ? 4.839 | 5.333 ? 5.333 | 5.333 ? 5.333 | sealed; not computed |
+
+### LA secondary-label decisions
+
+LA exact secondary_entries keys are selected before primary-label fallback. The 12 highest-information audit-proposed pairs are authored. Petroleum maps to guide23 Fuel but tax codes U (vehicle/non-vehicle unknown); mixed maintenance materials/services stay U (supplies/repairs unknown). Other ten pairs use the proposed assignments. Broad FIELD EQUIPMENT EXPENSE, CONTRACTUAL SERVICES, litigation, construction, fund names and program names remain U through conservative primary-label fallback. Top-100 pair counts are in s2b-la-pair-counts.json. LA tax coverage rises 11.224% ? 26.991%; guide23 rises 10.973% ? 21.325%. This is lower than the audit estimate because ambiguous petroleum and mixed maintenance were retained as U.
+
+### Regex changes
+
+author.py rules changed: exclude, electric, insurance, office, software, repairs, vehicle-parts, fuel, nonvehicle-fuel, legal, travel, meals, advertising, freight, equipment-rent, premises-rent, property-tax, bank, supplies. All authoring families now have word boundaries (intentional lexical stems are explicit). Utilities also excludes revenue/tax/repair accounts and escapes the UTLTS.ELCTRC separator; insurance excludes medical/group-life/dental/life and employee coverage; fuel excludes generators; nonvehicle-fuel includes generators/watercraft/generation; postage is separated to office 18/8810; vehicle insurance precedes generic insurance. Repair/advertising guide23 defaults now match audit U. Existing v1 artifacts are protected from overwriting by the historical author.
+
+Every regex in build.py was reviewed: normalization/token regexes already have explicit token boundaries or whole-string normalization semantics; no build.py regex was changed. Frozen public-map-1 patterns are preserved. Actual v2 entries are the exact audited overlay, not regenerated heuristic predictions.
+
+### CRA publisher check
+
+Fetched [CRA T2125 2025 form](https://www.canada.ca/content/dam/cra-arc/formspubs/pbg/t2125/t2125-25e.pdf) on 2026-11-16 with the required User-Agent. SHA-256: `fae75091753cb1810404c00aaa3f2c1a91cfae942b73bace7e6b884f24a08738` (82536 bytes). Checked all 22 t2125-v1 category line codes and associated meanings against the form text: all match; no taxonomy edits required. Own-word descriptions retained. Evidence and receipt: taxonomy/evidence/t2125-25e.pdf, evidence/manifest.json and s2b-cra-check.json. Initial urllib attempts failed; curl succeeded. This closes the earlier source-fetch gap, without deciding the audit?s separate tax-treatment questions.
+
+### Fresh review sample
+
+s2b-reaudit-sample.csv contains 300 unique rows, zero identities overlapping the first sample (source, vendor, amount, native label), 180 changed-stratum rows (60%), 120 unchanged, and 40 U-target rows. Same columns and source ? target round-robin / square-root-volume reservoir design as v1, with LA secondary labels included in strata. Seed 20261117. A row can have U on other taxonomies as well. This is an unaudited review sample, not gold or an unbiased error estimate. No Toronto rows/vendors were accessed; NSI recomputed only for the four open sources.
+
+Executed scoped coverage/sample generation and CRA PDF text extraction; reviewed exact YAML overlay equality and Python syntax. No model/GPU work, tests, episode build, freeze, commit or push. See s2b-v2-receipt.json for map hashes and computed results.

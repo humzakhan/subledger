@@ -1,0 +1,39 @@
+{
+  "url": "https://www.canada.ca/content/dam/cra-arc/formspubs/pbg/t2125/t2125-25e.pdf",
+  "file": "t2125-25e.pdf",
+  "sha256": "fae75091753cb1810404c00aaa3f2c1a91cfae942b73bace7e6b884f24a08738",
+  "bytes": 82536,
+  "retrieved": "2026-11-16",
+  "confirmed_codes": [
+    "8521",
+    "8523",
+    "8590",
+    "8690",
+    "8710",
+    "8760",
+    "8810",
+    "8811",
+    "8860",
+    "8871",
+    "8910",
+    "8960",
+    "9060",
+    "9180",
+    "9200",
+    "9220",
+    "9224",
+    "9275",
+    "9281",
+    "9945",
+    "9936",
+    "9270"
+  ],
+  "result": "All 22 t2125-v1 codes and their category meanings match the 2025 publisher form; no mismatch. Independently written descriptions retained. This checks line facts, not tax eligibility or every mapping choice.",
+  "attempts": [
+    "urllib PDF timeout",
+    "urllib guide disconnected",
+    "curl form landing page succeeded",
+    "curl publisher PDF succeeded"
+  ],
+  "user_agent": "finlab-research/0.1 (public-data research)"
+}
