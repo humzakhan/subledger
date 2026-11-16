@@ -16,7 +16,7 @@
 | S1d | Opus check of the licence table | done | Opus | plan §11 | Approved table |
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
-| S0c | Provisional E-dev from Delaware, frozen | running | GPT Sol (medium) | delegate `…dfea8ee6` | Manifest + hash |
+| S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
 | S2 | Pipeline build + label audit + throughput timing | running (S2a fetch/normalize) | GPT Sol / Opus | S2a `…a29a4d63` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
@@ -45,3 +45,7 @@
   hashed. Toronto PCard + LA Checkbook pass and count as D1 → 3 new sources → **E-test = Toronto PCard**
   (supersedes the CT note above). Train/dev = Delaware, DC, CT, LA. R3: none found.
 - 2026-11-16: launched S2a (fetch + normalize CT, LA, Toronto-sealed; PII filter) and S0d-prep (stock reranker, TF-IDF and 9B runners; Day-0 on edev-v0 when frozen).
+- 2026-11-16: S0c done. edev-v0 select 14,339 episodes (5,548 rows, 114 ledgers), calib 12,978; reserved 94
+  agencies + 11,293 vendor keys. Skew: Shopping 35%, Dining 18%; Personal care and Government < 30 rows.
+  Opus decision: edev-v0 is a pipeline shakedown. **edev-v1** (Delaware + DC + CT + LA, NSI-or-name vendor
+  keys, same contract) is built in S2 before any pilot, and Day-0 is re-run on v1. The plan §9 Day-0 row = v1.
