@@ -18,7 +18,7 @@
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (S2a, S2b drafts done; Opus label audit running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`, `c4241c9` | Data frozen, rates measured |
+| S2 | Pipeline build + label audit + throughput timing | running (audit done; maps v2 + S2c code running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -61,3 +61,9 @@
   LA 11/11% (LA is 72% "supplies & other services" → U). NSI match 4–12% of rows. Maps look over-conservative;
   the Opus audit checks the top labels for U defaults that should map. Toronto NSI rate is deferred to the S2c
   sealed builder (counts only). The CRA page timed out, so the T2125 lines still need checking against the source.
+- 2026-11-16: Opus label audit (300 rows, single-annotator double pass, 9/900 cells disagreed). Errors (stratified, not
+  unbiased): guide23 DE 4%, DC 1%, CT 19%, LA 36%; schedc/t2125 17–28%, mostly U labels that should map. 326 rule
+  edits; an author.py utilities regex lacked word boundaries. Expected schedc coverage after edits: DE 54%, DC 50%,
+  CT 64%. LA needs keying on its second label. DE/DC guide23 (public-map-1) passes as is. Launched in parallel:
+  Sol applies the edits → maps v2 + a 300-row re-audit sample; Sol writes the S2c code (episodes, edev-v1, sealed
+  E-test builder, pairs, train/score/gate/export). Data builds wait for the maps freeze.
