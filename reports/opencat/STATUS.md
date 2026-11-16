@@ -16,7 +16,7 @@
 | S1d | Opus check of the licence table | todo | Opus | | Approved table |
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | running (fix round 1) | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | running | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
-| S0c | Provisional E-dev from Delaware, frozen | queued (after S0a contracts) | GPT Sol | | Manifest + hash |
+| S0c | Provisional E-dev from Delaware, frozen | running | GPT Sol (medium) | delegate `…dfea8ee6` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | todo | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | | Day-0 table filled |
 | S2 | Pipeline build + label audit + throughput timing | todo | GPT Sol / Opus | | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
@@ -34,3 +34,4 @@
 - 2026-11-16: S0a built (smoke OK on fixtures). Opus review: logic accepted; HIGH: the bootstrap is
   too slow at real sizes (needs vectorized per-ledger sums); MEDIUM: the private report is positional
   and unreadable; LOW: traceback leak, report bloat. Fix round 1 sent to Sol.
+- 2026-11-16: S0c launched (Delaware only; agency + vendor hash split; reserved.json excludes dev agencies and vendors from S2 train).
