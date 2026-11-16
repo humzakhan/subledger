@@ -49,3 +49,6 @@
   agencies + 11,293 vendor keys. Skew: Shopping 35%, Dining 18%; Personal care and Government < 30 rows.
   Opus decision: edev-v0 is a pipeline shakedown. **edev-v1** (Delaware + DC + CT + LA, NSI-or-name vendor
   keys, same contract) is built in S2 before any pilot, and Day-0 is re-run on v1. The plan §9 Day-0 row = v1.
+- 2026-11-16: S0d runners built (stock rerank 0.6B/4B bf16, TF-IDF on the train pool, 9B via llama.cpp Q4_K_M).
+  Full Day-0 on edev-v0 is running in the background → finance-models-data/opencat/day0. When it finishes, score
+  each system on its eligible subset (TF-IDF canonical only; 9B on the 3k cap) and compare on shared IDs.
