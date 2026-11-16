@@ -1,0 +1,1602 @@
+version: la-map-v1
+status: draft_pending_Opus_audit
+native_taxonomy: la-exptype-v1
+targets:
+- guide23-v1
+- schedc-v1
+- t2125-v1
+unmappable: U
+sealed_unseen: false
+entries:
+  ? ''
+  : guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  11225 REIMBURSABLE COSTS-ENV.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  13150 - EQUIPMENT ABOVE $5000:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2014A INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2014A PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2014B INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2014B PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2014C INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2014C PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2015A INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2015A PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2016A INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2016A PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2016B INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2016B PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2016C INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2019A INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2019A PRINCIPAL FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  2019B INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2019C-1 INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  2019C-2 INTEREST FUND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  21982 STATE PASSTHROUGH LIABIL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  21995 GASB49 PRO-CURRENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  51720 TRAINING FEES & MTRLS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  51790 MISC. EMP BENEFITS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  52010 ADVERTISING:
+    guide23: Professional services
+    schedc: '8'
+    t2125: '8521'
+    rule_id: advertising
+  52031 ORG&EVENT SPONSORSHP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  53200 LOCAL TRAVEL & EXP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54010 MAINT. SVCS. - BLDG:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54020 MAINT. SVCS.-GRNDS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54025 MAINT SVCS- FAC&LAND:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54030 MAINT. SVCS.- EQUIP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54040 MAINT. SVCS-WHARVES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54050 MAINT SVCS BRDGS/RR:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54060 MAINT. SVCS-MAINT DREDG:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54110 COMP MTCSVC SFTWARE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54220 ARCH/ENG DESIGN SUPT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54225 CONSTR MGMT SRVS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54230 GRAPHIC,BLUPINT&PHOTO:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54260 ENVIRON ASSESSMNT SVC:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54286 PORT SECURITY SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54290 MISC. PROFESSIONAL SVC:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54310 INFO. SYS. CONSULTG SVC:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54320 CONTRACT PROGRAMMING:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  54410 LEGAL FEES & SERVICES:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  54510 CAPITAL CONSTR SVC:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  55010 PARTS & MATERIALS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55020 LANDSCAPE & GARDENING:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55030 TOOLS & EQUIPMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55040 EQUIPMENT FUELS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55090 MISC. MAINT&OTHER SUP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55110 OPER. MATERIALS/SUPP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55130 DATA PROCESSING SUPP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55140 GENERAL OFFICE SUP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  55145 POSTAGE SHIPPING&DLVRY:
+    guide23: U
+    schedc: 27b
+    t2125: '9275'
+    rule_id: freight
+  55160 OFFICE EQUIPMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59010 EQUIP RENTAL - MAINT.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59020 EQUIP RENTAL LEASED VEH:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59210 MEMBERSHIPS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59220 SUBSCRIPTIONS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59230 BOOKS AND MANUALS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59410 TELEPHONE SERVICE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59710 TAXES & ASSESSMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59720 PERMITS & FEES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59920 DAMAGES AND LOSSES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59955 PROP RENTAL/LICUSER FEE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59961 CONTAINER INCENTIVES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59965 CUST ENVIRON SUBSIDIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  59966 CLEAN TRUCK PRG SUBS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59967 CLEAN TRUCK PRG ADMIN:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59990 MISC. OTHER OPER. EXP.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  59994 EQUIP. ACQUISITIONS CIP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ACCOMMODATION WORK:
+    guide23: Travel
+    schedc: 24a
+    t2125: '9200'
+    rule_id: travel
+  ACCOUNTS PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  ACCRUED WAGES& RELATED LIA PAY:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  ADVERTISING:
+    guide23: Professional services
+    schedc: '8'
+    t2125: '8521'
+    rule_id: advertising
+  ALL RISK PROPERTY INSURANCE:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  ALLOW-LITIGTN/CLAIMS CURN:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ALLOW. FOR SHRINKAGE/LOSS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ANIMAL LICENSES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ANIMAL SHELTER FEE & CHARGES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  APPRAISAL & SURVEY SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ASSESSMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  AUDIT FEES & SERVICES:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  Advertising:
+    guide23: Professional services
+    schedc: '8'
+    t2125: '8521'
+    rule_id: advertising
+  All Risk Property Ins.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Architectural/Engineering Design Support:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Asset Clearing Adjustment:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  BI-WEEKLY ALLOWANCES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  BOND INTEREST AND PAYMENTS OF INTEREST:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  BOND REDEMPTION AND INTEREST:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  BOOKS AND MANUALS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  BUSINESS PROMOTIONAL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  BUSINESS TAX:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Books & Manuals:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Business Promotional:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CAPITAL OUTLAYS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CAPITALIZED MAINT. SVCS.- BUILDINGS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CIP Adjustment:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CIP Overhead Expense:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CITY SVC. - PERSONNEL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  COMMERICAL PAPER ISSUANCE COST:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  COMPUTER MAINT. SVC. - HARDWARE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  COMPUTER MAINT. SVC. - SOFTWARE:
+    guide23: Subscriptions & software
+    schedc: 27b
+    t2125: '9270'
+    rule_id: software
+  CONSTRUCTION DEVELOPMENT TAXES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CONSTRUCTION PERMITS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CONSTRUCTION SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CONTAINER INCENTIVES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CONTRACT RETENTION:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CONTRIBUTIONS TO OTHER AGENCIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  CULTURAL AFFAIRS REVENUES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  CUSTOMER OPERATION SUBSIDIES & INCENTIVES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  Capital Construction Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  China Shp-Comm Aest Mtg:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  City Services - General Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  City Services - Public Works:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  City Svc Environ:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Clean Truck Prg Subs:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Clean Truck Program Administrative Cost:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Computer Maintenance Services - Hardware:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Computer Maintenance Services - Software:
+    guide23: Subscriptions & software
+    schedc: 27b
+    t2125: '9270'
+    rule_id: software
+  Construction Management Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  Construction Mgmt Svcs:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  Container Incentives:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Customer Environment Subsidies & Incentives:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  DAMAGE SETTLEMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DATA PROCESSING SUPPLIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DEBT SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  DEFERRED EXP - NARCOTICS FORFEIT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DEFERRED REVENUES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DEPOSITS PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DOMESTIC TRAVELS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DONATIONS & CONTRIBUTIONS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  DUE TO GRANTOR:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  DUE TO OTHER AGENCIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  DUE TO OTHER GOVERNMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Damages and Losses:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Domestic Travel:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Domestic Travel & Expense - Transportation:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ELECTRIC SERVICE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ENGINEERING & ART SUPPLIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ENGR INSPECTION & OTHER CHARGES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  EQUIP OVER 5K CAPITALIZED:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  EQUIPMENT FUELS:
+    guide23: Fuel
+    schedc: '22'
+    t2125: '9224'
+    rule_id: nonvehicle-fuel
+  EQUIPMENT RENTAL - MISCELLANEOUS:
+    guide23: U
+    schedc: 20a
+    t2125: '9270'
+    rule_id: equipment-rent
+  ESA - Law Enforcement Equipment:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ESA - Law Enforcement Travel and Per Diem:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ESA - Training and Education:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  EXPENSE DEFAULT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Environment Assessment Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Environmental Cleanup Supplies:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Equip. Acquisitions CIP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Equipment Above $5000:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Equipment Fuels:
+    guide23: Fuel
+    schedc: '22'
+    t2125: '9224'
+    rule_id: nonvehicle-fuel
+  Equipment Rental - Leased Vehicles:
+    guide23: U
+    schedc: 20a
+    t2125: '9270'
+    rule_id: equipment-rent
+  Equipment Rental - Maintenance:
+    guide23: U
+    schedc: 20a
+    t2125: '9270'
+    rule_id: equipment-rent
+  Equipment Rental - Miscellaneous:
+    guide23: U
+    schedc: 20a
+    t2125: '9270'
+    rule_id: equipment-rent
+  Event Registration Fees (Non-Training):
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Event Registration Fees (Training):
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  FINANCIAL SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  FIRE DEPT SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  FIRST AID & AMBULANCE CHARGES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  FRANCHISES INCOME:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  FUEL FOR GENERATION:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Fed Passthru Grant Lib:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  Finance and Accounting Consulting Services:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  Financial Audit Services:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  Foreign Travel:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Freight Expense:
+    guide23: U
+    schedc: 27b
+    t2125: '9275'
+    rule_id: freight
+  GAS SERVICE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  GASB49 Pro-Current:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  GENERAL LIABILITY INSURANCE:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  GENERAL OFFICE SUPPLIES:
+    guide23: Shopping & retail
+    schedc: '18'
+    t2125: '8811'
+    rule_id: office
+  GOVERNMENT/COMMUNITY PROMOTIONAL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  GRAPHIC BLUEPRINT & PHOTO:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  General Liability Ins.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  General Office Supplies:
+    guide23: Shopping & retail
+    schedc: '18'
+    t2125: '8811'
+    rule_id: office
+  Government Community and Public Relations and Communications Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Government/Community Promotional:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Graphic Production Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Ground Travel:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  HARBOR REVENUE FUND 702:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  HEALTH CARE PLAN:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  IMPROVEMENTS OTHER THAN BUILDINGS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  INFORMATION SYSTEM CONSULTING SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  INSURANCE:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  INVENTORY - BALANCE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  INVENTORY TYPE ACCRUAL PAYABLES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  INVESTMENT EARNINGS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Information Systems Consulting Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  JOINT-POWER CONTRACTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  JUDGEMENTS PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  LEGAL FEES & SERVICES:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  LIBRARY FINES AND FEES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  LITIGATION AND CLAIMS & SETTLEMENT EXPENSES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  LOCAL TL & EXP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  LOCAL TL & EXP - BUSINESS MEAL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Land Vehicles - Equipment Expenses:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Landscape & Gardening:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Legal Fees & Services:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  Local Travel:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MAINT. EQUIP. RENTAL - LEASED VEHICLES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MAINT. SVC. - BUILDING:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MAINT. SVC. - EQUIPMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MARINE LIABILITY - FLEET:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MATERIALS AND SUPPLIES:
+    guide23: Shopping & retail
+    schedc: '22'
+    t2125: '9270'
+    rule_id: supplies
+  MATURED BONDS PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  MATURED INTEREST PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MEMBERSHIPS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MISC OTHER NON-OPERATING EXPENSE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MISCELLANEOUS ADMINISTRATION & OPERATING SUPPLIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  MISCELLANEOUS EMPLOYEE BENEFITS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  MISCELLANEOUS INSURANCE:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  MISCELLANEOUS PROFESSIONAL SERVICES:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  MISCELLANEOUS REVENUES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Maintenance Services - Buildings:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Dredging:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Equipment:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Grounds:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Open Facilities & Land:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Streets, Bridges & Railroads:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Maintenance Services - Wharves:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  Marine Liability - Fleet:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Memberships:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Misc Insurance:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  Miscellaneous Maintenance & Other Supplies:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Miscellaneous Other Non Operating Expenses:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Miscellaneous Other Operating Expenses:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Miscellaneous Professional Services:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  NON-BUDGETED ITEM:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  NOT ENTERED:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OFFICE EQUIPMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OFFICE EQUIPMENT MAINT. SVC.:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OPERATING MATERIALS & SUPPLIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OPERATION AND MAINTENANCE SERVICES:
+    guide23: Professional services
+    schedc: '21'
+    t2125: '8960'
+    rule_id: repairs
+  ORGANIZATION & EVENT SPONSORSHIP:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER CURRENT SERVICE CHARGES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER DIRECTS AND REBATES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER FINANCING SOURCES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER FINES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER GEN GOVT SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER INTERGOVTL-FEDERAL:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER LICENSES & PERMITS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER OUTSIDE SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER SHORT-TERM LIABILITIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  OTHER TAXES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Office Equipment:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Operational Materials & Supplies:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Organization & Event Sponsorship:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PARKING REVENUES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PARTS & MATERIALS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PENSION/RETIREMENT CONTRIBUTION:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  PERMITS & FEES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PERSONNEL SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PILOTAGE LIAB & TRIP INSURANCE:
+    guide23: Insurance
+    schedc: '15'
+    t2125: '8690'
+    rule_id: insurance
+  PLAN CHECKING FEES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  POLICE DEPT SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  POSTAGE SHIPPING & DELIVERY:
+    guide23: U
+    schedc: 27b
+    t2125: '9275'
+    rule_id: freight
+  POSTAL SERVICES:
+    guide23: U
+    schedc: 27b
+    t2125: '9275'
+    rule_id: freight
+  PREPAID MISCELLANEOUS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PRINTING SUPPLIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PROFESSIONAL & SPECIALIZED SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PROFESSIONAL SERVICES:
+    guide23: Professional services
+    schedc: '17'
+    t2125: '8860'
+    rule_id: legal
+  PROGRAM INCOME:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PROPERTY RENTAL/LICENSE USER FEE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PROPERTY TAXES:
+    guide23: Government & taxes
+    schedc: '23'
+    t2125: '9180'
+    rule_id: property-tax
+  PROPERTY TAXES-SECURED & UNSEC:
+    guide23: Government & taxes
+    schedc: '23'
+    t2125: '9180'
+    rule_id: property-tax
+  PUBLICATIONS & NOTICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  PURCHASED WATER/POWER:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  Parts & Materials:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Permits & Fees:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Physical Safety Supplies:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Port Security Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Postage, Shipping & Delivery:
+    guide23: U
+    schedc: 27b
+    t2125: '9275'
+    rule_id: freight
+  Printing Supplies:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Property Rentals/License User Fees:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Publications & Notices:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  RECREATION & PARKS REVENUES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  REIMB FROM GRANTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  REIMB FROM OTHER AGENGIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  REIMB FROM OTHER FUNDS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  RENT STABILIZATION REVENUE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  RENTALS AND LEASES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  RENTS AND CONCESSIONS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  RETIREMENT CONTRIBUTIONS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  REVENUE FROM OTHER AGENCIES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Real Estate Appraisal and Research Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SALE OF FIXED ASSETS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SEWER SERVICE REVENUES:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  SHORT-TERM INVESTMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SP BLDG & SAFETY SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SPONSORSHIPS AND ADVERTISING:
+    guide23: Professional services
+    schedc: '8'
+    t2125: '8521'
+    rule_id: advertising
+  STATE GRANTS/AGREEMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: exclude
+  STREET SIDEWALK & CURB REPAIRS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  STREETS AND CURB PERMITS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SUBSCRIPTIONS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  SUPPLIES & OTHER SERVICES:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Software Subscription:
+    guide23: Subscriptions & software
+    schedc: 27b
+    t2125: '9270'
+    rule_id: software
+  State Passthrough Liabil:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Subscriptions:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  TAXES & ASSESSMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  TELEPHONE SERVICE:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  TOOLS & EQUIPMENT:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  TRAINING FEES & MATERIALS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  TRAVEL:
+    guide23: Travel
+    schedc: 24a
+    t2125: '9200'
+    rule_id: travel
+  Taxes & Assessments:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Telephone Service:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  Tools & Equip:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Training Fees & Materials:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  UTILITY SERVICES:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  UTILITY USERS TAXES:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  Uniforms and Physical Safety Equipment:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  WARRANTS PAYABLE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  WATER SERVICE:
+    guide23: Utilities & telecom
+    schedc: '25'
+    t2125: '9220'
+    rule_id: electric
+  WORKERS COMPENSATION/DISABILITY:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  WORKERS' COMPENSATION PAYMENTS:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  Waste Collection Services:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+  ZONING AND SUBDIVISION FEE:
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
+family_overrides: []
+legacy_guide23: null

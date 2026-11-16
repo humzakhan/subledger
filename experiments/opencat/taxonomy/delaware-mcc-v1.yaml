@@ -1,0 +1,755 @@
+version: delaware-mcc-v1
+status: draft_pending_audit
+categories:
+- cat_id: delaware-mcc:0001
+  label: Accessory And Apparel Stores-Miscellaneous
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0002
+  label: Accounting Auditing And Bookkeeping Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0003
+  label: Advertising Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0004
+  label: Agricultural Cooperatives
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0005
+  label: Air Conditioning And Refrigeration Repair Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0006
+  label: Airline
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0007
+  label: Alterations Mending Seamstresses Tailors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0008
+  label: Ambulance Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0009
+  label: Amusement Parks Carnivals Circus Fortune Tellers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0010
+  label: Antique Reproduction Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0011
+  label: Antique Shops-Sales Repairs Restoration Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0012
+  label: Applications - Excludes Games
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0013
+  label: Aquariums Dolphinariums And Seaquariums
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0014
+  label: Architectural Engineering And Surveying Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0015
+  label: Art Dealers And Galleries
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0016
+  label: Artist Supply Stores Craft Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0017
+  label: Associations-Civic Social And Fraternal
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0018
+  label: Athltic Fields Commrcl Sprt Sprt Clbs Sprt Promotr
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0019
+  label: Attorneys Legal Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0020
+  label: Auto Truck Dlrs-Sales Svc Reprs Prts Leasing
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0021
+  label: Autograph
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0022
+  label: Automobile And Truck Dealers-Used Only-Sales
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0023
+  label: Automobile Associations
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0024
+  label: Automobile Parking Lots And Garages
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0025
+  label: Automotive Body Repair Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0026
+  label: Automotive Paint Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0027
+  label: Automotive Parts Accessories Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0028
+  label: Automotive Service Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0029
+  label: Automotive Tire Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0030
+  label: Bakeries
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0031
+  label: Bands Orchestras Misc Entrtnrs-Not Elswhr Clas
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0032
+  label: Bar Lounge Disco Nightclub Tavern-Alcoholic Drinks
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0033
+  label: Barber And Beauty Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0034
+  label: Bicycle Shops-Sales And Service
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0035
+  label: Boat Dealers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0036
+  label: Boat Leases And Boat Rentals
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0037
+  label: Book Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0038
+  label: Books Periodicals And Newspapers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0039
+  label: Bowling Alleys
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0040
+  label: Bridge And Road Fees Tolls
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0041
+  label: Building Materials Lumber Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0042
+  label: Business Services-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0043
+  label: Cable Satellite Other Pay Television Radio Svcs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0044
+  label: Camera And Photographic Supply Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0045
+  label: Camper Dealers Recreational And Utility Trailers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0046
+  label: Campgrounds And Trailer Parks
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0047
+  label: Candy Nut Confectionery Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0048
+  label: Car Rental
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0049
+  label: Car Washes
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0050
+  label: Carpentry Contractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0051
+  label: Carpet And Upholstery Cleaning
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0052
+  label: Caterers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0053
+  label: Chemicals-Allied Products Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0054
+  label: Child Care Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0055
+  label: Childrens And Infants Wear Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0056
+  label: Chiropodists Podiatrists
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0057
+  label: Chiropractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0058
+  label: Cleaning And Maintenance Janitorial Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0059
+  label: Cleaning Garment And Laundry Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0060
+  label: Clock Jewelry Watch And Silverware Store
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0061
+  label: Clothing Rental-Costumes Uniforms Formal Wear
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0062
+  label: Clubs-Cntry MbrshipAthlet Rec Sprts Private Golf
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0063
+  label: Colleges Univ Pro Schools Junior Colleges
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0064
+  label: Commercial Art Graphics Photography
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0065
+  label: Commercial Equipment Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0066
+  label: Commercial Footwear
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0067
+  label: Comp Programing Data Prcsng Intgrtd Sys Dsgn Srvs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0068
+  label: Computer Main-Repair-Services Not Elsewhere Class
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0069
+  label: Computer Network-Information Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0070
+  label: Computer Software Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0071
+  label: Computers Computer Peripheral Equipment Software
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0072
+  label: Concrete Work Contractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0073
+  label: Construction Materials Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0074
+  label: Consulting Management And Public Relations Svcs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0075
+  label: Consumer Credit Reporting Agencies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0076
+  label: Contractors Special Trade-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0077
+  label: Cosmetic Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0078
+  label: Courier Svc-Air Ground Freight Forwarders
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0079
+  label: Court Costs Including Alimony And Child Support
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0080
+  label: Crystal And Glassware Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0081
+  label: Dairy Products Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0082
+  label: Dance Halls Schools And Studios
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0083
+  label: Debt Marriage Personal-Counseling Service
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0084
+  label: Dental-Lab-Med-Ophthalmic Hosp Equip Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0085
+  label: Dentists Orthodontists
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0086
+  label: Department Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0087
+  label: Detectve-Protectve Agncy Security Srvs Armor Cars
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0088
+  label: Direct Marketing-Catalog Merchants
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0089
+  label: Direct Marketing-Combination Catalog-Retail Merch
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0090
+  label: Direct Marketing-Continuity-Subscription Merchants
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0091
+  label: Direct Marketing-Insurance Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0092
+  label: Direct Marketing-Other Direct Marketers-Not Elsew
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0093
+  label: Discount Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0094
+  label: Doctors Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0095
+  label: Drapery Upolstery And Window Coverings Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0096
+  label: Drug Stores Pharmacies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0097
+  label: Drugs Drup Proprietaries And Druggists Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0098
+  label: Dry Cleaners
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0099
+  label: Durable Goods Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0100
+  label: Duty Free Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0101
+  label: Eating Places Restaurants
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0102
+  label: Electrical And Small Appliance Repair Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0103
+  label: Electrical Contractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0104
+  label: Electrical Parts And Equipment
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0105
+  label: Electronic Repair Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0106
+  label: Electronic Sales
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0107
+  label: Employment Agencies Temporary Help Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0108
+  label: Equip Furniture Home Furnshngs Strs Excpt Appl
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0109
+  label: Equipment RentalLeasing Svs Furnture-Tool Rental
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0110
+  label: Exterminating And Disinfecting Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0111
+  label: Fabric Needlework Piece Goods And Sewing Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0112
+  label: Family Clothing Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0113
+  label: Fast Food Restaurants
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0114
+  label: Fines
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0115
+  label: Fireplace Fireplace Screens Accessories Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0116
+  label: Floor Covering Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0117
+  label: Florist Supplies Nursery Stock Flowers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0118
+  label: Florists
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0119
+  label: Freezer Locker Meat Provisioners
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0120
+  label: Freight Carrier Trucking-Lcl-Lng Dist Mvg-Storage
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0121
+  label: Fuel Dealers-Coal Fuel Oil Liq Petroleum Wood
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0122
+  label: Fuel Dispenser Automated
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0123
+  label: Funeral Service And Crematories
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0124
+  label: Furniture-Reupholstery And Repair Refinishing
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0125
+  label: Game Toy And Hobby Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0126
+  label: Games
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0127
+  label: General Contractors-Residential Buildings
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0128
+  label: Gift Card Novelty And Souvenir Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0129
+  label: Glass Paint Wallpaper Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0130
+  label: Golf Courses-Public
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0131
+  label: Government Services-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0132
+  label: Grocery Stores Supermarkets
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0133
+  label: Hardware Equipment And Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0134
+  label: Hardware Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0135
+  label: Hat Cleaning Shops Shoe Repair Shops Shoe Shine
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0136
+  label: Health Practitioners Medical Srvcs-Not Elsewhere
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0137
+  label: Hearing Aids-Sales Service Supply Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0138
+  label: Heating Plumbing Air Conditioning Contractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0139
+  label: Home Supply Warehouse Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0140
+  label: Hospitals
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0141
+  label: Household Appliance Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0142
+  label: Industrial Supplies Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0143
+  label: Information Retrieval Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0144
+  label: Insulation Masonry Plster Stonewrk Tileset Cntrctr
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0145
+  label: Insurance Sales Underwriting And Premiums
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0146
+  label: Internal Transaction
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0147
+  label: Intra-Government Purchases-Government Only
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0148
+  label: Landscaping And Horticultural Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0149
+  label: Large Digital Goods Merchant
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0150
+  label: Laundry Services - Family And Commerical
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0151
+  label: Lawn And Garden Supply Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0152
+  label: Leather Goods And Luggage Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0153
+  label: Lodging
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0154
+  label: Marinas Marine Service-Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0155
+  label: Media- BooksMoviesMusic
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0156
+  label: Medical And Dental Laboratories
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0157
+  label: Member-Automated Cash Disbursement
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0158
+  label: Member-Merchandise And Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0159
+  label: Mens And Boys Clothing And Accessories Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0160
+  label: Mens And Womens Clothing Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0161
+  label: Mens-Womens-Childrens Uniforms-Commercial Cloth
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0162
+  label: Metal Service Centers And Offices
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0163
+  label: Misc Food Store-Convenience Mrkt Splty Vendng Macs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0164
+  label: Misc-Auto-Aircraft-Farm Equip Not Elsewhere Class
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0165
+  label: Miscellaneous And Specialty Retail Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0166
+  label: Miscellaneous General Merchandise
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0167
+  label: Miscellaneous House Furnishing Specialty Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0168
+  label: Miscellaneous Publishing And Printing
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0169
+  label: Miscellaneous Repair Shops And Related Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0170
+  label: Miscellaneous Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0171
+  label: Motion Picture Theaters
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0172
+  label: Motion Picture-Video Tape Production-Distribution
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0173
+  label: Motor Home Dealers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0174
+  label: Motor Vehicle Supplies And New Parts
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0175
+  label: Motorcycle Shops And Dealers
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0176
+  label: Music Stores-Instruments Pianos Sheet Music
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0177
+  label: News Dealers And Newsstands
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0178
+  label: Nondurable Goods Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0179
+  label: Nursing And Personal Care Facilities
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0180
+  label: Office And Commercial Furniture
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0181
+  label: Office Photographic Photocopy Microfilm Equipmt
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0182
+  label: Office School Supply And Stationery Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0183
+  label: Opticians Optical Goods Eyeglasses
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0184
+  label: Optometrists Ophthalmologists
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0185
+  label: Organizations Charitable And Social Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0186
+  label: Organizations Membership-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0187
+  label: Organizations Political
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0188
+  label: Organizations Religious
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0189
+  label: Orthopedic Goods-Artificial Limb Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0190
+  label: Other Services Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0191
+  label: Paints Varnishes And Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0192
+  label: Pawn Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0193
+  label: Pet Shops - Pet Foods And Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0194
+  label: Petroleum And Petroleum Products
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0195
+  label: Photo Developing Photofinishing Laboratories
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0196
+  label: Photographic Studios
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0197
+  label: Piece Goods Notions And Other Dry Goods
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0198
+  label: Plumbing And Heating Equipment
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0199
+  label: Poi Funding - Excl Moneysend
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0200
+  label: Pool And Billiard Establishments
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0201
+  label: Postal Services-Government Only
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0202
+  label: Precious Stones And Metals Watches And Jewelry
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0203
+  label: Professional Services-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0204
+  label: Public Warehousing-Farm Refrig Goods Hhg Storage
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0205
+  label: Quick Copy Reproduction And Blueprinting Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0206
+  label: Railroads - Freight
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0207
+  label: Record Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0208
+  label: Recreation Services Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0209
+  label: Recreational And Sporting Camps
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0210
+  label: Roofing And Siding Sheet Metal Work Contractors
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0211
+  label: Salvage And Wrecking Yards
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0212
+  label: Sanitation Polishing Speciality Cleaning Prep
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0213
+  label: Schools Business And Secretarial
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0214
+  label: Schools Correspondence
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0215
+  label: Schools Educational Svc-Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0216
+  label: Schools Elementary And Secondary
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0217
+  label: Schools Trade And Vocational
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0218
+  label: Second Hand Stores Used Merchandise Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0219
+  label: Service Stations With Or Without Ancillary Service
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0220
+  label: Shoe Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0221
+  label: Sporting Goods Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0222
+  label: Sports Apparel Riding Apparel Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0223
+  label: Stamp Coin Stores-Philatelic Numismatic Supply
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0224
+  label: Stationery-Office Supplies-Printing Writing Pap
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0225
+  label: Stenographic And Secretarial Support Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0226
+  label: Swimming Pools - Sales And Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0227
+  label: Tax Payments
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0228
+  label: Tax Preparation Service
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0229
+  label: Telecom Incl Prepaid-Recurring Phone Svcs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0230
+  label: Telecommunication Equipment Incl Telephone Sales
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0231
+  label: Tent And Awning Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0232
+  label: Testing Laboratories Non-Medical
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0233
+  label: Theatrical ProducersExcl Motion Pix Ticket Agncy
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0234
+  label: Tire Retreading And Repair Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0235
+  label: Tourist Attractions And Exhibits
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0236
+  label: Towing Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0237
+  label: Transportation Services Not Elsewhere Classified
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0238
+  label: Travel
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0239
+  label: Typesetting Plate Making Related Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0240
+  label: Utlts-Elctrc Gas Heating Oil Sanitary Water
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0241
+  label: Variety Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0242
+  label: Veterinary Services
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0243
+  label: Video Amusement Game Supplies
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0244
+  label: Video Entertainment Rental Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0245
+  label: Video Game Arcades-Establishments
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0246
+  label: Welding Repair
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0247
+  label: Wholesale Clubs
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0248
+  label: Wig And Toupee Shops
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0249
+  label: Womens Accessory And Specialty Stores
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: delaware-mcc:0250
+  label: Womens Ready To Wear Stores
+  description: Native source accounting label; purpose may be ambiguous.
+sealed_unseen: false
+training_allowed: true

@@ -487,3 +487,17 @@ All 1,770 non-holdout work rows were double-labelled: pass A by Sonnet, pass B b
 - **What:** H0 memory provenance with confirmed-only calibration; H1 memory hygiene (dropped on tune); H2 k=10 candidates with a chain prior; H3 local Qwen3.5-9B reranker over asked rows (suggest-only, prompt frozen on tune). One assembled confirm ticket, paired against rc2 under H0.
 - **Outcome:** confirm precision 0.967 (lb 0.949) and burden −5.6% passed; top-1 incl. suggestions 0.873 (gain +1.74, gate +3) and coverage 0.765 (guard 0.78) failed. Reranker asked top-1 +7.4 on confirm vs +19.2 on tune. All values inside pre-registered ranges. Checkpoint B (Opus 5.5 high, Fable 5.2) chose to ship rc2 + H0 + H3 as interim rc2.1, not rc3; fresh-1 waits for scorer support and new statements.
 - **Links:** [plan](../planning/plans/2026-11-15-rc3-v3.md), [confirm](../reports/rc3/confirm-03.md), [H3](../reports/rc3/h3.md).
+
+## 2026-11-16 — OpenCat S2b draft maps and NSI keys
+
+Authored versioned guide23, IRS Schedule C (fetched 2026 form), CRA T2125
+(independently worded, publisher verification pending after timeout), and five
+native label lists. Built draft exact-label maps and preserved frozen
+public-map-1 unchanged for Delaware/DC guide23. Fetched BSD-3 NSI at commit
+2b446b3215e0736ce86f935e927533f43eaced64 with source/archive/license hashes.
+Coverage and row-weighted NSI rates: [S2b report](../reports/opencat/s2b-maps.md).
+Prepared 300 unsealed public rows for Opus audit; no freeze or episodes.
+Toronto access was restricted to a label-only projection and distinct counts;
+its NSI rate remains unavailable because vendor reading was prohibited.
+Ran data aggregation and minimal syntax/shape/hash checks, no models or tests.
+No commit/push; no private or fresh inputs opened.

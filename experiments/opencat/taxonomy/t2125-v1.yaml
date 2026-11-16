@@ -1,0 +1,72 @@
+version: t2125-v1
+status: draft_pending_audit
+categories:
+- cat_id: '8521'
+  label: Advertising
+  description: Costs of promoting the business.
+- cat_id: '8523'
+  label: Meals and entertainment
+  description: Business hospitality costs before deduction limits.
+- cat_id: '8590'
+  label: Bad debts
+  description: Business receivables written off.
+- cat_id: '8690'
+  label: Insurance
+  description: Premiums for business risk coverage.
+- cat_id: '8710'
+  label: Interest and bank charges
+  description: Business borrowing and banking costs.
+- cat_id: '8760'
+  label: Business taxes, licences and memberships
+  description: Business permit, levy and eligible membership costs.
+- cat_id: '8810'
+  label: Office expenses
+  description: Routine office consumables and running costs.
+- cat_id: '8811'
+  label: Office stationery and supplies
+  description: Stationery and small office materials.
+- cat_id: '8860'
+  label: Professional fees
+  description: Legal, accounting and other professional fees.
+- cat_id: '8871'
+  label: Management and administration fees
+  description: Fees for business administration.
+- cat_id: '8910'
+  label: Rent
+  description: Business premises rental costs.
+- cat_id: '8960'
+  label: Maintenance and repairs
+  description: Upkeep of existing business property.
+- cat_id: '9060'
+  label: Salaries, wages and benefits
+  description: Employee pay and related employer costs.
+- cat_id: '9180'
+  label: Property taxes
+  description: Taxes assessed on business property.
+- cat_id: '9200'
+  label: Travel
+  description: Business transportation and accommodation away from base.
+- cat_id: '9220'
+  label: Telephone and utilities
+  description: Business communications, energy and water.
+- cat_id: '9224'
+  label: Fuel excluding motor vehicles
+  description: Fuel used outside motor vehicles.
+- cat_id: '9275'
+  label: Delivery, freight and express
+  description: Shipping and delivery costs.
+- cat_id: '9281'
+  label: Motor vehicle expenses
+  description: Operating costs of business motor vehicles.
+- cat_id: '9945'
+  label: Business use of home
+  description: Business share of eligible home expenses.
+- cat_id: '9936'
+  label: Capital cost allowance
+  description: Permitted annual recovery of depreciable asset costs.
+- cat_id: '9270'
+  label: Other expenses
+  description: Identified operating costs outside the named lines.
+source: https://www.canada.ca/en/revenue-agency/services/forms-publications/forms/t2125.html
+wording: Labels/descriptions independently written; category names and line numbers
+  are facts. Not tax advice; no deductibility claim.

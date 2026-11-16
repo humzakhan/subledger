@@ -1,0 +1,1031 @@
+version: dc-mcc-v1
+status: draft_pending_audit
+categories:
+- cat_id: dc-mcc:0001
+  label: ACCESSORY AND APPAREL STORES-MISCELLANEOUS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0002
+  label: ACCOUNTING AUDITING AND BOOKKEEPING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0003
+  label: ADVERTISING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0004
+  label: AGRICULTURAL COOPERATIVES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0005
+  label: AIR CAN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0006
+  label: AIR CARRIERS AIRLINES-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0007
+  label: AIR CONDITIONING AND REFRIGERATION REPAIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0008
+  label: AIR FRANCE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0009
+  label: AIRPORTS AIRPORT TERMINALS FLYING FIELDS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0010
+  label: ALAMO RENT-A-CAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0011
+  label: ALASKA AIRLINES INC.
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0012
+  label: ALOFT HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0013
+  label: ALTERATIONS MENDING SEAMSTRESSES TAILORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0014
+  label: AMBULANCE SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0015
+  label: AMERICAN AIRLINES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0016
+  label: AMUSEMENT PARKS CARNIVALS CIRCUS FORTUNE TELLERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0017
+  label: ANTIQUE SHOPS-SALES REPAIRS RESTORATION SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0018
+  label: AQUARIUMS DOLPHINARIUMS AND SEAQUARIUMS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0019
+  label: ARCHITECTURAL ENGINEERING AND SURVEYING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0020
+  label: ART DEALERS AND GALLERIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0021
+  label: ARTIST SUPPLY STORES CRAFT SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0022
+  label: ASSOCIATIONS-CIVIC SOCIAL AND FRATERNAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0023
+  label: ATHLTIC FIELDS COMMRCL SPRT SPRT CLBS SPRT PROMOTR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0024
+  label: ATTORNEYS LEGAL SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0025
+  label: AUTO + TRUCK DLRS-SALES SVC REPRS PRTS + LEASING
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0026
+  label: AUTOMOBILE ASSOCIATIONS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0027
+  label: AUTOMOBILE PARKING LOTS AND GARAGES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0028
+  label: AUTOMOBILE RENTAL AGENCY-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0029
+  label: AUTOMOTIVE BODY REPAIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0030
+  label: AUTOMOTIVE PARTS ACCESSORIES STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0031
+  label: AUTOMOTIVE SERVICE SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0032
+  label: AUTOMOTIVE TIRE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0033
+  label: AVIS RENT A CAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0034
+  label: Applications - Excludes Games
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0035
+  label: Autograph
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0036
+  label: BAKERIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0037
+  label: BALLYS HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0038
+  label: BANDS ORCHESTRAS + MISC ENTRTNRS-NOT ELSWHR CLAS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0039
+  label: BAR LOUNGE DISCO NIGHTCLUB TAVERN-ALCOHOLIC DRINKS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0040
+  label: BARBER AND BEAUTY SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0041
+  label: BELLAGIO HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0042
+  label: BEST WESTERN HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0043
+  label: BICYCLE SHOPS-SALES AND SERVICE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0044
+  label: BOAT DEALERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0045
+  label: BOAT LEASES AND BOAT RENTALS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0046
+  label: BOOK STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0047
+  label: BOOKS PERIODICALS AND NEWSPAPERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0048
+  label: BOWLING ALLEYS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0049
+  label: BRIDGE AND ROAD FEES TOLLS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0050
+  label: BUDGET RENT-A-CAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0051
+  label: BUILDING MATERIALS LUMBER STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0052
+  label: BUS LINES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0053
+  label: BUSINESS SERVICES-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0054
+  label: BUYING-SHOPPING CLUBS SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0055
+  label: CABLE SATELLITE OTHER PAY TELEVISION RADIO SVCS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0056
+  label: CAESARS HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0057
+  label: CAMERA AND PHOTOGRAPHIC SUPPLY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0058
+  label: CAMPER DEALERS RECREATIONAL AND UTILITY TRAILERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0059
+  label: CANDLEWOOD SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0060
+  label: CANDY NUT CONFECTIONERY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0061
+  label: CAR WASHES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0062
+  label: CARPENTRY CONTRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0063
+  label: CARPET AND UPHOLSTERY CLEANING
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0064
+  label: CATERERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0065
+  label: CHEMICALS-ALLIED PRODUCTS NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0066
+  label: CHILD CARE SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0067
+  label: CHILDRENS AND INFANTS WEAR STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0068
+  label: CHIROPODISTS PODIATRISTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0069
+  label: CHIROPRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0070
+  label: CLARION HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0071
+  label: CLEANING AND MAINTENANCE JANITORIAL SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0072
+  label: CLEANING GARMENT AND LAUNDRY SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0073
+  label: CLOCK JEWELRY WATCH AND SILVERWARE STORE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0074
+  label: CLOTHING RENTAL-COSTUMES UNIFORMS FORMAL WEAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0075
+  label: CLUBS-CNTRY MBRSHIP(ATHLET REC SPRTS PRIVATE GOLF
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0076
+  label: COLLEGES UNIV PRO SCHOOLS JUNIOR COLLEGES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0077
+  label: COMFORT INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0078
+  label: COMMERCIAL ART GRAPHICS PHOTOGRAPHY
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0079
+  label: COMMERCIAL EQUIPMENT NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0080
+  label: COMMERCIAL FOOTWEAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0081
+  label: COMP PROGRAMING DATA PRCSNG INTGRTD SYS DSGN SRVS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0082
+  label: COMPUTER MAIN.-REPAIR-SERVICES NOT ELSEWHERE CLASS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0083
+  label: COMPUTER NETWORK-INFORMATION SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0084
+  label: COMPUTER SOFTWARE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0085
+  label: COMPUTERS COMPUTER PERIPHERAL EQUIPMENT SOFTWARE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0086
+  label: CONCRETE WORK CONTRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0087
+  label: CONRAD HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0088
+  label: CONSTRUCTION MATERIALS NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0089
+  label: CONSULTING MANAGEMENT AND PUBLIC RELATIONS SVCS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0090
+  label: CONSUMER CREDIT REPORTING AGENCIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0091
+  label: CONTRACTORS SPECIAL TRADE-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0092
+  label: COSMETIC STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0093
+  label: COURIER SVC-AIR + GROUND FREIGHT FORWARDERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0094
+  label: COURT COSTS INCLUDING ALIMONY AND CHILD SUPPORT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0095
+  label: COURTYARD BY MARRIOTT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0096
+  label: CROWNE PLAZA HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0097
+  label: Canopy
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0098
+  label: Cosmopolitan Hotel
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0099
+  label: Country Inn By Carlson
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0100
+  label: Curio Hotels
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0101
+  label: DANCE HALLS SCHOOLS AND STUDIOS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0102
+  label: DAYS INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0103
+  label: DEBT MARRIAGE PERSONAL-COUNSELING SERVICE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0104
+  label: DELTA
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0105
+  label: DELTA HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0106
+  label: DENTAL-LAB-MED-OPHTHALMIC HOSP EQUIP + SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0107
+  label: DENTISTS ORTHODONTISTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0108
+  label: DEPARTMENT STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0109
+  label: DETECTVE-PROTECTVE AGNCY SECURITY SRVS ARMOR CARS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0110
+  label: DIRECT MARKETING-CATALOG MERCHANTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0111
+  label: DIRECT MARKETING-COMBINATION CATALOG-RETAIL MERCH.
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0112
+  label: DIRECT MARKETING-CONTINUITY-SUBSCRIPTION MERCHANTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0113
+  label: DIRECT MARKETING-OTHER DIRECT MARKETERS-NOT ELSEW.
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0114
+  label: DISCOUNT STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0115
+  label: DISNEY RESORTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0116
+  label: DOCTORS (NOT ELSEWHERE CLASSIFIED)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0117
+  label: DOUBLETREE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0118
+  label: DRAPERY UPOLSTERY AND WINDOW COVERINGS STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0119
+  label: DRUG STORES PHARMACIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0120
+  label: DRUGS DRUP PROPRIETARIES AND DRUGGISTS SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0121
+  label: DRURY INN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0122
+  label: DRY CLEANERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0123
+  label: DURABLE GOODS NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0124
+  label: EATING PLACES RESTAURANTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0125
+  label: ELECTRICAL AND SMALL APPLIANCE REPAIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0126
+  label: ELECTRICAL CONTRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0127
+  label: ELECTRICAL PARTS AND EQUIPMENT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0128
+  label: ELECTRONIC REPAIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0129
+  label: ELECTRONIC SALES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0130
+  label: ELEMENT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0131
+  label: EMBASSY HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0132
+  label: EMBASSY SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0133
+  label: EMIRATES AIRLINES (ABBR. EMIRATES)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0134
+  label: EMPLOYMENT AGENCIES TEMPORARY HELP SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0135
+  label: ENTERPRISE RENT-A-CAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0136
+  label: EQUIP FURNITURE HOME FURNSHNGS STRS (EXCPT APPL)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0137
+  label: EQUIPMENT RENTAL+LEASING SVS FURNTURE-TOOL RENTAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0138
+  label: EXTENDED STAY
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0139
+  label: EXTERMINATING AND DISINFECTING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0140
+  label: Electric Vehicle Charging to PaymentNet
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0141
+  label: FABRIC NEEDLEWORK PIECE GOODS AND SEWING STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0142
+  label: FAIRFIELD INN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0143
+  label: FAIRMONT HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0144
+  label: FAMILY CLOTHING STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0145
+  label: FAST FOOD RESTAURANTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0146
+  label: FINES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0147
+  label: FLOOR COVERING STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0148
+  label: FLORIST SUPPLIES NURSERY STOCK + FLOWERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0149
+  label: FLORISTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0150
+  label: FONTAINEBLEAU RESORT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0151
+  label: FOUR POINTS HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0152
+  label: FOUR SEASONS HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0153
+  label: FREIGHT CARRIER TRUCKING-LCL-LNG DIST MVG-STORAGE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0154
+  label: FRONTIER
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0155
+  label: FUEL DEALERS-COAL FUEL OIL LIQ PETROLEUM WOOD
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0156
+  label: FUEL DISPENSER AUTOMATED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0157
+  label: FUNERAL SERVICE AND CREMATORIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0158
+  label: FURNITURE-REUPHOLSTERY AND REPAIR REFINISHING
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0159
+  label: GAME TOY AND HOBBY SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0160
+  label: GAYLORD OPRYLAND
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0161
+  label: GAYLORD PALMS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0162
+  label: GENERAL CONTRACTORS-RESIDENTIAL BUILDINGS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0163
+  label: GENERAL RENT-A-CAR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0164
+  label: GIFT CARD NOVELTY AND SOUVENIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0165
+  label: GLASS PAINT WALLPAPER STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0166
+  label: GOLDEN NUGGET
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0167
+  label: GOVERNMENT SERVICES-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0168
+  label: GREAT WOLF
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0169
+  label: GROCERY STORES SUPERMARKETS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0170
+  label: Games
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0171
+  label: HAMPTON INN HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0172
+  label: HARDWARE EQUIPMENT AND SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0173
+  label: HARDWARE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0174
+  label: HARRAHS HOTELS AND CASINOS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0175
+  label: HEALTH AND BEAUTY SPAS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0176
+  label: HEALTH PRACTITIONERS MEDICAL SRVCS-NOT ELSEWHERE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0177
+  label: HEARING AIDS-SALES SERVICE SUPPLY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0178
+  label: HEATING PLUMBING AIR CONDITIONING CONTRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0179
+  label: HERTZ
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0180
+  label: HILTON
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0181
+  label: HILTON GARDEN INN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0182
+  label: HILTON INTERNATIONAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0183
+  label: HOLIDAY INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0184
+  label: HOME SUPPLY WAREHOUSE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0185
+  label: HOMES2 SUITES BY HILTON
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0186
+  label: HOMEWOOD SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0187
+  label: HOSPITALS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0188
+  label: HOTEL INDIGO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0189
+  label: HOUSEHOLD APPLIANCE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0190
+  label: HOWARD JOHNSON
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0191
+  label: HYATT HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0192
+  label: HYATT PLACE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0193
+  label: INDUSTRIAL SUPPLIES NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0194
+  label: INFORMATION RETRIEVAL SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0195
+  label: INSULATION MASONRY PLSTER STONEWRK TILESET CNTRCTR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0196
+  label: INSURANCE SALES UNDERWRITING AND PREMIUMS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0197
+  label: INTERCONTINENTAL HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0198
+  label: JETBLUE AIRWAYS (JETBLUE)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0199
+  label: LANDSCAPING AND HORTICULTURAL SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0200
+  label: LAQUINTA INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0201
+  label: LAUNDRY SERVICES - FAMILY AND COMMERICAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0202
+  label: LAWN AND GARDEN SUPPLY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0203
+  label: LEATHER GOODS AND LUGGAGE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0204
+  label: LIMOUSINES AND TAXICABS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0205
+  label: LODGING-HOTELS MOTELS RESORTS-NOT CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0206
+  label: LOEWS HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0207
+  label: LUXOR HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0208
+  label: Large Digital Goods Merchant
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0209
+  label: MANDALAY BAY RESORT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0210
+  label: MARINAS MARINE SERVICE-SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0211
+  label: MARRIOTT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0212
+  label: MEDICAL AND DENTAL LABORATORIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0213
+  label: MENS AND BOYS CLOTHING AND ACCESSORIES STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0214
+  label: MENS AND WOMENS CLOTHING STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0215
+  label: MENS-WOMENS-CHILDRENS UNIFORMS-COMMERCIAL CLOTH
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0216
+  label: MERIDIEN HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0217
+  label: METAL SERVICE CENTERS AND OFFICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0218
+  label: MGM GRAND HOTEL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0219
+  label: MISC FOOD STORE-CONVENIENCE MRKT SPLTY VENDNG MACS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0220
+  label: MISC-AUTO-AIRCRAFT-FARM EQUIP NOT ELSEWHERE CLASS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0221
+  label: MISCELLANEOUS AND SPECIALTY RETAIL STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0222
+  label: MISCELLANEOUS GENERAL MERCHANDISE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0223
+  label: MISCELLANEOUS HOUSE FURNISHING SPECIALTY SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0224
+  label: MISCELLANEOUS PUBLISHING AND PRINTING
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0225
+  label: MISCELLANEOUS REPAIR SHOPS AND RELATED SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0226
+  label: MONTE CARLO HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0227
+  label: MOTEL 6
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0228
+  label: MOTION PICTURE THEATERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0229
+  label: MOTION PICTURE-VIDEO TAPE PRODUCTION-DISTRIBUTION
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0230
+  label: MOTOR VEHICLE SUPPLIES AND NEW PARTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0231
+  label: MOTORCYCLE SHOPS AND DEALERS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0232
+  label: MUSIC STORES-INSTRUMENTS PIANOS SHEET MUSIC
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0233
+  label: Media- Books+Movies+Music
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0234
+  label: NATIONAL CAR RENTAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0235
+  label: NEWS DEALERS AND NEWSSTANDS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0236
+  label: NONDURABLE GOODS (NOT ELSEWHERE CLASSIFIED)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0237
+  label: OFFICE AND COMMERCIAL FURNITURE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0238
+  label: OFFICE PHOTOGRAPHIC PHOTOCOPY + MICROFILM EQUIPMT.
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0239
+  label: OFFICE SCHOOL SUPPLY AND STATIONERY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0240
+  label: OMNI HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0241
+  label: OPTICIANS OPTICAL GOODS + EYEGLASSES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0242
+  label: ORGANIZATIONS CHARITABLE AND SOCIAL SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0243
+  label: ORGANIZATIONS MEMBERSHIP-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0244
+  label: ORGANIZATIONS POLITICAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0245
+  label: ORGANIZATIONS RELIGIOUS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0246
+  label: ORTHOPEDIC GOODS-ARTIFICIAL LIMB STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0247
+  label: OTHER SERVICES (NOT ELSEWHERE CLASSIFIED)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0248
+  label: PACKAGE STORES BEER WINE LIQUOR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0249
+  label: PAINTS VARNISHES AND SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0250
+  label: PARIS LAS VEGAS HOTEL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0251
+  label: PASSENGER RAILWAYS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0252
+  label: PENINSULA HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0253
+  label: PEPPERMILL HOTEL CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0254
+  label: PET SHOPS - PET FOODS AND SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0255
+  label: PETROLEUM AND PETROLEUM PRODUCTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0256
+  label: PHOTO DEVELOPING PHOTOFINISHING LABORATORIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0257
+  label: PHOTOGRAPHIC STUDIOS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0258
+  label: PIECE GOODS NOTIONS AND OTHER DRY GOODS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0259
+  label: PLUMBING AND HEATING EQUIPMENT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0260
+  label: POSTAL SERVICES-GOVERNMENT ONLY
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0261
+  label: PREMIER INN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0262
+  label: PROFESSIONAL SERVICES-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0263
+  label: PUBLIC WAREHOUSING-FARM REFRIG GOODS HHG STORAGE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0264
+  label: QANTAS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0265
+  label: QATAR AIRWAYS COMPANY W.L.L. (QATAR AIR)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0266
+  label: QUALITY INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0267
+  label: QUICK COPY REPRODUCTION AND BLUEPRINTING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0268
+  label: RADISSON BLU
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0269
+  label: RADISSON HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0270
+  label: REAL ESTATE AGENTS AND MANAGERS-RENTALS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0271
+  label: RECORD SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0272
+  label: RECREATION SERVICES (NOT ELSEWHERE CLASSIFIED)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0273
+  label: RECREATIONAL AND SPORTING CAMPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0274
+  label: RED ROOF INNS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0275
+  label: RELIGIOUS GOODS STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0276
+  label: RENAISSANCE HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0277
+  label: RENT A WRECK
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0278
+  label: RESIDENCE INN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0279
+  label: ROOFING AND SIDING SHEET METAL WORK CONTRACTORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0280
+  label: ROSEN HOTELS + RESORTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0281
+  label: SANITATION POLISHING + SPECIALITY CLEANING PREP
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0282
+  label: SCHOOLS + EDUCATIONAL SVC-NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0283
+  label: SCHOOLS BUSINESS AND SECRETARIAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0284
+  label: SCHOOLS CORRESPONDENCE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0285
+  label: SCHOOLS ELEMENTARY AND SECONDARY
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0286
+  label: SCHOOLS TRADE AND VOCATIONAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0287
+  label: SECOND HAND STORES USED MERCHANDISE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0288
+  label: SERVICE STATIONS WITH OR WITHOUT ANCILLARY SERVICE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0289
+  label: SHERATON
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0290
+  label: SHOE STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0291
+  label: SIXT CAR RENTAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0292
+  label: SOFITEL HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0293
+  label: SONESTA HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0294
+  label: SOUTHWEST AIRLINES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0295
+  label: SPIRIT AIRLINES-SPIRIT
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0296
+  label: SPORTING GOODS STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0297
+  label: SPORTS APPAREL RIDING APPAREL STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0298
+  label: SPRINGHILL SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0299
+  label: STATIONERY-OFFICE SUPPLIES-PRINTING + WRITING PAP.
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0300
+  label: STAYBRIDGE SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0301
+  label: STENOGRAPHIC AND SECRETARIAL SUPPORT SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0302
+  label: SWIMMING POOLS - SALES AND SUPPLIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0303
+  label: SWISSOTEL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0304
+  label: Sun Country Airlines
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0305
+  label: TACA INTERNATIONAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0306
+  label: TAP (PORTUGAL)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0307
+  label: TAX PREPARATION SERVICE
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0308
+  label: TELECOM INCL PREPAID-RECURRING PHONE SVCS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0309
+  label: TELECOMMUNICATION EQUIPMENT INCL TELEPHONE SALES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0310
+  label: TESTING LABORATORIES (NON-MEDICAL)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0311
+  label: THE FLAMINGO HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0312
+  label: THE PALACE HOTEL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0313
+  label: THE RITZ-CARLTON
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0314
+  label: THEATRICAL PRODUCERS(EXCL MOTION PIX) TICKET AGNCY
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0315
+  label: THY (TURKEY)
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0316
+  label: TIMESHARES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0317
+  label: TIRE RETREADING AND REPAIR SHOPS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0318
+  label: TOURIST ATTRACTIONS AND EXHIBITS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0319
+  label: TOWING SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0320
+  label: TOWNEPLACE SUITES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0321
+  label: TRANSPORTATION SERVICES NOT ELSEWHERE CLASSIFIED
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0322
+  label: TRANSPRTN-SUBRBN + LOCAL COMTR PSNGR INCL FERRIES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0323
+  label: TRAVEL AGENCIES AND TOUR OPERATORS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0324
+  label: TRUCK RENTAL
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0325
+  label: TYPESETTING PLATE MAKING + RELATED SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0326
+  label: UNITED AIRLINES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0327
+  label: UTLTS-ELCTRC GAS HEATING OIL SANITARY WATER
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0328
+  label: UnKnown
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0329
+  label: Unknown
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0330
+  label: VARIETY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0331
+  label: VENETIAN RESORT HOTEL AND CASINO
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0332
+  label: VETERINARY SERVICES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0333
+  label: VIDEO GAME ARCADES-ESTABLISHMENTS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0334
+  label: W HOTELS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0335
+  label: WELDING REPAIR
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0336
+  label: WESTIN
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0337
+  label: WHOLESALE CLUBS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0338
+  label: WOMENS ACCESSORY AND SPECIALTY STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0339
+  label: WOMENS READY TO WEAR STORES
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0340
+  label: WYNDHAM
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0341
+  label: WYNN LAS VEGAS
+  description: Native source accounting label; purpose may be ambiguous.
+- cat_id: dc-mcc:0342
+  label: Waldorf
+  description: Native source accounting label; purpose may be ambiguous.
+sealed_unseen: false
+training_allowed: true
