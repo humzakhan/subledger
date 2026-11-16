@@ -17,8 +17,8 @@
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
-| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (maps v2 done; Opus re-audit + S2c code running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
+| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (v0 shakedown stopped at 4B; scoring 0.6B/TF-IDF/4B-partial; real Day-0 on edev-v1) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
+| S2 | Pipeline build + label audit + throughput timing | running (maps v2 done; Opus re-audit running; S2c code `0dfabf4`; r2 GPU smokes + throughput running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -71,3 +71,8 @@
   on its second label. Schedule C coverage v1 → v2: DE 33 → 54%, DC 26 → 50%, CT 43 → 64%, LA 11 → 27%. The CRA T2125
   check passed (22/22 lines match the publisher form). The single Opus re-audit (300 new rows) is running; its
   freeze table decides the maps freeze.
+- 2026-11-16: S2c code done (`0dfabf4`; CPU dry-runs only). Opus decisions: accept the NSI vendor-key migration;
+  edev-v1 = about 5k select + 5k calib, native lists subset to ≤ 30 candidates; add disk-backed per-ledger sharding
+  and periodic checkpoints. Stopped the Day-0 edev-v0 run during the 4B pass (433/14,339 episodes; it was about 6 h
+  from done, and v0 is only a shakedown) to free the GPU. Launched S2c r2: fixes, GPU smokes, 15-min throughput per
+  size, and the v0 shakedown scoring (0.6B full, TF-IDF, 4B partial).
