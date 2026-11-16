@@ -3,7 +3,10 @@ import json,yaml,re,hashlib,zipfile,unicodedata
 HERE=Path(__file__).resolve().parent
 TAX=HERE.parent/'taxonomy'
 
-def dump(path,obj): path.write_text(yaml.safe_dump(obj,allow_unicode=True,sort_keys=False),encoding='utf-8')
+def dump(path,obj):
+ # Historical v1 artifacts are immutable provenance; v2 is authored by revise_v2.py.
+ if path.exists(): return
+ path.write_text(yaml.safe_dump(obj,allow_unicode=True,sort_keys=False),encoding='utf-8')
 def cats(version,rows,**extra):
  dump(TAX/(version+'.yaml'),dict(version=version,status='draft_pending_audit',categories=[dict(cat_id=i,label=l,description=d) for i,l,d in rows],**extra))
 guide=[]
@@ -18,25 +21,27 @@ cats('t2125-v1',ca,source='https://www.canada.ca/en/revenue-agency/services/form
 
 # Conservative authoring families only. Final YAML enumerates exact labels; runtime never guesses.
 RULES=[
- ('exclude',r'PAYROLL|SALAR|WAGES|BENEFIT|PENSION|RETIRE|TRANSFER|GRANT|SUBSID|CONTRIBUTION|DEBT|PRINCIPAL|BOND|CAPITAL|ACCRU|ACCOUNTS PAYABLE|REFUND|REIMBURS|CONSTRUCTION|IMPROVEMENT|BUILDING PURCHASE|LAND PURCHASE|ASSISTANCE|CLIENT SERVICES', 'U','U','U'),
- ('electric',r'^(ELECTRICITY|NATURAL GAS|WATER|SEWER|TELEPHONE|CELLULAR|LOC/LONG DISTANCE TELECOMM|UTILIT)|TELECOMM.*(SV|SERV)|UTLTS.ELCTRC|PURCHASED WATER/POWER','Utilities & telecom','25','9220'),
- ('insurance',r'^(?!.*(?:SERVICES|CLAIM|HEALTH|WORKER)).*(?:INSURANCE|INSUR PREM)','Insurance','15','8690'),
- ('office',r'OFFICE SUPPL|OFFICE STATION|STATIONERY|STATIONARY','Shopping & retail','18','8811'),
- ('software',r'SOFTWARE|SOFTWARE LICEN','Subscriptions & software','27b','9270'),
- ('repairs',r'REPAIR.*(SERVICE|LABOR)|MAINTENANCE.*SERVICE|PREMISES REPAIR/MAINT SERVICES','Professional services','21','8960'),
- ('vehicle-parts',r'MOTOR VEH PARTS|VEHICLE REPAIR|AUTOMOTIVE.*REPAIR','Shopping & retail','9','9281'),
- ('fuel',r'^(GASOLINE|DIESEL|MOTOR FUEL|VEHICLE FUEL)|AUTOMATED FUEL|SERVICE STATIONS','Fuel','9','9281'),
- ('nonvehicle-fuel',r'^EQUIPMENT FUELS$|HEATING FUEL','Fuel','22','9224'),
- ('legal',r'LEGAL.*SERV|ACCOUNTING|AUDIT.*SERV|ENGINEER/ARCHITECT|TRANSLATION|INTERPRETATION|IT CONSULTANT|PROFESSIONAL SERVICES','Professional services','17','8860'),
- ('travel',r'OUT.OF.STATE TRAVEL|IN.STATE TRAVEL|AIRLINE|AIRWAYS|AIR CANADA|LODGING|HOTELS|^TRAVEL$|ACCOMMODATION','Travel','24a','9200'),
- ('meals',r'EATING PLACES|FAST FOOD RESTAURANTS|^CATERERS$|RESTAURANT','Dining & coffee','24b','8523'),
- ('advertising',r'ADVERTISING|ADVERTIS','Professional services','8','8521'),
- ('freight',r'FREIGHT|COURIER|POSTAGE|POSTAL SERVICE','U','27b','9275'),
- ('equipment-rent',r'OFFICE EQUIP LEASE/RENTAL|VEHICLE.*RENTAL|MACHINERY.*RENTAL|EQUIPMENT RENTAL','U','20a','9270'),
- ('premises-rent',r'RENT.*(OFFICE SPACE|BUILDING|PREMISES)|OFFICE SPACE.*RENT','Housing','20b','8910'),
- ('property-tax',r'^PROPERTY TAX','Government & taxes','23','9180'),
- ('bank',r'BANK.*(FEE|CHARGE)|BANKING.*FEE','Fees & interest','27b','8710'),
- ('supplies',r'^MATERIALS AND SUPPLIES$|^GENERAL OFFICE SUPPLIES$|^MEDICAL SUPPLIES$|^CLEANING SUPPLIES$|^JANITORIAL SUPPLIES$|^PREMISES REPAIR/MAINT SUPPLIES$','Shopping & retail','22','9270'),
+ ('exclude', '\\b(?:PAYROLL|SALAR\\w*|WAGES|BENEFITS?|PENSIONS?|RETIRE\\w*|TRANSFERS?|GRANTS?|SUBSID\\w*|CONTRIBUTIONS?|DEBT|PRINCIPAL|BONDS?|CAPITAL|ACCRU\\w*|ACCOUNTS PAYABLE|REFUNDS?|REIMBURS\\w*|CONSTRUCTION|IMPROVEMENT|BUILDING PURCHASE|LAND PURCHASE|ASSISTANCE|CLIENT SERVICES)\\b', 'U', 'U', 'U'),
+ ('electric', '^(?!.*\\b(?:REVENUES?|TAX(?:ES)?|REPAIR\\w*)\\b)(?:^(?:ELECTRICITY|NATURAL GAS|WATER|SEWER|TELEPHONE|CELLULAR|LOC/LONG DISTANCE TELECOMM|UTILIT(?:Y|IES)?)\\b|.*\\bTELECOMM\\w*.*\\b(?:SV|SERV\\w*)\\b|.*\\bUTLTS\\.ELCTRC\\b|.*\\bPURCHASED WATER/POWER\\b)', 'Utilities & telecom', '25', '9220'),
+ ('vehicle-insurance', '\\bINSURANCE[- ]AUTO\\w*\\b', 'Insurance', '9', '9281'),
+ ('office-postage', '\\b(?:POSTAGE|POSTAL SERVICE)\\b', 'U', '18', '8810'),
+ ('insurance', '^(?!.*\\b(?:SERVICES|CLAIMS?|HEALTH|WORKER\\w*|MEDICAL|GROUP LIFE|DENTAL|LIFE INS\\w*)\\b).*\\b(?:INSURANCE|INSUR PREM\\w*)\\b', 'Insurance', '15', '8690'),
+ ('office', '\\b(?:OFFICE SUPPL(?:IES|Y)|OFFICE STATION\\w*|STATIONERY|STATIONARY)\\b', 'Shopping & retail', '18', '8811'),
+ ('software', '\\b(?:SOFTWARE|SOFTWARE LICEN\\w*)\\b', 'Subscriptions & software', '27b', '9270'),
+ ('repairs', '\\b(?:REPAIR.*(SERVICES?|LABOR)|MAINTENANCE.*SERVICES?|PREMISES REPAIR/MAINT SERVICES)\\b', 'U', '21', '8960'),
+ ('vehicle-parts', '\\b(?:MOTOR VEH PARTS|VEHICLE REPAIRS?|AUTOMOTIVE.*REPAIRS?)\\b', 'Shopping & retail', '9', '9281'),
+ ('fuel', '^(?!.*\\bGENERATOR\\b)(?:^(?:GASOLINE|DIESEL|MOTOR FUEL|VEHICLE FUEL)\\b|.*\\b(?:AUTOMATED FUEL|SERVICE STATIONS)\\b)', 'Fuel', '9', '9281'),
+ ('nonvehicle-fuel', '\\b(?:EQUIPMENT FUELS|HEATING FUEL|DIESEL-GENERATOR|FUEL FOR GENERATION|WATERCRAFT FUEL)\\b', 'Fuel', '22', '9224'),
+ ('legal', '\\b(?:LEGAL.*SERV\\w*|ACCOUNTING|AUDIT.*SERV\\w*|ENGINEER/ARCHITECT|TRANSLATION|INTERPRETATION|IT CONSULTANT|PROFESSIONAL SERVICES)\\b', 'Professional services', '17', '8860'),
+ ('travel', '\\b(?:OUT.OF.STATE TRAVEL|IN.STATE TRAVEL|AIRLINES?|AIRWAYS|AIR CANADA|LODGING|HOTELS|^TRAVEL$|ACCOMMODATION)\\b', 'Travel', '24a', '9200'),
+ ('meals', '\\b(?:EATING PLACES|FAST FOOD RESTAURANTS|^CATERERS$|RESTAURANTS?)\\b', 'Dining & coffee', '24b', '8523'),
+ ('advertising', '\\bADVERTIS\\w*\\b', 'U', '8', '8521'),
+ ('freight', '\\b(?:FREIGHT|COURIER)\\b', 'U', '27b', '9275'),
+ ('equipment-rent', '\\b(?:OFFICE EQUIP LEASE/RENTAL|VEHICLE.*RENTAL|MACHINERY.*RENTAL|EQUIPMENT RENTAL)\\b', 'U', '20a', '9270'),
+ ('premises-rent', '\\b(?:RENT.*(OFFICE SPACE|BUILDING|PREMISES)|OFFICE SPACE.*RENT)\\b', 'Housing', '20b', '8910'),
+ ('property-tax', '\\b(?:^PROPERTY TAX(?:ES)?)\\b', 'Government & taxes', '23', '9180'),
+ ('bank', '\\b(?:BANK.*(FEES?|CHARGES?)|BANKING.*FEES?)\\b', 'Fees & interest', '27b', '8710'),
+ ('supplies', '\\b(?:^MATERIALS AND SUPPLIES$|^GENERAL OFFICE SUPPLIES$|^MEDICAL SUPPLIES$|^CLEANING SUPPLIES$|^JANITORIAL SUPPLIES$|^PREMISES REPAIR/MAINT SUPPLIES$)\\b', 'Shopping & retail', '22', '9270'),
 ]
 def authored(label):
  up=label.upper()

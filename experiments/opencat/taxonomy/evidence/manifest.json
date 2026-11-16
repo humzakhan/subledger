@@ -25,6 +25,12 @@
       "file": "schedule-c.pdf",
       "sha256": "cc44e7d1150e54d991835814c1191f60a32617730ca9e50e6f532b51293a86b4",
       "bytes": 119172
+    },
+    {
+      "url": "https://www.canada.ca/content/dam/cra-arc/formspubs/pbg/t2125/t2125-25e.pdf",
+      "file": "t2125-25e.pdf",
+      "sha256": "fae75091753cb1810404c00aaa3f2c1a91cfae942b73bace7e6b884f24a08738",
+      "bytes": 82536
     }
   ]
 }
