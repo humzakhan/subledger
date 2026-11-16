@@ -382,3 +382,25 @@ overnight 4B pilot), S4 (same day), S5 (2) and S6–S7 (1). These are estimates 
 ## 10. Expected vs actual
 
 ## 11. Deviations and follow-ups
+
+- **2026-11-16, S1d (Opus licence check): sources and E-test.**
+  - **Base models:** Apache-2.0 is confirmed by official Hub card metadata for Qwen3-Reranker-0.6B
+    (`e61197ed`) and 4B (`22e68366`), and for Qwen3.5-9B (card + LICENSE, `c2022362`). The reranker repos
+    have no standalone LICENSE, so the NOTICE cites the hashed cards. Evidence:
+    `reports/opencat/s1bc-models-r3.md`; weights + sha256 in `finance-models-data/opencat/base/MANIFEST.json`.
+  - **New allowlisted sources:**
+    - Connecticut Open Expenditures (PD, GL vendor payments);
+    - Toronto PCard (OGL-Toronto, card purchases, 631 G/L labels);
+    - LA Checkbook (CC BY 4.0, 377 expenditure types).
+
+    S1c offered Toronto and LA as R3, but they are municipal ledgers of the same kind as Delaware/DC, not
+    small-organization books, so they count as D1 sources.
+  - **E-test, by the §4.1 rule (≥ 2 new sources → the most bank-feed-like new jurisdiction):** Toronto PCard.
+    It is card data with merchant strings, Canadian, and its native G/L list is the unseen-taxonomy slice.
+  - **Train + dev:** Delaware, DC, Connecticut, LA. E-dev-select/calib are drawn from these; the S0c
+    Delaware-only E-dev stays provisional.
+  - **PII condition (every source):** before any use, drop rows whose vendor is an individual or sole
+    proprietor. CT has a vendor-type field; elsewhere use a name heuristic plus NSI/business-suffix matching.
+  - **R3:** no real small-business/nonprofit ledger passed. Open Collective failed because its ToS requires
+    written consent; Atlanta has no licence. R3 is dropped from S0d/S6, and its fresh-2 role and the model
+    card's "real small business unmeasured" note stand.

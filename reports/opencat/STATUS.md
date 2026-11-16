@@ -11,11 +11,11 @@
 | Step | What | State | Owner | Task | Done when |
 | --- | --- | --- | --- | --- | --- |
 | S1a | Licence check: ≤ 6 new US ledgers (allowlist only), NSI, Wikidata, IRS MCC list | done (1 pass: CT) | GPT Luna (high) | delegate `…3e10454f`; `s1a-sources.md` | `sources.yaml` rows with licence evidence + sha256 |
-| S1b | Official Qwen3-Reranker 0.6B/4B + Qwen3.5-9B cards and LICENSE fetched and hashed | running | GPT Luna (high) | delegate `…84607ed2` | Hashes in licence ledger |
-| S1c | R3 candidates (real small-business/nonprofit public ledgers; terms allow eval) | running | GPT Luna (high) | delegate `…84607ed2` | 3–5 candidates or "none found" |
-| S1d | Opus check of the licence table | todo | Opus | | Approved table |
+| S1b | Official Qwen3-Reranker 0.6B/4B + Qwen3.5-9B cards and LICENSE fetched and hashed | done | GPT Luna (high) | delegate `…84607ed2` | Hashes in licence ledger |
+| S1c | R3 candidates (real small-business/nonprofit public ledgers; terms allow eval) | done (none small-business; Toronto + LA → D1) | GPT Luna (high) | delegate `…84607ed2` | 3–5 candidates or "none found" |
+| S1d | Opus check of the licence table | done | Opus | plan §11 | Approved table |
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
-| S0b | Base models downloaded locally (0.6B, 4B reranker) | running | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
+| S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | running | GPT Sol (medium) | delegate `…dfea8ee6` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | todo | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | | Day-0 table filled |
 | S2 | Pipeline build + label audit + throughput timing | todo | GPT Sol / Opus | | Data frozen, rates measured |
@@ -41,3 +41,6 @@
   Delaware + DC. Conditions: drop sole-proprietor/individual vendor types before any use (PII); CT is
   vendor-payment, not card, data, and the card says so. MA failed (individual payees); Canada stays a gap.
 - 2026-11-16: S0a done. Fix round 1 accepted by Opus: vectorized paired cluster bootstrap (20k episodes, 3 systems: 14.3 s; point estimates identical), allowlisted private keys, no traceback leak, replicates opt-in.
+- 2026-11-16: S1b/S1c/S0b done; S1d done (plan §11). Apache-2.0 confirmed for all 3 bases; 0.6B + 4B weights
+  hashed. Toronto PCard + LA Checkbook pass and count as D1 → 3 new sources → **E-test = Toronto PCard**
+  (supersedes the CT note above). Train/dev = Delaware, DC, CT, LA. R3: none found.
