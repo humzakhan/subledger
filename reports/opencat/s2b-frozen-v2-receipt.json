@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-16",
+  "reason": "Opus re-audit freeze",
+  "coverage": {
+    "delaware": {
+      "total_rows": 574797,
+      "mapped_rows": {
+        "guide23": 470829,
+        "schedc": 307388,
+        "t2125": 307388
+      },
+      "coverage_pct": {
+        "guide23": 81.91222292391923,
+        "schedc": 53.4776625486911,
+        "t2125": 53.4776625486911
+      },
+      "rows_removed": {
+        "guide23": 0,
+        "schedc": 3573,
+        "t2125": 3573
+      },
+      "unique_rows_removed": 3573
+    },
+    "dc": {
+      "total_rows": 107070,
+      "mapped_rows": {
+        "guide23": 80143,
+        "schedc": 50696,
+        "t2125": 50696
+      },
+      "coverage_pct": {
+        "guide23": 74.85103203511721,
+        "schedc": 47.34846362192958,
+        "t2125": 47.34846362192958
+      },
+      "rows_removed": {
+        "guide23": 0,
+        "schedc": 3253,
+        "t2125": 3253
+      },
+      "unique_rows_removed": 3253
+    },
+    "ct": {
+      "total_rows": 2227096,
+      "mapped_rows": {
+        "guide23": 1085852,
+        "schedc": 1416833,
+        "t2125": 1416833
+      },
+      "coverage_pct": {
+        "guide23": 48.75640744718683,
+        "schedc": 63.61795809430757,
+        "t2125": 63.61795809430757
+      },
+      "rows_removed": {
+        "guide23": 0,
+        "schedc": 0,
+        "t2125": 0
+      },
+      "unique_rows_removed": 0
+    },
+    "la": {
+      "total_rows": 2167496,
+      "mapped_rows": {
+        "guide23": 341272,
+        "schedc": 311717,
+        "t2125": 413779
+      },
+      "coverage_pct": {
+        "guide23": 15.744988687407035,
+        "schedc": 14.381433691227112,
+        "t2125": 19.0901851721987
+      },
+      "rows_removed": {
+        "guide23": 120948,
+        "schedc": 273302,
+        "t2125": 171240
+      },
+      "unique_rows_removed": 273302
+    },
+    "toronto": {
+      "coverage_pct": {
+        "guide23": 3.7575446672027657,
+        "schedc": 5.330370924955402,
+        "t2125": 5.330370924955402
+      },
+      "removed_coverage_points": {
+        "guide23": 1.0815563504607677,
+        "schedc": 0.0023107709656249712,
+        "t2125": 0.0023107709656249712
+      }
+    }
+  },
+  "coverage_input_sha256": {
+    "delaware": "aed4ba5c97d486763c3197183d77ac9644c6d93aed79bed2bf6950cd6fc31a1b",
+    "dc": "487c8ba287210212a35ea7198f63b09c0d8a9fef27daf7d69b8de8697c9a2a8f",
+    "ct": "d033bb1793fdfca53f7856bd8324d60314644f70147d3ec2dd1284bca5ebcfbc",
+    "la": "929f3b96e3d64310d9414a06b2f97254749f4fdc145db94b9023f058ccc34388",
+    "toronto": "9cf8107dd6557cdb39598cfe0cc722cb4adc677ed354caac9b9c14633945cfb6"
+  },
+  "frozen_json_sha256": "a3be6d49e4d5bda4137736c397a30652eeb0d315ddf9cf30681531b35bd589ce"
+}
