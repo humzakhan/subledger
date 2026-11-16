@@ -1,4 +1,51 @@
-# S2c implementation: owner follow-up complete
+# S2c parity, batching and frozen v1 data
+
+2026-11-16, Windows desktop. No commits or pushes. No private folders, Statements or v7 fresh sources accessed. Raw Toronto reads were confined to etest.build; only counts and hashes were emitted. eval/, map/ and taxonomy/ were not edited.
+
+Completed follow-up: official-format stock 0.6B rescore exactly reproduces 11.8976% top-1; frozen orientation A. Accepted five-minute throughput is 183648.90 pairs/hour (0.6B) and 37203.78 (4B). Final edev/etest and full training releases are built; see [s2c-data.md](s2c-data.md) for all manifest hashes and source/taxonomy/k counts. No pilots or v1 Day-0 ran.
+
+## Frozen parity contract, 2026-11-16
+
+The fixed edev-v0 diagnostic prefix is the first 300 guide23-v1 k=0 episodes in immutable file order (includes any renamed variants present). IDs and raw score arrays: F:/projects/finance-models-data/opencat/s2c-parity/. This population differs from the complete shakedown.
+
+| Stock setup | Top-1 / 300 | Seconds |
+|---|---:|---:|
+| 0.6B bf16, batch 1, A | 0.00% | 429.297 |
+| 0.6B bf16, batch 24, A | 0.00% | 31.390 |
+| 0.6B fp32, batch 24, A | 0.00% | 72.563 |
+| 0.6B bf16, batch 24, B | 1.33% | 31.594 |
+| 4B bf16, batch 24, A | 44.33% | 152.437 |
+
+No official-format bug established. Downloaded 0.6B model-card SHA256: 5bba8c734f6dd3ae48317b4139317e45a7fce48fc55e15670b23a0dd15492ab6. System prefix and empty-think assistant suffix match byte for byte. IDs: no=2152, yes=9693, each exactly one token. All paths now import the same experiments/opencat/reranker.py builder. Left padding and final position are retained; explicit log-softmax over [no,yes] replaces the mathematically equivalent sigmoid(yes-no). Original baseline and pair templates were identical. Default tokenizer body tokenization uses no added special tokens; envelope-preserving truncation is retained (stock diagnostic/baseline cap 1024, training/adapter scoring cap 512).
+
+**Frozen orientation A:** query = transaction (descriptor, amount, direction, date, earlier examples); document = category label and description. Instruction remains `Given a business transaction, judge whether the category fits it`. Reversed orientation did not explain the gap. Scores are not bitwise batch invariant: maximum observed bf16 batch1/batch24 probability difference was 0.173627; both had zero correct predictions. These diagnostics establish weak 0.6B behavior on this prefix, not a general model-quality conclusion.
+
+Batch trainer defaults: microbatch 16, accumulation 1, bounded 1024-pair length buckets, padding to each microbatch maximum, SDPA, all q/k/v/o/gate/up/down projections, LoRA r16 alpha32. Gradient checkpointing defaults off for 0.6B and on for 4B; CLI override available. Pointwise binary CE remains default. Optional listwise loss applies softmax CE to yes-minus-no margins within intact episode groups (one positive and up to seven negatives). Resume binds batching/loss/LoRA/prompt hash. No pilots or v1 Day-0 authorized or run.
+
+Final training also excludes SHA256 vendor/agency identities generated exclusively by the etest builder. Reservation pass output: 865512 rows, 91619 vendor hashes, 138 agency hashes; reservation file SHA256 3101bd535cb5ffe1b3f3e482dc425447004e617ab6e376b72ee43c7f29c0c242. An initial pre-sealed training build was stopped before pair generation; its incomplete, unfrozen output must not be used.
+
+Numerical top-ranked-candidate agreement: bf16 batch1 vs batch24 94.3333%; bf16 vs fp32 batch24 96.3333%. Maximum probability differences 0.173627 and 0.164040 respectively. Both A conditions still score 0/300. Full v0 rescore completed below; no v1 inference ran.
+
+Full stock v0 rescore completed: 14339 predictions, 368633 candidate pairs, 1912.276 seconds. Unchanged scorer reports all top1 0.11897621870423321 and k0 0.12869164814226738 (n12596), zero missing. Exactly reproduces prior headline values. Prediction SHA256 d6627abc623a1c146c282e9262955da3c4270b51e40455e52d1c30a29e407207. See s0d-day0.md.
+
+## Complete fixed-300 factorial matrix
+
+| Model | Precision | Batch | Orientation | Correct / 300 | Top-1 | Seconds |
+|---|---|---:|---|---:|---:|---:|
+| 0.6B | bf16 | 1 | A | 0 | 0.0000% | 429.297 |
+| 0.6B | bf16 | 24 | A | 0 | 0.0000% | 31.390 |
+| 0.6B | fp32 | 1 | A | 0 | 0.0000% | 374.016 |
+| 0.6B | fp32 | 24 | A | 0 | 0.0000% | 72.563 |
+| 0.6B | bf16 | 1 | B | 5 | 1.6667% | 426.016 |
+| 0.6B | bf16 | 24 | B | 4 | 1.3333% | 31.594 |
+| 0.6B | fp32 | 1 | B | 4 | 1.3333% | 373.360 |
+| 0.6B | fp32 | 24 | B | 4 | 1.3333% | 72.297 |
+| 4B | bf16 | 24 | A | 133 | 44.3333% | 152.437 |
+
+All eight 0.6B conditions and matched 4B are complete on identical IDs. Official downloaded cards for both models match prefix/suffix bytes and tokenizer-default body token IDs. 4B card SHA256 b7cf82b30d5e38cd1a02ca7cfd60c26c0e3664cb31b2c4b661550a93c9281bee. No scoring-format bug found. Orientation A remains frozen. Optional listwise and accumulation >1 were source reviewed but were not exercised by the pointwise accumulation-1 timing jobs.
+
+## Historical S2c owner follow-up
+
 
 2026-11-16, Windows desktop. No commits or pushes. Private folders, Statements, v7 fresh sources and sealed Toronto etest-src were not accessed. map/, taxonomy/ and eval/ were not edited. KV reuse and ticketed sealed-gate application remain deferred.
 
@@ -99,3 +146,23 @@ llama.cpp checkout/converter existence, model support, binary path and GGUF rera
 - Strict preservation of provisional vendor assignments conflicts with adopting NSI identities. Agency hash compatibility is preserved, reservations union legacy and new identities, but the owner should acknowledge the vendor-key migration before freeze.
 - Isotonic uses logistic output as its scalar input, so it incorporates all six features through that model. Thresholds fitted on the same calibration outcomes are descriptive calibration, not independent precision guarantees.
 - No GPU smoke, actual throughput, full-data build, merged model or GGUF runtime parity has been established. No commits or pushes.
+
+
+## Pair-build formatting reuse
+
+The pair miner now formats the transaction once per episode and passes it to the single prompt builder for each candidate. This changes neither the frozen prompt text nor orientation. On a fixed public long-context sample of 1000 episodes / 7192 pairs, mining plus canonical output hashing took 0.281 seconds before and 0.156 after. Output SHA256 was identical: cb131a7467cc103879df2bbae6097efa0146010223130df4e3c2e5ae307b4a62. This is a bounded authoring/profile check, not a full validation suite or corpus-wide throughput estimate. Boundary annotations and this formatting reuse change the source-file hash while preserving prompt bytes; final pair provenance binds the final builder source.
+
+
+## Full-corpus pair I/O and bounded caches
+
+New pairs default to gzip level-1 JSONL shards (`--no-gzip` keeps plain JSONL). The trainer streams both formats. Gzip timestamps are fixed; this is not a cross-version bitwise-reproducibility claim. On the bounded 7192-pair sample, 11724180 plain bytes became 342371 gzip bytes; decompressed bytes were identical (SHA256 3d3e345d66d231510ae3ec25aa9631795f554b4c759bcd79d0c83c1073a8952b).
+
+Pair building verifies the episode SHA256 and row count while consuming the bytes, checks the small provenance inventory before/after, and checks that the input manifest, reservations and builder/prompt source snapshots remain unchanged before publishing its output manifest. This avoids redundant full input scans; mismatches leave only an unfrozen attempt. This path completed on the bounded 1000-episode / 7192-pair sample.
+
+An 8192-entry token cache and once-per-episode overlap union avoid repeated category tokenization. The same 7192-pair canonical hash remained cb131a7467cc103879df2bbae6097efa0146010223130df4e3c2e5ae307b4a62; bounded sample time was 0.109 seconds, versus 0.281 initially and 0.156 after transaction formatting reuse alone. An early unfrozen pair attempt was stopped and retained as pairs-v1-precache-incomplete; the final attempt starts from the frozen episode manifest.
+
+Disposable authoring manifests (not release datasets): pair-profile-set 364131e629a154b524d4351298309f7fbe3a95c71609d564bac9d80dd43049eb; pair-profile-built 79e1ffd087a91a0536fe6dd53b2ef625870af272b8dca40a4f4d440fec9c54cc; pair-profile-gzip da9e6b13101544bc9077894e4ba9f9ce904ea51902ab7d188739ac621091fd2c. All are under the external s2c-parity directory, using public training rows. No tests were added and no full validation suite was run.
+
+Training-order limit: the full episode release is emitted by target, k and ledger; the trainer sorts lengths within bounded buckets but does not globally shuffle the corpus. A pairs-budget run consumes that ordered prefix. The accepted throughput jobs used the earlier disposable Delaware k0 prefix; they do not establish a representative full-corpus pilot mix. No pilot recipe or v1 Day-0 was run in this task.
+
+Final handoff: all six release manifests are published. Full pairs:300582774 records,30059 gzip shards,12562750582 total file bytes; all41994042 input episodes matched the frozen checksum/row count, reserved version1 and zero violations. The gzip batch reader consumed two16-pair batches from the bounded public sample using the actual local tokenizer (no GPU/model training). Final builder/prompt source hashes match pair provenance. Protected-directory Git diffs remain empty; no commits or pushes. Full counts/hashes are in s2c-data.md and s2c-data-counts.json.

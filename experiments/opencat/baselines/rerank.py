@@ -3,8 +3,7 @@ import time
 from pathlib import Path
 from .common import DATA, parser, load, emit, query, metadata, guard
 
-PREFIX = '<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n'
-SUFFIX = '<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+from experiments.opencat.reranker import PREFIX, SUFFIX, prompt, encode, probabilities
 
 def main():
     p = parser()
@@ -34,13 +33,10 @@ def main():
     with a.out.open('a', encoding='utf-8') as f, torch.inference_mode():
         for ep in rows:
             if ep['episode_id'] in done: continue
-            pairs = [f"<Instruct>: Given a business transaction, judge whether the category fits it\n<Query>: {query(ep)}\n<Document>: {c['label']}: {c['description']}" for c in ep['candidates']]
-            ids = tok(pairs, padding=False, truncation=True, max_length=a.max_length-len(pre)-len(suf), add_special_tokens=False)['input_ids']
-            inputs = tok.pad({'input_ids':[pre+x+suf for x in ids]}, padding=True, return_tensors='pt').to(model.device)
-            # Only materialize the final position vocabulary, keeping episode batching bounded.
+            inputs = encode(tok,[prompt(ep,c) for c in ep['candidates']],a.max_length).to(model.device)
             logits = model(**inputs, logits_to_keep=1).logits[:, -1, :].float()
             margin = logits[:,yes]-logits[:,no]
-            scores = margin.sigmoid().tolist()
+            scores = probabilities(logits,no,yes).tolist()
             confidence = margin.softmax(0).max().item()
             emit(f, ep, system, dict(zip([c['cat_id'] for c in ep['candidates']], scores)), confidence)
             count += len(scores)

@@ -501,3 +501,15 @@ Toronto access was restricted to a label-only projection and distinct counts;
 its NSI rate remains unavailable because vendor reading was prohibited.
 Ran data aggregation and minimal syntax/shape/hash checks, no models or tests.
 No commit/push; no private or fresh inputs opened.
+
+
+## 2026-11-16 - S2c desktop owner follow-up
+
+Accepted NSI vendor migration, added disk-backed ledger processing and periodic checkpoints. GPU smokes/resume, adapter scoring and 0.6B merge/GGUF conversion completed. Fifteen-minute measured rates: 9,690.27 pairs/hour on 0.6B and 6,352.25 on 4B (short k=0 prefixes). Full CT processing peaked at 2,999,898,112 RSS bytes; largest ledger 1,054,293 rows. Edev-v0 shakedown used eligible-ID scoring and shared-ID comparisons; it is not final Day-0. No private/sealed/fresh data, final releases, commits or pushes. Sources: [code](../reports/opencat/s2c-code.md), [throughput](../reports/opencat/s2c-throughput.md), [shakedown](../reports/opencat/s0d-day0.md).
+
+
+## 2026-11-16 ? S2c parity, batching and frozen v1 data
+
+Official downloaded-card formatting/token audit and the complete fixed300 diagnostic matrix found no prompt/scoring-format bug. Stock0.6B full edev-v0 rescore reproduced11.8976% top1 (14339); matched4B scored44.3333% on300 guide23 k0 episodes versus0% for0.6B A. Prompt/orientation A frozen. Shared formatting and batched pointwise/listwise support authored; optional listwise and accumulation>1 remain unexercised. Accepted five-minute timings:0.6B9690.27?183648.90 pairs/hour;4B6352.25?37203.78, short k0 scope and9 GiB allocator cap. Rejected/overlapping attempts are documented separately.
+
+Final local releases built: edev select5120/calib5100, sealed etest3200 plus600 canonical k0 baseline,41994042 full-source train episodes,300582774 mined pairs in30059 gzip shards (12562750582 total file bytes). All training episode bytes/rows and reserved-key exclusions checked; reserved v1 violations0. Toronto was read only by its builder, emitting counts/hashes; no sealed inference or v1 Day-0. No private/Statements/v7 fresh sources, no eval/map/taxonomy edits, no pilots, commits or pushes. Hashes and source/taxonomy/k counts: [data report](../reports/opencat/s2c-data.md). Implementation/evidence: [code](../reports/opencat/s2c-code.md), [throughput](../reports/opencat/s2c-throughput.md), [shakedown](../reports/opencat/s0d-day0.md). Source review, syntax authoring checks, bounded byte checks and requested runtime diagnostics are distinct from a full validation suite; no tests were added.

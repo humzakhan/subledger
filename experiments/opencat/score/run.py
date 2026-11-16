@@ -5,7 +5,7 @@ from pathlib import Path
 from experiments.opencat.baselines.common import guard, emit
 from experiments.opencat.eval.manifest import verify, sha256
 from experiments.opencat.eval.score import load_episodes
-from experiments.opencat.pairs.build import prompt
+from experiments.opencat.reranker import prompt, probabilities
 from experiments.opencat.train.run import encode, load_model
 
 def main():
@@ -29,7 +29,7 @@ def main():
             scores=[]
             for i in range(0,len(ep['candidates']),a.batch_size):
                 cats=ep['candidates'][i:i+a.batch_size]; inputs=encode(tok,[prompt(ep,c) for c in cats]).to(model.device)
-                logits=model(**inputs,logits_to_keep=1).logits[:,-1,:].float(); scores.extend((logits[:,yes]-logits[:,no]).sigmoid().tolist())
+                logits=model(**inputs,logits_to_keep=1).logits[:,-1,:].float(); scores.extend(probabilities(logits,no,yes).tolist())
             emit(f,ep,system,dict(zip([c['cat_id'] for c in ep['candidates']],scores)),None)
     out.with_suffix('.metadata.json').write_text(json.dumps(dict(episodes=len(rows),set_sha256=sha256(folder/'manifest.json'),adapter=str(a.adapter),size=a.size,seq_length=512,prefix_reuse=False)),encoding='utf-8')
     print(json.dumps(dict(episodes=len(rows))))
