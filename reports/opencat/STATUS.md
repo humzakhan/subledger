@@ -14,7 +14,7 @@
 | S1b | Official Qwen3-Reranker 0.6B/4B + Qwen3.5-9B cards and LICENSE fetched and hashed | running | GPT Luna (high) | delegate `…84607ed2` | Hashes in licence ledger |
 | S1c | R3 candidates (real small-business/nonprofit public ledgers; terms allow eval) | running | GPT Luna (high) | delegate `…84607ed2` | 3–5 candidates or "none found" |
 | S1d | Opus check of the licence table | todo | Opus | | Approved table |
-| S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | running (fix round 1) | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
+| S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | running | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | running | GPT Sol (medium) | delegate `…dfea8ee6` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | todo | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | | Day-0 table filled |
@@ -40,3 +40,4 @@
   §4.1 rule (1 new source): **E-test = Connecticut** (native GL list = the unseen-taxonomy slice); train + dev =
   Delaware + DC. Conditions: drop sole-proprietor/individual vendor types before any use (PII); CT is
   vendor-payment, not card, data, and the card says so. MA failed (individual payees); Canada stays a gap.
+- 2026-11-16: S0a done. Fix round 1 accepted by Opus: vectorized paired cluster bootstrap (20k episodes, 3 systems: 14.3 s; point estimates identical), allowlisted private keys, no traceback leak, replicates opt-in.
