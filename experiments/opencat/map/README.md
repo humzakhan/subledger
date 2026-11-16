@@ -56,3 +56,5 @@ unbiased corpus estimate. No reviewed answer is inserted into training data.
 Outputs: `reports/opencat/s2b-{maps.md,receipt.json,audit-sample.csv}`. Receipt
 records source input hashes, coverage, NSI rates and seed. No sealed rows, private
 folders, fresh ledgers, evaluation code, baselines, models, or processes are used.
+
+Frozen maps change only through a new version and a new audit.

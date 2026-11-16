@@ -1149,10 +1149,10 @@ entries:
     t2125: U
     rule_id: ambiguous-default
   Miscellaneous Professional Services:
-    guide23: Professional services
-    schedc: '17'
-    t2125: '8860'
-    rule_id: legal
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
   NON-BUDGETED ITEM:
     guide23: U
     schedc: U
@@ -1314,10 +1314,10 @@ entries:
     t2125: '8811'
     rule_id: office
   PROFESSIONAL & SPECIALIZED SERVICES:
-    guide23: Professional services
-    schedc: '17'
-    t2125: '8860'
-    rule_id: legal
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
   PROFESSIONAL SERVICES:
     guide23: Professional services
     schedc: '17'
@@ -1604,14 +1604,14 @@ audit_entry_edits: 74
 secondary_entries:
   SUPPLIES & OTHER SERVICES||OFFICE AND ADMINISTRATIVE:
     guide23: U
-    schedc: '18'
-    t2125: '8810'
-    rule_id: office
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
   SUPPLIES & OTHER SERVICES||OPERATING SUPPLIES:
-    guide23: Shopping & retail
-    schedc: '22'
+    guide23: U
+    schedc: U
     t2125: '9270'
-    rule_id: supplies
+    rule_id: other-expense
   SUPPLIES & OTHER SERVICES||PETROLEUM PRODUCTS:
     guide23: Fuel
     schedc: U
@@ -1633,10 +1633,10 @@ secondary_entries:
     t2125: '9270'
     rule_id: supplies
   SUPPLIES & OTHER SERVICES||COMMUNICATION SERVICES:
-    guide23: Utilities & telecom
-    schedc: '25'
-    t2125: '9220'
-    rule_id: electric
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
   SUPPLIES & OTHER SERVICES||MEDICAL SUPPLIES:
     guide23: Health & pharmacy
     schedc: '22'
@@ -1662,3 +1662,8 @@ secondary_entries:
     schedc: '18'
     t2125: '8810'
     rule_id: office
+  PROFESSIONAL SERVICES||WATER REVENUE FUND:
+    guide23: Professional services
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default

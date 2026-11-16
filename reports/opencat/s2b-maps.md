@@ -179,3 +179,30 @@ Fetched [CRA T2125 2025 form](https://www.canada.ca/content/dam/cra-arc/formspub
 s2b-reaudit-sample.csv contains 300 unique rows, zero identities overlapping the first sample (source, vendor, amount, native label), 180 changed-stratum rows (60%), 120 unchanged, and 40 U-target rows. Same columns and source ? target round-robin / square-root-volume reservoir design as v1, with LA secondary labels included in strata. Seed 20261117. A row can have U on other taxonomies as well. This is an unaudited review sample, not gold or an unbiased error estimate. No Toronto rows/vendors were accessed; NSI recomputed only for the four open sources.
 
 Executed scoped coverage/sample generation and CRA PDF text extraction; reviewed exact YAML overlay equality and Python syntax. No model/GPU work, tests, episode build, freeze, commit or push. See s2b-v2-receipt.json for map hashes and computed results.
+
+## Frozen v2
+
+Frozen 2026-11-16 after the Opus re-audit: L1-L5, D1, C1, and the asserting four-entry T1 script applied in place. The owner also selected OFFICE AND ADMINISTRATIVE -> U for LA schedc/t2125 (precision over coverage). v1 remains unchanged. This section supersedes earlier draft/freeze-pending statements. FROZEN.json is the authoritative freeze record; historical YAML status metadata is retained.
+
+Coverage is row-weighted non-U assignment, not accuracy or tax deductibility. Recomputed from the four public normalized sources using Mapper (including legacy vendor overrides and LA secondary precedence); Toronto uses only its label-count aggregate. No Toronto rows or vendors were read.
+
+| Source | guide23 % | schedc % | t2125 % |
+|---|---:|---:|---:|
+| delaware | 81.912 | 53.478 | 53.478 |
+| dc | 74.851 | 47.348 | 47.348 |
+| ct | 48.756 | 63.618 | 63.618 |
+| la | 15.745 | 14.381 | 19.090 |
+| toronto | 3.758 | 5.330 | 5.330 |
+
+Mapped rows forced to U, relative to pre-freeze v2 (taxonomy counts overlap):
+
+| Source | guide23 | schedc | t2125 | Unique rows affected |
+|---|---:|---:|---:|---:|
+| delaware | 0 | 3,573 | 3,573 | 3,573 |
+| dc | 0 | 3,253 | 3,253 | 3,253 |
+| ct | 0 | 0 | 0 | 0 |
+| la | 120,948 | 273,302 | 171,240 | 273,302 |
+
+Toronto removal is reported only as coverage percentage-point reductions: guide23 1.081556, schedc 0.002311, t2125 0.002311. No Toronto row counts are published. Non-U to non-U reassignment does not count as a removal.
+
+Freeze manifest SHA-256: `a3be6d49e4d5bda4137736c397a30652eeb0d315ddf9cf30681531b35bd589ce`. Hash inventory covers all map YAMLs (v1 and v2), taxonomy YAMLs, NSI aliases, author.py, build.py, and the legacy map dependency. Scoped CPU coverage calculation only; no GPU, model, tests, episode building, commit or push.

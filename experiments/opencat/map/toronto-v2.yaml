@@ -24,7 +24,7 @@ entries:
     t2125: U
     rule_id: ambiguous-default
   ADVERTISING & PROMOTION:
-    guide23: Professional services
+    guide23: U
     schedc: '8'
     t2125: '8521'
     rule_id: advertising
@@ -2220,9 +2220,9 @@ entries:
     rule_id: ambiguous-default
   POSTAGE:
     guide23: U
-    schedc: 27b
-    t2125: '9275'
-    rule_id: freight
+    schedc: '18'
+    t2125: '8810'
+    rule_id: office-postage
   POWDERED ACTIVATED CARBON:
     guide23: U
     schedc: U
@@ -2664,7 +2664,7 @@ entries:
     t2125: U
     rule_id: ambiguous-default
   REPAIR SERVICES-VEHICLES:
-    guide23: Professional services
+    guide23: U
     schedc: '21'
     t2125: '8960'
     rule_id: repairs
@@ -2929,10 +2929,10 @@ entries:
     t2125: U
     rule_id: ambiguous-default
   TECH SERV -TRANSLATIONS & INTERPRETERS:
-    guide23: Professional services
-    schedc: '17'
-    t2125: '8860'
-    rule_id: legal
+    guide23: U
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
   TECH SERV. 1-FLEET E:
     guide23: U
     schedc: U

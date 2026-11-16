@@ -1576,9 +1576,9 @@ entries:
     guide_rule_id: public-map-1
   PROFESSIONAL SERVICES-NOT ELSEWHERE CLASSIFIED:
     guide23: Professional services
-    schedc: '17'
-    t2125: '8860'
-    rule_id: legal
+    schedc: U
+    t2125: U
+    rule_id: ambiguous-default
     guide_rule_id: public-map-1
   PUBLIC WAREHOUSING-FARM REFRIG GOODS HHG STORAGE:
     guide23: U

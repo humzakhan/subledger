@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-16",
+  "reason": "Opus re-audit freeze",
+  "frozen_maps": [
+    "experiments/opencat/map/delaware-v2.yaml",
+    "experiments/opencat/map/dc-v2.yaml",
+    "experiments/opencat/map/ct-v2.yaml",
+    "experiments/opencat/map/la-v2.yaml",
+    "experiments/opencat/map/toronto-v2.yaml"
+  ],
+  "sha256": {
+    "experiments/opencat/map/author.py": "15239b275bb1c84cd58397aa03cc8765f9fe38c0d6859611850f05cfa3b1991c",
+    "experiments/opencat/map/build.py": "761d045ccf26310bcf354643282b1d3ed2e49c537e50dafabcf55593b6f0d639",
+    "experiments/opencat/map/ct-v1.yaml": "44c00eb546a447dbb88d665208b8464ed11e55a0b3d23169f32b73ec61a74c26",
+    "experiments/opencat/map/ct-v2.yaml": "7cd125ce5d846486968ca46cf5b9391f23e87d12d65ce74f40d5d6122383ea98",
+    "experiments/opencat/map/dc-v1.yaml": "273c977b64748d2baf20933668cad2ced138a30c88707eb08a96bb6afee1f02f",
+    "experiments/opencat/map/dc-v2.yaml": "5ed1d7d88dafa5b4bc828c9435db660c80de3fef0a69c0b4a20870f5bdbe98a0",
+    "experiments/opencat/map/delaware-v1.yaml": "f85435429c6fc5e8ef5be13555cd9356a543c334e56d272c4261096226635474",
+    "experiments/opencat/map/delaware-v2.yaml": "898ee1e3c0f6b0764e301cd37c605ba57e75f47ae285783f4e575ab627096563",
+    "experiments/opencat/map/la-v1.yaml": "928698c050e47ba602c06761603b9906a1772562b96235c92019d33c4cb45103",
+    "experiments/opencat/map/la-v2.yaml": "a78238d10e39ae17f0f752478284d66bc752cb437dfcf90b2e6074d8d1ef360c",
+    "experiments/opencat/map/nsi-aliases-v1.json": "f24f183cbc02d2c0566c99e7802b6cab08343e46e69985d319079979f47c4cdf",
+    "experiments/opencat/map/toronto-v1.yaml": "5be224c8a23359a79a5b58f62cb4967ea2050f2c2ce8aa50177be7d2ca30229f",
+    "experiments/opencat/map/toronto-v2.yaml": "69c40389e45b635774ebe18753b4981f28b93cd638d2626941631cc76e4ee094",
+    "experiments/opencat/taxonomy/ct-expcat-v1.yaml": "8b44fc2c2ba9ebd2d9e902fafb93f16bfba94379c003b4015ac035e17eaee132",
+    "experiments/opencat/taxonomy/dc-mcc-v1.yaml": "2666dc326988bd4bdc71b6d33e0e3e41b6742196c557142a8dbc922f626f0c7f",
+    "experiments/opencat/taxonomy/delaware-mcc-v1.yaml": "8f708d916f5316f8ba165d2ee539644428203eed956444cc1c6f2ada98acd7de",
+    "experiments/opencat/taxonomy/guide23-v1.yaml": "bb3d529b163b9caf76eef54c136115d892c419533a2dcd078ebc634d93640724",
+    "experiments/opencat/taxonomy/la-exptype-v1.yaml": "ee133458e3ec1b0506596cd0bee1aeb65b9a2f56418e0fc2408523f2128a5637",
+    "experiments/opencat/taxonomy/schedc-v1.yaml": "7f9f1a07ea21c8e0473db8eca40f444580350e0ccb9f101ab8fc3c41999e8499",
+    "experiments/opencat/taxonomy/t2125-v1.yaml": "54887da2ecc5dfc1e8e12c3c0bf0b67285350458c49580500c81b7877f49404b",
+    "experiments/opencat/taxonomy/toronto-gl-v1.yaml": "23085c3cd2c1757471dc8ff940b8a7e205d25551ba8c00979a94057fe72854db",
+    "experiments/public_ledgers/label_map.yaml": "6314e252ae2c287ef70aef82589996ee9df7aad7fb8749cbbbf4df5be183df4f"
+  }
+}
