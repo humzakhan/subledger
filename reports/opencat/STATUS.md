@@ -85,3 +85,6 @@
   edev-v0 shakedown top-1: TF-IDF 75% (canonical), stock 4B 49% (n = 448), stock 0.6B 12% (suspected prompt or
   scoring bug). CT peak RSS 2.8 GiB. Launched r3: 0.6B parity diagnosis, batched training + listwise-loss option,
   then the final edev-v1 / etest-v1 / train-pairs build.
+- 2026-11-16: S2c r3 in progress: parity matrix and batched 0.6B/4B throughput runs written; the final train-pairs build
+  (pairs-v1) is running. Cloud: GPU-rental scout done (`10f51b2`, RunPod Secure recommended, about $10/4B run modeled);
+  Together/Fireworks managed fine-tune scout running (Luna). No spend without the user's approval.
