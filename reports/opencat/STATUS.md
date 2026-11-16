@@ -14,7 +14,7 @@
 | S1b | Official Qwen3-Reranker 0.6B/4B + Qwen3.5-9B cards and LICENSE fetched and hashed | running | GPT Luna (high) | delegate `…84607ed2` | Hashes in licence ledger |
 | S1c | R3 candidates (real small-business/nonprofit public ledgers; terms allow eval) | running | GPT Luna (high) | delegate `…84607ed2` | 3–5 candidates or "none found" |
 | S1d | Opus check of the licence table | todo | Opus | | Approved table |
-| S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | running | GPT Sol (medium) | delegate `…99fc91b4` | Code reviewed by Opus |
+| S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | running (fix round 1) | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | running | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | queued (after S0a contracts) | GPT Sol | | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | todo | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | | Day-0 table filled |
@@ -31,3 +31,6 @@
 - 2026-11-16: user rule: no Sonnet; scouting on GPT Luna, harness on GPT Sol (serviceTier default). GPT
   workers get public data and fictional fixtures only; private/real runs go to Claude Opus or Haiku.
   Launched S1a, S1b+S1c+S0b, S0a. Hourly report via cron.
+- 2026-11-16: S0a built (smoke OK on fixtures). Opus review: logic accepted; HIGH: the bootstrap is
+  too slow at real sizes (needs vectorized per-ledger sums); MEDIUM: the private report is positional
+  and unreadable; LOW: traceback leak, report bloat. Fix round 1 sent to Sol.
