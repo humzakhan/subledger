@@ -18,7 +18,7 @@
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (audit done; maps v2 + S2c code running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
+| S2 | Pipeline build + label audit + throughput timing | running (maps v2 done; Opus re-audit + S2c code running) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -67,3 +67,7 @@
   CT 64%. LA needs keying on its second label. DE/DC guide23 (public-map-1) passes as is. Launched in parallel:
   Sol applies the edits → maps v2 + a 300-row re-audit sample; Sol writes the S2c code (episodes, edev-v1, sealed
   E-test builder, pairs, train/score/gate/export). Data builds wait for the maps freeze.
+- 2026-11-16: maps v2 done (`b127913`). All 326 edits applied; word boundaries on all 19 authoring regexes; LA keyed
+  on its second label. Schedule C coverage v1 → v2: DE 33 → 54%, DC 26 → 50%, CT 43 → 64%, LA 11 → 27%. The CRA T2125
+  check passed (22/22 lines match the publisher form). The single Opus re-audit (300 new rows) is running; its
+  freeze table decides the maps freeze.
