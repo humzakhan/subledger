@@ -10,7 +10,7 @@
 
 | Step | What | State | Owner | Task | Done when |
 | --- | --- | --- | --- | --- | --- |
-| S1a | Licence check: ≤ 6 new US ledgers (allowlist only), NSI, Wikidata, IRS MCC list | running | GPT Luna (high) | delegate `…3e10454f` | `sources.yaml` rows with licence evidence + sha256 |
+| S1a | Licence check: ≤ 6 new US ledgers (allowlist only), NSI, Wikidata, IRS MCC list | done (1 pass: CT) | GPT Luna (high) | delegate `…3e10454f`; `s1a-sources.md` | `sources.yaml` rows with licence evidence + sha256 |
 | S1b | Official Qwen3-Reranker 0.6B/4B + Qwen3.5-9B cards and LICENSE fetched and hashed | running | GPT Luna (high) | delegate `…84607ed2` | Hashes in licence ledger |
 | S1c | R3 candidates (real small-business/nonprofit public ledgers; terms allow eval) | running | GPT Luna (high) | delegate `…84607ed2` | 3–5 candidates or "none found" |
 | S1d | Opus check of the licence table | todo | Opus | | Approved table |
@@ -35,3 +35,8 @@
   too slow at real sizes (needs vectorized per-ledger sums); MEDIUM: the private report is positional
   and unreadable; LOW: traceback leak, report bloat. Fix round 1 sent to Sol.
 - 2026-11-16: S0c launched (Delaware only; agency + vendor hash split; reserved.json excludes dev agencies and vendors from S2 train).
+- 2026-11-16: S1a done. 15 checked, 1 pass: Connecticut Open Expenditures (Public Domain, 6.3M rows,
+  GL `expense_category`). NSI is BSD-3, Wikidata CC0 (P452), IRS Rev. Proc. 2004-43 MCC table. Opus decision per
+  §4.1 rule (1 new source): **E-test = Connecticut** (native GL list = the unseen-taxonomy slice); train + dev =
+  Delaware + DC. Conditions: drop sole-proprietor/individual vendor types before any use (PII); CT is
+  vendor-payment, not card, data, and the card says so. MA failed (individual payees); Canada stays a gap.
