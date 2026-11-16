@@ -36,4 +36,5 @@ change) gets one plan file here, **before** the work starts.
 | 2026-10-31 | [v5 dataset: diagnose, merchant keys, maybe generate](2026-10-31-v5-dataset.md) | in-progress |
 | 2026-11-14 | [rc3 r2: burden metric, replay, levers](2026-11-14-rc3.md) | abandoned (superseded) |
 | 2026-11-14 | [rc3 v2: 80% silent at 95%, pilot first](2026-11-14-rc3-v2.md) | closed at checkpoint A |
-| 2026-11-15 | [rc3 v3: precision and better suggestions](2026-11-15-rc3-v3.md) | draft |
+| 2026-11-15 | [rc3 v3: precision and better suggestions](2026-11-15-rc3-v3.md) | done, gates missed |
+| 2026-11-16 | [Open categorizer line v1](2026-11-16-open-cat-line.md) | approved |
