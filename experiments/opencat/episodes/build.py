@@ -154,6 +154,9 @@ class DiskRows:
     def __init__(self, sources: list[str], limit: int | None, directory: str):
         self.paths = {}; self.counts = Counter(); self.bytes = Counter()
         self.reserved = None
+        sealed=DATA/'etest-reserved-hashes-v1.json'
+        self.sealed=json.loads(sealed.read_text(encoding='utf-8')) if sealed.exists() else {}
+        self.sealed_vendors=set(self.sealed.get('vendor_sha256',[])); self.sealed_agencies=set(self.sealed.get('agency_sha256',[]))
         handles = OrderedDict()
         keys = VendorKeys(); agencies=set(); vendors=set(); train_vendors=set(); inputs={}
         try:
@@ -193,21 +196,25 @@ class DiskRows:
             if r['split']=='train': train_vendors.add(r['vendor_key'])
         contracts={str(p.relative_to(TAX.parent)):sha256(p) for p in list(TAX.glob('*-v1.yaml'))+list((TAX.parent/'map').glob('*-v*.yaml'))+[(TAX.parent/'map/nsi-aliases-v1.json'),(TAX.parent/'map/build.py'),Path(__file__)]}
         self.reserved=dict(version=1,seed=SEED,agency_keys=sorted(agencies),vendor_keys=sorted(vendors),train_vendor_keys=sorted(train_vendors),inputs=inputs,contracts=contracts)
+        self.reserved['sealed_identity_hashes']=self.sealed
         if legacy.exists(): self.reserved['legacy_reserved_sha256']=sha256(legacy)
     def __iter__(self) -> Iterator[dict]:
         for lid,path in sorted(self.paths.items()):
             with path.open(encoding='utf-8') as f: rows=[json.loads(line) for line in f]
             rows.sort(key=lambda r:(r['date'],r['row_id']))
             for r in rows:
-                if r['split']=='train' and (agency_key(r['source'],r['ledger_unit']) in self.agencies or r['vendor_key'] in self.vendors): r['split']='excluded'
+                if r['split']=='train' and (agency_key(r['source'],r['ledger_unit']) in self.agencies or r['vendor_key'] in self.vendors or hashlib.sha256(r['vendor_key'].encode()).hexdigest() in self.sealed_vendors or hashlib.sha256(agency_key(r['source'],r['ledger_unit']).encode()).hexdigest() in self.sealed_agencies): r['split']='excluded'
                 yield r
             del rows
 
 def main():
+    from experiments.opencat.frozen import verify_frozen
+    verify_frozen()
     p=argparse.ArgumentParser(); p.add_argument('--out',type=Path,required=True); p.add_argument('--mode',choices=['train','edev'],required=True)
     p.add_argument('--sources',nargs='+',default=['delaware','dc','ct','la']); p.add_argument('--limit',type=int)
-    p.add_argument('--base-rows',type=int,default=320); p.add_argument('--native-candidate-cap',type=int,default=30); a=p.parse_args()
+    p.add_argument('--full-corpus',action='store_true'); p.add_argument('--base-rows',type=int,default=320); p.add_argument('--native-candidate-cap',type=int,default=30); a=p.parse_args()
     if (a.limit is not None and a.limit<1) or a.base_rows < len(a.sources) or not 2<=a.native_candidate_cap<=30 or len(set(a.sources))!=len(a.sources): raise ValueError('Invalid row/candidate caps or duplicate sources')
+    if a.full_corpus and not (DATA/'etest-reserved-hashes-v1.json').exists(): raise ValueError('Sealed identity reservations required')
     out=guard(a.out)
     temporary=tempfile.TemporaryDirectory(prefix='opencat-ledgers-')
     try:
@@ -224,6 +231,9 @@ def main():
                         reservoirs=defaultdict(list)
                         quota=a.base_rows//len(a.sources)
                         for e in stream:
+                            if a.full_corpus:
+                                if a.mode!='train': raise ValueError('Full corpus is train only')
+                                yield e; yield renamed(e); continue
                             h=reservoirs[e['source']]; rank=-int(digest('sample',e['episode_id']),16)
                             if len(h)<quota: heapq.heappush(h,(rank,e['episode_id'],e))
                             elif rank>h[0][0]: heapq.heapreplace(h,(rank,e['episode_id'],e))

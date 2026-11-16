@@ -1,5 +1,7 @@
 """Only authorized reader of Toronto rows; emits counts and hashes only."""
 import argparse
+import heapq
+from collections import Counter
 import json
 from pathlib import Path
 from experiments.opencat.baselines.common import guard
@@ -42,19 +44,42 @@ def build(source: Path, out: Path, *, fixture: bool = False, cap: int = 200, res
     canonical=[]; all_eps=[]
     for target in ('guide23','schedc','t2125','native'):
         for k in (0,4):
-            selected=sorted(episodes(rows,target,k=k,unseen=target=='native' and not na),key=lambda e:digest('test-sample',e['episode_id']))[:cap]
+            selected=heapq.nsmallest(cap,episodes(rows,target,k=k,unseen=target=='native' and not na),key=lambda e:digest('test-sample',e['episode_id']))
             if target!='native' and k==0: canonical.extend(selected)
             for ep in selected:
                 if target=='native' and na: ep['tags'].append('unseen-taxonomy-NA')
                 all_eps.extend([ep,renamed(ep)])
     provenance=dict(input_sha256=sha256(source),rows=len(rows),nsi_matched_rows=matched,nsi_total_rows=len(rows),overlap_labels=overlap,native_labels=total,unseen_taxonomy_na=na,fixture=fixture)
-    report=dict(main=write_set(out/'full',all_eps,sealed=True,provenance=provenance),baseline=write_set(out/'baseline',canonical[:3000],sealed=True,provenance=provenance),**provenance)
+    strata=Counter((e['source'],e['taxonomy_id'],e['k']) for e in all_eps)
+    report=dict(episode_counts=[dict(source=s,taxonomy=t,k=k,episodes=n) for (s,t,k),n in sorted(strata.items())],main=write_set(out/'full',all_eps,sealed=True,provenance=provenance),baseline=write_set(out/'baseline',canonical[:3000],sealed=True,provenance=provenance),**provenance)
     (out/'receipt.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report
 
+def reservation_hashes(out: Path) -> dict[str, int | str]:
+    """Only irreversible identity hashes leave the sealed reader."""
+    import hashlib
+    source=DATA/'etest-src/toronto.jsonl'
+    if source.is_symlink(): raise ValueError('Protected source')
+    keys=VendorKeys(); vendors=set(); agencies=set(); count=0
+    def identity(value): return hashlib.sha256(value.encode('utf-8')).hexdigest()
+    with source.open(encoding='utf-8') as stream:
+        for line in stream:
+            row=json.loads(line)
+            if row['source']!='toronto': raise ValueError('Unexpected sealed source')
+            key=keys.vendor_key(row['vendor_raw'])
+            if key: vendors.add(identity(key))
+            agencies.add(identity('toronto:'+row['ledger_unit'])); count+=1
+    out=guard(out)
+    with out.open('x',encoding='utf-8') as stream:
+        json.dump(dict(version=1,vendor_sha256=sorted(vendors),agency_sha256=sorted(agencies),input_sha256=sha256(source)),stream)
+    return dict(rows=count,vendors=len(vendors),agencies=len(agencies),sha256=sha256(out))
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--source',type=Path,default=DATA/'etest-src/toronto.jsonl'); p.add_argument('--out',type=Path,default=DATA/'etest-v1'); p.add_argument('--fixture',action='store_true'); p.add_argument('--reserved',type=Path); a=p.parse_args()
-    try: result=build(a.source,a.out,fixture=a.fixture,reserved=a.reserved)
+    from experiments.opencat.frozen import verify_frozen
+    verify_frozen()
+    p=argparse.ArgumentParser(); p.add_argument('--source',type=Path,default=DATA/'etest-src/toronto.jsonl'); p.add_argument('--out',type=Path,default=DATA/'etest-v1'); p.add_argument('--fixture',action='store_true'); p.add_argument('--reserved',type=Path); p.add_argument('--reservation-hashes-out',type=Path); a=p.parse_args()
+    try:
+        result=reservation_hashes(a.reservation_hashes_out) if a.reservation_hashes_out else build(a.source,a.out,fixture=a.fixture,reserved=a.reserved)
     except Exception:
         print(json.dumps({'failed':1})); raise SystemExit(1) from None
     print(json.dumps(result))

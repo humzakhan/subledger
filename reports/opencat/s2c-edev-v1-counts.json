@@ -1,0 +1,390 @@
+{
+  "select": [
+    {
+      "source": "ct",
+      "taxonomy": "ct-expcat-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "ct-expcat-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "dc-mcc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "dc-mcc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "delaware-mcc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "delaware-mcc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "la-exptype-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "la-exptype-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    }
+  ],
+  "calib": [
+    {
+      "source": "ct",
+      "taxonomy": "ct-expcat-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "ct-expcat-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "ct",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "dc-mcc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "dc-mcc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "dc",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "delaware-mcc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "delaware-mcc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "delaware",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "guide23-v1",
+      "k": 0,
+      "episodes": 150
+    },
+    {
+      "source": "la",
+      "taxonomy": "guide23-v1",
+      "k": 4,
+      "episodes": 150
+    },
+    {
+      "source": "la",
+      "taxonomy": "la-exptype-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "la-exptype-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "schedc-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "schedc-v1",
+      "k": 4,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "t2125-v1",
+      "k": 0,
+      "episodes": 160
+    },
+    {
+      "source": "la",
+      "taxonomy": "t2125-v1",
+      "k": 4,
+      "episodes": 160
+    }
+  ]
+}

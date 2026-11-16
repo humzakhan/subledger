@@ -1,5 +1,6 @@
 """Local PEFT pair scorer, CE restricted to the yes/no logits."""
 import argparse
+import gzip
 import json
 import random
 import subprocess
@@ -7,19 +8,15 @@ import time
 import os
 import shutil
 from collections import Counter
+from collections.abc import Iterator
+from typing import Any
 from pathlib import Path
 from experiments.opencat.baselines.common import guard
-from experiments.opencat.baselines.rerank import PREFIX, SUFFIX
+from experiments.opencat.reranker import encode
 from experiments.opencat.episodes.build import DATA, SEED
 from experiments.opencat.eval.manifest import verify, sha256
 
-def encode(tok, texts, max_length=512):
-    pre=tok.encode(PREFIX,add_special_tokens=False); suf=tok.encode(SUFFIX,add_special_tokens=False)
-    body=[t[len(PREFIX):-len(SUFFIX)] for t in texts]
-    ids=tok(body,truncation=True,max_length=max_length-len(pre)-len(suf),add_special_tokens=False)['input_ids']
-    return tok.pad({'input_ids':[pre+x+suf for x in ids]},padding=True,return_tensors='pt')
-
-def load_model(size, adapter=None, training=False):
+def load_model(size: str, adapter: Path | None = None, training: bool = False, *, checkpointing: bool | None = None, rank: int = 16, alpha: int = 32, targets: list[str] | None = None) -> tuple[Any, Any]:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training, PeftModel
@@ -30,36 +27,83 @@ def load_model(size, adapter=None, training=False):
     if size=='4b': kw['quantization_config']=BitsAndBytesConfig(load_in_4bit=True,bnb_4bit_quant_type='nf4',bnb_4bit_use_double_quant=True,bnb_4bit_compute_dtype=torch.bfloat16)
     model=AutoModelForCausalLM.from_pretrained(path,**kw)
     if training:
-        if size=='4b': model=prepare_model_for_kbit_training(model)
+        if checkpointing is None: checkpointing=size=='4b'
+        if size=='4b': model=prepare_model_for_kbit_training(model,use_gradient_checkpointing=checkpointing)
         model.config.use_cache=False
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
-        model.enable_input_require_grads()
+        if checkpointing:
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant':False})
+            model.enable_input_require_grads()
     if adapter: model=PeftModel.from_pretrained(model,guard(adapter),is_trainable=training)
-    elif training: model=get_peft_model(model,LoraConfig(r=8,lora_alpha=16,target_modules=['q_proj','v_proj'],task_type='CAUSAL_LM'))
+    elif training: model=get_peft_model(model,LoraConfig(r=rank,lora_alpha=alpha,target_modules=targets or ['q_proj','k_proj','v_proj','o_proj','gate_proj','up_proj','down_proj'],task_type='CAUSAL_LM'))
     return tok,model
+
+def batches(folder: Path, tok: Any, batch_pairs: int, loss: str, bucket_pairs: int) -> Iterator[list[list[dict[str, Any]]]]:
+    """Bounded length buckets; listwise groups survive shard boundaries."""
+    def groups():
+        group=[]; previous=None
+        for shard in sorted([*folder.glob('pairs-*.jsonl'),*folder.glob('pairs-*.jsonl.gz')]):
+            opener=gzip.open if shard.suffix=='.gz' else open
+            with opener(shard,'rt',encoding='utf-8') as stream:
+                for line in stream:
+                    row=json.loads(line)
+                    if loss=='pointwise': yield [row]; continue
+                    if group and row['episode_id']!=previous:
+                        yield group; group=[]
+                    group.append(row); previous=row['episode_id']
+                    if len(group)>8: raise ValueError('Listwise group exceeds eight pairs')
+        if group: yield group
+    def emit(bucket):
+        bucket.sort(key=lambda g:max(len(tok.encode(r['prompt'],add_special_tokens=False)) for r in g))
+        batch=[]
+        for group in bucket:
+            if len(group)>batch_pairs: raise ValueError('Microbatch cannot hold a group')
+            if batch and sum(map(len,batch))+len(group)>batch_pairs:
+                yield batch; batch=[]
+            batch.append(group)
+        if batch: yield batch
+    bucket=[]; count=0
+    for group in groups():
+        bucket.append(group); count+=len(group)
+        if count>=bucket_pairs:
+            yield from emit(bucket); bucket=[]; count=0
+    if bucket: yield from emit(bucket)
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--size',choices=['0.6b','4b'],required=True); p.add_argument('--pairs',type=Path,required=True)
     p.add_argument('--run-id',required=True); p.add_argument('--max-minutes',type=float,default=15); p.add_argument('--pairs-budget',type=int,required=True)
     p.add_argument('--checkpoint-minutes',type=float,default=10); p.add_argument('--max-steps',type=int); p.add_argument('--resume',action='store_true'); p.add_argument('--seed',type=int,default=SEED)
+    p.add_argument('--vram-limit-gib',type=float)
+    p.add_argument('--batch-pairs',type=int,default=16); p.add_argument('--grad-accum',type=int,default=1)
+    p.add_argument('--bucket-pairs',type=int,default=1024); p.add_argument('--loss',choices=['pointwise','listwise'],default='pointwise')
+    p.add_argument('--lora-r',type=int,default=16); p.add_argument('--lora-alpha',type=int,default=32)
+    p.add_argument('--lora-targets',nargs='+',default=['q_proj','k_proj','v_proj','o_proj','gate_proj','up_proj','down_proj'])
+    p.add_argument('--gradient-checkpointing',action=argparse.BooleanOptionalAction,default=None)
     a=p.parse_args()
+    if min(a.batch_pairs,a.grad_accum,a.bucket_pairs,a.lora_r,a.lora_alpha)<1: raise ValueError('Positive batch/LoRA settings required')
     if a.checkpoint_minutes<=0 or a.max_minutes<=0 or a.pairs_budget<1 or (a.max_steps is not None and a.max_steps<1): raise ValueError('Positive budgets required')
     if Path(a.run_id).name!=a.run_id or a.run_id in ('.','..'): raise ValueError('Simple run id required')
     import torch
+    torch.set_num_threads(8)
+    if a.vram_limit_gib is not None:
+        total=torch.cuda.get_device_properties(0).total_memory
+        if not 0<a.vram_limit_gib*1024**3<=total: raise ValueError('Invalid VRAM limit')
+        torch.cuda.set_per_process_memory_fraction(a.vram_limit_gib*1024**3/total)
     import peft, bitsandbytes, transformers
     random.seed(a.seed); torch.manual_seed(a.seed); torch.cuda.manual_seed_all(a.seed)
     folder=guard(a.pairs); verify(folder); out=guard(DATA/'runs'/a.run_id)
-    config=vars(a)|dict(pairs=str(folder),git_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),pairs_sha256=sha256(folder/'manifest.json'),torch=torch.__version__,peft=peft.__version__,bitsandbytes=bitsandbytes.__version__,transformers=transformers.__version__,seq_length=512)
+    config=vars(a)|dict(pairs=str(folder),git_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),pairs_sha256=sha256(folder/'manifest.json'),torch=torch.__version__,peft=peft.__version__,bitsandbytes=bitsandbytes.__version__,transformers=transformers.__version__,seq_length=512,prompt_sha256=sha256(Path(__file__).parents[1]/'reranker.py'))
+    provenance=json.loads((folder/'provenance.json').read_text(encoding='utf-8'))
+    if provenance.get('prompt_sha256',config['prompt_sha256'])!=config['prompt_sha256']: raise ValueError('Pair prompt contract mismatch')
     checkpoint=out/'checkpoint'; backup=out/'checkpoint.previous'
     if a.resume and not checkpoint.exists() and backup.exists(): os.replace(backup,checkpoint)
     state_path=checkpoint/'state.pt'
     if a.resume:
         old=json.loads((out/'config.json').read_text())
-        for key in ('size','seed','pairs_sha256'):
+        for key in ('size','seed','pairs_sha256','batch_pairs','grad_accum','bucket_pairs','loss','lora_r','lora_alpha','lora_targets','gradient_checkpointing','prompt_sha256'):
             if old[key]!=config[key]: raise ValueError('Resume configuration mismatch')
     else:
         out.mkdir(parents=True,exist_ok=False); (out/'config.json').write_text(json.dumps(config,indent=2),encoding='utf-8')
-    tok,model=load_model(a.size,checkpoint if a.resume else None,True); model.train()
+    tok,model=load_model(a.size,checkpoint if a.resume else None,True,checkpointing=a.gradient_checkpointing,rank=a.lora_r,alpha=a.lora_alpha,targets=a.lora_targets); model.train()
     optimizer=torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),lr=2e-4)
     seen=steps=0
     if a.resume:
@@ -78,21 +122,45 @@ def main():
         with (out/'checkpoints.jsonl').open('a',encoding='utf-8') as f:
             f.write(json.dumps(dict(steps=steps,pairs=seen,elapsed_seconds=time.monotonic()-start))+'\n')
 
+    def stopped():
+        return seen>=a.pairs_budget or time.monotonic()-start>=a.max_minutes*60 or (a.max_steps and steps>=a.max_steps)
+    pending=[]; pending_pairs=0
+    def optimize():
+        nonlocal seen,steps,pending,pending_pairs
+        # Weight each microbatch by its actual examples (or groups), including tails.
+        denominator=sum(len(g) if a.loss=='listwise' else sum(map(len,g)) for g in pending)
+        for groups in pending:
+            rows=[r for group in groups for r in group]
+            inputs=encode(tok,[r['prompt'] for r in rows]).to(model.device)
+            for n in inputs['attention_mask'].sum(1).tolist(): lengths[int(n)]+=1
+            logits=model(**inputs,logits_to_keep=1).logits[:,-1,[no,yes]].float()
+            if a.loss=='pointwise':
+                loss=torch.nn.functional.cross_entropy(logits,torch.tensor([r['label'] for r in rows],device=logits.device),reduction='sum')
+            else:
+                offset=0; losses=[]
+                for group in groups:
+                    labels=[r['label'] for r in group]
+                    if labels.count(1)!=1: raise ValueError('One positive required per group')
+                    margins=logits[offset:offset+len(group),1]-logits[offset:offset+len(group),0]
+                    losses.append(torch.nn.functional.cross_entropy(margins[None,:],torch.tensor([labels.index(1)],device=logits.device)))
+                    offset+=len(group)
+                loss=torch.stack(losses).sum()
+            (loss/denominator).backward()
+        optimizer.step(); optimizer.zero_grad(set_to_none=True)
+        seen+=pending_pairs; steps+=1; pending=[]; pending_pairs=0
     try:
-        for shard in sorted(folder.glob('pairs-*.jsonl')):
-            with shard.open(encoding='utf-8') as f:
-                for line in f:
-                    position+=1
-                    if position<=initial: continue
-                    if seen>=a.pairs_budget or time.monotonic()-start>=a.max_minutes*60 or (a.max_steps and steps>=a.max_steps): break
-                    row=json.loads(line); inputs=encode(tok,[row['prompt']]).to(model.device)
-                    lengths[int(inputs['attention_mask'].sum())]+=1
-                    logits=model(**inputs,logits_to_keep=1).logits[:,-1,[no,yes]].float()
-                    loss=torch.nn.functional.cross_entropy(logits,torch.tensor([row['label']],device=logits.device))
-                    loss.backward(); optimizer.step(); optimizer.zero_grad(set_to_none=True); seen+=1; steps+=1
-                    if time.monotonic()-last_checkpoint>=a.checkpoint_minutes*60:
-                        save_checkpoint(); last_checkpoint=time.monotonic()
-            if seen>=a.pairs_budget or time.monotonic()-start>=a.max_minutes*60 or (a.max_steps and steps>=a.max_steps): break
+        for groups in batches(folder,tok,a.batch_pairs,a.loss,a.bucket_pairs):
+            count=sum(map(len,groups)); position+=count
+            if position<=initial: continue
+            if position-count<initial: raise ValueError('Resume batch boundary mismatch')
+            if stopped(): break
+            if seen+pending_pairs+count>a.pairs_budget: break
+            pending.append(groups); pending_pairs+=count
+            if len(pending)>=a.grad_accum:
+                optimize()
+                if time.monotonic()-last_checkpoint>=a.checkpoint_minutes*60:
+                    save_checkpoint(); last_checkpoint=time.monotonic()
+        if pending: optimize()
     finally:
         save_checkpoint()
         elapsed=time.monotonic()-start
