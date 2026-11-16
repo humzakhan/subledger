@@ -1,0 +1,273 @@
+﻿# S1a public spending ledger source gate. Checked 2026-11-16.
+# HTTP requests used User-Agent: finlab-research/0.1 (public-data research). No bulk data downloaded.
+# Gate requires explicit allowlisted licence, merchant/vendor + amount + date + category-like field,
+# machine-readable bulk/API access, and no cardholder/employee names.
+retrieved: '2026-11-16'
+user_agent: 'finlab-research/0.1 (public-data research)'
+window: {start: null, note: 'No date-window restriction; total counts/date spans use small count/aggregate queries or publisher metadata.'}
+new_sources_passed: 1
+sources:
+  C:
+    name: connecticut_open_expenditures_ledger_current
+    title: 'State of CT: Open Expenditures - Ledger Current'
+    url: https://data.ct.gov/resource/ajdm-rvz7.json
+    portal_page: https://data.ct.gov/Government/State-of-CT-Open-Expenditures-Ledger-Current/ajdm-rvz7
+    publisher: Connecticut Office of the State Comptroller
+    licence: Public Domain (Socrata licenseId PUBLIC_DOMAIN)
+    licence_url: https://data.ct.gov/api/views/ajdm-rvz7.json
+    licence_quote: 'Public Domain'
+    fields: [fiscal_year, service, fiscal_year_period, department, program, account, expense_category, fund_code, fund, fund_type, vendor, vendor_id, payment_id, payment_count, payment_method, payment_status, payment_date, invoice_id, invoice_line_number, invoice_line_distribution_number, invoice_date, amount, contract_number, purchase_order_number, purchase_order_line_number, vendor_type, payment_description, load_dttm]
+    api_rows_total: 6300505
+    span: '2019-07-03 .. 2026-11-20 (payment_date; aggregate response)'
+    metadata_json_sha256: e4731c376513e81b707872b063cae371bb636c4973e58126f983d085c4c0bd6e
+    label_note: 'expense_category is the CT General Ledger Account Description; vendor_type includes Individual - Sole Proprietor but no cardholder/employee-name field is published.'
+    privacy_note: 'Field-level review found no cardholder or employee identity field. The vendor/payee field can represent individuals (including sole proprietors); it is not identified as a cardholder/employee field.'
+    gate: pass
+    gate_reason: 'Allowlisted explicit Public Domain licence, merchant/vendor + amount + payment date + expense category, public Socrata API, and no cardholder/employee field in the published schema.'
+  D:
+    name: massachusetts_cthru_statewide_spending
+    title: Comptroller of the Commonwealth Spending (CTHRU)
+    url: https://cthru.data.socrata.com/resource/pegc-naaa.json
+    portal_page: https://www.macomptroller.org/cthru/
+    publisher: Office of the Comptroller of the Commonwealth of Massachusetts
+    licence: Public Domain U.S. Government (Socrata licenseId USGOV_WORKS)
+    licence_url: https://www.usa.gov/government-works
+    licence_quote: 'Public Domain U.S. Government'
+    fields: [base_id, budget_fiscal_year, fiscal_period, date, cabinet_secretariat, department, appropriation_type, appropriation_name, object_class, object_code, encumbrance_id, zip_code, amount, fund, fund_code, appropriation_code, object, department_code, vendor, vendor_id, payment_id, payment_method, state, city, create_date]
+    api_rows_total: 49351324
+    span: '2008-09-22 .. 2026-11-13 (date; aggregate response)'
+    metadata_json_sha256: b0d6c6764649abfac0e463166f15faad6acd738784cb77c5ae8bcaf981be3c87
+    label_note: 'object_class and object_code are category-like accounting fields.'
+    privacy_note: 'FAIL: the publisher says employee reimbursements appear in Statewide Spending and defines Vendor/Payee to include individual recipients; the public vendor field does not distinguish employees from other individuals.'
+    gate: fail
+    gate_reason: 'Privacy gate not satisfied: cannot reliably exclude employee names from the vendor/payee field.'
+  E:
+    name: austin_finance_online_echeckbook
+    title: Austin Finance Online eCheckbook
+    url: https://data.austintexas.gov/resource/8c6z-qnmj.json
+    portal_page: https://data.austintexas.gov/Budget-and-Finance/Austin-Finance-Online-eCheckbook/8c6z-qnmj
+    publisher: City of Austin, Texas
+    licence: unstated in dataset metadata
+    licence_url: https://data.austintexas.gov/api/views/8c6z-qnmj.json
+    licence_quote: null
+    fields: [fy_dc, per_cd, dept_cd, dept_nm, fund_cd, fund_nm, div_cd, div_nm, gp_cd, gp_nm, ocat_cd, ocat_nm, obj_cd, obj_nm, lgl_nm, vend_cust_cd, vend_cust_ind, rfed_doc_cd, rfed_doc_dept_cd, rfed_doc_id, comm_cd, comm_dscr, chk_eft_iss_dt, cvl_chk_sta_dv, rfed_vend_ln_no, rfed_comm_ln_no, rfed_actg_ln_no, rf_doc_cd, rf_doc_dept_cd, rf_doc_id, actg_ln_dscr, amount, cal_year, cal_month]
+    api_rows_total: 2148992
+    span: '2008-10-01 .. 2026-11-13 (chk_eft_iss_dt; aggregate response)'
+    metadata_json_sha256: fc770365b042fc97d7fd6ad439cc6004d4232137e6fe613d4c36584d79ae6d74
+    label_note: 'ocat_nm, obj_nm and actg_ln_dscr look category-like; amount, date and vendor/payee fields exist.'
+    gate: fail
+    gate_reason: 'No explicit allowlisted licence was stated in the publisher dataset metadata; public accessibility does not satisfy the licence gate.'
+  F:
+    name: chicago_vendor_payments
+    title: Vendor Payments
+    url: https://data.cityofchicago.org/resource/pkr3-4xv7.json
+    portal_page: https://data.cityofchicago.org/d/pkr3-4xv7
+    publisher: City of Chicago
+    licence: See Terms of Use (Socrata licenseId SEE_TERMS_OF_USE)
+    licence_url: https://data.cityofchicago.org/api/views/pkr3-4xv7.json
+    licence_quote: 'See Terms of Use'
+    fields: [vendor_name, voucher_number, amount, check_date, department_name, contract_number]
+    api_rows_total: 487211
+    span: '01/02/2024 .. 2024 (check_date is mixed individual-date/year text; not a clean date range)'
+    metadata_json_sha256: 97252b93f8f8e46499be67e103f5814b4732f25c680a66994a98cd96a7e184a0
+    label_note: null
+    gate: fail
+    gate_reason: 'Licence is portal terms rather than allowlist; no category-like label field is present.'
+  G:
+    name: ohio_checkbook_dataohio
+    title: Ohio Checkbook
+    url: null
+    portal_page: https://data.ohio.gov/wps/portal/gov/data/view/ohio-checkbook
+    publisher: Ohio Office of Budget and Management / Ohio Checkbook
+    licence: not stated in accessible publisher metadata
+    licence_url: null
+    licence_quote: null
+    fields: [vendor_name, amount, expense_category, payment_date, state, city, zip_code, voucher_id, budget_fund_group, fund_code, fund_description, agency_code, agency_code_descriptions, expense_class, budget_fund_group_description, address1, address2]
+    api_rows_total: 170058609
+    span: 'FY2022 .. FY2026 files listed; exact transaction date bounds not exposed in accessible metadata'
+    metadata_json_sha256: null
+    label_note: 'Publisher metadata lists expense_category.'
+    gate: fail
+    gate_reason: 'DataOhio listing states login and access approval are required; no public API/metadata endpoint or allowlisted licence could be verified.'
+  H:
+    name: washington_state_open_checkbook
+    title: State Spending: Payments by State Agencies (Open Checkbook)
+    url: null
+    portal_page: https://fiscal.wa.gov/Spending/Checkbook
+    publisher: Washington State Office of Financial Management
+    licence: Washington State Data Disclaimer states public domain but also prohibits commercial use/licensing
+    licence_url: https://watech.wa.gov/sites/default/files/2023-11/Washington%2520State%2520Data%2520Disclaimer%25202016.pdf
+    licence_quote: 'all data created by the state, using government funds, is in the public domain but commercial use and licensing of state data is prohibited.'
+    fields: [vendor_name, subobject_code, amount, date, biennium, agency]
+    api_rows_total: null
+    span: 'biennium files shown from 2013-15 through 2025-27; exact row date bounds not returned by page metadata'
+    metadata_json_sha256: null
+    label_note: 'Washington rule identifies OFM-defined subobject code as an expenditure field.'
+    gate: fail
+    gate_reason: 'The publisher’s stated terms prohibit commercial use, outside the allowlist; no API metadata JSON was exposed by the checkbook page.'
+  I:
+    name: utah_state_of_utah_expenditures
+    title: State of Utah Expenditures (Transparency)
+    url: https://opendata.utah.gov/resource/dqdf-hweu.json
+    portal_page: https://opendata.utah.gov/Government-and-Taxes/State-of-Utah-Expenditures-Transparency-/dqdf-hweu
+    publisher: State of Utah (dataset portal owner shown as John Draney)
+    licence: no explicit allowlisted licence located on dataset page
+    licence_url: https://opendata.utah.gov/api/views/dqdf-hweu.json
+    licence_quote: null
+    fields: [posting_date, fiscal_period, fiscal_period_date, amount, batch_id, fiscal_year, entity_trans_id, description, ref_id, type, contract_name, contract_number, org1, org2, vendor_name, cat1, cat2, cat3, fund1, fund2, org3, org4, org5]
+    api_rows_total: 43800000
+    span: null
+    metadata_json_sha256: null
+    label_note: 'Portal page reports 43.8M rows and shows vendor/category/fiscal fields; last source update is 2018-07-23.'
+    gate: fail
+    gate_reason: 'Dataset is stale, the current Socrata API metadata endpoint returned 404, and no allowlisted licence was stated.'
+  J:
+    name: maryland_md_view
+    title: Maryland Vendor Information Electronic Warehouse (MD-VIEW)
+    url: null
+    portal_page: https://www.marylandcomptroller.gov/vendor-services/md-view.html
+    publisher: Comptroller of Maryland
+    licence: not stated
+    licence_url: null
+    licence_quote: null
+    fields: [payee, zip_code, payment_amount, agency, fiscal_year_summary]
+    api_rows_total: null
+    span: 'FY2008 onward (publisher describes summary payment data)'
+    metadata_json_sha256: null
+    label_note: null
+    gate: fail
+    gate_reason: 'Publisher describes summary by vendor/agency for payees over $25,000, not per-transaction rows; no category field or machine-readable API found.'
+  K:
+    name: ontario_public_accounts_detailed_schedule_of_payments
+    title: 'Public Accounts: Detailed Schedule of Payments'
+    url: null
+    portal_page: https://data.ontario.ca/dataset/public-accounts-detailed-schedule-of-payments
+    publisher: Treasury Board Secretariat, Government of Ontario
+    licence: Ontario.ca Terms of Use
+    licence_url: https://data.ontario.ca/api/3/action/package_show?id=public-accounts-detailed-schedule-of-payments
+    licence_quote: 'not subject to nor licenced under the Open Government Licence - Ontario, but rather under the Ontario.ca terms of use.'
+    fields: 'CSV schema not exposed in package metadata; annual payment schedules are provided as CSV resources.'
+    api_rows_total: null
+    span: '2014-15 .. 2025-26 (annual CSV resources; no total row count in metadata)'
+    metadata_json_sha256: e991cfc25b2d2d2c0157625a35492aac0ad71bf72b082264df1028ffbd77f1bc
+    label_note: null
+    gate: fail
+    gate_reason: 'Explicit custom Ontario.ca terms are outside the allowed licence list; annual Public Accounts schedule is not established as per-transaction data with a category field.'
+  L:
+    name: quebec_seao_contracts_and_supplementary_expenses
+    title: Système électronique d'appel d'offres (SEAO) open contract data
+    url: https://www.donneesquebec.ca/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao
+    portal_page: https://www.donneesquebec.ca/recherche/fr/dataset/systeme-electronique-dappel-doffres-seao
+    publisher: Secrétariat du Conseil du trésor du Québec
+    licence: Attribution (CC-BY 4.0)
+    licence_url: https://creativecommons.org/licenses/by/4.0/
+    licence_quote: 'Attribution (CC-BY 4.0)'
+    fields: [awards.suppliers.name, awards.suppliers.id, contracts.implementation.transactions.id, contracts.implementation.transactions.source, contracts.implementation.transactions.date, contracts.implementation.transactions.value.amount]
+    api_rows_total: null
+    span: 'Contract XML available since 2009; JSON resources begin March 2021; package contains 431 weekly/monthly resources'
+    metadata_json_sha256: 5b59634aa60674bd7c698ab62f6a368d06cd89b8cedb239a751ebe7f45d52283
+    label_note: 'Supplementary expense source/description is free text, not a stable expense-category label; contract supplemental amounts are not general vendor payment ledger rows.'
+    gate: fail
+    gate_reason: 'Although licence and machine-readable bulk resources are suitable, the expense transaction description is not a category-like label and records are contract amendments/extra expenses, not transaction-level vendor payments.'
+  M:
+    name: alberta_open_data_catalog_search
+    title: No qualifying card or vendor-payment dataset identified
+    url: null
+    portal_page: https://open.alberta.ca/dataset?dataset_type=opendata
+    publisher: Government of Alberta
+    licence: not applicable; no candidate dataset identified
+    licence_url: null
+    licence_quote: null
+    fields: []
+    api_rows_total: null
+    span: null
+    metadata_json_sha256: null
+    gate: fail
+    gate_reason: 'Fresh catalogue search found no card or vendor-payment ledger with transaction rows and a category field.'
+  N:
+    name: bc_open_data_fresh_catalogue_search
+    title: No new qualifying BC dataset identified
+    url: null
+    portal_page: https://catalogue.data.gov.bc.ca/
+    publisher: Government of British Columbia
+    licence: not applicable; no new candidate dataset identified
+    licence_url: null
+    licence_quote: null
+    fields: []
+    api_rows_total: null
+    span: null
+    metadata_json_sha256: null
+    gate: fail
+    gate_reason: 'Fresh catalogue search found no additional category-bearing card/vendor-payment ledger; the previously recorded BC PCard dataset remains aggregated by merchant without date/category.'
+  O:
+    name: seattle_open_data_search
+    title: No qualifying Seattle expenditure ledger identified
+    url: null
+    portal_page: https://data.seattle.gov/
+    publisher: City of Seattle
+    licence: not checked; no matching spending dataset identified
+    licence_url: null
+    licence_quote: null
+    fields: []
+    api_rows_total: null
+    span: null
+    metadata_json_sha256: null
+    gate: fail
+    gate_reason: 'Search surfaced parking-revenue transaction data, not vendor spending; no matching vendor-payments dataset with a category field was verified.'
+  P:
+    name: texas_comptroller_payments_to_payee
+    title: State Revenue and Expenditure: Payments to Payee
+    url: null
+    portal_page: https://comptroller.texas.gov/transparency/open-data/cpa-databases/
+    publisher: Texas Comptroller of Public Accounts
+    licence: no allowlisted licence statement found on the publisher pages reviewed
+    licence_url: https://comptroller.texas.gov/transparency/open-data/search-datasets/
+    licence_quote: null
+    fields: [agency, payee_name, object, date, amount]
+    api_rows_total: null
+    span: 'Current fiscal year plus previous nine fiscal years (publisher description)'
+    metadata_json_sha256: null
+    label_note: 'Object/Object Category is accounting classification; employee salaries and confidential payees are summarized/redacted according to Comptroller documentation.'
+    gate: fail
+    gate_reason: 'Public transaction fields and downloadable data are documented, but the publisher pages reviewed do not state an allowlisted licence; no matching metadata JSON/API was located.'
+  Q:
+    name: kansas_kanview_vendor_payments
+    title: KanView Vendor Payments (Checkbook)
+    url: null
+    portal_page: https://kanview.ks.gov/
+    publisher: Kansas Department of Administration, Office of Accounts and Reports
+    licence: no allowlisted licence statement found on publisher pages reviewed
+    licence_url: null
+    licence_quote: null
+    fields: [fiscal_year, agency, account_description, funding, vendor_name, document_number, payment_date, amount]
+    api_rows_total: null
+    span: 'FY2006 onward in portal description; current vendor payment quarterly files through FY2026 reported by an independent source'
+    metadata_json_sha256: null
+    label_note: 'account_description is category-like; KanView makes vendor payments available as downloadable files; no public API or JSON metadata was located.'
+    gate: fail
+    gate_reason: 'No explicit allowlisted licence located on publisher pages; account description, vendor, date, amount and public CSV download appear to meet field/access criteria.'
+brand_code_sources:
+  nsi:
+    name: Name Suggestion Index (osmlab/name-suggestion-index)
+    url: https://github.com/osmlab/name-suggestion-index
+    metadata_url: https://raw.githubusercontent.com/osmlab/name-suggestion-index/main/package.json
+    licence: BSD-3-Clause
+    licence_url: https://github.com/osmlab/name-suggestion-index/blob/main/package.json
+    category: 'Brand entries carry OSM category tags (for example shop=department_store or amenity=fuel), along with brand/name and often brand:wikidata. These are mapping tags, not a normalized industry taxonomy.'
+  wikidata:
+    name: Wikidata structured data
+    url: https://www.wikidata.org/wiki/Wikidata:Licensing
+    licence: CC0 1.0 for structured data
+    licence_url: https://www.wikidata.org/wiki/Wikidata:Licensing
+    industry_property: 'P452 (industry); use WDQS or the Wikidata API to get entity → industry values. Restrict subjects to brands (e.g. instance/subclass path to Q431289) and select ?brand ?industryLabel.'
+    sparql_example: 'SELECT ?brand ?brandLabel ?industry ?industryLabel WHERE { ?brand wdt:P31/wdt:P279* wd:Q431289; wdt:P452 ?industry. SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }'
+  irs_mcc:
+    name: IRS Revenue Procedure 2004-43 MCC table
+    url: https://www.irs.gov/irb/2004-31_IRB#Rev-Proc-2004-43
+    licence: U.S. Government work / public domain
+    legal_basis: '17 U.S.C. §§ 101 and 105: U.S. Government work means a work prepared by a federal officer or employee as part of official duties; copyright protection is unavailable for such a work.'
+    legal_basis_url: https://uscode.house.gov/us/usc/t17/s105/
+    note: 'IRS Rev. Proc. 2004-43 includes MCC-to-merchant-category mapping for a specific information-reporting/TIN-matching procedure. It is not a complete/current payment-network MCC master list. Form 1099-K instructions currently use the four-digit MCC concept.'
+    form_1099k_url: https://www.irs.gov/instructions/i1099k
+
+
