@@ -17,8 +17,8 @@
 | S0a | Eval harness `experiments/opencat/eval/` (manifests, metrics, ledger-clustered paired bootstrap, tickets, counts-only private mode) | done | GPT Sol (medium) | built `…99fc91b4`; fixes `…78a490ea` | Code reviewed by Opus |
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | running | GPT Sol (medium) | delegate `…dfea8ee6` | Manifest + hash |
-| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | todo | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | todo | GPT Sol / Opus | | Data frozen, rates measured |
+| S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (runners; R3 dropped) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
+| S2 | Pipeline build + label audit + throughput timing | running (S2a fetch/normalize) | GPT Sol / Opus | S2a `…a29a4d63` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -44,3 +44,4 @@
 - 2026-11-16: S1b/S1c/S0b done; S1d done (plan §11). Apache-2.0 confirmed for all 3 bases; 0.6B + 4B weights
   hashed. Toronto PCard + LA Checkbook pass and count as D1 → 3 new sources → **E-test = Toronto PCard**
   (supersedes the CT note above). Train/dev = Delaware, DC, CT, LA. R3: none found.
+- 2026-11-16: launched S2a (fetch + normalize CT, LA, Toronto-sealed; PII filter) and S0d-prep (stock reranker, TF-IDF and 9B runners; Day-0 on edev-v0 when frozen).
