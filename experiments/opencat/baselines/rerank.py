@@ -14,6 +14,9 @@ def main():
     a = p.parse_args()
     system = 'rerank-'+a.size
     rows, done = load(a, system)
+    if all(ep['episode_id'] in done for ep in rows):
+        print(f'{system}: all {len(rows)} episodes already complete; keeping timing metadata', flush=True)
+        return
     import torch
     from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
     torch.set_num_threads(8)

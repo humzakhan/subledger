@@ -1,4 +1,34 @@
-﻿# S2c implementation and local dry-runs
+# S2c implementation: owner follow-up complete
+
+2026-11-16, Windows desktop. No commits or pushes. Private folders, Statements, v7 fresh sources and sealed Toronto etest-src were not accessed. map/, taxonomy/ and eval/ were not edited. KV reuse and ticketed sealed-gate application remain deferred.
+
+## Owner follow-up, 2026-11-16 (desktop)
+
+Owner accepted S2b NSI-or-name vendor identities and the legacy/new reservation union. Delaware vendor assignments may change; agency hashing remains unchanged. No commit or push authorized or performed.
+
+CLI full-source processing now streams each normalized source once, hashes the bytes consumed (limited-prefix scope is explicit), and partitions mapped rows into per-source/agency JSONL ledger shards in a temporary directory with at most 32 open writers. Iteration loads and sorts one ledger at a time; episode history is released at ledger boundaries. Reservation identity sets remain in RAM. The largest ledger must fit in RAM; this is not a fixed RSS ceiling. Temporary shards are cleaned on ordinary success/failure.
+
+Edev defaults: --base-rows 320 across sources for each target/k/split, giving at most 5,120 episodes per split (four targets, k=0/4, original/twin). --native-candidate-cap defaults to 30 (allowed 2..30), always includes gold and samples a seeded random subset. Source quotas are equal with integer floor; sparse sources are not padded. Canonical edev lists remain complete. These are configurable caps, not a final built release. Full edev-v1, etest-v1 and final training pairs remain unbuilt pending map freeze; the timing pairs are disposable Delaware-only material.
+
+Training now saves every --checkpoint-minutes (default 10), at step boundaries, and at invocation completion. Saves stage a complete adapter/tokenizer/optimizer/RNG state before rotating checkpoint to checkpoint.previous and publishing staging. Resume recovers the previous checkpoint if interrupted between directory renames. checkpoints.jsonl records completed saves. Hard termination during staging leaves the prior checkpoint intact; power-loss durability is not established. Receipts record CUDA peak allocated/reserved bytes and the actual truncated token-count histogram (sequence cap 512).
+
+Executed fresh small Delaware train dry-run: 480 episodes, 3,446 mined pairs. Both one-step GPU train smokes passed; 0.6B resumed from one to two total optimizer steps. Each adapter scored 20 disposable select episodes. CPU bf16 safe merge and local b11972 GGUF conversion succeeded after installing sentencepiece 0.2.3 into the external day0 environment. No GGUF inference/parity claim. Converter: F:/projects/finance-models-data/runtime/llama.cpp/source-b11972/convert_hf_to_gguf.py. GGUF: F:/projects/finance-models-data/opencat/s2c-owner/merged06-bf16.gguf.
+
+The shakedown is now in reports/opencat/s0d-day0.md; unchanged frozen scorer used eligible IDs per system and intersections for paired comparisons. No 9B or sealed data run. Existing baselines/rerank.py changes were preserved.
+
+Full 15-minute throughput: 0.6B 9,690.27 pairs/hour (2,424 pairs), peak Torch allocated/reserved VRAM 1.164/1.186 GiB; 4B 6,352.25 pairs/hour (1,589 pairs), 3.408/4.039 GiB. Both took 900.532 seconds. Actual token distributions and limitations: [s2c-throughput.md](s2c-throughput.md). Periodic checkpoints occurred at ten minutes on both sizes. These short k=0 timing prefixes do not establish long-context overnight throughput.
+
+Full CT normalized-source run completed using disk shards: peak RSS 2,999,898,112 bytes (2.794 GiB); 2,554 ledgers; largest ledger 1,054,293 rows and 597,941,150 serialized bytes (570.24 MiB). Command: episodes.build --mode train --sources ct --base-rows 4 --out F:/projects/finance-models-data/opencat/s2c-owner/ct-memory. Full source processed, only a small disposable episode reservoir emitted (96 episodes); no final training pairs built from CT. Receipt: ct-memory/build-receipt.json. Windows psutil peak_wset is the process high-water resident working set, not Python-only allocation tracking. Largest ledger sorting succeeded on this host; corpus-wide identity sets remain in RAM.
+
+Shakedown all-episode top-1: 0.6B 11.8976% on 14,339; TF-IDF 75.0313% on 8,791 eligible canonical/renamed episodes; partial 4B 49.1071% on 448. Headline k=0 and shared-ID comparisons are in [s0d-day0.md](s0d-day0.md). Differing populations must not be compared directly. Real Day-0 still requires edev-v1.
+
+No requested run remains blocked. GGUF inference/parity is untested (conversion only). No final edev-v1, etest-v1 or final training pairs were built; map freeze is pending. Source/diff and syntax authoring checks were performed; no new tests or full validation suite. The original pre-follow-up notes below are historical and their missing-GPU/disk/checkpoint/cap statements are superseded above.
+
+---
+
+## Historical report at 0dfabf4
+
+Ã¯Â»Â¿# S2c implementation and local dry-runs
 
 2026-11-16. Uncommitted implementation in F:/projects/flab-main. No final edev-v1, etest-v1 or training release was built. Toronto's sealed source was never opened. Map/taxonomy and eval directories were not edited by this task; concurrent map-v2 edits belong to another task.
 
