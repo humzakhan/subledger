@@ -29,3 +29,4 @@ htmlcov/
 .claude/worktrees/
 CLAUDE.local.md
 .DS_Store
+experiments/opencat/taxonomy/evidence/nsi.zip

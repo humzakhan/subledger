@@ -1,0 +1,74 @@
+version: guide23-v1
+status: draft_pending_audit
+categories:
+- cat_id: Income
+  label: Income
+  description: payroll, earned interest, documented rewards and incoming earnings.
+- cat_id: Internal transfer
+  label: Internal transfer
+  description: movement between owned accounts; ownership must be evidenced.
+- cat_id: Credit card payment
+  label: Credit card payment
+  description: settlement of a card balance, not merchant bill purchases.
+- cat_id: Groceries
+  label: Groceries
+  description: food and household grocery merchants with clear grocery evidence.
+- cat_id: Dining & coffee
+  label: Dining & coffee
+  description: restaurants, cafes and prepared food delivery. Bars, pubs, nightclubs
+    and lounges are Entertainment, even when they serve food.
+- cat_id: Transportation
+  label: Transportation
+  description: passenger transport, parking and transit.
+- cat_id: Fuel
+  label: Fuel
+  description: vehicle fuel purchases.
+- cat_id: Shopping & retail
+  label: Shopping & retail
+  description: identified merchandise purchases.
+- cat_id: Housing
+  label: Housing
+  description: rent, mortgage and housing costs.
+- cat_id: Utilities & telecom
+  label: Utilities & telecom
+  description: energy, water, internet and phone bills.
+- cat_id: Subscriptions & software
+  label: Subscriptions & software
+  description: software licenses and identified recurring digital services.
+- cat_id: Entertainment
+  label: Entertainment
+  description: leisure events, games, entertainment services, bars, pubs and nightclubs.
+- cat_id: Travel
+  label: Travel
+  description: accommodation, airfare and documented travel services.
+- cat_id: Health & pharmacy
+  label: Health & pharmacy
+  description: medical, dental and pharmacy purchases.
+- cat_id: Personal care
+  label: Personal care
+  description: grooming and personal care services.
+- cat_id: Education
+  label: Education
+  description: tuition, courses and education services.
+- cat_id: Insurance
+  label: Insurance
+  description: insurance premiums.
+- cat_id: Fees & interest
+  label: Fees & interest
+  description: account/service fees and charged interest.
+- cat_id: Government & taxes
+  label: Government & taxes
+  description: taxes and government charges.
+- cat_id: Gifts & donations
+  label: Gifts & donations
+  description: evidenced gifts and charitable contributions.
+- cat_id: Professional services
+  label: Professional services
+  description: identified professional service fees.
+- cat_id: Cash & ATM
+  label: Cash & ATM
+  description: cash withdrawals and deposits, with direction preserved.
+- cat_id: Other
+  label: Other
+  description: purpose cannot be established from available evidence.
+source: docs/category-guide.md
