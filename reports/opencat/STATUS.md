@@ -18,7 +18,7 @@
 | S0b | Base models downloaded locally (0.6B, 4B reranker) | done | GPT Luna (high) | delegate `…84607ed2` | Weights + sha256 under finance-models-data/opencat/base/ |
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (v0 shakedown stopped at 4B; scoring 0.6B/TF-IDF/4B-partial; real Day-0 on edev-v1) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175` | Day-0 table filled |
-| S2 | Pipeline build + label audit + throughput timing | running (maps FROZEN `485330f`; S2c r2 GPU smokes + throughput running; final data build next) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
+| S2 | Pipeline build + label audit + throughput timing | running (maps frozen; smokes pass `10f2874`; r3: 0.6B parity + batched training + final data build) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f` | Data frozen, rates measured |
 | S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
@@ -80,3 +80,8 @@
   a3be6d49). Weighted noise DE 0%, DC ≤ 2.1%, CT ≤ 2.2%, LA ≈ 6.5–8.6% (deviation, plan §11); pooled ≤ 3.2%.
   Final schedc coverage: DE 53%, DC 47%, CT 64%, LA 14%. The S0d-prep task restarted Day-0 v0 on its own; it was
   stopped again to keep the GPU free.
+- 2026-11-16: S2c r2 done (`10f2874`). GPU smokes pass (train, resume, score, merge, GGUF). Throughput at batch 1:
+  0.6B 9.7k pairs/h, 4B 6.4k pairs/h (GPU mostly idle; VRAM 1.2/4.0 GiB) → batching is needed before pilots.
+  edev-v0 shakedown top-1: TF-IDF 75% (canonical), stock 4B 49% (n = 448), stock 0.6B 12% (suspected prompt or
+  scoring bug). CT peak RSS 2.8 GiB. Launched r3: 0.6B parity diagnosis, batched training + listwise-loss option,
+  then the final edev-v1 / etest-v1 / train-pairs build.
