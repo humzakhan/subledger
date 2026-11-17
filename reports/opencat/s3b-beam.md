@@ -66,3 +66,30 @@ C(cloud)-L1(local) parity and all keep-rule comparisons are unmeasured. No new a
 The inspected CLI has no billing command. The public resource-rate endpoint returned HTTP 404; the SDK remote MCP billing/credit lookup could not import on Windows (`ModuleNotFoundError: fcntl`). No credentials were printed or copied.
 
 Evidence: `F:/projects/finance-models-data/opencat/runs/s3b-beam/round2-attempt.json`; updated aggregate: `F:/projects/finance-models-data/opencat/runs/s3b-results.json`. Final CLI inspection confirmed **zero owned machines, zero reserved pools, zero running containers**. Local GPU and batch-1 owned files were untouched. No commits or pushes.
+
+## Round 3: authentication stop (2026-11-17)
+
+**Incomplete. Zero-container cleanup could not be verified.** Beam began returning `Unauthorized: Invalid auth token provided.` around 21:03 UTC. All five stop requests and the list request failed. A secure replacement-token request timed out. This is an authentication block, not an observed balance refusal. No reservations or machine/pool bookings were made.
+
+The first five arms were submitted in priority order, at most five concurrently, using 2 vCPU and 8 GiB. C used RTX5090; pending lever requests were cancelled before starting and replaced by RTX4090. Settings: 135,000 pairs, prompt-v2, 4,096 tokens, 16 pairs/step, checkpointing, seed 20261116, descriptions off; unchanged batch-1 scorer was scheduled immediately after training. No arm reached scoring. Initial five-arm projection $15.49; revised mixed-GPU projection $12.45 plus setup/recovery overhead, below $16. Prior $13.508 commitments remain unverified charges.
+
+| Arm | Last observed total pairs | GPU | Estimated cost through 21:02:18 UTC | Top-1 all/k0; R@3 k0; rename; ?/CI90 | Verdict |
+|---|---:|---|---:|---|---|
+| C | 33600 | RTX5090 | $0.6840 | Unmeasured | Unmeasured |
+| L3-k0 | 36800 | RTX4090 | $0.4114 | Unmeasured | Unmeasured |
+| L4-r60 | 17600 | RTX4090 | $0.4114 | Unmeasured | Unmeasured |
+| L4-r0 | 17600 | RTX4090 | $0.4105 | Unmeasured | Unmeasured |
+| L3-no-k8 | 17600 | RTX4090 | $0.4100 | Unmeasured | Unmeasured |
+| L5-on | ? | ? | $0.0000 | Unmeasured | Unmeasured |
+| L7-r8 | ? | ? | $0.0000 | Unmeasured | Unmeasured |
+| L7-r32 | ? | ? | $0.0000 | Unmeasured | Unmeasured |
+
+Last observed total estimate: **$2.3343**, including a 15.584-second failed C startup ($0.0071). Final cost is unknown. Rates: RTX5090 $1.09/h, RTX4090 $0.69/h, plus 2?$0.19 vCPU/h and 8?$0.02 GiB/h = $1.63/h or $1.23/h. Task elapsed seconds and per-arm estimates are in `runs/s3b-results.json` under `round3`; these are not invoice amounts.
+
+C hit a mounted-volume directory-replacement failure at its 20-minute checkpoint. The four levers were stopped to preserve their existing checkpoints. Recovery uses local container checkpoint replacement and copies completed snapshots to the public volume; C resumed past 30,400 pairs and all levers resumed. Repeated work is included in cost. The next checkpoint publication was not observed before authentication loss; this fix remains unverified at runtime. First C startup also required correcting the worker upload path.
+
+Partial checkpoints remain on the public volume. No adapter, prediction or final receipt download succeeded after authentication loss. C(cloud) and L1(local) context scores, paired CI90 and keep-rule verdicts remain unavailable. L5-on and L7-r8/r32 were not run because the first five did not finish. L5 derivation remains unbuilt.
+
+Each submitted container has a 9,000-second CLI lifetime plus `timeout --signal=KILL 9000s` around its entrypoint, with immediate exit after scoring. The SDK names the Pod lifetime `keep_warm_seconds`; no deployment or idle service was created. Resumed C deadline is approximately 23:28:20 UTC; the four levers approximately 23:30:02?23:30:06 UTC. These deadlines are not observed cleanup evidence. Last snapshot: five running containers; zero remaining cannot be confirmed. No machines or pools were created in round 3, but final inventory calls were unauthorized.
+
+Evidence: `F:/projects/finance-models-data/opencat/runs/s3b-beam/round3-*.json*`, first-attempt task snapshots, per-arm logs, `c-failure-logs.jsonl`, and aggregate `F:/projects/finance-models-data/opencat/runs/s3b-results.json`. The installed local Beam SDK RemotePath join was corrected to POSIX paths for Windows downloads; credentials were not opened or copied. No local GPU use, batch-1 file edits, commits or pushes.
