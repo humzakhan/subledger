@@ -116,3 +116,4 @@
   training at about 44k pairs/h on the real mix (long k4/k8 prompts + checkpointing; 4,096-token microbatches) →
   about 6.5 h per 275k-pair pilot; batch 1 (4 pilots) ≈ 26 h in total.
 - 2026-11-17: Beam connected; S3 batch 2 launched on Beam (Sol, task `…97f8855d5f5c`), $20 cap. Policy: new GPU work → Beam; local finishes L2a/L2b.
+- 2026-11-17: Beam round 1 smoke ok (RTX5090 90.3k pairs/h, about 2x local) but batch 2 blocked on multi-GPU capacity (`9dc029b`). Round 2 (Sol `…b9da9b81f21544624`) uses single-GPU on-demand machines, $20 cap.
