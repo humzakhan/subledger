@@ -117,3 +117,4 @@
   about 6.5 h per 275k-pair pilot; batch 1 (4 pilots) ≈ 26 h in total.
 - 2026-11-17: Beam connected; S3 batch 2 launched on Beam (Sol, task `…97f8855d5f5c`), $20 cap. Policy: new GPU work → Beam; local finishes L2a/L2b.
 - 2026-11-17: Beam round 1 smoke ok (RTX5090 90.3k pairs/h, about 2x local) but batch 2 blocked on multi-GPU capacity (`9dc029b`). Round 2 (Sol `…b9da9b81f21544624`) uses single-GPU on-demand machines, $20 cap.
+- 2026-11-17: Beam round 2 stopped before any arm ran. Reservations were accepted but no machine came online; all were released. Reservation commitments total up to $13.51 (unverified; the CLI has no billing view). Beam on-demand is unusable today; serverless works but costs about $1.2-1.6/h all-in. Batch 2 waits for a spend decision; it runs locally after L2b by default.

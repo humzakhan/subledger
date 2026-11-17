@@ -1,4 +1,4 @@
-# S3 batch 2: Beam attempt (blocked)
+# S3 batch 2: Beam attempts (incomplete)
 
 2026-11-17. Smoke completed; the requested parallel on-demand pilot did not run.
 
@@ -36,3 +36,33 @@ No budget cuts were selected: parallel on-demand capacity blocked the whole batc
 Public upload inventory: `F:/projects/finance-models-data/opencat/runs/s3b-beam/upload-manifest.json` (228 source/data files). Only explicit public mix/select files and code were archived; no checkout-wide upload. Beam additionally synced the cloud code directory.
 Smoke receipt and log: `runs/s3b-beam/smoke-result.json`, `smoke-log.json`; adapter: `runs/s3b-smoke/checkpoint/`; machine-readable blocked result: `runs/s3b-results.json` (paths relative to external opencat data root). Smoke was not scored.
 Final inspection: zero running Beam containers, zero reserved pools and zero owned machines. Public volume and cached image remain as inert storage artifacts. No commits or pushes. Batch-1 owned files unchanged by this task.
+
+## Round 2: single-GPU reservations (2026-11-17)
+
+**Incomplete: no full arm launched.** Tried RTX5090, A6000, L40 and RTX6000Ada in that order, one GPU per reservation, at most three concurrent pools. All reservation requests were accepted. No owned machine was observed. The agent released reservations before provisioning completed; this does **not** establish insufficient capacity. The requested 15-minute retries for up to two hours were **not completed**.
+
+| GPU | Raw offer rate $/h | TTL | Commitment $ | Outcome |
+|---|---:|---:|---:|---|
+| RTX5090 | 0.715 | 4 h | 2.860 (calculated) | Released before ready |
+| A6000 | 0.627 | 4 h | 2.508 (API) | Provider spin-up pending; released |
+| L40 | 0.968 | 4 h | 3.872 (API) | Provider spin-up pending; released |
+| RTX6000Ada | 1.067 | 4 h | 4.268 (API) | Provider spin-up pending; released |
+
+The API exposed `PrivatePool.committed_spend_micros`: $10.648 across the last three pools. Including the calculated RTX5090 commitment gives $13.508. These are reservation commitments, **not verified charges or elapsed-use costs**. The agent stopped early because settlement/refund behavior and round-1 actual spend were unresolved. Actual total including round 1 remains unknown. No full-arm spend projection was approved or executed. No round-2 serverless use.
+
+| Priority / arm | GPU | Pairs/h | Arm cost | Verdict / reason |
+|---|---|---|---|---|
+| 1 C | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 2 L3-k0 | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 3 L4-r60 | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 4 L4-r0 | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 5 L3-no-k8 | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 6 L5-on | None | Unmeasured | Unknown | Not run: early billing/cap stop; derivation still unbuilt |
+| 7 L7-r8 (L7a) | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+| 8 L7-r32 (L7b) | None | Unmeasured | Unknown | Not run: early billing/cap stop |
+
+C(cloud)-L1(local) parity and all keep-rule comparisons are unmeasured. No new adapters, predictions or training receipts exist. The existing 90,349 pairs/h smoke remains the only cloud throughput measurement.
+
+The inspected CLI has no billing command. The public resource-rate endpoint returned HTTP 404; the SDK remote MCP billing/credit lookup could not import on Windows (`ModuleNotFoundError: fcntl`). No credentials were printed or copied.
+
+Evidence: `F:/projects/finance-models-data/opencat/runs/s3b-beam/round2-attempt.json`; updated aggregate: `F:/projects/finance-models-data/opencat/runs/s3b-results.json`. Final CLI inspection confirmed **zero owned machines, zero reserved pools, zero running containers**. Local GPU and batch-1 owned files were untouched. No commits or pushes.
