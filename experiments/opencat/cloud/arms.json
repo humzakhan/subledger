@@ -1,0 +1,17 @@
+﻿{
+  "base": "L1",
+  "settings": {"prompt_version": "prompt-v2", "pairs_budget": 275000, "token_budget": 4096, "pairs_per_step": 16, "gradient_checkpointing": true, "seed": 20261116, "descriptions_off": true, "score_episodes": 5120},
+  "arms": [
+    {"name": "C", "lever": "control", "k": [0,4,8], "rename_rate": "inherited mix-pilot-v1", "rank": 16, "lr": 0.0002},
+    {"name": "L3-k0", "lever": "L3", "k": [0]},
+    {"name": "L3-no-k8", "lever": "L3", "k": [0,4]},
+    {"name": "L4-r0", "lever": "L4", "rename_rate": 0},
+    {"name": "L4-r60", "lever": "L4", "rename_rate": 0.6},
+    {"name": "L5-on", "lever": "L5", "D2_D5": true},
+    {"name": "L7-r8", "lever": "L7", "rank": 8, "lr": 0.0001},
+    {"name": "L7-r32", "lever": "L7", "rank": 32, "lr": 0.0002}
+  ],
+  "launch_gate": "Require successful 2000-pair smoke, then measured total projection <=18 USD; drop L7 then L5 if needed. Never exceed 20 USD.",
+  "status": "planned; no main arm launched; L5 public derivation not built"
+}
+
