@@ -104,3 +104,7 @@
   informational only (warm memory, tune-flattered). Found a bug: episodes/build.py marks negative amounts (spending,
   about 97% of rows) as "money in". Cancelled S3 r2; r3 adds prompt-v2 (direction corrected at render/load, frozen
   data unchanged), rescores Day-0, then runs the batch-1 pilots.
+- 2026-11-17: prompt-v2 verified (edev select money out 4,998 = negatives 4,998; 1,000/1,000 mix pairs identical to
+  re-render, 1 swap each). Day-0 v2 top-1 k0: 0.6B 10.4, 4B 33.3 (+2.7), 9B 38.3, TF-IDF 49.8 (unchanged). P0 is
+  training at about 44k pairs/h on the real mix (long k4/k8 prompts + checkpointing; 4,096-token microbatches) →
+  about 6.5 h per 275k-pair pilot; batch 1 (4 pilots) ≈ 26 h in total.
