@@ -1,46 +1,53 @@
-﻿"""Delaware train-agency AND train-vendor character TF-IDF/LR baseline."""
-import json
-from .common import DATA, parser, load, emit, metadata
+"""Per-taxonomy train-only TF-IDF/LR on a bounded hash-stratified training mix."""
+import json,time
+from pathlib import Path
+from collections import defaultdict
+from .common import DATA,parser,load,emit,metadata,guard
 
 def main():
-    p = parser()
-    a = p.parse_args()
-    rows, done = load(a, 'tfidf')
-    from experiments.opencat.data.build_edev import bucket
-    from experiments.public_ledgers.build import LabelMap, payee_group
-    from pathlib import Path
+    a=parser().parse_args(); rows,done=load(a,'tfidf'); start=time.monotonic()
     from sklearn.pipeline import make_pipeline
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
-    reserved = json.loads((DATA/'opencat/edev-v0/reserved.json').read_text(encoding='utf-8'))
-    agencies = set(sum(reserved['dev_agency_units'].values(), []))
-    vendors = set(reserved['dev_vendor_keys'])
-    lm = LabelMap(Path('experiments/public_ledgers/label_map.yaml'))
-    if lm.version != 'public-map-1' or not lm.status.startswith('FROZEN'): raise ValueError('Map not frozen')
-    texts, labels = [], []
-    with (DATA/'v7/public_ledgers/parsed/delaware_state_cards.jsonl').open(encoding='utf-8') as f:
-        for line in f:
-            r = json.loads(line)
-            if r['source'] != 'A': raise ValueError('Non-Delaware row')
-            key = payee_group(r['raw_description'])
-            if r['unit'] in agencies or key in vendors or bucket('agency',r['unit']) >= 70 or bucket('vendor',key) >= 80: continue
-            cat = lm.category(r['raw_description'],key,r['src_label'])
-            if cat != 'U': texts.append(r['raw_description']); labels.append(cat)
-    model = make_pipeline(TfidfVectorizer(analyzer='char', ngram_range=(3,5), min_df=2, max_features=200000), LogisticRegression(max_iter=300, solver='lbfgs', n_jobs=1))
-    model.fit(texts,labels)
-    classes = list(model[-1].classes_)
-    skipped = 0
+    from experiments.opencat.eval.manifest import sha256
+    pool=guard(DATA/'opencat/train-v1-sealed/train'); manifest=sha256(pool/'manifest.json')
+    if manifest!='5355323cf61be8d8baf9f44f1f888b56af8b5dc272c68b6d53bdd30fdfc3e6d8': raise ValueError('Training manifest mismatch')
+    import gzip,yaml
+    from experiments.opencat.reranker import SUFFIX
+    from experiments.opencat.eval.manifest import verify
+    from experiments.opencat.frozen import EXPECTED_FREEZE_SHA256
+    contracts=Path(__file__).parents[1]; frozen_path=contracts/'map/FROZEN.json'
+    if sha256(frozen_path)!=EXPECTED_FREEZE_SHA256: raise ValueError('Freeze inventory mismatch')
+    frozen=json.loads(frozen_path.read_text(encoding='utf-8'))
+    # The broad verifier also hashes a prohibited legacy directory; check only used taxonomies.
+    for target in ('guide23-v1','schedc-v1','t2125-v1'):
+        relative='experiments/opencat/taxonomy/'+target+'.yaml'
+        if sha256(contracts/'taxonomy'/(target+'.yaml'))!=frozen['sha256'][relative]: raise ValueError('Frozen taxonomy mismatch')
+    mix=guard(DATA/'opencat/mix-pilot-v1'); verify(mix)
+    texts=defaultdict(list); labels=defaultdict(list); seen=defaultdict(set); source_counts=defaultdict(int)
+    targets={'guide23-v1','schedc-v1','t2125-v1'}
+    lookup={t:{c['label']+': '+c['description']:c['cat_id'] for c in yaml.safe_load((Path(__file__).parents[1]/'taxonomy'/(t+'.yaml')).read_text(encoding='utf-8'))['categories']} for t in targets}
+    for shard in sorted(mix.glob('pairs-*.jsonl.gz')):
+        with gzip.open(shard,'rt',encoding='utf-8') as stream:
+            for line in stream:
+                row=json.loads(line); source,t,k,variant=row['stratum']
+                if t not in targets or k!=0 or variant!='original' or row['label']!=1: continue
+                transaction,document=row['prompt'].split('<Query>: ',1)[1].rsplit('\n<Document>: ',1)
+                text=transaction.removeprefix('Descriptor: ').rsplit('\nAmount:',1)[0]
+                label=lookup[t][document.removesuffix(SUFFIX)]
+                key=(text,label)
+                if key in seen[t]: continue
+                seen[t].add(key); texts[t].append(text); labels[t].append(label); source_counts[source+':'+t]+=1
+    models={}
+    for t in sorted(targets):
+        m=make_pipeline(TfidfVectorizer(analyzer='char',ngram_range=(3,5),min_df=2,max_features=50000),LogisticRegression(max_iter=300,solver='lbfgs')); m.fit(texts[t],labels[t]); models[t]=m
+        print(t,len(texts[t]),flush=True)
     with a.out.open('a',encoding='utf-8') as f:
-        for ep in rows:
-            if ep['taxonomy_kind'] not in ('canonical','renamed') or ep['taxonomy_id'] != 'guide23-v1': skipped+=1; continue
-            if ep['episode_id'] in done: continue
-            probs = model.predict_proba([ep['text']])[0]
-            scores = {c['cat_id']: float(probs[classes.index(c['cat_id'])]) if c['cat_id'] in classes else 0.0 for c in ep['candidates']}
-            total = sum(scores.values())
-            if total <= 0: raise ValueError('No trained candidate')
-            scores = {k:v/total for k,v in scores.items()}
-            emit(f,ep,'tfidf',scores,max(scores.values()))
-    metadata(a,dict(runner='tfidf.py',train_rows=len(texts),skipped=skipped,label_map_sha=lm.sha256))
-    print(f'TFIDF train={len(texts)}, skipped native/unseen={skipped}',flush=True)
+        for e in rows:
+            if e['taxonomy_id'] not in models or e['episode_id'] in done: continue
+            m=models[e['taxonomy_id']]; probs=dict(zip(m[-1].classes_,m.predict_proba([e['text']])[0])); scores={c['cat_id']:float(probs.get(c['cat_id'],0)) for c in e['candidates']}; total=sum(scores.values())
+            if total<=0: raise ValueError('No trained candidate')
+            scores={k:v/total for k,v in scores.items()}; emit(f,e,'tfidf',scores,max(scores.values()))
+    metadata(a,dict(runner='tfidf.py',seconds=time.monotonic()-start,train_manifest_sha256=manifest,train_counts={t:len(texts[t]) for t in targets},fit_iterations={t:int(models[t][-1].n_iter_.max()) for t in targets},max_fit_iterations=300,sampling='all distinct text/label original k0 canonical positives in hash-stratified shuffled pilot mix',mix_manifest_sha256=sha256(mix/'manifest.json'),train_source_taxonomy_counts=dict(source_counts),native_excluded=True))
 
-if __name__ == '__main__': main()
+if __name__=='__main__': main()

@@ -1,4 +1,4 @@
-﻿"""Shared public-only baseline I/O; outputs must stay outside frozen sets."""
+"""Shared public-only baseline I/O; outputs must stay outside frozen sets."""
 import argparse
 import hashlib
 import json
@@ -10,7 +10,7 @@ DATA = Path('F:/projects/finance-models-data')
 def guard(path):
     p = Path(path).resolve()
     parts = [x.lower() for x in p.parts]
-    if 'private' in parts or 'etest-src' in parts or str(p).lower().startswith('c:\\users\\humza\\documents\\statements') or ('public_ledgers' in parts and any(x.startswith('fresh') for x in parts)):
+    if 'private' in parts or 'etest-src' in parts or str(p).lower().startswith('c:\\users\\humza\\documents\\statements') or ('public_ledgers' in parts or 'v7' in parts or any(x.startswith('fresh') for x in parts)):
         raise ValueError('Protected path')
     return p
 
