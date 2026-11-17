@@ -90,7 +90,7 @@ def main():
         torch.cuda.set_per_process_memory_fraction(a.vram_limit_gib*1024**3/total)
     import peft, bitsandbytes, transformers
     random.seed(a.seed); torch.manual_seed(a.seed); torch.cuda.manual_seed_all(a.seed)
-    folder=guard(a.pairs); verify(folder); out=guard(DATA/'runs'/a.run_id)
+    folder=guard(a.pairs); folder=folder.parent if folder.name=='manifest.json' else folder; verify(folder); out=guard(DATA/'runs'/a.run_id)
     config=vars(a)|dict(pairs=str(folder),git_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),pairs_sha256=sha256(folder/'manifest.json'),torch=torch.__version__,peft=peft.__version__,bitsandbytes=bitsandbytes.__version__,transformers=transformers.__version__,seq_length=512,prompt_sha256=sha256(Path(__file__).parents[1]/'reranker.py'))
     provenance=json.loads((folder/'provenance.json').read_text(encoding='utf-8'))
     if provenance.get('prompt_sha256',config['prompt_sha256'])!=config['prompt_sha256']: raise ValueError('Pair prompt contract mismatch')
@@ -104,12 +104,22 @@ def main():
     else:
         out.mkdir(parents=True,exist_ok=False); (out/'config.json').write_text(json.dumps(config,indent=2),encoding='utf-8')
     tok,model=load_model(a.size,checkpoint if a.resume else None,True,checkpointing=a.gradient_checkpointing,rank=a.lora_r,alpha=a.lora_alpha,targets=a.lora_targets); model.train()
+    if 'input_pairs_manifest_sha256' in provenance:
+        loader_counts=Counter(); loader_n=0
+        for diagnostic_batch in batches(folder,tok,a.batch_pairs,a.loss,a.bucket_pairs):
+            for group in diagnostic_batch:
+                for row in group:
+                    if loader_n<10000:
+                        loader_counts[json.dumps(row['stratum'])]+=1; loader_n+=1
+            if loader_n>=10000: break
+        (out/'loader-first-10000.json').write_text(json.dumps(dict(pairs=loader_n,strata=dict(loader_counts)),indent=2),encoding='utf-8')
+        print(json.dumps(dict(loader_first_10000_pairs=loader_n,strata=dict(loader_counts))),flush=True)
     optimizer=torch.optim.AdamW((p for p in model.parameters() if p.requires_grad),lr=2e-4)
     seen=steps=0
     if a.resume:
         state=torch.load(state_path,weights_only=False,map_location='cpu'); optimizer.load_state_dict(state['optimizer']); seen=state['pairs']; steps=state['steps']; torch.set_rng_state(state['rng']); torch.cuda.set_rng_state_all(state['cuda_rng'])
     yes,no=[tok.convert_tokens_to_ids(s) for s in ('yes','no')]
-    start=time.monotonic(); initial=seen; position=0; last_checkpoint=start; lengths=Counter()
+    start=time.monotonic(); initial=seen; position=0; last_checkpoint=start; lengths=Counter(); consumed_strata=Counter(); diagnostic_n=0
     torch.cuda.reset_peak_memory_stats()
     def save_checkpoint():
         staging=out/'checkpoint.staging'
@@ -126,11 +136,14 @@ def main():
         return seen>=a.pairs_budget or time.monotonic()-start>=a.max_minutes*60 or (a.max_steps and steps>=a.max_steps)
     pending=[]; pending_pairs=0
     def optimize():
-        nonlocal seen,steps,pending,pending_pairs
+        nonlocal seen,steps,pending,pending_pairs,diagnostic_n
         # Weight each microbatch by its actual examples (or groups), including tails.
         denominator=sum(len(g) if a.loss=='listwise' else sum(map(len,g)) for g in pending)
         for groups in pending:
             rows=[r for group in groups for r in group]
+            for row in rows:
+                if diagnostic_n<10000:
+                    consumed_strata[json.dumps(row.get('stratum',['unknown']))]+=1; diagnostic_n+=1
             inputs=encode(tok,[r['prompt'] for r in rows]).to(model.device)
             for n in inputs['attention_mask'].sum(1).tolist(): lengths[int(n)]+=1
             logits=model(**inputs,logits_to_keep=1).logits[:,-1,[no,yes]].float()
@@ -164,7 +177,7 @@ def main():
     finally:
         save_checkpoint()
         elapsed=time.monotonic()-start
-        receipt=dict(peak_vram_allocated_bytes=torch.cuda.max_memory_allocated(),peak_vram_reserved_bytes=torch.cuda.max_memory_reserved(),tokens_per_pair_histogram=dict(sorted(lengths.items())),pairs=seen-initial,total_pairs=seen,steps=steps,seconds=elapsed,pairs_per_hour=(seen-initial)*3600/max(elapsed,1e-9))
+        receipt=dict(first_10000_consumed_pairs=dict(consumed_strata),diagnostic_pairs=diagnostic_n,peak_vram_allocated_bytes=torch.cuda.max_memory_allocated(),peak_vram_reserved_bytes=torch.cuda.max_memory_reserved(),tokens_per_pair_histogram=dict(sorted(lengths.items())),pairs=seen-initial,total_pairs=seen,steps=steps,seconds=elapsed,pairs_per_hour=(seen-initial)*3600/max(elapsed,1e-9))
         (out/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8'); print(json.dumps(receipt))
 
 if __name__=='__main__': main()

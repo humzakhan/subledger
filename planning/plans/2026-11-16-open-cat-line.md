@@ -379,6 +379,23 @@ overnight 4B pilot), S4 (same day), S5 (2) and S6–S7 (1). These are estimates 
 
 ## 9. Results (filled after execution)
 
+### Day-0 baselines, E-dev-select v1 (2026-11-16, `reports/opencat/s0d-day0-v1.md`)
+
+Frozen select manifest `6f7262da`, 5,120 episodes. Ledger-clustered paired bootstrap (95% shown; decisions use CI90).
+Headline = k=0 slice.
+
+| System | n (all) | Top-1 all | Top-1 k0 | R@3 k0 | Canonical | Native | Renamed − original |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock 0.6B | 5,120 | 19.9 | 11.8 | 27.0 | 16.8 | 29.2 | +2.4 |
+| Stock 4B | 5,120 | 38.1 | 30.6 | 49.0 | 38.2 | 37.8 | +7.7 |
+| TF-IDF+LR (canonical only) | 3,840 | 50.2 | 49.8 | 77.3 | 50.2 | n/a | 0.0 |
+| Stock 9B Q4_K_M (H3 list prompt) | 512 | 47.7 | 39.5 | 68.0 | 45.6 | 53.9 | −3.1 |
+
+- **S4 falsification bar:** max(9B, TF-IDF+LR) ≈ 50 top-1 on the canonical slices → the best pilot needs ≈ 53+ (CI90
+  lb > 0) on the paired rows.
+- Stock 0.6B is taxonomy-locally degenerate (e.g. "Cash & ATM" wins 671/1,280 guide23 episodes); 4B is not.
+- R1-dev Day-0 (stock 0.6B/4B, 9B, rc2.1): pending, Claude-local, counts only.
+
 ## 10. Expected vs actual
 
 ## 11. Deviations and follow-ups
@@ -414,3 +431,16 @@ overnight 4B pilot), S4 (same day), S5 (2) and S6–S7 (1). These are estimates 
 - **Deviation:** LA alone stays above 5% (≈ 6.5–8.6% ± 3, vendor-level contamination inside mostly correct broad
   labels). LA is kept because pooled noise passes and LA native-list episodes are noise-free by construction.
   Per-source dev slices for LA are reported with this caveat.
+
+### 2026-11-16 S2c/S2d data and Day-0 deviations (Opus)
+
+- **9B Day-0 n = 512, not 3k.** A seeded stratified subset (8 per source × taxonomy × k × rename stratum); its CIs
+  are wide. The S4 gate compares on paired rows, so this is acceptable; a larger 9B rescore is optional before S4.
+- **TF-IDF+LR is fit on mix-pilot-v1 k0 positives** (hash-stratified, about 2M-pair mix), not the full train split.
+  It is a stronger-than-zero-shot supervised bar; its renamed and original scores are identical because renaming
+  changes only list labels, which it maps back to canonical.
+- **Training mixes.** The full pair release (300.6M) is ordered, so training reads nested shuffled stratified mixes:
+  mix-pilot-v1 (2.0M, `affa0dd2`) ⊂ mix-full-v1 (18.6M, `312cea1a`). Pilots and the full run share one order.
+- **Measured rates** (RTX 3080 Ti): 0.6B 183.6k pairs/h, 4B 37.2k pairs/h. Pilot = 1.5 h × 183.6k ≈ 275k pairs;
+  4B 10 h pilot ≈ 372k pairs; the local 4B full run = min(500k, 36 h × 37.2k) = 500k < 3 × the 4B pilot, so the
+  §S4 cloud-spend question applies (user preparing a capped RunPod balance; no spend without approval).
