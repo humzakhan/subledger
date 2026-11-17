@@ -19,7 +19,7 @@
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (Day-0 on edev-v1 select: stock 0.6B/4B, TF-IDF, 9B ≤ 3k) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175`; v1 `…8dca590a` | Day-0 table filled |
 | S2 | Pipeline build + label audit + throughput timing | running (data frozen `853c082`; S2d: shuffled stratified train mixes) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f`; r3 `…03f09e7c`; S2d `…8dca590a` | Data frozen, rates measured |
-| S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | running (batch 1 r2: P0, L1, L2a, L2b after OOM fix) | GPT Sol runs, Opus decides | b1 `…fbff1587` (OOM); r2 `…56523184` | Pilot log in `pilots.md` |
+| S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | running (r3: prompt-v2 direction fix → Day-0 rescore → P0, L1, L2a, L2b) | GPT Sol runs, Opus decides | b1 `…fbff1587` (OOM); r2 `…56523184` (cancelled); r3 `…ebe5a41f` | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
 | S6 | Final scoring (once, ticketed) | todo | GPT Sol (public); Claude non-Sonnet for private slices | | Plan §9 complete |
@@ -99,3 +99,8 @@
 - 2026-11-16: S3 batch 1 blocked: P0 CUDA OOM at 384 pairs (the throughput settings were measured on short k0 prompts).
   Decision: token-budget microbatches + accumulation to 16 pairs/step, checkpointing on for every pilot, a 10-min
   calibration, 275k pairs per pilot. Relaunched as r2. User decision: train locally (cloud only if the 2M run is worth it).
+- 2026-11-16: R1-dev frozen (Claude Opus, counts only; code `540b5f8`): 6,432 episodes (1,608 tune rows × k0/k4 ×
+  original/renamed), 4 ledgers, guide23 22/23 categories, 0 exclusions; manifest 6c7744c2. rc2.1 is scoreable but
+  informational only (warm memory, tune-flattered). Found a bug: episodes/build.py marks negative amounts (spending,
+  about 97% of rows) as "money in". Cancelled S3 r2; r3 adds prompt-v2 (direction corrected at render/load, frozen
+  data unchanged), rescores Day-0, then runs the batch-1 pilots.
