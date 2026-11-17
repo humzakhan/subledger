@@ -444,3 +444,13 @@ Headline = k=0 slice.
 - **Measured rates** (RTX 3080 Ti): 0.6B 183.6k pairs/h, 4B 37.2k pairs/h. Pilot = 1.5 h × 183.6k ≈ 275k pairs;
   4B 10 h pilot ≈ 372k pairs; the local 4B full run = min(500k, 36 h × 37.2k) = 500k < 3 × the 4B pilot, so the
   §S4 cloud-spend question applies (user preparing a capped RunPod balance; no spend without approval).
+
+### 2026-11-17 Cloud pilots on Beam (Opus, user-approved)
+
+- **The user approved Beam on-demand GPUs on 2026-11-17** and set up the account themselves. Hard spend cap: **$20**
+  for this deviation. The token lives only in the local Beam CLI config.
+- **Public data only:** mix-pilot-v1 pairs and edev-v1 select. Never upload R1-dev, private, etest or fresh data.
+- **Batch 2 levers run in parallel on RTX 5090 at $0.71/h** while batch 1 (L2a, L2b) finishes on the local 3080 Ti.
+  Batch 2 builds on L1 (descriptions off, provisional keep), with an L1 cloud rerun as the control.
+  - Lever deltas are measured against the cloud L1 control on the same GPU type, not against local runs.
+  - The L1 cloud-vs-local gap is recorded as a hardware-parity check.
