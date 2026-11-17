@@ -454,3 +454,7 @@ Headline = k=0 slice.
   Batch 2 builds on L1 (descriptions off, provisional keep), with an L1 cloud rerun as the control.
   - Lever deltas are measured against the cloud L1 control on the same GPU type, not against local runs.
   - The L1 cloud-vs-local gap is recorded as a hardware-parity check.
+- **Compute placement (user, 2026-11-17):** GPU work moves to Beam gradually; no running job is interrupted.
+  - New public-data GPU jobs launch on Beam with a per-job cap.
+  - Private/R1-dev scoring stays local.
+  - Each cloud job's cap is recorded in STATUS.md.
