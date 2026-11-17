@@ -458,3 +458,10 @@ Headline = k=0 slice.
   - New public-data GPU jobs launch on Beam with a per-job cap.
   - Private/R1-dev scoring stays local.
   - Each cloud job's cap is recorded in STATUS.md.
+- **Beam batch 2, round 3 (2026-11-17):** the user bought a $20 Beam plan; all batch-2 cloud work must fit in it.
+  - On-demand reservations never provisioned, so round 3 uses serverless containers (2 vCPU, ≤ 16 GiB, hard
+    per-container timeout).
+  - To fit the budget, cloud arms use the plan's own pilot definition: **1.5 h × measured cloud rate ≈ 135k pairs**.
+    That is about half the 275k used locally, so cloud deltas are vs the cloud control C only and are never mixed
+    with batch-1 local numbers.
+  - Arms run in priority order: C, L3-k0, L4-r60, L4-r0, L3-no-k8 (L5 and L7 only if budget remains).
