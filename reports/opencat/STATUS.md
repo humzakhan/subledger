@@ -19,7 +19,7 @@
 | S0c | Provisional E-dev from Delaware, frozen | done (edev-v0) | GPT Sol (medium) | delegate `…dfea8ee6`; select `bb018747`, calib `1bcd8f3c` | Manifest + hash |
 | S0d | Day-0 baselines on E-dev, R1-dev, R3 → plan §9 | running (Day-0 on edev-v1 select: stock 0.6B/4B, TF-IDF, 9B ≤ 3k) | GPT Sol (public sets); Claude Opus/Haiku local for R1-dev (counts only) | delegate `…55eac175`; v1 `…8dca590a` | Day-0 table filled |
 | S2 | Pipeline build + label audit + throughput timing | running (data frozen `853c082`; S2d: shuffled stratified train mixes) | GPT Sol / Opus | S2a `…a29a4d63`; S2b `…04133d58`; fix `…87c73cc94f5a`; S2c `…3d38b55f`; r3 `…03f09e7c`; S2d `…8dca590a` | Data frozen, rates measured |
-| S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | todo | GPT Sol runs, Opus decides | | Pilot log in `pilots.md` |
+| S3 | Pilot hill-climb (≤ 12 × 0.6B, 1 × 4B overnight) | running (batch 1 r2: P0, L1, L2a, L2b after OOM fix) | GPT Sol runs, Opus decides | b1 `…fbff1587` (OOM); r2 `…56523184` | Pilot log in `pilots.md` |
 | S4 | Go/no-go | todo | Opus 5.5 high | | Decision recorded in plan |
 | S5 | Full run + `tm-gate` | todo | GPT Sol runs | | Checkpoints + frozen threshold |
 | S6 | Final scoring (once, ticketed) | todo | GPT Sol (public); Claude non-Sonnet for private slices | | Plan §9 complete |
@@ -94,3 +94,8 @@
   300.6M pairs (12.6 GB), reserved v1 violations 0. Defect: the pair stream is ordered, so a pairs-budget run trains on a
   skewed prefix. Launched S2d (Sol): nested shuffled stratified mixes (2M pilot ⊂ 20M full) + Day-0 on edev-v1 select +
   0.6B degeneracy diagnostic. Together/Fireworks scout (`502e9a2`): raw GPU is the better fit (custom loss, base model).
+- 2026-11-16: S2d done (`dc7ea4f`): nested mixes (pilot 2.0M ⊂ full 18.6M); Day-0 edev-v1 top-1 k0: 0.6B 11.8, 4B 30.6,
+  TF-IDF 49.8, 9B 39.5 (n = 512) → plan §9 + §11. R1-dev freeze launched (Claude Opus, CPU, counts only).
+- 2026-11-16: S3 batch 1 blocked: P0 CUDA OOM at 384 pairs (the throughput settings were measured on short k0 prompts).
+  Decision: token-budget microbatches + accumulation to 16 pairs/step, checkpointing on for every pilot, a 10-min
+  calibration, 275k pairs per pilot. Relaunched as r2. User decision: train locally (cloud only if the 2M run is worth it).
