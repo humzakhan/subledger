@@ -2,6 +2,13 @@
 
 - **Plan:** [2026-11-16-open-cat-line.md](../../planning/plans/2026-11-16-open-cat-line.md). Numbers go in plan §9;
   this file tracks progress only.
+- **Compute placement (user, 2026-11-17):** move GPU work from the local 3080 Ti to Beam gradually, never interrupting
+  a running job.
+  - Running local jobs (S3 batch 1: L2a, then L2b) finish locally.
+  - Every new public-data GPU job (pilots, 4B pilot, S4/S5 training, public scoring) launches on Beam (RTX 5090,
+    $0.71/h), with a per-job $ cap and spend logged here.
+  - Private/R1-dev scoring stays local, because private data never goes to the cloud.
+  - If the Beam balance is low or capacity is unavailable, fall back to local.
 - **Update rule:** the orchestrator updates this file after every step change and commits it.
 - **Columns:**
   - State: todo / running / done / blocked / failed.
@@ -108,3 +115,4 @@
   re-render, 1 swap each). Day-0 v2 top-1 k0: 0.6B 10.4, 4B 33.3 (+2.7), 9B 38.3, TF-IDF 49.8 (unchanged). P0 is
   training at about 44k pairs/h on the real mix (long k4/k8 prompts + checkpointing; 4,096-token microbatches) →
   about 6.5 h per 275k-pair pilot; batch 1 (4 pilots) ≈ 26 h in total.
+- 2026-11-17: Beam connected; S3 batch 2 launched on Beam (Sol, task `…97f8855d5f5c`), $20 cap. Policy: new GPU work → Beam; local finishes L2a/L2b.
