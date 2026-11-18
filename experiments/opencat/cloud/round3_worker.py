@@ -93,6 +93,10 @@ def main() -> None:
             raise RuntimeError('Incomplete pair budget')
     elif sys.argv[1] == 'score':
         from experiments.opencat.score import run as score
+        if not (out/'checkpoint').exists():
+            # Score-only container: restore the trained adapter from the volume.
+            shutil.copytree(public_out, out, dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns('snapshots', 'checkpoint.previous', 'checkpoint.staging'))
         sys.argv = ['score', '--size', '0.6b', '--adapter', str(out/'checkpoint'), '--set', str(DATA/'edev-v1/select'), '--out', str(out/'select.jsonl'), '--descriptions-off']
         score.main()
         shutil.copytree(out, public_out, dirs_exist_ok=True)

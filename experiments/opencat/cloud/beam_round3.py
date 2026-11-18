@@ -12,6 +12,6 @@ pod = Pod(name='s3b-r3-'+arm.lower(), gpu=os.environ.get('BEAM_GPU', 'RTX5090'),
         'bitsandbytes==0.50.2', 'pyyaml==6.0.3', 'scipy==1.18.1', 'numpy==2.5.3'],
         commands=['apt-get update && apt-get install -y git']),
     entrypoint=['timeout', '--signal=KILL', '9000s', 'bash', '-lc',
-        'set -e; cd /volumes/s3b-public; python round3_worker.py/round3_worker.py train; python round3_worker.py/round3_worker.py score'])
+        'set -e; cd /volumes/s3b-public; ' + ('' if os.environ.get('STAGE') == 'score' else 'python round3_worker.py/round3_worker.py train; ') + 'python round3_worker.py/round3_worker.py score'])
 
 
