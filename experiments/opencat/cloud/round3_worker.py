@@ -20,7 +20,7 @@ def main() -> None:
     original = subprocess.check_output
     subprocess.check_output = lambda args, **kw: os.environ['SOURCE_SHA'] if args == ['git', 'rev-parse', 'HEAD'] else original(args, **kw)
     arm = os.environ.get('ARM', 'C')
-    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8', 'L1-L2a', 'L7-r8', 'L7-r32'):
+    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8', 'L1-L2a', 'L7-r8', 'L7-r32', '4B-C'):
         raise ValueError('Unapproved arm')
     run_id = 's3b-' + arm.lower()
     public_out = DATA / 'runs' / run_id
@@ -47,7 +47,8 @@ def main() -> None:
         pairs = DATA / ('round3-pairs-' + arm.lower())
     if arm == 'L1-L2a':
         pairs = DATA / 's3-v2-pairs-random'  # L2a random negatives (public), trained descriptions-off like L1
-    if arm.startswith('L7-'):
+    size = '4b' if arm == '4B-C' else '0.6b'
+    if arm.startswith('L7-') or arm == '4B-C':
         pairs = DATA / 'mix-pilot-v1'  # L7: C's data, only LoRA rank changes (alpha = 2r)
     if sys.argv[1] == 'train' and arm != 'C' and not pairs.exists():
         from experiments.opencat.eval.manifest import verify, freeze, sha256
@@ -81,8 +82,9 @@ def main() -> None:
         freeze(pairs, 20261116, 'Round 3 public arm derivation')
     if sys.argv[1] == 'train':
         from huggingface_hub import snapshot_download
-        snapshot_download('Qwen/Qwen3-Reranker-0.6B', local_dir=DATA/'base/Qwen3-Reranker-0.6B')
-        sys.argv = ['train', '--size', '0.6b', '--pairs', str(pairs), '--run-id', run_id, '--pairs-budget', '135000', '--max-minutes', '135', '--batch-pairs', '16', '--grad-accum', '1', '--token-budget', '4096', '--gradient-checkpointing', '--descriptions-off', '--seed', '20261116']
+        name = 'Qwen3-Reranker-4B' if size == '4b' else 'Qwen3-Reranker-0.6B'
+        snapshot_download('Qwen/' + name, local_dir=DATA/'base'/name)
+        sys.argv = ['train', '--size', size, '--pairs', str(pairs), '--run-id', run_id, '--pairs-budget', '135000', '--max-minutes', '135', '--batch-pairs', '16', '--grad-accum', '1', '--token-budget', '4096', '--gradient-checkpointing', '--descriptions-off', '--seed', '20261116']
         start = time.monotonic()
         if arm.startswith('L7-'):
             r = int(arm.removeprefix('L7-r'))
@@ -104,7 +106,7 @@ def main() -> None:
             # Score-only container: restore the trained adapter from the volume.
             shutil.copytree(public_out, out, dirs_exist_ok=True,
                 ignore=shutil.ignore_patterns('snapshots', 'checkpoint.previous', 'checkpoint.staging'))
-        sys.argv = ['score', '--size', '0.6b', '--adapter', str(out/'checkpoint'), '--set', str(DATA/'edev-v1/select'), '--out', str(out/'select.jsonl'), '--descriptions-off']
+        sys.argv = ['score', '--size', size, '--adapter', str(out/'checkpoint'), '--set', str(DATA/'edev-v1/select'), '--out', str(out/'select.jsonl'), '--descriptions-off']
         score.main()
         shutil.copytree(out, public_out, dirs_exist_ok=True)
     else:
