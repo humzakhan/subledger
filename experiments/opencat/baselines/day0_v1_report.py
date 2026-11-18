@@ -18,7 +18,9 @@ ROOT=Path('F:/projects/finance-models-data/opencat'); OUT=ROOT/'day0-v1'
 
 
 
-def main():
+def main(out: Path = OUT, report_path: Path = Path('reports/opencat/s0d-day0-v1.md')):
+
+    OUT = out
 
     episodes=load_episodes(ROOT/'edev-v1/select/episodes.jsonl'); paths=[OUT/(s+'.jsonl') for s in ('rerank-0.6b','rerank-4b','tfidf','llm9b')]; systems=load_predictions(paths,episodes)
 
@@ -83,7 +85,7 @@ def main():
 
     lines+=['- Timing scope: rerankers measure inference only (exclude weight loading); TF-IDF includes pool loading/fitting; 9B includes server startup. The provisional prefix TF-IDF fit took 1741.11s and is excluded from the final table. The abandoned full-batch 4B attempt is excluded.', '- TF-IDF/LR: per canonical taxonomy, all distinct text/label original k0 positives from the shuffled hash-stratified pilot mix; exact training/source counts and mix hash are in metadata. The LR fit is bounded at 300 iterations with actual iteration counters in metadata; labels absent from the fit receive zero score; no eval rows are fitted.','- Stock rerankers: bf16, frozen orientation A, max length 1024. 0.6B uses whole-episode candidate batches; 4B uses batches of 8 after an abandoned whole-episode attempt spilled 1.74 GB into shared GPU memory. Batch-dependent floating-point differences remain possible.', '- 9B: local b11972 Q4_K_M, seed-stratified 512-episode subset (8 per source/taxonomy/k/rename stratum), orientation A transaction query; existing H3 list-choice prompt. Three constrained choices support recall@3.','', '## 0.6B counts-only diagnostic',f'- First-position argmax counts (zero-based): `{dict(sorted(first_positions.items()))}`. Frozen cat_id tie-break prediction positions: `{dict(sorted(positions.items()))}`.',f'- Tied maxima: {ties}/{len(episodes)} ({ties/len(episodes):.2%}); median unique score count {np.median(unique):g}.',f'- Ten most predicted labels (stable category IDs, counts): `{labels.most_common(10)}`.',f'- Episode score-spread min/p25/median/p75/max: `{np.quantile(spread,[0,.25,.5,.75,1]).tolist()}`.',f'- Per-taxonomy most frequent label counts: `{taxonomy_dominance}`.',f'- Degenerate by majority label/position (global or within taxonomy) or median spread <1e-6: **{dominant or flat or local_dominance}** (global dominance={dominant}, taxonomy-local majority={local_dominance}, flat={flat}). This diagnostic describes this task, not general model quality.','', 'No new tests or full validation suite. Frozen eval modules were used for ranking/input contracts and the standard scorer; supplementary 95% intervals are computed from ledger sufficient statistics.']
 
-    (OUT/'day0-tables.json').write_text(json.dumps(dict(rows=result,diagnostic=diag),indent=2)); Path('reports/opencat/s0d-day0-v1.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    (OUT/'day0-tables.json').write_text(json.dumps(dict(rows=result,diagnostic=diag),indent=2)); report_path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
 
 
 
