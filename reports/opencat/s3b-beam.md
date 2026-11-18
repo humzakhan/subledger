@@ -93,3 +93,17 @@ Partial checkpoints remain on the public volume. No adapter, prediction or final
 Each submitted container has a 9,000-second CLI lifetime plus `timeout --signal=KILL 9000s` around its entrypoint, with immediate exit after scoring. The SDK names the Pod lifetime `keep_warm_seconds`; no deployment or idle service was created. Resumed C deadline is approximately 23:28:20 UTC; the four levers approximately 23:30:02?23:30:06 UTC. These deadlines are not observed cleanup evidence. Last snapshot: five running containers; zero remaining cannot be confirmed. No machines or pools were created in round 3, but final inventory calls were unauthorized.
 
 Evidence: `F:/projects/finance-models-data/opencat/runs/s3b-beam/round3-*.json*`, first-attempt task snapshots, per-arm logs, `c-failure-logs.jsonl`, and aggregate `F:/projects/finance-models-data/opencat/runs/s3b-results.json`. The installed local Beam SDK RemotePath join was corrected to POSIX paths for Windows downloads; credentials were not opened or copied. No local GPU use, batch-1 file edits, commits or pushes.
+
+## Round 4 (2026-11-17/18): one serverless RTX4090 container at a time
+
+135k pairs, descriptions off, seed 20261116; E-dev select (5,120 episodes); paired CI90 vs C clustered by ledger.
+
+| Arm | Top-1 all | k0 | R@3 k0 | Δ vs C [CI90] | Rename Δ | Verdict |
+|---|---:|---:|---:|---|---:|---|
+| C | 61.74 | 56.64 | 83.98 | reference | — | comparator |
+| L3-k0 | 55.66 | 53.05 | 78.91 | −6.07 [−8.52, −3.39] | +0.04 | drop |
+| L4-r60 | 59.16 | 54.96 | 78.01 | −2.58 [−5.51, +0.70] | +0.08 | drop |
+| L4-r0 | 53.11 | 48.01 | 78.59 | −8.63 [−17.42, −2.07] | +2.11 | drop |
+| L3-no-k8 | 61.45 | 56.80 | 82.89 | −0.29 [−1.94, +1.22] | +0.43 | drop |
+
+C and L3-k0 resumed round-3 snapshots. C needed a score-only rerun (edev select was missing on the volume). Spend ≈ $8 metered; R1-dev veto not applicable (no keeps).
