@@ -20,7 +20,7 @@ def main() -> None:
     original = subprocess.check_output
     subprocess.check_output = lambda args, **kw: os.environ['SOURCE_SHA'] if args == ['git', 'rev-parse', 'HEAD'] else original(args, **kw)
     arm = os.environ.get('ARM', 'C')
-    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8', 'L1-L2a'):
+    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8', 'L1-L2a', 'L7-r8', 'L7-r32'):
         raise ValueError('Unapproved arm')
     run_id = 's3b-' + arm.lower()
     public_out = DATA / 'runs' / run_id
@@ -47,6 +47,8 @@ def main() -> None:
         pairs = DATA / ('round3-pairs-' + arm.lower())
     if arm == 'L1-L2a':
         pairs = DATA / 's3-v2-pairs-random'  # L2a random negatives (public), trained descriptions-off like L1
+    if arm.startswith('L7-'):
+        pairs = DATA / 'mix-pilot-v1'  # L7: C's data, only LoRA rank changes (alpha = 2r)
     if sys.argv[1] == 'train' and arm != 'C' and not pairs.exists():
         from experiments.opencat.eval.manifest import verify, freeze, sha256
         verify(pairs)
@@ -82,6 +84,9 @@ def main() -> None:
         snapshot_download('Qwen/Qwen3-Reranker-0.6B', local_dir=DATA/'base/Qwen3-Reranker-0.6B')
         sys.argv = ['train', '--size', '0.6b', '--pairs', str(pairs), '--run-id', run_id, '--pairs-budget', '135000', '--max-minutes', '135', '--batch-pairs', '16', '--grad-accum', '1', '--token-budget', '4096', '--gradient-checkpointing', '--descriptions-off', '--seed', '20261116']
         start = time.monotonic()
+        if arm.startswith('L7-'):
+            r = int(arm.removeprefix('L7-r'))
+            sys.argv += ['--lora-r', str(r), '--lora-alpha', str(2 * r)]
         if resume: sys.argv.append('--resume')
         try:
             run.main()
