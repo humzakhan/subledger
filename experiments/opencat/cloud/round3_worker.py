@@ -84,7 +84,7 @@ def main() -> None:
         from huggingface_hub import snapshot_download
         name = 'Qwen3-Reranker-4B' if size == '4b' else 'Qwen3-Reranker-0.6B'
         snapshot_download('Qwen/' + name, local_dir=DATA/'base'/name)
-        sys.argv = ['train', '--size', size, '--pairs', str(pairs), '--run-id', run_id, '--pairs-budget', '135000', '--max-minutes', '135', '--batch-pairs', '16', '--grad-accum', '1', '--token-budget', '4096', '--gradient-checkpointing', '--descriptions-off', '--seed', '20261116']
+        sys.argv = ['train', '--size', size, '--pairs', str(pairs), '--run-id', run_id, '--pairs-budget', '135000', '--max-minutes', os.environ.get('MAX_MINUTES', '135'), '--batch-pairs', '16', '--grad-accum', '1', '--token-budget', '4096', '--gradient-checkpointing', '--descriptions-off', '--seed', '20261116']
         start = time.monotonic()
         if arm.startswith('L7-'):
             r = int(arm.removeprefix('L7-r'))
