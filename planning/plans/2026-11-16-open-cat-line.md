@@ -465,3 +465,5 @@ Headline = k=0 slice.
     That is about half the 275k used locally, so cloud deltas are vs the cloud control C only and are never mixed
     with batch-1 local numbers.
   - Arms run in priority order: C, L3-k0, L4-r60, L4-r0, L3-no-k8 (L5 and L7 only if budget remains).
+
+- **2026-11-17 Beam round 4 (Opus, user-approved "gradually move training off my machine").** After the account restore, cloud arms run strictly one serverless container at a time on RTX4090 (not RTX5090, whose serverless tier may need committed spend), same round-3 worker/settings (135k pairs, descriptions off), 9000 s hard kill, ≈$3.1 per container. No reservations or pools; minimal API calls. Arm order C, L3-k0, L4-r60, L4-r0, L3-no-k8; a GPU-type change is recorded per arm and does not alter the keep rule.
