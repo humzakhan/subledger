@@ -1,4 +1,4 @@
-﻿"""Public-only round-3 control, executed inside Beam only."""
+"""Public-only round-3 control, executed inside Beam only."""
 import json
 import os
 from pathlib import Path
@@ -20,7 +20,7 @@ def main() -> None:
     original = subprocess.check_output
     subprocess.check_output = lambda args, **kw: os.environ['SOURCE_SHA'] if args == ['git', 'rev-parse', 'HEAD'] else original(args, **kw)
     arm = os.environ.get('ARM', 'C')
-    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8'):
+    if arm not in ('C', 'L3-k0', 'L4-r60', 'L4-r0', 'L3-no-k8', 'L1-L2a'):
         raise ValueError('Unapproved arm')
     run_id = 's3b-' + arm.lower()
     public_out = DATA / 'runs' / run_id
@@ -45,6 +45,8 @@ def main() -> None:
     pairs = DATA / 'mix-pilot-v1'
     if arm != 'C':
         pairs = DATA / ('round3-pairs-' + arm.lower())
+    if arm == 'L1-L2a':
+        pairs = DATA / 's3-v2-pairs-random'  # L2a random negatives (public), trained descriptions-off like L1
     if sys.argv[1] == 'train' and arm != 'C' and not pairs.exists():
         from experiments.opencat.eval.manifest import verify, freeze, sha256
         verify(pairs)
