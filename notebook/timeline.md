@@ -513,3 +513,76 @@ Accepted NSI vendor migration, added disk-backed ledger processing and periodic 
 Official downloaded-card formatting/token audit and the complete fixed300 diagnostic matrix found no prompt/scoring-format bug. Stock0.6B full edev-v0 rescore reproduced11.8976% top1 (14339); matched4B scored44.3333% on300 guide23 k0 episodes versus0% for0.6B A. Prompt/orientation A frozen. Shared formatting and batched pointwise/listwise support authored; optional listwise and accumulation>1 remain unexercised. Accepted five-minute timings:0.6B9690.27?183648.90 pairs/hour;4B6352.25?37203.78, short k0 scope and9 GiB allocator cap. Rejected/overlapping attempts are documented separately.
 
 Final local releases built: edev select5120/calib5100, sealed etest3200 plus600 canonical k0 baseline,41994042 full-source train episodes,300582774 mined pairs in30059 gzip shards (12562750582 total file bytes). All training episode bytes/rows and reserved-key exclusions checked; reserved v1 violations0. Toronto was read only by its builder, emitting counts/hashes; no sealed inference or v1 Day-0. No private/Statements/v7 fresh sources, no eval/map/taxonomy edits, no pilots, commits or pushes. Hashes and source/taxonomy/k counts: [data report](../reports/opencat/s2c-data.md). Implementation/evidence: [code](../reports/opencat/s2c-code.md), [throughput](../reports/opencat/s2c-throughput.md), [shakedown](../reports/opencat/s0d-day0.md). Source review, syntax authoring checks, bounded byte checks and requested runtime diagnostics are distinct from a full validation suite; no tests were added.
+
+## 2026-11-16 — S3 batch 1 blocked by mixed-context GPU memory
+
+Public mix-pilot-v1 (`affa0dd2`) P0 on the Windows RTX 3080 Ti failed with CUDA OOM
+at batch 16, accumulation 1, checkpointing off, allocator cap 9 GiB. Initial run
+completed 384/275000 pairs (24 steps); one resume failed before another update.
+Trainer-loop receipts total 12.781 seconds including checkpoint saves, excluding
+load/input verification. Last successful batch loss 0.385824. Both adapter generations
+retained under external `opencat/runs/s3-p0/`; L1/L2a/L2b not started. No E-dev scores
+or keep/drop claims; no sealed/calibration/private reads. Smaller microbatch with
+accumulation or checkpointing needs an orchestrator settings decision for all arms.
+Evidence: [S3 report](../reports/opencat/s3-pilots.md), external receipts/logs listed there.
+No tests added, full suite, commits or pushes. Trainer adds final-loss receipts and
+an exact pointwise pair-budget tail; frozen input/prompt files remain unchanged.
+
+### 2026-11-16 OpenCat prompt-v2 and S3 restart
+
+Public-only direction fix: negative amounts mean money out, positive money in,
+zero no money movement. Frozen inputs remain untouched. E-dev-select direction
+counts are 4,998 money out / 122 money in / 0 zero (5,120 total). The requested
+1,000-pair comparison, Day-0 rescoring, and CPU negative derivation were launched.
+A sequential driver gates calibration and fresh 275,000-pair pilots behind
+verification/Day-0 completion. No training or score success is claimed here.
+Source HEAD is 26f05d9 rather than the brief's 540b5f8; prior round-2 edits retained.
+No stale experiments.opencat process was present at startup; no commits/pushes,
+new tests or full suite. See reports/opencat/s3-pilots.md and
+reports/opencat/s0d-day0-v2prompt.md for execution status/results.
+
+### 2026-11-16 Day-0 prompt-v2 completed
+
+Stock 0.6B top-1 all/k0: 18.203125/10.3515625%; stock 4B:
+39.39453125/33.28125%; stock 9B same 512 IDs: 46.6796875/38.28125%.
+TF-IDF unchanged. Inference seconds: 858.374 (0.6B), 4319.765 (4B),
+369.266 (9B including local server startup). Select directions: 4998 out,
+122 in, zero neutral. All 1000 first mix pairs matched source-episode
+re-rendering after exactly one swap each. Example-field correction now
+preserves non-direction JSON bytes; source snapshots and implementation
+hashes are retained outside Git. Ten-minute calibration launched fresh;
+no completed pilot is claimed. See reports/opencat/s0d-day0-v2prompt.md.
+
+### 2026-11-16 S3 calibration passed; P0 started
+
+Fresh prompt-v2 calibration consumed 7296 pairs in 601.657 loop seconds
+(623.125 process-wall seconds), without OOM. Torch peak allocated/reserved:
+2370993152 / 2799697920 bytes. Settings frozen at 4096 padded tokens,
+16-pair optimizer steps, checkpointing on, 9 GiB allocator cap and 512 tokens.
+Calibration adapters discarded. P0 is running fresh toward 275000 pairs;
+measured rate 43655.44 pairs/hour estimates about 6.3 hours per pilot.
+No pilot success or keep/drop verdict is claimed yet.
+
+### 2026-11-17 S3 prompt-v2 pilot P0
+
+Completed 275,000 public mix pairs and full 5,120-episode E-dev-select scoring. Verdict: comparator. See reports/opencat/s3-pilots.md; independent R1-dev veto pending.
+
+### 2026-11-17 S3 prompt-v2 pilot L1
+
+Completed 275,000 public mix pairs and full 5,120-episode E-dev-select scoring. Verdict: provisional keep. See reports/opencat/s3-pilots.md; independent R1-dev veto pending.
+
+### 2026-11-17 S3 prompt-v2 pilot L2a
+
+Completed 275,000 public mix pairs and full 5,120-episode E-dev-select scoring. Verdict: provisional keep. See reports/opencat/s3-pilots.md; independent R1-dev veto pending.
+
+### 2026-11-18 S3 prompt-v2 pilot L2b
+
+Completed 275,000 public mix pairs and full 5,120-episode E-dev-select scoring. Verdict: drop. See reports/opencat/s3-pilots.md; independent R1-dev veto pending.
+
+### 2026-11-18 S3 batch 1 completed
+
+All four local public prompt-v2 pilots trained exactly 275,000 pairs and scored all 5,120 E-dev-select episodes. P0 top-1 all/k0: 48.05/46.88%; L1: 59.71/48.87%, delta +11.66 pp [CI90 +5.57,+16.45]; L2a: 61.33/51.84%, +13.28 [+6.61,+18.71]; L2b: 54.71/48.67%, +6.66 [-3.38,+13.58]. L1 and L2a are provisional keeps; L2b drops because its lower confidence bound crosses zero. Rename-drop changes meet the one-point bound. Independent R1-dev veto remains pending. Adapters retained under runs/s3-v2-{p0,l1,l2a,l2b}/checkpoint outside Git.
+
+Public prompt checks: 4,998 negative/money-out and 122 positive/money-in select episodes; the first 1,000 mix pairs (140 source episodes) each swapped exactly one anchored direction phrase and matched episode re-rendering. Zero amounts render as no money movement. Day-0 v2 all top-1: 0.6B 18.20%, 4B 39.39%, 9B 46.68% on its unchanged 512-ID subset. TF-IDF reused unchanged. Reports: reports/opencat/s3-pilots.md (108 lines) and reports/opencat/s0d-day0-v2prompt.md.
+
+Final evidence inspection checked pair/prediction counts, matching prompt hashes, retained adapter files and token-budget receipts. Narrow source review, syntax parsing and git diff --check were performed; no new tests or full validation suite. No experiments.opencat or llama-server process remained at handoff. No commit/push; protected data and frozen artifacts were not edited, and E-test/E-dev-calib were not scored.

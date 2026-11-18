@@ -11,6 +11,7 @@ from collections import OrderedDict
 from collections.abc import Iterable, Iterator
 from collections import Counter, defaultdict
 from decimal import Decimal
+from experiments.opencat.prompt_version import direction, receipt as prompt_receipt
 from pathlib import Path
 import yaml
 from experiments.opencat.baselines.common import guard
@@ -88,7 +89,7 @@ def episodes(rows: Iterable[dict], target: str, *, k: int = 0, subset: bool = Fa
                    jurisdiction=r['jurisdiction'], taxonomy_id=name+'-v1', taxonomy_kind='unseen' if unseen else 'native' if target == 'native' else 'canonical',
                    k=k, examples=examples, rename_of=None, vendor_key=vk, unseen_vendor=r.get('unseen_vendor',r.get('split') in ('select','calib')), candidates=candidates,
                    gold_cat_id=gold, tags=['public-proxy'], text=r['vendor_raw'], amount=r['amount'], date=r['date'],
-                   direction='money out' if Decimal(r['amount']) >= 0 else 'money in', memory=memory, split=r.get('split','test'))
+                   direction=direction(r['amount']), memory=memory, split=r.get('split','test'))
         prior.append(dict(text=r['vendor_raw'], amount=r['amount'], date=r['date'], gold_cat_id=gold))
         # Bounded example history; vendor and amount summaries retain the full prefix.
         if len(prior)>256: del prior[0]
@@ -106,7 +107,7 @@ def write_set(out: Path, items, *, sealed: bool = False, provenance: dict | None
     with (out/'episodes.jsonl').open('x',encoding='utf-8') as f:
         for e in items:
             f.write(json.dumps(e,ensure_ascii=False,allow_nan=False)+'\n'); count += 1; pairs += len(e['candidates'])
-    (out/'provenance.json').write_text(json.dumps(provenance or {},indent=2),encoding='utf-8')
+    (out/'provenance.json').write_text(json.dumps(dict(provenance or {}) | prompt_receipt(),indent=2),encoding='utf-8')
     freeze(out,SEED,'S2c public proxy episodes; source labels are not audited gold',sealed=sealed)
     return dict(episodes=count,pairs=pairs,manifest_sha256=sha256(out/'manifest.json'))
 

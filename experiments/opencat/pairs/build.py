@@ -13,6 +13,7 @@ from experiments.opencat.episodes.build import SEED, digest
 from experiments.opencat.eval.manifest import freeze, sha256
 from experiments.opencat.baselines.common import guard, query
 from experiments.opencat.reranker import prompt
+from experiments.opencat.prompt_version import receipt as prompt_receipt
 
 @lru_cache(maxsize=8192)
 def _tokens(text: str) -> frozenset[str]:
@@ -84,8 +85,8 @@ def main():
     if sha256(manifest_path)!=manifest_sha or sha256(reserved_path)!=reserved_sha: raise ValueError('Training inputs changed')
     if sha256(prompt_path)!=prompt_sha or sha256(Path(__file__))!=builder_sha: raise ValueError('Pair builder changed')
     _check_training_inventory(folder,manifest)
-    (out/'provenance.json').write_text(json.dumps(dict(reserved_sha256=reserved_sha,episodes_manifest_sha256=manifest_sha,prompt_sha256=prompt_sha,builder_sha256=builder_sha)),encoding='utf-8')
-    receipt=dict(pairs=count,episodes_sha256=input_hash.hexdigest(),episodes_rows=input_rows,streaming_input_verified=True,reserved_version=reserved['version'],reserved_identity_violations=0,sealed_vendor_hashes=len(sv),sealed_agency_hashes=len(sa),episode_counts=[dict(source=s,taxonomy=t,k=k,episodes=n) for (s,t,k),n in sorted(strata.items())],compression='gzip-1' if a.gzip else 'none',pair_jsonl_bytes=serialized_bytes,pair_shard_bytes=sum(p.stat().st_size for p in out.glob('pairs-*.jsonl*')))
+    (out/'provenance.json').write_text(json.dumps(dict(prompt_receipt(),reserved_sha256=reserved_sha,episodes_manifest_sha256=manifest_sha,prompt_sha256=prompt_sha,builder_sha256=builder_sha)),encoding='utf-8')
+    receipt=dict(prompt_receipt(),pairs=count,episodes_sha256=input_hash.hexdigest(),episodes_rows=input_rows,streaming_input_verified=True,reserved_version=reserved['version'],reserved_identity_violations=0,sealed_vendor_hashes=len(sv),sealed_agency_hashes=len(sa),episode_counts=[dict(source=s,taxonomy=t,k=k,episodes=n) for (s,t,k),n in sorted(strata.items())],compression='gzip-1' if a.gzip else 'none',pair_jsonl_bytes=serialized_bytes,pair_shard_bytes=sum(p.stat().st_size for p in out.glob('pairs-*.jsonl*')))
     (out/'build-receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
     freeze(out,SEED,'Training pairs; reserved agencies AND vendors excluded')
     print(json.dumps(dict(pairs=count,manifest_sha256=sha256(out/'manifest.json'))))

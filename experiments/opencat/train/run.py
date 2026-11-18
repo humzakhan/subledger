@@ -13,6 +13,7 @@ from typing import Any
 from pathlib import Path
 from experiments.opencat.baselines.common import guard
 from experiments.opencat.reranker import encode
+from experiments.opencat.prompt_version import correct, receipt as prompt_receipt
 from experiments.opencat.episodes.build import DATA, SEED
 from experiments.opencat.eval.manifest import verify, sha256
 
@@ -46,6 +47,7 @@ def batches(folder: Path, tok: Any, batch_pairs: int, loss: str, bucket_pairs: i
             with opener(shard,'rt',encoding='utf-8') as stream:
                 for line in stream:
                     row=json.loads(line)
+                    row['prompt'], row['direction_swaps'] = correct(row['prompt'])
                     if loss=='pointwise': yield [row]; continue
                     if group and row['episode_id']!=previous:
                         yield group; group=[]
@@ -53,7 +55,7 @@ def batches(folder: Path, tok: Any, batch_pairs: int, loss: str, bucket_pairs: i
                     if len(group)>8: raise ValueError('Listwise group exceeds eight pairs')
         if group: yield group
     def emit(bucket):
-        bucket.sort(key=lambda g:max(len(tok.encode(r['prompt'],add_special_tokens=False)) for r in g))
+        # Preserve the frozen mix order; token budget controls padding memory.
         batch=[]
         for group in bucket:
             if len(group)>batch_pairs: raise ValueError('Microbatch cannot hold a group')
@@ -74,11 +76,13 @@ def main():
     p.add_argument('--checkpoint-minutes',type=float,default=10); p.add_argument('--max-steps',type=int); p.add_argument('--resume',action='store_true'); p.add_argument('--seed',type=int,default=SEED)
     p.add_argument('--vram-limit-gib',type=float)
     p.add_argument('--batch-pairs',type=int,default=16); p.add_argument('--grad-accum',type=int,default=1)
+    p.add_argument('--token-budget',type=int); p.add_argument('--descriptions-off',action='store_true')
     p.add_argument('--bucket-pairs',type=int,default=1024); p.add_argument('--loss',choices=['pointwise','listwise'],default='pointwise')
     p.add_argument('--lora-r',type=int,default=16); p.add_argument('--lora-alpha',type=int,default=32)
     p.add_argument('--lora-targets',nargs='+',default=['q_proj','k_proj','v_proj','o_proj','gate_proj','up_proj','down_proj'])
     p.add_argument('--gradient-checkpointing',action=argparse.BooleanOptionalAction,default=None)
     a=p.parse_args()
+    if a.token_budget is not None and (a.token_budget<512 or a.loss!='pointwise'): raise ValueError('Token budget requires pointwise loss and at least 512 tokens')
     if min(a.batch_pairs,a.grad_accum,a.bucket_pairs,a.lora_r,a.lora_alpha)<1: raise ValueError('Positive batch/LoRA settings required')
     if a.checkpoint_minutes<=0 or a.max_minutes<=0 or a.pairs_budget<1 or (a.max_steps is not None and a.max_steps<1): raise ValueError('Positive budgets required')
     if Path(a.run_id).name!=a.run_id or a.run_id in ('.','..'): raise ValueError('Simple run id required')
@@ -91,7 +95,7 @@ def main():
     import peft, bitsandbytes, transformers
     random.seed(a.seed); torch.manual_seed(a.seed); torch.cuda.manual_seed_all(a.seed)
     folder=guard(a.pairs); folder=folder.parent if folder.name=='manifest.json' else folder; verify(folder); out=guard(DATA/'runs'/a.run_id)
-    config=vars(a)|dict(pairs=str(folder),git_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),pairs_sha256=sha256(folder/'manifest.json'),torch=torch.__version__,peft=peft.__version__,bitsandbytes=bitsandbytes.__version__,transformers=transformers.__version__,seq_length=512,prompt_sha256=sha256(Path(__file__).parents[1]/'reranker.py'))
+    config=vars(a)|prompt_receipt()|dict(pairs=str(folder),git_sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),pairs_sha256=sha256(folder/'manifest.json'),torch=torch.__version__,peft=peft.__version__,bitsandbytes=bitsandbytes.__version__,transformers=transformers.__version__,seq_length=512,prompt_sha256=sha256(Path(__file__).parents[1]/'reranker.py'))
     provenance=json.loads((folder/'provenance.json').read_text(encoding='utf-8'))
     if provenance.get('prompt_sha256',config['prompt_sha256'])!=config['prompt_sha256']: raise ValueError('Pair prompt contract mismatch')
     checkpoint=out/'checkpoint'; backup=out/'checkpoint.previous'
@@ -99,8 +103,8 @@ def main():
     state_path=checkpoint/'state.pt'
     if a.resume:
         old=json.loads((out/'config.json').read_text())
-        for key in ('size','seed','pairs_sha256','batch_pairs','grad_accum','bucket_pairs','loss','lora_r','lora_alpha','lora_targets','gradient_checkpointing','prompt_sha256'):
-            if old[key]!=config[key]: raise ValueError('Resume configuration mismatch')
+        for key in ('size','seed','pairs_sha256','batch_pairs','grad_accum','bucket_pairs','loss','lora_r','lora_alpha','lora_targets','gradient_checkpointing','prompt_sha256','token_budget','descriptions_off','prompt_version','prompt_version_sha256'):
+            if old.get(key)!=config[key]: raise ValueError('Resume configuration mismatch')
     else:
         out.mkdir(parents=True,exist_ok=False); (out/'config.json').write_text(json.dumps(config,indent=2),encoding='utf-8')
     tok,model=load_model(a.size,checkpoint if a.resume else None,True,checkpointing=a.gradient_checkpointing,rank=a.lora_r,alpha=a.lora_alpha,targets=a.lora_targets); model.train()
@@ -119,13 +123,15 @@ def main():
     if a.resume:
         state=torch.load(state_path,weights_only=False,map_location='cpu'); optimizer.load_state_dict(state['optimizer']); seen=state['pairs']; steps=state['steps']; torch.set_rng_state(state['rng']); torch.cuda.set_rng_state_all(state['cuda_rng'])
     yes,no=[tok.convert_tokens_to_ids(s) for s in ('yes','no')]
-    start=time.monotonic(); initial=seen; position=0; last_checkpoint=start; lengths=Counter(); consumed_strata=Counter(); diagnostic_n=0
+    start=time.monotonic(); initial=seen; position=0; last_checkpoint=start; lengths=Counter(); padded_tokens=Counter(); microbatch_pairs=Counter(); consumed_strata=Counter(); diagnostic_n=0
     torch.cuda.reset_peak_memory_stats()
     def save_checkpoint():
         staging=out/'checkpoint.staging'
+        if not staging.resolve().is_relative_to(out.resolve()) or staging.is_symlink(): raise ValueError('Unsafe checkpoint staging path')
         if staging.exists(): shutil.rmtree(staging)
         staging.mkdir(); model.save_pretrained(staging); tok.save_pretrained(staging)
         torch.save(dict(optimizer=optimizer.state_dict(),pairs=seen,steps=steps,rng=torch.get_rng_state(),cuda_rng=torch.cuda.get_rng_state_all()),staging/'state.pt')
+        if not backup.resolve().is_relative_to(out.resolve()) or backup.is_symlink(): raise ValueError('Unsafe checkpoint backup path')
         if backup.exists(): shutil.rmtree(backup)
         if checkpoint.exists(): os.replace(checkpoint,backup)
         os.replace(staging,checkpoint)
@@ -134,17 +140,42 @@ def main():
 
     def stopped():
         return seen>=a.pairs_budget or time.monotonic()-start>=a.max_minutes*60 or (a.max_steps and steps>=a.max_steps)
-    pending=[]; pending_pairs=0
+    pending=[]; pending_pairs=0; final_loss=None; direction_swaps=0
     def optimize():
-        nonlocal seen,steps,pending,pending_pairs,diagnostic_n
+        nonlocal seen,steps,pending,pending_pairs,diagnostic_n,final_loss,direction_swaps
         # Weight each microbatch by its actual examples (or groups), including tails.
         denominator=sum(len(g) if a.loss=='listwise' else sum(map(len,g)) for g in pending)
+        loss_sum=0.0
+        microbatches=[]
         for groups in pending:
+            if not a.token_budget:
+                microbatches.append(groups); continue
+            chunk=[]; longest=0
+            for group in groups:
+                row=group[0]
+                text=row['prompt']
+                if a.descriptions_off:
+                    from experiments.opencat.variants import without_description
+                    text=without_description(text)
+                length=encode(tok,[text])['input_ids'].shape[1]
+                if chunk and max(longest,length)*(len(chunk)+1)>a.token_budget:
+                    microbatches.append(chunk); chunk=[]; longest=0
+                chunk.append(group); longest=max(longest,length)
+            if chunk: microbatches.append(chunk)
+        for groups in microbatches:
             rows=[r for group in groups for r in group]
             for row in rows:
                 if diagnostic_n<10000:
                     consumed_strata[json.dumps(row.get('stratum',['unknown']))]+=1; diagnostic_n+=1
-            inputs=encode(tok,[r['prompt'] for r in rows]).to(model.device)
+            direction_swaps += sum(r['direction_swaps'] for r in rows)
+            texts=[r['prompt'] for r in rows]
+            if a.descriptions_off:
+                from experiments.opencat.variants import without_description
+                texts=[without_description(t) for t in texts]
+            inputs=encode(tok,texts).to(model.device)
+            padded=inputs['input_ids'].numel()
+            if a.token_budget and padded>a.token_budget: raise ValueError('Padded token budget exceeded')
+            padded_tokens[padded]+=1; microbatch_pairs[len(rows)]+=1
             for n in inputs['attention_mask'].sum(1).tolist(): lengths[int(n)]+=1
             logits=model(**inputs,logits_to_keep=1).logits[:,-1,[no,yes]].float()
             if a.loss=='pointwise':
@@ -159,15 +190,21 @@ def main():
                     offset+=len(group)
                 loss=torch.stack(losses).sum()
             (loss/denominator).backward()
+            loss_sum+=loss.detach().item()
         optimizer.step(); optimizer.zero_grad(set_to_none=True)
         seen+=pending_pairs; steps+=1; pending=[]; pending_pairs=0
+        final_loss=loss_sum/denominator
+        if steps%100==0: print(json.dumps(dict(steps=steps,pairs=seen,seconds=time.monotonic()-start,loss=final_loss)),flush=True)
     try:
         for groups in batches(folder,tok,a.batch_pairs,a.loss,a.bucket_pairs):
             count=sum(map(len,groups)); position+=count
             if position<=initial: continue
             if position-count<initial: raise ValueError('Resume batch boundary mismatch')
             if stopped(): break
-            if seen+pending_pairs+count>a.pairs_budget: break
+            if seen+pending_pairs+count>a.pairs_budget:
+                if a.loss!='pointwise': break
+                groups=groups[:a.pairs_budget-seen-pending_pairs]
+                count=sum(map(len,groups))
             pending.append(groups); pending_pairs+=count
             if len(pending)>=a.grad_accum:
                 optimize()
@@ -177,7 +214,7 @@ def main():
     finally:
         save_checkpoint()
         elapsed=time.monotonic()-start
-        receipt=dict(first_10000_consumed_pairs=dict(consumed_strata),diagnostic_pairs=diagnostic_n,peak_vram_allocated_bytes=torch.cuda.max_memory_allocated(),peak_vram_reserved_bytes=torch.cuda.max_memory_reserved(),tokens_per_pair_histogram=dict(sorted(lengths.items())),pairs=seen-initial,total_pairs=seen,steps=steps,seconds=elapsed,pairs_per_hour=(seen-initial)*3600/max(elapsed,1e-9))
+        receipt=prompt_receipt()|dict(direction_swaps=direction_swaps,padded_tokens_per_microbatch_histogram=dict(sorted(padded_tokens.items())),microbatch_pairs_histogram=dict(sorted(microbatch_pairs.items())),final_loss=final_loss,first_10000_consumed_pairs=dict(consumed_strata),diagnostic_pairs=diagnostic_n,peak_vram_allocated_bytes=torch.cuda.max_memory_allocated(),peak_vram_reserved_bytes=torch.cuda.max_memory_reserved(),tokens_per_pair_histogram=dict(sorted(lengths.items())),pairs=seen-initial,total_pairs=seen,steps=steps,seconds=elapsed,pairs_per_hour=(seen-initial)*3600/max(elapsed,1e-9))
         (out/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8'); print(json.dumps(receipt))
 
 if __name__=='__main__': main()
