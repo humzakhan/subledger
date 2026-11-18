@@ -1,9 +1,9 @@
-﻿"""Launch only from cloud directory: no checkout-wide sync."""
+"""Launch only from cloud directory: no checkout-wide sync."""
 from beam import Image, Pod, Volume
 import os
 arm = os.environ.get("ARM", "C")
 
-pod = Pod(name='s3b-r3-'+arm.lower(), gpu=os.environ.get('BEAM_GPU', 'RTX5090'), cpu=2, memory='8Gi',
+pod = Pod(name='s3b-r3-'+arm.lower(), gpu=os.environ.get('BEAM_GPU', 'RTX5090'), cpu=2, memory=os.environ.get('BEAM_MEMORY', '8Gi'),
     keep_warm_seconds=9000,
     env={'ARM': arm, 'SOURCE_SHA': 'cb1c24f1069792fc9f988b2236153c813a354a06', 'PYTHONIOENCODING': 'utf-8', 'OMP_NUM_THREADS': '2', 'MKL_NUM_THREADS': '2'},
     volumes=[Volume(name='s3b-public', mount_path='/volumes/s3b-public')],
