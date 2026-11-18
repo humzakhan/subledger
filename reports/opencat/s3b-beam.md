@@ -106,5 +106,6 @@ Evidence: `F:/projects/finance-models-data/opencat/runs/s3b-beam/round3-*.json*`
 | L4-r0 | 53.11 | 48.01 | 78.59 | −8.63 [−17.42, −2.07] | +2.11 | drop |
 | L3-no-k8 | 61.45 | 56.80 | 82.89 | −0.29 [−1.94, +1.22] | +0.43 | drop |
 | L1+L2a stack | 60.21 | 51.33 | 79.92 | −1.52 [−7.18, +2.71] | +0.08 | drop (L2a random negatives, descriptions off; 135k pairs, 5,365 s) |
+| L7-r32 | 4.98 | 4.96 | 15.08 | −56.76 [−61.89, −50.49] | +0.70 | drop: collapsed (LoRA r32/α64; scores ≈ 0.13 for every label; final loss 0.378 vs C 0.288) |
 
 C and L3-k0 resumed round-3 snapshots. C needed a score-only rerun (edev select was missing on the volume). Spend ≈ $8 metered; R1-dev veto not applicable (no keeps).
