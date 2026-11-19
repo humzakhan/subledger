@@ -660,3 +660,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Next:** Sealed/unseen builder (separate GPT context) after M3 schemas; M4 phase B after the exclusion file is frozen; then one summary to the user with cloud costs.
 - **Links:** [M3 plan](../planning/plans/2026-11-19-m3-reading-bench.md), [M4 plan](../planning/plans/2026-11-19-m4-reader-data.md).
 
+### 2026-11-19 M4 phase A: generator audit, licence ledger, 12 training layouts
+
+- **Who:** Sol (gpt-6.2-sol, high), task 06eef1b7.
+- **What:** Audited the generator lineage, recorded licence evidence and built 12 M4 training layouts (f01-f04 seen_shared, f09-f16 train-only).
+- **Why:** Released weights need auditable fictional inputs; the layouts are needed before the reader-data pilot.
+- **Outcome:** 86 items over 315 paths: 49 hand-set, 9 public, **10 real-derived, 18 unknown, all blocked** from released weights (includes v3 calibration, Synth5 real-profile fitting, v4 capture/OCR presets, bench-v1 source bundles as unknown). Smoke: 12 fictional PDFs, 15 pages, 103 transactions, all reopened with extractable text.
+- **Next:** Phase B waits for the M3 exclusion-file freeze and the custodian overlap receipt; then a 160-statement pilot before bulk generation.
+- **Links:** af0ccf3, [audit](../reports/m4/generator-audit.md), [licence ledger](../reports/m4/licence-ledger.md), [smoke receipts](../reports/m4/phase-a-smoke.jsonl).
+

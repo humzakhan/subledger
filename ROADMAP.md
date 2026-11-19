@@ -18,7 +18,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
 | Reader eval | M3 · build public bench (schemas first, cohorts, scorer, local stock-9B + v5.3 control) | Sol 6.2 (high) · task 387af8b6 | ◐ running | 2026-11-19 | Then separate GPT builds sealed/unseen families; custodian (Opus) seals | Comparator run halted for user budget/access |
-| 9B data | M4 · phase A: generator audit, licence ledger, layout families | Sol 6.2 (high) · task 06eef1b7 | ◐ running | 2026-11-19 | Phase B bulk generation after M3 schemas + exclusion file freeze | M3 schemas |
+| 9B data | M4 · phase A done (af0ccf3); phase B gated | Sol 6.2 (high) · task 06eef1b7 (ended) | ⏸ blocked | 2026-11-19 | Phase B: pin M3 exclusions, freeze recipe + 4 dev layouts, pilot 160 statements, then bulk | M3 exclusion freeze + custodian overlap receipt |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
