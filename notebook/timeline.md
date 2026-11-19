@@ -590,3 +590,19 @@ Final evidence inspection checked pair/prediction counts, matching prompt hashes
 ## 2026-11-19 - Recipe C local retraining prepared
 
 User authorized local 135,000-pair recipe C hardware reproducibility run; no cloud calls. Launcher adapted from ddf8105; six-hour deadline and final adapter retained. Results pending; see [plan](../planning/plans/2026-11-19-opencat-c-local.md) and [report](../reports/opencat/s3-c-local.md).
+
+### 2026-11-17 Beam cloud GPU: rounds 1-3 (catch-up entry, written 2026-11-19)
+
+Moved public-data GPU work to Beam (serverless, $20 plan). Round 1 smoke: RTX 5090 at 90.3k pairs/h, about 2x the local 3080 Ti. Round 2 (single-GPU on-demand reservations) never got a machine online; reservations were released (commitments up to $13.51, unverified). Round 3 ran 5 serverless arms in parallel until the account was disabled mid-run; no arm finished (metered about $2.33). Lesson: no reservations, no parallel containers, few API calls. Source: [STATUS](../reports/opencat/STATUS.md), [Beam report](../reports/opencat/s3b-beam.md).
+
+### 2026-11-18 S3 batch 2 on Beam (one container at a time) and lever stop
+
+After the account was restored, round 4 ran one RTX4090 container at a time, 135k pairs each. Reference C (L1 descriptions off + mix-pilot-v1 as-is): E-dev-select top-1 all 61.74%, k0 56.64%, R@3 k0 83.98%. Levers vs C (paired, ledger-clustered CI90): L3-k0 -6.07 pp; L4-r60 -2.58; L4-r0 -8.63; L3-no-k8 -0.29; L1+L2a stack -1.52 [-7.18, +2.71]; L7-r32 (LoRA r32) collapsed to 4.98% top-1 (label-blind scores). Stop rule (2 failed levers in a row) ended the lever search; **recipe = C**. R1-dev veto batch 1 (Claude Haiku, local, aggregates only): L1 and L2a pass. Round-4 Beam spend about $12 metered. Source: [Beam report](../reports/opencat/s3b-beam.md), [plan §9/§11](../planning/plans/2026-11-16-open-cat-line.md).
+
+### 2026-11-18 S3 4B transfer check: FAIL
+
+Recipe C on Qwen3-Reranker-4B (QLoRA r16, 135k pairs). Trained local 0-48k pairs (about 9.2k pairs/h), Beam RTX4090 48k-114k (about 19.2k pairs/h, user-requested move), then local again after Beam ran out of credits mid-container. E-dev-select top-1 all 62.21% vs C 61.74%: +0.47 pp, CI90 [-4.08, +4.79], gate is +2. k0 53.28% (C 56.64%). The 4B full run is off; the line continues as 0.6B only. Source: [report](../reports/opencat/s3-4b-transfer.md).
+
+### 2026-11-19 S3 data-scale check: use 135k pairs
+
+Recipe C on 0.6B at 405k pairs (3x), local 3080 Ti, 10.5 h at 38.4k pairs/h. Top-1 all 60.86% vs C 61.74%: -0.88 pp, CI90 [-3.44, +1.48]; k0 +0.70, R@3 k0 -4.84. Gate (+1 pp, CI90 lb > 0) not met, so the full run uses 135k pairs. **S3 complete.** C's adapter is only on the Beam volume (no credits), so C is being retrained locally (`runs/s3-c-local`) for the R1-dev veto and a Beam-vs-local reproducibility check. Next: R1-dev veto vs zero-shot 4B, then S4 go/no-go. Source: [report](../reports/opencat/s3-data-scale.md).
