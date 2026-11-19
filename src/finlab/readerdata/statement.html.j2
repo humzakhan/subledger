@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="{{ statement.language }}">
+<meta charset="utf-8">
+<title>{{ words.title }}</title>
+<style>
+@font-face { font-family: M4; src: url("{{ regular }}"); }
+@font-face { font-family: M4; font-weight: 700; src: url("{{ bold }}"); }
+@page {
+  size: Letter; margin: 36pt 40pt 43pt;
+  @bottom-left { content: "{{ words.fictional }}"; color: #43546b; font: 8pt M4; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt M4; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: #17273d; font: 9pt/1.3 M4; }
+.sheet + .sheet { break-before: page; }
+h1 { font-size: 21pt; margin: 0 0 4pt; }
+h2 { font-size: 12pt; margin: 12pt 0 4pt; }
+h3 { font-size: 9pt; margin: 5pt 0 2pt; }
+p { margin: 0; }
+.intro { border-bottom: 2pt solid #324967; padding: 0 0 8pt; margin-bottom: 7pt; }
+.summary { display: flex; justify-content: space-between; margin: 0 0 12pt; }
+.summary span { display: block; }
+.summary .label { color: #43546b; font-size: 8pt; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: 3pt 4pt; text-align: left; vertical-align: top; }
+th { background: #e8edf3; }
+td { border-bottom: .4pt solid #bcc9d6; }
+tr, .slip, .calendar-row { break-inside: avoid; }
+.value-signed, .value-debit, .value-credit, .value-balance { text-align: right; white-space: nowrap; }
+.value-date, .value-posting, .value-effective { width: 67pt; white-space: nowrap; }
+.value-posting { width: 83pt; }
+th.value-date, th.value-posting, th.value-effective { white-space: normal; }
+.value-account { width: 86pt; white-space: nowrap; }
+.value-signed, .value-debit, .value-credit, .value-balance { width: 76pt; }
+.value-details, .slip, .calendar-entry { overflow-wrap: anywhere; }
+.fx { display: block; color: #43546b; font-size: .9em; }
+.banded tbody tr:nth-child(even) { background: #f1f4f8; }
+.banded .intro { background: #e8edf3; padding: 8pt; }
+.compact { font-size: 8pt; }
+.compact .intro { display: flex; align-items: baseline; gap: 12pt; }
+.compact th, .compact td { padding-top: 1.5pt; padding-bottom: 1.5pt; }
+.dual-date th { color: #fff; background: #324967; }
+.shared-fx td { padding: 1pt 10pt 3pt 67pt; color: #43546b; font-size: 8pt; }
+.shared-closing { margin-top: 6pt; }
+.day-blocks table { margin-bottom: 4pt; }
+.day-blocks h3 { border-bottom: 1pt solid #65788f; }
+.parallel { display: flex; gap: 12pt; }
+.parallel > div { width: 50%; }
+.parallel th, .parallel td { padding: 2pt; font-size: 7.5pt; }
+.parallel .value-date { width: 49pt; }
+.parallel .value-signed { width: 56pt; }
+.slip { padding: 4pt 8pt; margin-bottom: 5pt; border: .6pt solid #8596a9; }
+.slip dl { display: grid; grid-template-columns: 90pt 1fr; margin: 0; }
+.slip dt { font-weight: bold; }
+.slip dd { margin: 0; }
+.transposed { margin: 0 0 12pt; }
+.transposed th { width: 63pt; }
+.transposed td { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.account-sheets .summary { border: 1pt solid #8596a9; padding: 7pt; }
+.appendix table { width: 52%; }
+.calendar-head, .calendar-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar-head div, .calendar-entry { padding: 3pt; border: .35pt solid #8596a9; }
+.calendar-head div { font-weight: bold; background: #e8edf3; }
+.calendar-entry { font-size: 7.5pt; }
+.calendar-entry time { font-weight: bold; }
+.calendar-entry p { margin-top: 3pt; }
+.timeline .summary { margin-bottom: 4pt; }
+</style>
+
+{% macro value(row, key, shared=false) -%}
+  {{ row.cells[key] }}
+  {%- if key == 'details' and row.cells.original and not shared %}
+    <span class="fx">{{ words.original }} {{ row.cells.original }}</span>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro register(rows, columns, shared=false) %}
+<table>
+  <thead><tr>{% for key in columns %}<th scope="col" class="value-{{ key }}">{{ words[key] }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr class="entry">{% for key in columns %}<td class="value-{{ key }}">{{ value(row, key, shared) }}</td>{% endfor %}</tr>
+    {% if shared and row.cells.original %}
+    <tr class="shared-fx"><td colspan="{{ columns|length }}">{{ words.original }} {{ row.cells.original }}</td></tr>
+    {% endif %}
+  {% else %}
+    <tr><td colspan="{{ columns|length }}">{{ words.empty }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% macro summary(account, continued) %}
+<h2>{{ account.title }} {{ account.code }}{% if continued %} · {{ words.continued }}{% endif %}</h2>
+<div class="summary">
+  <div><span class="label">{{ words.currency }}</span><span>{{ account.currency }}</span></div>
+  {% if not continued %}
+  <div><span class="label">{{ words.opening }}</span><span>{{ account.opening }}</span></div>
+  <div><span class="label">{{ words.closing }}</span><span>{{ account.closing }}</span></div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+<body>
+{% for page in pages %}
+<section class="sheet {{ page.mode }}">
+  <header class="intro">
+    <h1>{{ words.title }}</h1>
+    <p>{{ words.period }} {{ statement.start.isoformat() }} – {{ statement.end.isoformat() }}</p>
+  </header>
+  {% if page.mode == 'timeline' %}
+    {% if not page.continued %}{% for account in accounts %}{{ summary(account, false) }}{% endfor %}{% endif %}
+    <h2>{{ words.timeline }}{% if page.continued %} · {{ words.continued }}{% endif %}</h2>
+    {{ register(page.rows, layout.columns) }}
+  {% elif layout.role == 'seen_shared' %}
+    <h2>{{ words.account }} {{ page.account.code }} · {{ page.account.title }} · {{ page.account.currency }}{% if page.continued %} · {{ words.continued }}{% endif %}</h2>
+    {% if not page.continued %}<p>{{ words.opening }} {{ page.account.opening }} {{ page.account.currency }}</p>{% endif %}
+    {{ register(page.rows, layout.columns, true) }}
+    {% if page.finishes_account %}<p class="shared-closing">{{ words.closing }} {{ page.account.closing }} {{ page.account.currency }}</p>{% endif %}
+  {% elif page.mode == 'appendix' %}
+    {{ summary(page.account, true) }}
+    <h2>{{ words.appendix }}</h2>
+    {{ register(page.rows, ('effective', 'balance')) }}
+  {% else %}
+    {{ summary(page.account, page.continued) }}
+    {% if page.mode == 'day-blocks' %}
+      {% for day, rows in day_groups(page.rows) %}
+        <h3>{{ words.effective }} {{ rows[0].cells.effective }}</h3>
+        {{ register(rows, ('date', 'details', 'signed')) }}
+      {% endfor %}
+    {% elif page.mode == 'parallel-registers' %}
+      {% set half = (page.rows|length + 1) // 2 %}
+      <div class="parallel">
+        <div>{{ register(page.rows[:half], layout.columns) }}</div>
+        {% if page.rows[half:] %}<div>{{ register(page.rows[half:], layout.columns) }}</div>{% endif %}
+      </div>
+    {% elif page.mode == 'transaction-slips' %}
+      {% for row in page.rows %}
+      <article class="slip"><dl>
+        {% for key in ('signed', 'details', 'date', 'posting', 'balance') %}
+        <dt>{{ words[key] }}</dt><dd>{{ value(row, key) }}</dd>
+        {% endfor %}
+      </dl></article>
+      {% endfor %}
+    {% elif page.mode == 'transposed-register' %}
+      {% for block in page.rows|batch(3) %}
+      <table class="transposed">
+        {% for key in ('details', 'date', 'signed', 'balance') %}
+        <tr><th scope="row">{{ words[key] }}</th>
+          {% for row in block %}<td>{{ value(row, key) }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </table>
+      {% endfor %}
+    {% elif page.mode == 'calendar-register' %}
+      <p>{{ words.calendar }}</p>
+      <div class="calendar-head">{% for name in words.weekdays %}<div>{{ name }}</div>{% endfor %}</div>
+      {% for week in calendar_weeks(page.rows) %}
+        <div class="calendar-row">
+        {% for rows in week %}
+          <div class="calendar-entry">
+          {% if rows %}<time>{{ rows[0].cells.effective }}</time>{% endif %}
+          {% for row in rows %}<p>{{ value(row, 'details') }}<br>{{ row.cells.signed }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        </div>
+      {% endfor %}
+    {% else %}
+      {{ register(page.rows, layout.columns) }}
+    {% endif %}
+    {% if not page.rows and page.mode in ('day-blocks', 'transaction-slips', 'transposed-register', 'calendar-register') %}
+      <p>{{ words.empty }}</p>
+    {% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

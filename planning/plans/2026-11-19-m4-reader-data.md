@@ -240,19 +240,48 @@ review structural families/raw inputs, preserve unknowns and report slice counts
 
 ## 9. Results (filled after execution)
 
-Not executed. Writing-only source review; no dataset, runtime result or hashes
-of generated artifacts exist. No tests, generation, OCR or models run.
+2026-11-19 Phase A by GPT-6.2 Sol. The source review classified 86 items across
+315 pinned paths. Ten real-derived and 18 unresolved items are blocked. The
+licence ledger records the six packaged font faces, M4's fictional fixtures,
+blocked legacy inputs and Qwen/Qwen3.5-9B publisher terms at a pinned revision.
+See the [audit](../../reports/m4/generator-audit.md),
+[inventory](../../reports/m4/generator-inventory.json) and
+[licence ledger](../../reports/m4/licence-ledger.md).
+
+The Phase A renderer built f01–f04 as seen-shared and f09–f16 as train-only.
+One smoke fixture per family rendered locally in WSL using the frozen Python
+3.12.14 and WeasyPrint 70.0 environment. All 12 PDFs reopened, with 103 fictional
+transaction rows across 15 pages. Native text and raster previews were inspected.
+The f01–f04 structural descriptors and their canonical hashes matched M3's
+concurrent public design code. The run produced smoke-only receipts and fixtures.
+The independent data review and M3 custodian approval remain pending.
+See the [layout handoff](../../experiments/reader/m4/README.md) and
+[smoke receipts](../../reports/m4/phase-a-smoke.jsonl).
 
 ## 10. Expected vs actual
 
 | Metric | Expected | Actual | Verdict |
 | --- | --- | --- | --- |
-| Corpus / coverage | Section 5 | Not run | Pending |
-| Integrity / audit | Zero violations; complete provenance | Not run | Pending |
-| Effort / resources | Section 8 and job caps | Not run | Pending |
+| Train layout coverage | 12 train families, including f01–f04 | 12 smoke-rendered with M4-only smoke keys | Phase A complete. Reserved-family check pending. |
+| Source inventory and licences | Audit and permission evidence before pilot | 86 audited items and six verified font faces. Legacy inputs quarantined. | Phase A complete. Phase B admission and review pending. |
+| Corpus, pilot and coverage | Section 5 | Deferred to Phase B | Pending |
+| Integrity and resources | Section 7 and job caps | Single-worker smoke only | Corpus gates pending |
 
 ## 11. Deviations and follow-ups
 
-Open items are the M3 contract and exclusion freeze, the bench-v1 adapter and
-the reserved-family overlap receipt. Record any quota or contract amendment
-before its build. Preserve section 5 once execution starts.
+- The user split implementation into Phase A and B. Phase A rendered 12
+  smoke-only fixtures and stopped before the registered 160-statement pilot.
+  The 4 dev families, final recipe, OCR, alignment, executable tool targets,
+  pilot, bulk generation and release gates are Phase B work. The registered
+  quotas and contracts are unchanged.
+- M4 projects the four public M3 structural records into its own renderer.
+  It uses independently authored wording, M4 seed namespaces and its own
+  pagination. M3's frozen reusable design hashes and custodian overlap receipt
+  still gate use. Journal and Now-board text go to the parent for integration.
+- The native Windows Python renderer lacked a Pango/GLib library. The smoke used
+  the local WSL Ubuntu stack with the project's locked dependencies installed
+  offline. No package or lock changes were needed.
+- Phase B needs the final M3 contract/exclusion pins and rows-v1 legacy adapter
+  evidence, the M4 licences and split pins, and both the structural and content
+  overlap checks. The [handoff](../../experiments/reader/m4/README.md#phase-b-handoff)
+  records the exact inputs and order.
