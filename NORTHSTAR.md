@@ -54,7 +54,9 @@ stay private. See [04-data-privacy](docs/northstar/04-data-privacy.md).
 
 ## How work proceeds
 
-One milestone at a time from [ROADMAP.md](ROADMAP.md). Each milestone gets a
+Milestones come from [ROADMAP.md](ROADMAP.md); its **Now** board shows the
+current step of every workstream and is kept current by every agent, alongside
+the append-only [notebook](notebook/timeline.md). Each milestone gets a
 pre-registered plan in [planning/plans/](planning/plans/README.md), then an
 Opus-high review, then the run, then the gate. Each result goes in the plan's results section, in
 STATUS.md and in the [notebook](notebook/README.md). Nothing is published or

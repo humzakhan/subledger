@@ -32,8 +32,10 @@ runtime validation. These instructions supersede earlier test milestones.
 
 0. **Before building or researching anything, read [NORTHSTAR.md](NORTHSTAR.md)**
    (what we are building, the bars, the data rule) and [ROADMAP.md](ROADMAP.md)
-   (which milestone is active). Work that does not serve a roadmap milestone
-   needs a user decision.
+   (its **Now** board says which step each workstream is at and what comes next).
+   Work that does not serve a roadmap milestone needs a user decision. Add or
+   update your row on the Now board as described in
+   [running ledger](#running-ledger-every-agent-every-session).
 1. Read [STATUS.md](STATUS.md), [INDEX.md](INDEX.md), this
    file, the latest user instructions, and instructions in the affected
    directory. User instructions take precedence over repository guidance.
@@ -178,6 +180,34 @@ failed or abandoned plans.
 
 After any experiment, direction change or new data source, append a dated entry to the
 project journal in [`notebook/`](notebook/README.md) (append-only; facts with sources, no private content).
+
+## Running ledger (every agent, every session)
+
+Three places, three jobs. Do not start a fourth status file.
+
+| File | Job | How to edit |
+| --- | --- | --- |
+| [ROADMAP.md, Now board](ROADMAP.md#now-live-board-edit-in-place) | Where each workstream is right now and its next action | Edit **your own row** in place |
+| [notebook/timeline.md](notebook/timeline.md) | What happened, why, the numbers, and what is next | Append one dated entry at the end |
+| The milestone's plan in `planning/plans/` | Pre-registered expectations, then results and deviations | Fill the results/deviation sections |
+
+`STATUS.md` and `reports/*/STATUS.md` hold scores only.
+
+1. **On start:** read NORTHSTAR, then the Now board. Find your row or add one:
+   milestone and step, your agent/model and task or thread id, state ◐, today's
+   date, your next action.
+2. **When your step changes, finishes, fails or blocks:** update your row (state,
+   date, next action, blocker). Append a notebook entry using the template in
+   [notebook/README.md](notebook/README.md), including its **Next** line. When a
+   workstream ends, delete its row and update the milestone table.
+3. **Before you stop,** even with nothing finished, refresh your row's date and
+   next action so a new agent can continue from the board alone.
+4. **Commit** the board and notebook edits with your work. On a push conflict,
+   rebase and keep every row and entry; never drop another agent's text.
+   Workers on a branch carry the edits on that branch; the integrator keeps them
+   when merging. Workers that may not commit return the row text and the
+   notebook entry in their final report, and the parent applies them.
+5. **Private runs:** counts and aggregates only on the board and in the notebook.
 
 ## Review, commits, and handoff
 

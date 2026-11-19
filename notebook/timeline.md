@@ -614,3 +614,12 @@ Recipe C retrained on the local 3080 Ti (135k pairs, 3.48 h, peak 2.68 GiB reser
 ### 2026-11-19 North star set: Tickmark Open v0
 
 User decision: release what was trained on public and fictional data as **Tickmark Open v0**. The package is tm-reader-9b (flagship Qwen3.5-9B LoRA agent: read statements, answer spending-history questions via tools, route), tm-cat-0.6b, tm-gate, benchmarks (na-txcat + a reading bench), and the offline harness. The matcher is out of v0 (26 labelled pairs). "Number one" = bench-v1 extraction ≥ 0.87 (best open model 0.867) and a win on real statements, scored locally. Added [NORTHSTAR.md](../NORTHSTAR.md), [docs/northstar/](../docs/northstar/03-acceptance.md) and [ROADMAP.md](../ROADMAP.md) (M1-M8). GOAL.md is retired to a pointer. AGENTS/CLAUDE/README/INDEX/skills now send every agent to NORTHSTAR first.
+
+### 2026-11-19 Direction: lock the classifiers, 9B next; running ledger added
+
+- **Who:** Claude Opus 5.5, orchestrator.
+- **What:** User decision: stop improving the classifiers and lock them; the 9B reader is the next thing to train and test. tm-cat-0.6b keeps recipe C (no further levers or pilots); remaining M1 steps are the R1-dev veto, S4, tm-gate calibration and one E-test score. Added a live **Now** board to ROADMAP.md and a running-ledger rule in AGENTS.md: every agent keeps its own board row current and appends a notebook entry with a **Next** line.
+- **Why:** The classifiers are good enough to freeze (silent precision is high; plain E-dev top-1 is 56-62%, so "90%+" refers to precision on filed rows, not accuracy). The 9B has never been fine-tuned or tested on real text, and the v5.3 4B scored 0.98 on fictional data but 0/1,112 real Amex rows, so the reader eval (M3) is built before any 9B training.
+- **Outcome:** in progress.
+- **Next:** M3 reader-eval plan and M4 9B-data plan (Claude Opus, then Sol builds); M5 pilot waits for the user's spend OK.
+- **Links:** [ROADMAP Now board](../ROADMAP.md#now-live-board-edit-in-place), [AGENTS running ledger](../AGENTS.md#running-ledger-every-agent-every-session).
