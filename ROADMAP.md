@@ -17,7 +17,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · build public bench (schemas first, cohorts, scorer, local stock-9B + v5.3 control) | Sol 6.2 (high) · task 387af8b6 | ◐ running | 2026-11-19 | Then separate GPT builds sealed/unseen families; custodian (Opus) seals | Comparator run halted for user budget/access |
+| Reader eval | M3 · public cohorts pinned (4fd6aa5); sealed build + gold review starting; stock-9B and v5.3 scoring queued on GPU | Sol 6.2 · sealed builder + gold reviewer (new tasks) | ◐ running | 2026-11-19 | Sealed hashes into exclusion file + M4 overlap check; collect queued scores | GPU busy (veto); comparator halted for user budget |
 | 9B data | M4 · phase A done (af0ccf3); phase B gated | Sol 6.2 (high) · task 06eef1b7 (ended) | ⏸ blocked | 2026-11-19 | Phase B: pin M3 exclusions, freeze recipe + 4 dev layouts, pilot 160 statements, then bulk | M3 exclusion freeze + custodian overlap receipt |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
