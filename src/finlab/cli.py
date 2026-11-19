@@ -42,7 +42,9 @@ app.add_typer(pilot_app, name="pilot")
 app.add_typer(temporal_app, name="temporal")
 app.add_typer(format_app, name="format")
 from finlab.bench.cli import app as bench_app
+from finlab.reading_bench.cli import app as reading_bench_app
 app.add_typer(bench_app, name="bench")
+app.add_typer(reading_bench_app, name="reading-bench")
 from finlab.train.together import app as together_app
 train_app = typer.Typer(help="Optional explicitly approved training integrations.")
 train_app.add_typer(together_app, name="together")
