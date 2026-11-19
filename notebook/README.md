@@ -49,9 +49,12 @@ tables. Link to them; do not copy them.
 
    ```markdown
    ### YYYY-MM-DD: short title
+   - **Who:** agent/model and task or thread id.
    - **What:** what was done or decided.
    - **Why:** the reason, or `unknown` if not recorded.
    - **Outcome:** measured result with numbers, or `in progress`.
+   - **Next:** the next step and its owner (mirror it on the
+     [ROADMAP Now board](../ROADMAP.md#now-live-board-edit-in-place)).
    - **Links:** commit SHAs, plan files, report paths.
    ```
 

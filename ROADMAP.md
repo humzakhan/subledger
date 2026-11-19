@@ -5,6 +5,31 @@ user says otherwise. Each milestone opens its own pre-registered plan in
 [planning/plans/](planning/plans/README.md); flow is
 plan → Opus-high review → run → gate → record (plan results, STATUS, notebook).
 
+## Now (live board: edit in place)
+
+Last updated: 2026-11-19 by Claude Opus 5.5 (orchestrator).
+
+**Every agent reads this board first and edits only its own row** when it
+starts, changes step, finishes, fails or gets blocked. One row per active
+workstream. Rules: [AGENTS.md, running ledger](AGENTS.md#running-ledger-every-agent-every-session).
+History and numbers go in the [notebook](notebook/timeline.md), not here.
+
+| Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
+| Reader eval | M3 · write plan | Claude Opus · orchestrator | · next | 2026-11-19 | Pre-registered plan, Opus-high review, then Sol builds on public/fictional data | none |
+| 9B data | M4 · write plan | Claude Opus · orchestrator | · next | 2026-11-19 | Plan plus generator audit, then Sol builds | none |
+
+State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
+
+### Up next (in order)
+
+1. M5 9B pilot: one small LoRA scored on the frozen M3 bench. **Needs user spend OK.**
+2. M6 full 9B fine-tune, only if the pilot beats stock 9B.
+3. M7 harness, then M8 release (user go).
+
+## Milestones
+
 Legend: ◐ active · · not started · ✓ done · ✗ failed
 
 | # | Milestone | State | Done when | Plan |
