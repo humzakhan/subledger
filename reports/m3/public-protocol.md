@@ -29,12 +29,26 @@ Strict JSON means the entire original response parses as a strict object for
 every input window. Duplicate keys, non-finite constants, text fences, and
 missing windows fail. The model response and schema-validity counts are
 separate. Every parent and question stays in its denominator. Row matching
-uses account, transaction date, normalized description and fixed occurrence
-order. Amount has no role in the join. Unresolved identity stays unmatched.
-Complete row exactness requires all row fields to match. Signed exact uses
+first uses account, transaction date, normalized description and fixed
+occurrence order. A gold row with a null description can then pair by account
+and transaction date if exactly one gold row and one prediction remain in
+that scope. Collisions stay unmatched. Amount has no role in either join.
+Complete row exactness requires matching values and a matching reason for
+each null. Signed exact uses
 Decimal value and currency on matched rows. Reconciliation tests the posted
 deltas and balances for every visible account, with opaque account IDs
 retained only in public artifacts.
+
+OCR description alignment accepts the reviewed horizontal breaks `fi lm`,
+`fi l` and `Offi ce` inside the words `film`, `fil` and `Office`. A unique
+match for the expected description on its aligned OCR line supports the
+joined spelling. Its span still addresses the original characters and spaces.
+Description scoring applies the same allowlist. Characters lost or substituted
+by OCR leave the exact description null. The extraction index stores reviewed
+losses in the variant's `target_review.description_null_subtypes`, keyed by
+one-based target row number. The rows-v1 null reason remains `illegible`.
+The compact transport uses that reason for a null description because every
+public fixture transaction has a printed description.
 
 The headline is the equal-weight mean of seen and unseen parent means where
 both strata exist. Within each parent, each observed input type has equal

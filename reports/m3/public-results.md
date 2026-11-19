@@ -1,9 +1,10 @@
 # M3 public build results
 
-The public dev and seen-family diagnostic manifests are hash-pinned. Code aligned
-the targets to the actual extracted text and checked the resulting spans. Owner
-gold review and sealed custody are pending. The Windows baseline queue has both
-dev arms and will start each one when there is enough GPU memory.
+The public dev and seen-family diagnostic manifests are hash-pinned. The
+independent dev gold review approved the sampled gold with fixes. Those fixes
+are applied below. Focused re-review, owner approval and sealed custody are
+pending. The Windows baseline queue was configured against the earlier dev
+snapshot.
 [Protocol and permissions](public-protocol.md)
 
 ## Public cohorts
@@ -29,7 +30,7 @@ language/currency cell.
 | Evidence-aligned truth field | Dev native | Dev OCR | Diagnostic native | Diagnostic OCR |
 | --- | ---: | ---: | ---: | ---: |
 | Transaction date | 2621 | 2621 | 2652 | 2640 |
-| Description | 2619 | 2582 | 2651 | 2619 |
+| Description | 2619 | 2612 | 2651 | 2647 |
 | Posted amount | 2619 | 2618 | 2651 | 2648 |
 | Original FX amount | 176 | 176 | 176 | 176 |
 
@@ -41,6 +42,19 @@ per-parent recorded durations. WSL used one render/OCR worker and the CPU ONNX
 provider. The worker's sampled Linux high-water RSS reached 1,069,848 KiB
 during the rebuilt dev run. Runtime versions are bound in each extraction
 manifest.
+
+### Independent gold review fixes
+
+The follow-up scanned all 120 pinned OCR targets per cohort, comprising 2,621
+dev and 2,652 diagnostic rows. Rebuilding from the existing OCR text resolved
+30 dev descriptions across 25 parents, including the 10 sampled defects,
+and 28 diagnostic descriptions across 23 parents. The rebuilt descriptions
+retain the original OCR spans. Nine dev and five diagnostic descriptions
+remain null. Target review metadata records five substitutions and four
+deletions in dev, and three substitutions and two deletions in the diagnostic
+cohort. The null-description scorer fallback requires a unique remaining
+account and date scope and complete row exactness checks the null reasons.
+Targeted checks used synthetic predictions on affected rows.
 
 ### Phenomena by input type
 
@@ -74,13 +88,13 @@ The public root is F:/projects/finance-models-data/bench/reading-v1/public.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| dev.manifest.json | d1596f1407ab6fa34b3c3d27d12e42ff4e7e608e21237ce30d9152a21606cfcf |
-| seen-family-public.manifest.json | 214a38015d786ac247d7423eba0b5a3baf57328e39ee48e5ae7c42b7cf0e0d3c |
-| m3-exclusions-v1.json | 38c6c5b6e74703fa884aff5d5e48047b2ffb614ba79f8affe39929c80fe48b58 |
+| dev.manifest.json | 1233e5c10e1cebd8305d44303a77ea40791ecd51e265f0e9c5b5f1e016ae50da |
+| seen-family-public.manifest.json | f3e3ec33f999845f74861a0c0c0f8006f971c844b3ad9cb099ebaf01362b58aa |
 | rows-v1 to bench-json-1 adapter | 2804d808badf12f5758ab8db5896f9013d764d108bf5d08f2f78f7f00bc9fb60 |
 
-The public exclusion inventory has 2,003 content hashes and 280
-statement/ledger fingerprints. The bench-v1 section inventories 416
+The original public exclusion inventory had 2,003 content hashes and 280
+statement/ledger fingerprints. The custodian owns the refresh for the revised
+public pins. The bench-v1 section inventories 416
 test and 834 unseen-layout parents from the five pinned
 exported batches. The split allocation itself also lists a sixth, unexported
 batch. The adapter is available for the pinned legacy scorer. No new bench-v1
@@ -95,12 +109,14 @@ model run was performed. The custodian slot is ready for the sealed hashes.
 | v5.3 fictional LoRA on Qwen3.5-4B Q4_K_M | Pending against ≤0.30 | Pending | Pending | Pending | Pending | Pending |
 
 The base GGUF hashes and converted v5.3 adapter hash matched the registry and
-conversion receipt. The local supervisor PID is 458224. It started at
+conversion receipt. The original local supervisor PID was 458224. It started at
 2026-11-19T23:31:56Z. The stock arm reported 466 MiB of free GPU memory
 against its 6,800 MiB launch threshold when the cohort inventory was assembled.
-It will run first. The v5.3 arm follows and requests 4,800 MiB free. Each arm
-writes its raw predictions, score, timing and sampled resource receipts under
+The queue ordered stock first and set a 4,800 MiB threshold for the v5.3 arm.
+Each arm writes its raw predictions, score, timing and sampled resource receipts under
 the public runs directory. The queue waits up to six hours for each arm.
+Any baseline reporting against the revised gold requires the new dev pin and
+scorer revision.
 The code parser has zero eligible issuer formats in the public cohorts.
 The DeepSeek comparator remains halted for user budget and access.
 
@@ -117,6 +133,9 @@ pending. The counts-only local interface has no real-data run.
 - The first dev render is archived outside Git. Evidence review found dropped
   dash placeholders and unintended text wraps. The hash-pinned rebuild uses
   N/A in the empty debit/credit cell and wider description columns.
+- Independent gold review prompted a pinned-text rebuild for OCR ligature
+  splits in both public cohorts and a scorer correction for unique rows with
+  null descriptions. Model baseline scores against the revised gold are pending.
 - The public baseline prompt uses compact raw lexical observations. The
   deterministic harness compiles them into rows-v1 and preserves the original
   response for strict JSON. Direct rows-v1 predictions remain supported.

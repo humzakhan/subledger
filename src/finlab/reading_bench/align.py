@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from difflib import SequenceMatcher
 
 from .legacy import norm
@@ -10,6 +11,21 @@ ROW_FIELDS = ("account_id", "transaction_date", "posting_date", "description", "
               "original_amount", "original_currency", "raw_date", "raw_posting_date", "raw_amount",
               "raw_currency", "raw_sign", "raw_original_amount", "raw_original_currency")
 ACCOUNT_FIELDS = ("account_id", "product", "currency", "opening", "closing", "raw_opening", "raw_closing")
+
+# Reviewed OCR word breaks immediately after the letters of a ligature.
+# Keep the allowlist to observed words and require horizontal whitespace.
+_LIGATURE_SPLITS = {"film": ("fi", "lm"), "fil": ("fi", "l"), "office": ("offi", "ce")}
+_LIGATURE_PATTERNS = {
+    word: r"[^\S\r\n]+".join(map(re.escape, parts)) for word, parts in _LIGATURE_SPLITS.items()
+}
+
+
+def normalize_description(text: str) -> str:
+    """Normalize a description for reading-v1 field comparison and row identity."""
+    text = unicodedata.normalize("NFKC", text).casefold()
+    for word, pattern in _LIGATURE_PATTERNS.items():
+        text = re.sub(rf"\b{pattern}\b", word, text)
+    return norm(text)
 
 
 def _place(expected: list[str], observed: list[str]) -> list[int | None]:
@@ -50,7 +66,7 @@ def _line_ranges(text: str) -> list[tuple[int, str]]:
 
 
 def _find(page: int, lines: list[tuple[int, str]], expected: str | None,
-          *, token: bool = True) -> tuple[str | None, list[dict]]:
+          *, token: bool = True, ligature_splits: bool = False) -> tuple[str | None, list[dict]]:
     if expected is None or not lines:
         return None, []
     alternatives = [expected]
@@ -59,7 +75,8 @@ def _find(page: int, lines: list[tuple[int, str]], expected: str | None,
     if "\n" in expected:
         choices = expected.split("\n")
         if len(lines) == len(choices):
-            values = [_find(page, [line], part) for line, part in zip(lines, choices, strict=True)]
+            values = [_find(page, [line], part, ligature_splits=ligature_splits)
+                      for line, part in zip(lines, choices, strict=True)]
             if all(value for value, _ in values):
                 return "\n".join(value for value, _ in values), [s for _, spans in values for s in spans]
         return None, []
@@ -76,7 +93,29 @@ def _find(page: int, lines: list[tuple[int, str]], expected: str | None,
         if len(matches) == 1:
             raw, span = matches[0]
             return raw, [span]
+    if ligature_splits:
+        return _find_split_description(page, lines, expected)
     return None, []
+
+
+def _find_split_description(page: int, lines: list[tuple[int, str]],
+                            expected: str) -> tuple[str | None, list[dict]]:
+    expanded = expected.replace("ﬁ", "fi")
+    words = re.split(r"\s+", expanded)
+    if not any(word.casefold() in _LIGATURE_PATTERNS for word in words):
+        return None, []
+    pattern = r"[^\S\r\n]+".join(
+        rf"(?:{re.escape(word)}|(?i:{_LIGATURE_PATTERNS[word.casefold()]}))"
+        if word.casefold() in _LIGATURE_PATTERNS else re.escape(word)
+        for word in words
+    )
+    matches = [(offset, m) for offset, line in lines
+               for m in re.finditer(rf"(?<![\w.,/]){pattern}(?![\w.,/])", line)]
+    if len(matches) != 1:
+        return None, []
+    offset, match = matches[0]
+    # The canonical value uses the joined spelling. Evidence addresses the original OCR text.
+    return expanded, [{"page": page, "start": offset + match.start(), "end": offset + match.end()}]
 
 
 def _empty(fields: tuple[str, ...]) -> dict:
@@ -142,7 +181,8 @@ def targets(document: dict, mapping: list[list[dict]], truth: dict) -> tuple[dic
                 }
                 for name, region in raw_fields.items():
                     expected_value = item[name]
-                    raw, spans = _find(page_no, [line for line in region if line is not None], expected_value)
+                    raw, spans = _find(page_no, [line for line in region if line is not None], expected_value,
+                                       ligature_splits=name == "description" and document.get("backend") == "rapidocr")
                     if name in {"raw_date", "raw_amount", "raw_posting_date"} and first:
                         # A damaged OCR line requires two independent row anchors for a numeric attribution.
                         current = norm(first[0][1])
