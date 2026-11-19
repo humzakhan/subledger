@@ -30,3 +30,18 @@ Operational completion requires exactly 135,000 pairs and full select coverage. 
 
 ## 8. Deliverables
 Local runs/s3-c-local/checkpoint and metrics.json; reports/opencat/s3-c-local.md. Job state at runs/s3-c-local-job.json. Results appended after execution.
+
+## 9. Results
+
+Completed 135,000 pairs; see [report](../../reports/opencat/s3-c-local.md). Adapter retained locally.
+
+## 10. Expected vs actual
+
+| Expected | Actual | Outcome |
+|---|---|---|
+| 135,000 pairs | 135,000 | Complete |
+| Four paired delta CI90s; no gate | See report | Measured |
+
+## 11. Deviations and follow-ups
+
+No additional validation runs. Hardware reproducibility only.
