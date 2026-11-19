@@ -651,3 +651,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Next:** Commit both plans; launch the M3 builders, then the M4 builder.
 - **Links:** `planning/plans/2026-11-19-m3-reading-bench.md`, `planning/plans/2026-11-19-m4-reader-data.md` (drafts).
 
+### 2026-11-19 M3 and M4 plans committed; builds started (local only)
+
+- **Who:** Claude Opus 5.5 (orchestrator); builders Sol (gpt-6.2-sol, high), tasks 387af8b6 (M3 public) and 06eef1b7 (M4 phase A).
+- **What:** Committed both plans with the review fixes (13681e5). Started the M3 public build (shared schemas and exclusion file first, then cohorts, scorer and local baselines) and M4 phase A (generator audit, licence ledger, layout families; no bulk generation).
+- **Why:** User decision: finish all local work first; halt before any cloud step.
+- **Outcome:** in progress.
+- **Next:** Sealed/unseen builder (separate GPT context) after M3 schemas; M4 phase B after the exclusion file is frozen; then one summary to the user with cloud costs.
+- **Links:** [M3 plan](../planning/plans/2026-11-19-m3-reading-bench.md), [M4 plan](../planning/plans/2026-11-19-m4-reader-data.md).
+

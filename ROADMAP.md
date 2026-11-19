@@ -17,8 +17,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · review APPROVE WITH FIXES; fixes being applied | Sol 6.2 (medium) · task 248b925d | ◐ running | 2026-11-19 | Commit plan; build schemas + exclusion file + public cohorts (Sol), sealed/unseen families (separate GPT context) | Comparator run halted for user budget/access |
-| 9B data | M4 · review APPROVE WITH FIXES; fixes being applied | Sol 6.2 (medium) · task 248b925d | ◐ running | 2026-11-19 | Commit plan; build after M3 schemas + exclusion file exist | M3 schemas |
+| Reader eval | M3 · build public bench (schemas first, cohorts, scorer, local stock-9B + v5.3 control) | Sol 6.2 (high) · task 387af8b6 | ◐ running | 2026-11-19 | Then separate GPT builds sealed/unseen families; custodian (Opus) seals | Comparator run halted for user budget/access |
+| 9B data | M4 · phase A: generator audit, licence ledger, layout families | Sol 6.2 (high) · task 06eef1b7 | ◐ running | 2026-11-19 | Phase B bulk generation after M3 schemas + exclusion file freeze | M3 schemas |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
