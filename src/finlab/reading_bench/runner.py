@@ -62,6 +62,8 @@ def _wait_gpu(free_mib: int, label: str, output: Path) -> None:
                                      "required_free_mib": free_mib, "free_mib": free, "used_mib": used,
                                      "wait_seconds": round(time.monotonic() - started)})
         time.sleep(5 if consecutive else 20)
+    write(output / "queue.json", {"state": "gpu_queue_timeout", "arm": label,
+                                 "required_free_mib": free_mib, "wait_seconds": RESERVE_SECONDS})
     raise TimeoutError("GPU queue deadline exceeded")
 
 
@@ -279,7 +281,10 @@ def infer(manifest: Path, expected: str, split: str, output: Path, arm: str,
     pending = [item for item in queue if item[1] not in done]
     receipt = {"run_key": run_key, "model_sha256": model_hash, "base_sha256": base_hash,
                "adapter_sha256": adapter_hash, "runtime_sha256": runtime_hash, "manifest_sha256": expected,
-               "prompt_sha256": generation_pin(), "arm": arm, "total": len(queue)}
+               "prompt_sha256": generation_pin(), "arm": arm, "total": len(queue),
+               "decoding_seed": GEN_SEED, "run_order_seed": ORDER_SEED, "temperature": 0,
+               "context_tokens": CONTEXT, "reading_output_tokens": READ_BUDGET,
+               "history_output_tokens_per_turn": TURN_BUDGET}
     if not pending:
         return path, model_hash
     lock = output.parent.parent / ".m3-local-gpu.lock"
