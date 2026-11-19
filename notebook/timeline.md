@@ -623,3 +623,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** in progress.
 - **Next:** M3 reader-eval plan and M4 9B-data plan (Claude Opus, then Sol builds); M5 pilot waits for the user's spend OK.
 - **Links:** [ROADMAP Now board](../ROADMAP.md#now-live-board-edit-in-place), [AGENTS running ledger](../AGENTS.md#running-ledger-every-agent-every-session).
+
+### 2026-11-19 M4 reader-data plan drafted
+
+- **Who:** Sol (gpt-6.1-sol, medium), delegate task 6ab7e635.
+- **What:** Drafted the pre-registered M4 plan: raw PDF/OCR reading data from fictional statements, fictional history Q&A and tool traces, generator audit, licence closure, frozen M3 layout exclusions; proposes 20,000 episodes; technique stance SFT, then rejection sampling, then GRPO only if needed.
+- **Why:** Fix the v5.3 mismatch (training inputs did not look like real extracted text) and keep released weights public/fictional only.
+- **Outcome:** Draft only (245 lines), uncommitted; no data generated, nothing run.
+- **Next:** Joint Opus-high review with the M3 plan (Claude Opus), then Sol builds.
+- **Links:** `planning/plans/2026-11-19-m4-reader-data.md` (draft, not yet in repo).
