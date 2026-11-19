@@ -5,6 +5,8 @@ description: Gate a frozen candidate against current and GOAL bars on real-dev, 
 
 # release-gate
 
+Orientation: read [NORTHSTAR](../../../NORTHSTAR.md) first (Tickmark Open v0). This skill serves the **private real-data line**: anything trained on real rows stays local and never enters released weights (D-009, D-014). "GOAL bars" below means the [archived goal](../../../docs/archive/goal-2026-10-30.md).
+
 Read [playbook](../../../docs/playbook.md), especially its shared skill execution
 guard, and root AGENTS.md. Apply aggregates-only output and the holdout guard
 before invoking anything. Refuse holdout paths/mixed roots without the explicit

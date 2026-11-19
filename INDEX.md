@@ -1,13 +1,14 @@
 # Where to look (agent index)
 
-Lost? Read in this order: [GOAL.md](GOAL.md) → [STATUS.md](STATUS.md) → this
+Lost? Read in this order: [NORTHSTAR.md](NORTHSTAR.md) → [ROADMAP.md](ROADMAP.md) → [STATUS.md](STATUS.md) → this
 file → [AGENTS.md](AGENTS.md) (permanent rules). Then load the matching skill.
 
 ## Questions → files
 
 | Question | Look here |
 | --- | --- |
-| What are we building and what counts as done? | [GOAL.md](GOAL.md) |
+| What are we building and what counts as done? | [NORTHSTAR.md](NORTHSTAR.md) + [docs/northstar/](docs/northstar/03-acceptance.md) |
+| Which milestone is active? | [ROADMAP.md](ROADMAP.md) |
 | What works today, with which score? | [STATUS.md](STATUS.md) |
 | Every benchmark number we have, internal and public | [docs/benchmarks.md](docs/benchmarks.md) |
 | Why did we decide X? | [docs/decisions.md](docs/decisions.md) |

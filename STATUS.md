@@ -2,7 +2,7 @@
 
 Updated 2026-10-30. **Every merge that changes a model, dataset or benchmark
 updates this file.** Real-data scores decide; fictional scores are smoke tests.
-Goal and bars: [GOAL.md](GOAL.md). Where things live: [INDEX.md](INDEX.md).
+Goal and bars: [NORTHSTAR.md](NORTHSTAR.md) (read first); milestones: [ROADMAP.md](ROADMAP.md). Where things live: [INDEX.md](INDEX.md).
 All numbers and sources: [docs/benchmarks.md](docs/benchmarks.md).
 
 **Final models (2026-11-03, single source of truth):** `F:/projects/finance-models-data/private/lab/models/final/` (read-only copies, `FINAL.json` with sha256): `household-cat-rc2` (model.pkl `666656da`), `matcher-rc2` (`e5d0bf5e`), `business-cat-rc1` (`740db0ac`). Replace only by a newer scored release; archive the old one under `models/final-archive/<date>/`.

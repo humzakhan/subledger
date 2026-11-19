@@ -606,3 +606,11 @@ Recipe C on Qwen3-Reranker-4B (QLoRA r16, 135k pairs). Trained local 0-48k pairs
 ### 2026-11-19 S3 data-scale check: use 135k pairs
 
 Recipe C on 0.6B at 405k pairs (3x), local 3080 Ti, 10.5 h at 38.4k pairs/h. Top-1 all 60.86% vs C 61.74%: -0.88 pp, CI90 [-3.44, +1.48]; k0 +0.70, R@3 k0 -4.84. Gate (+1 pp, CI90 lb > 0) not met, so the full run uses 135k pairs. **S3 complete.** C's adapter is only on the Beam volume (no credits), so C is being retrained locally (`runs/s3-c-local`) for the R1-dev veto and a Beam-vs-local reproducibility check. Next: R1-dev veto vs zero-shot 4B, then S4 go/no-go. Source: [report](../reports/opencat/s3-data-scale.md).
+
+### 2026-11-19 Local C retrain: reproducible within noise
+
+Recipe C retrained on the local 3080 Ti (135k pairs, 3.48 h, peak 2.68 GiB reserved). E-dev-select top-1 all 59.49% vs Beam C 61.74%: -2.25 pp, CI90 [-10.73, +4.09]; k0 55.94% (-0.70); R@3 k0 84.10% (+0.12). Treated as the same recipe within noise (one seed). The local adapter is now the R1-dev veto candidate (vs zero-shot 4B, Claude Haiku, local, counts only). Source: [report](../reports/opencat/s3-c-local.md).
+
+### 2026-11-19 North star set: Tickmark Open v0
+
+User decision: release what was trained on public and fictional data as **Tickmark Open v0**. The package is tm-reader-9b (flagship Qwen3.5-9B LoRA agent: read statements, answer spending-history questions via tools, route), tm-cat-0.6b, tm-gate, benchmarks (na-txcat + a reading bench), and the offline harness. The matcher is out of v0 (26 labelled pairs). "Number one" = bench-v1 extraction ≥ 0.87 (best open model 0.867) and a win on real statements, scored locally. Added [NORTHSTAR.md](../NORTHSTAR.md), [docs/northstar/](../docs/northstar/03-acceptance.md) and [ROADMAP.md](../ROADMAP.md) (M1-M8). GOAL.md is retired to a pointer. AGENTS/CLAUDE/README/INDEX/skills now send every agent to NORTHSTAR first.

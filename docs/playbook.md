@@ -1,8 +1,10 @@
 # Real-data playbook
 
-Use [GOAL bars](../GOAL.md) and
-[decisions](decisions.md) D-005/D-008/D-009/D-010. The bars remain proposed,
-pending user confirmation. This playbook authorizes no jobs or spending.
+This playbook covers the **private real-data line** (models trained with real
+rows; they stay local, D-009). Its bars come from the
+[archived goal](archive/goal-2026-10-30.md); Open v0 bars are in
+[north-star acceptance](northstar/03-acceptance.md). See also
+[decisions](decisions.md) D-005/D-008/D-009/D-010/D-014. This playbook authorizes no jobs or spending.
 
 ## What makes a great dataset
 

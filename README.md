@@ -5,7 +5,8 @@ target is North American banks, statement formats, and currencies. The first
 evidence-backed benchmark starts with Canada/Quebec statements in English and
 French.
 
-**Start here:** [GOAL.md](GOAL.md) (what we are building and what counts as done),
+**Start here:** [NORTHSTAR.md](NORTHSTAR.md) (Tickmark Open v0: what we are building,
+what counts as done; read first), [ROADMAP.md](ROADMAP.md) (milestones),
 [STATUS.md](STATUS.md) (live scoreboard), [INDEX.md](INDEX.md) (where everything lives),
 [docs/benchmarks.md](docs/benchmarks.md) (every score).
 

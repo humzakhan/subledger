@@ -5,8 +5,8 @@ description: Design, implement, or review Python package, CLI, dependency, typin
 
 # Python engineering
 
-Orientation: read [GOAL](../../../GOAL.md), [STATUS](../../../STATUS.md) and
-[INDEX](../../../INDEX.md) first. Real-statement results decide; fictional
+Orientation: read [NORTHSTAR](../../../NORTHSTAR.md) first, then [ROADMAP](../../../ROADMAP.md), [STATUS](../../../STATUS.md) and
+[INDEX](../../../INDEX.md). Real-statement results decide; fictional
 scores are smoke tests only.
 
 Read [shared policy](../../../AGENTS.md) and the affected module's boundary in
