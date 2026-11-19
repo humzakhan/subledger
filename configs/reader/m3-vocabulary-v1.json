@@ -1,0 +1,11 @@
+{
+  "version": "m3-vocabulary-v1",
+  "reserved": {
+    "EN": ["Amber Quill Laundry", "Juniper Hinge Pantry", "Violet Anvil Books", "Cobalt Kite Transit", "Orchid Spindle Press", "Birch Prism Café", "Mica Comet Grocer", "Spruce Saffron Repair", "Pearl Bramble Clinic", "Copper Astral Garden", "Slate Lantern Music", "Aster Wren Workshop", "Quartz Spoke Market", "Willow Flute Station"],
+    "FR": ["Buanderie Plume Ambre", "Épicerie Gond Genévrier", "Livres Enclume Violet", "Transit Cerf-Volant Cobalt", "Presse Fuseau Orchidée", "Café Prisme Bouleau", "Marché Comète Mica", "Réparation Safran Épinette", "Clinique Ronce Nacrée", "Jardin Astral Cuivre", "Musique Lanterne Ardoise", "Atelier Troglodyte Aster", "Marché Rayon Quartz", "Gare Flûte Saule"]
+  },
+  "common": {
+    "EN": ["Grocery purchase", "Transit fare", "Book order", "Garden delivery", "Fuel stop", "Bakery purchase", "Utility payment", "Hardware order", "Laundry service", "Office supplies"],
+    "FR": ["Achat épicerie", "Titre de transport", "Commande de livres", "Livraison jardin", "Arrêt carburant", "Achat boulangerie", "Paiement services", "Commande quincaillerie", "Service buanderie", "Fournitures de bureau"]
+  }
+}
