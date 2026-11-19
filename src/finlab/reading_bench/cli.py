@@ -112,7 +112,8 @@ def local(receipt: Path = typer.Option(...), counts_only: bool = typer.Option(Fa
 
     try:
         counts = local_score(receipt, counts_only=counts_only, offline=offline)
-    except (OSError, ValueError, TypeError, KeyError, ArithmeticError):
+    except Exception:
+        # The owner-local boundary must never render a traceback with private locals.
         typer.echo("local-score stopped before releasing counts", err=True)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(counts, allow_nan=False, sort_keys=True))
