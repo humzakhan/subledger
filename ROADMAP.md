@@ -36,8 +36,8 @@ Legend: ◐ active · · not started · ✓ done · ✗ failed
 | --- | --- | --- | --- | --- |
 | M1 | tm-cat-0.6b gates | ◐ | R1-dev veto, S4 go/no-go, S5 full run, S6 E-test scored once | [open-cat line](planning/plans/2026-11-16-open-cat-line.md) |
 | M2 | tm-gate | · | Gate gate on E-test, or suggest-only recorded | open-cat line S5–S6 |
-| M3 | Reading benchmark | · | Public/fictional split + local real fresh split built and frozen; extraction fresh-set scorer (counts only); history Q&A bars frozen; stock 9B, code parser and best open baselines scored | to write |
-| M4 | 9B training data | · | Raw-text fictional statements (many layouts, EN/FR, OCR noise), history Q&A + tool-call traces, licence ledger; generator audit (no real-derived inputs) done | to write |
+| M3 | Reading benchmark | ◐ | Public/fictional split + local real fresh split built and frozen; extraction fresh-set scorer (counts only); history Q&A bars frozen; stock 9B, code parser and best open baselines scored | [M3 plan](planning/plans/2026-11-19-m3-reading-bench.md) |
+| M4 | 9B training data | ◐ | Raw-text fictional statements (many layouts, EN/FR, OCR noise), history Q&A + tool-call traces, licence ledger; generator audit (no real-derived inputs) done | [M4 plan](planning/plans/2026-11-19-m4-reader-data.md) |
 | M5 | 9B pilot (cloud) | · | One small LoRA run beats stock 9B on the reading bench dev; **needs user spend OK** | to write |
 | M6 | 9B full fine-tune | · | All tm-reader-9b bars in [03-acceptance](docs/northstar/03-acceptance.md) | to write |
 | M7 | Harness | · | Offline runtime wiring reader → cat → gate → Decimal core; public subset chosen | to write |
