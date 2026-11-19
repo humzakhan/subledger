@@ -632,3 +632,13 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Draft only (245 lines), uncommitted; no data generated, nothing run.
 - **Next:** Joint Opus-high review with the M3 plan (Claude Opus), then Sol builds.
 - **Links:** `planning/plans/2026-11-19-m4-reader-data.md` (draft, not yet in repo).
+
+### 2026-11-19 M3 reading-bench plan drafted; joint review started
+
+- **Who:** Sol (gpt-6.1-sol, medium), delegate task 3de393e9; review by Claude Opus 5.5 (high), task c183ac0a.
+- **What:** Drafted the pre-registered M3 plan: fictional raw-text extraction split with held-out layouts, history Q&A with code-computed answers, a counts-only interface for a local fresh real set, frozen manifests and seeds, paired CI90 scoring, baselines, auto-scoring after every checkpoint. Joint Opus-high review of M3 and M4 launched.
+- **Why:** The 9B needs a reader eval before any training; bench-v1 alone missed the v5.3 failure.
+- **Outcome:** Draft only, uncommitted; nothing run. Open: sealed-test custodian, fresh-real scoring owner, comparator endpoint (~$18 estimate, needs user spend OK).
+- **Next:** Apply review fixes, commit both plans, then Sol builds M3 and M4.
+- **Links:** `planning/plans/2026-11-19-m3-reading-bench.md` (draft, not yet in repo).
+
