@@ -642,3 +642,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Next:** Apply review fixes, commit both plans, then Sol builds M3 and M4.
 - **Links:** `planning/plans/2026-11-19-m3-reading-bench.md` (draft, not yet in repo).
 
+### 2026-11-19 M3/M4 plan review: approve with fixes; halt before cloud
+
+- **Who:** Claude Opus 5.5 (high), review task c183ac0a; fixes by Sol (gpt-6.2-sol, medium), task 248b925d.
+- **What:** Both plans approved with fixes, no redesign. Main fixes: one shared exclusion file (`configs/reader/m3-exclusions-v1.json`), one tool schema and one intake/rows contract owned by M3, a truly sealed test (seed and unseen templates outside Git, separate builder, Opus custodian), bench-v1 protected, and predictiveness checks (2 out-of-generator unseen families, real local OCR on the noise slice, a phenomena checklist, a v5.3 4B negative control at ≤ 0.30, a public-vs-real gap falsifier > 0.15). User decisions: GPT agents (gpt-6.2-sol, medium/high) do the grunt work; all local work proceeds; everything cloud (comparator ~$18 cap $25, M5 GPU) halts until the user sets a budget and grants access.
+- **Why:** The two plans disagreed on seen families, tools and windowing, and the sealed seed was printed in the plan.
+- **Outcome:** Fixes in progress.
+- **Next:** Commit both plans; launch the M3 builders, then the M4 builder.
+- **Links:** `planning/plans/2026-11-19-m3-reading-bench.md`, `planning/plans/2026-11-19-m4-reader-data.md` (drafts).
+
