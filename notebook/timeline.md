@@ -678,3 +678,11 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Next:** Separate GPT context builds sealed f05-f08 + sealed test; independent gold review of dev; collect queued scores.
 - **Links:** 52a28d2, a1f61f1, c60a985, 8902401, 3283349, fcdd2e1, 4fd6aa5; [public results](../reports/m3/public-results.md).
 
+### 2026-11-19 M3 dev gold review 1: approved with fixes
+
+- **Who:** GPT 6.2 Sol (medium), task ff98c2c0; fixes by Sol task 3d19e7b8.
+- **What:** Independent review of 32 stratified fictional dev parents (native + OCR, 1,400 row instances) and 30 history questions recomputed from ledgers.
+- **Why:** Gold must be checked before any model is scored against it.
+- **Outcome:** Extraction: 10 OCR descriptions across 9 parents wrongly marked illegible (ligature splits like "Offi ce"); parent defect rate 28.1% (95% upper 49.2%); 3 genuine OCR corruptions correctly left unresolved; 0 missing/extra/sign/amount/date/currency/FX defects. History: 30/30 correct (95% upper 9.5%). Scorer issue: a null-description gold row cannot match, so a faithful prediction counts as miss + extra (13 OCR rows).
+- **Next:** Sol fixes labels, ligature join rule and scorer pairing, refreshes pins; then a focused re-review before the dev gold is accepted.
+- **Links:** review `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-1.md` (local, outside repo), manifest d1596f14.
