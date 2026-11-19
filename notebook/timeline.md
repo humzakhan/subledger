@@ -669,3 +669,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Next:** Phase B waits for the M3 exclusion-file freeze and the custodian overlap receipt; then a 160-statement pilot before bulk generation.
 - **Links:** af0ccf3, [audit](../reports/m4/generator-audit.md), [licence ledger](../reports/m4/licence-ledger.md), [smoke receipts](../reports/m4/phase-a-smoke.jsonl).
 
+### 2026-11-19 M3 public reading bench built
+
+- **Who:** Sol (gpt-6.2-sol, high), task 387af8b6.
+- **What:** Built the shared contracts (tools, intake, rows), the exclusion file, the bench-v1 adapter (1,250 bench-v1 test parents excluded), public PDF and real-local-OCR cohorts, code-gold history questions, the scorer with statement-clustered paired CI90, a checkpoint hook and the counts-only local scorer CLI.
+- **Why:** Measure reading on actually extracted statement text before any 9B training.
+- **Outcome:** Dev 120 statements (native + OCR inputs, 2,621 truth rows) plus a 120-statement seen-family diagnostic, both EN/FR × CAD/USD across f01-f04; 40 ledgers, 200 history questions. The first dev render was archived after OCR dropped placeholders (rebuilt). NBSP, narrow NBSP and ligature phenomena have zero coverage so far. Stock-9B and v5.3-4B control scores: pending (queued behind the GPU veto run). The counts-only scorer has not run on real data.
+- **Next:** Separate GPT context builds sealed f05-f08 + sealed test; independent gold review of dev; collect queued scores.
+- **Links:** 52a28d2, a1f61f1, c60a985, 8902401, 3283349, fcdd2e1, 4fd6aa5; [public results](../reports/m3/public-results.md).
+
