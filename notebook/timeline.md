@@ -586,3 +586,7 @@ All four local public prompt-v2 pilots trained exactly 275,000 pairs and scored 
 Public prompt checks: 4,998 negative/money-out and 122 positive/money-in select episodes; the first 1,000 mix pairs (140 source episodes) each swapped exactly one anchored direction phrase and matched episode re-rendering. Zero amounts render as no money movement. Day-0 v2 all top-1: 0.6B 18.20%, 4B 39.39%, 9B 46.68% on its unchanged 512-ID subset. TF-IDF reused unchanged. Reports: reports/opencat/s3-pilots.md (108 lines) and reports/opencat/s0d-day0-v2prompt.md.
 
 Final evidence inspection checked pair/prediction counts, matching prompt hashes, retained adapter files and token-budget receipts. Narrow source review, syntax parsing and git diff --check were performed; no new tests or full validation suite. No experiments.opencat or llama-server process remained at handoff. No commit/push; protected data and frozen artifacts were not edited, and E-test/E-dev-calib were not scored.
+
+## 2026-11-19 - Recipe C local retraining prepared
+
+User authorized local 135,000-pair recipe C hardware reproducibility run; no cloud calls. Launcher adapted from ddf8105; six-hour deadline and final adapter retained. Results pending; see [plan](../planning/plans/2026-11-19-opencat-c-local.md) and [report](../reports/opencat/s3-c-local.md).
