@@ -17,8 +17,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · plan drafted, in review | Claude Opus (high) · review task c183ac0a | ◐ review | 2026-11-19 | Apply review fixes, commit plan, then Sol builds cohorts + scorer | Comparator spend (~$18) needs user OK |
-| 9B data | M4 · plan drafted, in review | Claude Opus (high) · review task c183ac0a | ◐ review | 2026-11-19 | Apply review fixes, commit plan, then Sol builds data + generator audit | none |
+| Reader eval | M3 · review APPROVE WITH FIXES; fixes being applied | Sol 6.2 (medium) · task 248b925d | ◐ running | 2026-11-19 | Commit plan; build schemas + exclusion file + public cohorts (Sol), sealed/unseen families (separate GPT context) | Comparator run halted for user budget/access |
+| 9B data | M4 · review APPROVE WITH FIXES; fixes being applied | Sol 6.2 (medium) · task 248b925d | ◐ running | 2026-11-19 | Commit plan; build after M3 schemas + exclusion file exist | M3 schemas |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
