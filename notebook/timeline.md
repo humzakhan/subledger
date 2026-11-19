@@ -686,3 +686,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Extraction: 10 OCR descriptions across 9 parents wrongly marked illegible (ligature splits like "Offi ce"); parent defect rate 28.1% (95% upper 49.2%); 3 genuine OCR corruptions correctly left unresolved; 0 missing/extra/sign/amount/date/currency/FX defects. History: 30/30 correct (95% upper 9.5%). Scorer issue: a null-description gold row cannot match, so a faithful prediction counts as miss + extra (13 OCR rows).
 - **Next:** Sol fixes labels, ligature join rule and scorer pairing, refreshes pins; then a focused re-review before the dev gold is accepted.
 - **Links:** review `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-1.md` (local, outside repo), manifest d1596f14.
+
+### 2026-11-19 M3 public gold fixes applied
+
+- **Who:** GPT 6.2 Sol (medium), task 3d19e7b8.
+- **What:** Rebuilt public OCR descriptions from pinned text with a ligature within-word join rule, and changed the scorer to pair null-description gold rows by account + transaction date only when one gold row and one prediction remain (exactness needs the matching null reason).
+- **Why:** Gold review 1 found recoverable descriptions marked illegible and genuine nulls counting as miss + extra.
+- **Outcome:** All 240 public OCR targets scanned; 58 descriptions recovered (dev 30 across 25 parents; seen-family 28 across 23); 14 nulls remain (8 OCR substitutions, 6 deletions). New manifests: dev 1233e5c1, seen-family f3e3ec33. Model scores against the revised gold: pending.
+- **Next:** Focused re-review (Sol e7d21f8e); then refresh the public pins in the exclusion inventory.
+- **Links:** decb7b5; [public results](../reports/m3/public-results.md).
