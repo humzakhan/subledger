@@ -1,11 +1,22 @@
-﻿# S3 data-scale check: recipe C ×3
+# S3 data-scale check: recipe C ?3
 
-Status: launch prepared; measured metrics and verdict pending. The detached job replaces this report after scoring and commits/pushes this report only.
+Gate: **USE 135k** (requires all-episode top-1 delta >= +1.0 percentage point and CI90 lower bound > 0).
 
-Frozen mix-pilot-v1 contains 2,000,006 pairs (counted locally); use its first 405,000 without building data. Sorted shards, stored row order, one pass, no shuffle or epoch repeat; resume skips completed batches.
+Qwen3-Reranker-0.6B LoRA; mix-pilot-v1 unchanged; seed 20261116; descriptions off; 405,000-pair / 14-hour deadline; 512 max sequence length; 4,096 padded-token budget; batch 16, accumulation 1; checkpointing; r16/alpha32, seven default projections; AdamW LR 0.0002. CUDA day0-env. 9 GiB allocator cap and approximately 85% GPU duty pacing.
 
-Recipe C: Qwen3-Reranker-0.6B, prompt-v2, descriptions off, seed 20261116, AdamW LR 0.0002, LoRA r16/alpha32 seven projections, max sequence 512, batch 16, accumulation 1, token budget 4096, gradient checkpointing. Local day0-env, 9 GiB allocator cap, approximately 85% duty pacing, 10-minute checkpoints, at most four training attempts and three scoring attempts within a persisted 14-hour deadline. Expected training duration 9–10 hours at approximately 44k pairs/hour; scoring follows within the deadline.
+Pairs trained: 405,000; training wall 10.537 h; process wall 10.540 h; 38,435.3 pairs/h. Peak reserved VRAM 2.682 GiB; peak allocated 2.208 GiB.
 
-Score only frozen E-dev-select v1 (5,120 episodes), descriptions off, against runs/s3b-r4-c/select.jsonl. Report top-1 all, top-1 k0, R@3 k0, rename drop, and ledger-clustered paired bootstrap CI90 (2,000 draws, seed 20261116), using the same metric functions as transfer_execute.report(). KEEP 3× only if top-1 delta >= +1 pp and CI90 lower bound > 0; otherwise USE 135k. No verdict exists yet.
+| Metric | C ?3 (0.6B) | C (135k) |
+|---|---:|---:|
+| Top-1 all | 60.86% | 61.74% |
+| Top-1 k0 | 57.34% | 56.64% |
+| R@3 k0 | 79.14% | 83.98% |
+| Rename drop (original minus renamed) | -0.16% | -0.27% |
 
-Run: `F:/projects/finance-models-data/opencat/runs/s3-scale-c3x`. State: `runs/s3-scale-c3x-job.json`; metrics after scoring: `runs/s3-scale-c3x/scale-metrics.json`. Offline models and public data only. No new tests or extra validation runs.
+Paired all top-1 delta vs C: -0.88 pp; CI90 [-3.44, +1.48] pp. Ledger-clustered bootstrap: 2,000 draws, seed 20261116; n=5120, ledgers=146.
+
+Pair order: sorted shards, stored row order, single pass, no epoch repeat or shuffle; resume skips completed batches. No new data built.
+
+Caveats: one seed; local 3080 Ti versus cloud C hardware/CUDA variation; no private-domain evidence or S4 overall verdict. Rename drop uses the eval metric sign (lower is better). Pacing targets average duty, not an instantaneous utilization ceiling. Memory values are PyTorch allocator peaks, not whole-device VRAM. The time cap includes setup/recovery from initial launch. No new tests or extra validation.
+
+Run: `F:/projects/finance-models-data/opencat/runs/s3-scale-c3x`. Exact config, attempt history, logs, checkpoints, scoring metadata and machine-readable metrics are retained there (job history alongside run).
