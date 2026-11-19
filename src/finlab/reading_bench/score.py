@@ -7,10 +7,9 @@ from decimal import Decimal, localcontext
 from functools import lru_cache
 from statistics import mean
 
-from .align import ACCOUNT_FIELDS, ROW_FIELDS
+from .align import ACCOUNT_FIELDS, ROW_FIELDS, normalize_description
 from .history import score_question
 from .io import loads, schema
-from .legacy import norm
 
 BOOTSTRAP_SEED = 2026111904
 BOOTSTRAP_DRAWS = 2000
@@ -39,7 +38,7 @@ def _identity(row: dict) -> tuple | None:
     ident = (row["account_id"], row["transaction_date"], row["description"])
     if any(not word for word in ident):
         return None
-    return (ident[0], ident[1], norm(ident[2]))
+    return (ident[0], ident[1], normalize_description(ident[2]))
 
 
 def _same(name: str, value, expected) -> bool:
@@ -48,7 +47,7 @@ def _same(name: str, value, expected) -> bool:
     if name in MONEY:
         return Decimal(value) == Decimal(expected)
     if name == "description":
-        return norm(value) == norm(expected)
+        return normalize_description(value) == normalize_description(expected)
     return value == expected
 
 
@@ -70,7 +69,44 @@ def _field_counts(target: dict, response: dict, names: tuple[str, ...], counts: 
 
 
 def _row_exact(target: dict, response: dict) -> bool:
-    return all(_same(name, response[name], target[name]) for name in ROW_FIELDS)
+    return all(_same(name, response[name], target[name])
+               and (target[name] is not None
+                    or response["unknown"].get(name) == target["unknown"].get(name))
+               for name in ROW_FIELDS)
+
+
+def _unmatched_by_scope(rows: list[dict], matched: set[int]) -> dict[tuple, list[int]]:
+    groups: dict[tuple, list[int]] = defaultdict(list)
+    for i, row in enumerate(rows):
+        scope = (row["account_id"], row["transaction_date"])
+        if i not in matched and all(scope):
+            groups[scope].append(i)
+    return groups
+
+
+def _row_pairs(gold: list[dict], emitted: list[dict]) -> dict[int, int]:
+    predicted: dict[tuple, list[int]] = defaultdict(list)
+    for i, row in enumerate(emitted):
+        key = _identity(row)
+        if key is not None:
+            predicted[key].append(i)
+    pairs: dict[int, int] = {}
+    cursor: Counter = Counter()
+    for i, target in enumerate(gold):
+        key = _identity(target)
+        available = predicted.get(key, [])
+        if cursor[key] < len(available):
+            pairs[i] = available[cursor[key]]
+            cursor[key] += 1
+
+    # Count all remaining rows in a scope before considering a null-description match.
+    gold_scopes = _unmatched_by_scope(gold, set(pairs))
+    emitted_scopes = _unmatched_by_scope(emitted, set(pairs.values()))
+    for scope, indices in gold_scopes.items():
+        candidates = emitted_scopes.get(scope, [])
+        if len(indices) == len(candidates) == 1 and gold[indices[0]]["description"] is None:
+            pairs[indices[0]] = candidates[0]
+    return pairs
 
 
 def _reconcile(target: list[dict], response: dict) -> bool:
@@ -163,23 +199,13 @@ def score_document(gold: dict, intake: dict, prediction: dict) -> dict:
     strict, valid, doc, invalid_emitted = _model_output(prediction, intake)
     counts = Counter(observations=1, gold_rows=len(gold["rows"]), emitted=len(doc["rows"]) + invalid_emitted,
                      strict=int(strict), valid=int(valid))
-    predicted: dict[tuple, list[dict]] = defaultdict(list)
-    for obj in doc["rows"]:
-        key = _identity(obj)
-        if key is not None:
-            predicted[key].append(obj)
     counts["ambiguous_or_unresolved_gold"] = sum(_identity(r) is None for r in gold["rows"])
     counts["ambiguous_or_unresolved_emitted"] = sum(_identity(r) is None for r in doc["rows"])
-    paired_ids = set()
-    cursor: Counter = Counter()
-    for target in gold["rows"]:
-        key = _identity(target)
-        available = predicted.get(key, [])
-        current = cursor[key]
-        response = available[current] if current < len(available) else {}
+    pairs = _row_pairs(gold["rows"], doc["rows"])
+    paired_indices = set(pairs.values())
+    for i, target in enumerate(gold["rows"]):
+        response = doc["rows"][pairs[i]] if i in pairs else {}
         if response:
-            cursor[key] += 1
-            paired_ids.add(id(response))
             counts["matched"] += 1
             counts["complete"] += _row_exact(target, response)
             counts["signed"] += (target["amount"] is not None and target["currency"] is not None
@@ -189,7 +215,7 @@ def score_document(gold: dict, intake: dict, prediction: dict) -> dict:
     counts["extras"] = counts["emitted"] - counts["matched"]
     counts["field_den"] += invalid_emitted * len(ROW_FIELDS)
     counts["field_den"] += sum(sum(row[key] is not None for key in ROW_FIELDS) or 1
-                               for row in doc["rows"] if id(row) not in paired_ids)
+                               for i, row in enumerate(doc["rows"]) if i not in paired_indices)
     accounts = {account["account_id"]: account for account in doc["accounts"] if account["account_id"] is not None}
     for target in gold["accounts"]:
         _field_counts(target, accounts.pop(target["account_id"], {}), ACCOUNT_FIELDS, counts)

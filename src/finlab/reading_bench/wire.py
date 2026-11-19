@@ -5,7 +5,7 @@ import re
 from datetime import date
 from decimal import Decimal
 
-from .align import ACCOUNT_FIELDS, ROW_FIELDS, _empty, _find, _line_ranges, _put
+from .align import ACCOUNT_FIELDS, ROW_FIELDS, _empty, _find, _line_ranges, _put, normalize_description
 from .intake import page_text
 from .legacy import norm
 
@@ -115,9 +115,9 @@ def capture(payload: dict, pages: list[dict]) -> dict:
     period_years = {int(part[:4]) for pair in PERIOD.findall(all_text) for part in pair}
     lines = [(p["page"], offset, line) for p in pages for offset, line in _line_ranges(p["text"])]
 
-    def any_evidence(value: str | None, candidates: list[tuple]) -> list[dict]:
+    def any_evidence(value: str | None, candidates: list[tuple], *, ligature_splits: bool = False) -> list[dict]:
         for number, offset, line in candidates:
-            spans = _find(number, [(offset, line)], value)[1]
+            spans = _find(number, [(offset, line)], value, ligature_splits=ligature_splits)[1]
             if spans:
                 return spans
         return []
@@ -154,19 +154,19 @@ def capture(payload: dict, pages: list[dict]) -> dict:
         row = _empty(ROW_FIELDS)
         main, tail = [], []
         if note:
-            key = norm(note.split("\n")[0])
+            key = normalize_description(note.split("\n")[0])
             for index in range(line_cursor, len(lines)):
                 p, o, s = lines[index]
-                if key in norm(s) and (raw_date is None or norm(raw_date) in norm(s)):
+                if key in normalize_description(s) and (raw_date is None or norm(raw_date) in norm(s)):
                     main = [(p, o, s)]
                     line_cursor = index + 1
                     tail = [line for line in lines[index + 1:index + 3] if line[0] == p]
                     break
         desc = note.replace("\n", "") if note else None
-        desc_span = any_evidence(note, main)
+        desc_span = any_evidence(note, main, ligature_splits=True)
         if note and "\n" in note and main and tail:
             p = main[0][0]
-            desc_span = _find(p, [(o, s) for _, o, s in main + tail[:1]], note)[1]
+            desc_span = _find(p, [(o, s) for _, o, s in main + tail[:1]], note, ligature_splits=True)[1]
         raw_fields = (("raw_date", raw_date, main), ("raw_posting_date", raw_post, main),
                       ("raw_amount", raw_money, main), ("raw_sign", sign, main),
                       ("raw_original_amount", raw_fx, tail), ("raw_original_currency", fx_currency, tail))
@@ -183,6 +183,10 @@ def capture(payload: dict, pages: list[dict]) -> dict:
         for name, value, evidence in (("account_id", ident, "account_id"), ("currency", currency, "currency"),
                                       ("raw_currency", currency, "currency")):
             _field(row, name, value, account_spans.get(ident, {}).get(evidence, []))
-        _field(row, "description", desc, desc_span)
+        # Every row in the public compact transport has a printed description.
+        if desc is None:
+            _put(row, "description", None, [])
+        else:
+            _field(row, "description", desc, desc_span)
         rows.append(row)
     return {"version": "rows-v1", "accounts": accounts, "rows": rows}
