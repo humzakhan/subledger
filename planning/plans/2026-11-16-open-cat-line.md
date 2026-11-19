@@ -396,6 +396,11 @@ Headline = k=0 slice.
 - Stock 0.6B is taxonomy-locally degenerate (e.g. "Cash & ATM" wins 671/1,280 guide23 episodes); 4B is not.
 - R1-dev Day-0 (stock 0.6B/4B, 9B, rc2.1): pending, Claude-local, counts only.
 
+### S3 4B transfer check (2026-11-18, `reports/opencat/s3-4b-transfer.md`)
+
+Recipe C on Qwen3-Reranker-4B (QLoRA r16, 135k pairs). E-dev-select top-1 all 62.21 vs C (0.6B) 61.74: +0.47 pp,
+CI90 [−4.08, +4.79] → **FAIL** (gate ≥ +2). k0 top-1 53.28 vs 56.64. The 4B line stops at the pilot; S4 proceeds on the 0.6B line.
+
 ## 10. Expected vs actual
 
 ## 11. Deviations and follow-ups
@@ -467,3 +472,7 @@ Headline = k=0 slice.
   - Arms run in priority order: C, L3-k0, L4-r60, L4-r0, L3-no-k8 (L5 and L7 only if budget remains).
 
 - **2026-11-17 Beam round 4 (Opus, user-approved "gradually move training off my machine").** After the account restore, cloud arms run strictly one serverless container at a time on RTX4090 (not RTX5090, whose serverless tier may need committed spend), same round-3 worker/settings (135k pairs, descriptions off), 9000 s hard kill, ≈$3.1 per container. No reservations or pools; minimal API calls. Arm order C, L3-k0, L4-r60, L4-r0, L3-no-k8; a GPU-type change is recorded per arm and does not alter the keep rule.
+- **2026-11-18, S3 4B transfer (compute placement).** The 4B pilot ran in three segments: local 0–48,176 pairs, Beam
+  serverless RTX4090 48,176–113,984 (user-requested move), local again 113,984–135,000 after Beam credits ran out.
+  Recorded throughput counts local receipts only. Not 10 h overnight on one machine as planned; the result (FAIL) does not
+  depend on it.
