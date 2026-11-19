@@ -2,7 +2,10 @@
 
 @AGENTS.md
 
-Start with [GOAL.md](GOAL.md), [STATUS.md](STATUS.md) and [INDEX.md](INDEX.md).
+@NORTHSTAR.md
+
+Start with [NORTHSTAR.md](NORTHSTAR.md) (the source of truth, imported above),
+[ROADMAP.md](ROADMAP.md), [STATUS.md](STATUS.md) and [INDEX.md](INDEX.md).
 Update STATUS.md whenever a merge changes a model, dataset or benchmark.
 
 The imported `AGENTS.md` is the shared policy. This file adds Claude-specific

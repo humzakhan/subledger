@@ -9,8 +9,8 @@ The user's Amex and Tangerine statements have been parsed locally (aggregates
 only in this repo); see [STATUS.md](STATUS.md).
 
 **Orientation:** the project goal, acceptance bars and current priority are in
-[GOAL.md](GOAL.md); the live scoreboard is [STATUS.md](STATUS.md); the map of
-where everything lives is [INDEX.md](INDEX.md). Read all three before working.
+[NORTHSTAR.md](NORTHSTAR.md) (read first) and [ROADMAP.md](ROADMAP.md); the live scoreboard is [STATUS.md](STATUS.md); the map of
+where everything lives is [INDEX.md](INDEX.md). Read them before working.
 The earlier Temporal synthetic-dataset build task is complete history; its
 contract stays in `planning/` for reference only.
 
@@ -30,7 +30,11 @@ runtime validation. These instructions supersede earlier test milestones.
 
 ## Start every session
 
-1. Read [GOAL.md](GOAL.md), [STATUS.md](STATUS.md), [INDEX.md](INDEX.md), this
+0. **Before building or researching anything, read [NORTHSTAR.md](NORTHSTAR.md)**
+   (what we are building, the bars, the data rule) and [ROADMAP.md](ROADMAP.md)
+   (which milestone is active). Work that does not serve a roadmap milestone
+   needs a user decision.
+1. Read [STATUS.md](STATUS.md), [INDEX.md](INDEX.md), this
    file, the latest user instructions, and instructions in the affected
    directory. User instructions take precedence over repository guidance.
 2. On the OVH account, read
@@ -159,9 +163,9 @@ workers. Delegate only when the user or applicable instructions request it.
 
 ## Model strategy
 
-Read [model strategy](docs/models.md) before proposing model, training or
-categorizer work. It records the four models, the 9B/4B tier rule, why we
-fine-tune, and the untrained-baseline gate. Update it when a decision changes.
+The target is [NORTHSTAR.md](NORTHSTAR.md) (Tickmark Open v0). Read
+[model strategy](docs/models.md) for history: the older four-model private-app
+plan, why we fine-tune, and the untrained-baseline gate. Where they differ, NORTHSTAR wins.
 
 ## Plans and results
 

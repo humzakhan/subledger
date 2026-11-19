@@ -1,5 +1,7 @@
 # Tickmark model strategy
 
+> **Superseded as the target by [NORTHSTAR.md](../NORTHSTAR.md) (2026-11-19).** This page is the history of the private-app four-model plan.
+
 Status: decided by the user, 2026-10-26 (LLM tiers) and 2026-10-27 (categorizer
 design). Update this file when a decision changes. Do not re-derive it from chat.
 
