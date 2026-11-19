@@ -1,0 +1,100 @@
+{
+  "version": "m3-exclusions-v1",
+  "state": "public-inventory-pending",
+  "families": [
+    {
+      "id": "f01",
+      "name": "ledger",
+      "role": "seen_shared",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f02",
+      "name": "banded",
+      "role": "seen_shared",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f03",
+      "name": "compact",
+      "role": "seen_shared",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f04",
+      "name": "dual-date-table",
+      "role": "seen_shared",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f05",
+      "name": "sectioned-debit-credit",
+      "role": "unseen_reserved",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f06",
+      "name": "wrapped-continuation",
+      "role": "unseen_reserved",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f07",
+      "name": "out-of-generator-1",
+      "role": "unseen_reserved",
+      "aliases": [],
+      "ancestor_designs": []
+    },
+    {
+      "id": "f08",
+      "name": "out-of-generator-2",
+      "role": "unseen_reserved",
+      "aliases": [],
+      "ancestor_designs": []
+    }
+  ],
+  "reusable_design_hashes": {},
+  "reserved": {
+    "template_hashes": [],
+    "generator_hashes": [],
+    "noise_preset_hashes": [],
+    "question_template_hashes": [],
+    "vocabulary_pool_hashes": [],
+    "seed_namespaces": [
+      "m3-reading-v1/dev",
+      "m3-reading-v1/seen-family-public",
+      "m3-reading-v1/history-dev",
+      "m3-reading-v1/noise",
+      "m3-reading-v1/sealed-custody"
+    ],
+    "content_hashes": [],
+    "structural_fingerprints": []
+  },
+  "bench_v1": {
+    "seed": 20261028,
+    "splits": [
+      "test",
+      "test_unseen_layout"
+    ],
+    "split_file_sha256": {
+      "test": "741dab1bd6f8c6abe3ada4cfb0f02b1952aa33a56e5e7e93bb5813107e194e08",
+      "test_unseen_layout": "9c23c94db93ac6831b8d2d8d718887c26f2fa26bb333d178cdf27af413916bd8"
+    },
+    "unseen_families": [],
+    "parents": [],
+    "adapter_sha256": null
+  },
+  "sealed_custody": {
+    "status": "pending_custodian",
+    "instruction": "Custodian fills this slot with hashes and an aggregate overlap receipt. Sealed paths, content and generation seeds stay outside Git.",
+    "inventory_sha256": null,
+    "seed_sha256": null,
+    "overlap_receipt_sha256": null
+  }
+}
