@@ -17,8 +17,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · write plan | Claude Opus · orchestrator | · next | 2026-11-19 | Pre-registered plan, Opus-high review, then Sol builds on public/fictional data | none |
-| 9B data | M4 · write plan | Claude Opus · orchestrator | · next | 2026-11-19 | Plan plus generator audit, then Sol builds | none |
+| Reader eval | M3 · draft plan | Sol · delegate task 3de393e9 | ◐ running | 2026-11-19 | Draft `2026-11-19-m3-reading-bench.md`; then Opus-high review; then Sol builds | none |
+| 9B data | M4 · draft plan | Sol · delegate task 6ab7e635 | ◐ running | 2026-11-19 | Draft `2026-11-19-m4-reader-data.md` (incl. generator audit); then Opus-high review; then Sol builds | none |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
