@@ -704,3 +704,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Labels accepted: all 58 recovered spans verified, 20 visually checked (incl. all 10 from review 1), all 14 remaining nulls are real OCR losses, non-description fields unchanged across 480 targets. Findings: (medium) a duplicate prediction can take credit for another null-description row in a shared account/date scope (no current case); (medium) blanking a wrong description raised field exactness 215/233 to 215/232; (medium) exclusion inventory lacks the revised manifests, indexes and 48 target hashes; (low) aligner not pinned.
 - **Next:** Sol 980aab79 closes the two scorer exploits and pins the aligner; the exclusion inventory refresh follows the sealed build.
 - **Links:** review `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-2.md` (local), decb7b5.
+
+### 2026-11-19 M3 scorer exploits closed; public dev gold accepted
+
+- **Who:** GPT 6.2 Sol (medium), task 980aab79; accepted by Claude Opus 5.5 (orchestrator).
+- **What:** Null-description pairing is now strictly 1:1 after keyed matching; a blanked description on a gold row with text counts as a wrong field; the aligner is pinned to decb7b5; plan §11 deviation recorded.
+- **Why:** Gold re-review 2 found duplicate-credit and blank-to-gain exploits.
+- **Outcome:** Synthetic checks: duplicate prediction 2/2 matched before, 1/2 after; blanking a wrong description 5/15 to 5/14 before (score rose), 5/25 to 5/25 after (no gain). New manifests: dev 908f6167, seen-family 61a1ee6c. Public dev gold accepted without a third review (scorer-only fixes with explicit checks). Model replays: pending.
+- **Next:** After the sealed build, refresh the exclusion inventory from the hash handoff, then the M4 overlap check; queued stock-9B and v5.3 scores run against the revised gold.
+- **Links:** 12c026e, decb7b5; handoff `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-2-exclusion-hashes.json` (local).
