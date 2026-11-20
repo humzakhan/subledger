@@ -17,7 +17,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Reader eval | M3 · public + sealed gold accepted (scorer fab347a1, exclusions 853dc4e9); stock-9B dev run on GPU | Claude Opus · orchestrator | ◐ finishing checks | 2026-11-19 | Re-score stock-9B and v5.3 dev predictions; custodian recheck of M4 admission (pin 853dc4e9); then **pause** | user pause after current checks |
-| 9B data | M4 · phase B1 (recipe + 4 dev layouts) | GPT 6.2 Sol high · f6ac30a2 | ◐ finishing | 2026-11-19 | Finish B1 + admission recheck; pilot and bulk **not launched** until user instruction | user pause after current checks |
+| 9B data | M4 · B1 done (fd01ed1; recipe 1faad36c; f17/f18 replace f09); custodian admission recheck | GPT 6.2 Sol high · custodian dd2a9b1f | ◐ checking | 2026-11-19 | Recheck vs exclusions 853dc4e9; pilot and bulk **not launched** until user instruction | user pause after current checks |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 

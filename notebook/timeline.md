@@ -776,3 +776,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** in progress (checks finishing).
 - **Next:** Await user instruction; open topic: a better classifier training method and data source.
 - **Links:** ROADMAP Now board.
+
+### 2026-11-19 M4 phase B1 done: recipe frozen, f09 replaced
+
+- **Who:** GPT 6.2 Sol (high), task f6ac30a2.
+- **What:** Froze the M4 recipe (12 train + 4 disjoint dev layouts). f17 replaces retired f09 with separate debit and credit registers; f18 replaces the date-cell calendar with one tile per transaction. Prepared the admission request and smoke fingerprints.
+- **Why:** The custodian found f09 was a structural relative of an unseen_reserved family.
+- **Outcome:** Recipe SHA-256 1faad36c. WSL reproduced 12/12 smoke PDF byte hashes and 12/12 normalized intake fingerprints (144 rows, 17 pages). The request still pinned the old exclusions 32506ac7, so admission stays blocked until the custodian rechecks against 853dc4e9. Still open: OCR permissions, the shared rows-v1 prompt, and pilot inputs.
+- **Next:** Custodian recheck (Sol high, dd2a9b1f). Then pause: no pilot until the user says so.
+- **Links:** fd01ed1; configs/reader/m4-data-v1.yaml; reports/m4/admission-request.json.
