@@ -749,3 +749,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** 7 recoverable OCR description nulls across 4 parents (0.85% of OCR rows; parent 95% upper 26.4%). Scorer gap: an exact copy of the gold misses 26 of 820 sampled OCR rows (null date, null account or null-description collisions); all 820 native rows pair. History 30/30 correct (95% upper 9.5%). The public aligner cannot be replayed on sealed gold (it would break 193 correct wrapped values).
 - **Next:** Sol da23d524 repairs the 7 labels in the sealed wrapping logic, makes the scorer self-match 100% of exact gold on sealed and public inputs, and refreezes the exclusion file.
 - **Links:** sealed review (local, sealed root only); ba330db.
+
+### 2026-11-19 Open-cat S4: NO-GO; tm-cat-0.6b and tm-gate leave v0
+
+- **Who:** Claude Opus 5.5 high (S4 owner), task a9878b5c; re-scope by Claude Opus 5.5 orchestrator.
+- **What:** S4 go/no-go for the open categorizer line; NORTHSTAR and ROADMAP M1/M2 re-scoped.
+- **Why:** Two S4 gates failed: 4B transfer +0.47 pp (CI90 [−4.08, +4.79], needs +2) and R1-dev veto (C 32.84 vs zero-shot stock 4B 39.30 top-1, −6.47 pts, limit −1.0; every slice lower). The veto is valid despite the input-format difference (stock 4B descriptions on/1,024 tokens; C descriptions off/512 as trained); the best descriptions-on 0.6B arm (37.08) also misses. The E-dev bar vs TF-IDF+LR and stock 9B was never given a paired CI.
+- **Outcome:** NO-GO. No S5/S6; E-test stays sealed, no ticket spent; recipe C adapters stay unreleased. tm-cat-0.6b is out of Open v0; tm-gate deferred; v0 categorization is suggest-only, with the suggester chosen at M7 from stock, untrained candidates. Only the na-txcat-v0 benchmark may be released, after its own gates.
+- **Next:** M1 closes as benchmark-only S7, parked behind the 9B reader (M3/M4). Optional diagnosis: stock 4B on R1-dev with descriptions off at 512 tokens (Claude-only, counts only).
+- **Links:** f0e70cc; [open-cat plan §9/§11](../planning/plans/2026-11-16-open-cat-line.md); [STATUS](../reports/opencat/STATUS.md); [NORTHSTAR](../NORTHSTAR.md).
