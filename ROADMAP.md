@@ -16,8 +16,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Reader eval | M3 · public + sealed gold accepted; scorer self-matches 100% (cdeb52f, scorer fab347a1); exclusions refrozen 853dc4e9; stock-9B dev run on GPU | Claude Opus · orchestrator | ◐ running | 2026-11-19 | Re-score stock-9B and v5.3 dev predictions with scorer fab347a1; custodian recheck of M4 admission request (must pin 853dc4e9) | comparator halted for user budget |
-| 9B data | M4 · phase B1: retire f09, freeze recipe + 4 dev layouts, admission request | Sol 6.2 high · f6ac30a2 | ◐ running | 2026-11-19 | Custodian recheck of reports/m4/admission-request.json; then 160-statement pilot + 64-pair review; then bulk | none |
+| Reader eval | M3 · public + sealed gold accepted (scorer fab347a1, exclusions 853dc4e9); stock-9B dev run on GPU | Claude Opus · orchestrator | ◐ finishing checks | 2026-11-19 | Re-score stock-9B and v5.3 dev predictions; custodian recheck of M4 admission (pin 853dc4e9); then **pause** | user pause after current checks |
+| 9B data | M4 · phase B1 (recipe + 4 dev layouts) | GPT 6.2 Sol high · f6ac30a2 | ◐ finishing | 2026-11-19 | Finish B1 + admission recheck; pilot and bulk **not launched** until user instruction | user pause after current checks |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
