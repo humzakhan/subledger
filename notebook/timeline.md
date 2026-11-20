@@ -758,3 +758,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** NO-GO. No S5/S6; E-test stays sealed, no ticket spent; recipe C adapters stay unreleased. tm-cat-0.6b is out of Open v0; tm-gate deferred; v0 categorization is suggest-only, with the suggester chosen at M7 from stock, untrained candidates. Only the na-txcat-v0 benchmark may be released, after its own gates.
 - **Next:** M1 closes as benchmark-only S7, parked behind the 9B reader (M3/M4). Optional diagnosis: stock 4B on R1-dev with descriptions off at 512 tokens (Claude-only, counts only).
 - **Links:** f0e70cc; [open-cat plan §9/§11](../planning/plans/2026-11-16-open-cat-line.md); [STATUS](../reports/opencat/STATUS.md); [NORTHSTAR](../NORTHSTAR.md).
+
+### 2026-11-19 M3 sealed gold repaired; scorer self-match 100%
+
+- **Who:** GPT 6.2 Sol (high), task da23d524; accepted by Claude Opus 5.5 orchestrator.
+- **What:** Scanned all 240 sealed OCR parents and repaired descriptions inside the sealed wrapping logic (custody receipt keeps original aligner provenance). Generalized scorer fallback pairing for rows with null key fields.
+- **Why:** Sealed gold review 1 found recoverable OCR nulls and exact gold not self-matching.
+- **Outcome:** 32 descriptions repaired across 28 parents (incl. all 7 flagged); 54 stay null. Exact-gold self-match 100%: 480 sealed inputs (12,608 rows), 240 public dev (5,242), 240 seen-family (5,304). Exploit checks hold (no duplicate credit; selective abstention penalized). Scorer fab347a1; sealed root manifest d6c8f576; exclusions refrozen 853dc4e9. Sealed and public gold accepted without a further review round (verified self-match + exploit checks).
+- **Next:** Re-score the cached stock-9B / v5.3 dev predictions with the new scorer; M4 re-pins 853dc4e9 before the custodian admission recheck.
+- **Links:** cdeb52f; sealed review and receipt (local, sealed root).
