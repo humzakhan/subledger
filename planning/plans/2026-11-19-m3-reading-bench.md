@@ -304,6 +304,18 @@ Not run. This task authored the plan only; no benchmark, models or scorer built.
   Retire M4 layout `f09` and avoid grouping the primary transaction register
   into activity-day blocks. Recheck the replacement before admission.
 
+- Sealed gold review prompted 32 evidence-backed OCR description repairs
+  across 28 parents after scanning all 240 OCR parents. The custody receipt
+  pins the original aligner and the span repairs. The scorer pairs incomplete
+  gold keys in unique row-local or surviving-key scopes, and unresolved rows
+  stay in the denominator. Exact-gold replay matched all 12,608 sealed and
+  10,546 public rows. The refreshed sealed manifest is SHA-256
+  `d6c8f5761d3ea632b47210724cf9c9f50e3f2790e821d03add4b6cd3641bdfb8`
+  and the frozen exclusion inventory is SHA-256
+  `853dc4e9472a2267d70418c131e732cc46909aeb8e21f620e2ba1b92649fc2db`.
+  The public manifest pins still apply. Re-score baselines with the revised
+  scorer and apply the new exclusion pin before the next M4 admission check.
+
 Open items are eligible fresh-set coverage and comparator budget/access approval.
 Verify endpoint availability, licence and price before any approved run.
 
