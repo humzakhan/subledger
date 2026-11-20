@@ -295,7 +295,14 @@ Not run. This task authored the plan only; no benchmark, models or scorer built.
 ## 11. Deviations and follow-ups
 
 - Public gold re-review prompted a scoring rubric revision: null-description fallback excludes surplus keyed identities, and unmatched emitted transaction rows carry a fixed 15-field penalty. The public extraction indexes record the reviewed aligner and base manifest. Re-score with the revised rubric before comparing baselines.
-- Public gold review prompted a pinned OCR text rebuild that recovered 30 dev and 28 seen-family diagnostic descriptions, recorded character-loss subtypes for 14 remaining nulls, and added unique account/date pairing for gold rows with null descriptions. Revised public manifests await focused re-review. See [public results](../../reports/m3/public-results.md).
+- Public gold review prompted a pinned OCR text rebuild that recovered 30 dev and 28 seen-family diagnostic descriptions, recorded character-loss subtypes for 14 remaining nulls, and added unique account/date pairing for gold rows with null descriptions. See [public results](../../reports/m3/public-results.md).
+
+- The custodian froze the [M3 exclusion inventory](../../configs/reader/m3-exclusions-v1.json)
+  at SHA-256 `32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493` after applying the public gold review 2 handoff.
+  The [Phase A overlap rerun](../../reports/m3/sealed-overlap-receipt.json)
+  found one prohibited structural relative. M4 admission is **BLOCKED**.
+  Retire M4 layout `f09` and avoid grouping the primary transaction register
+  into activity-day blocks. Recheck the replacement before admission.
 
 Open items are eligible fresh-set coverage and comparator budget/access approval.
 Verify endpoint availability, licence and price before any approved run.

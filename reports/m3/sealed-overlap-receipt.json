@@ -20,7 +20,7 @@
   "m4_smoke_source_sha256": "c639100d688081c8daed9d844a870611a6be4f73682e8eca6fac349055cd68d1",
   "m4_source_set_sha256": "06d6963917665393d0dd6f566476c96e835c2990852fe192002be59eec29e5e9",
   "m4_layout_hash_set_sha256": "c8dd7df6eb6d36e090d4e31c3e2c15acd329dc2b03ed266d60c2c1c18aab5bf9",
-  "m4_content_set_sha256": "d9ab718f2fd3cde950818150b5613e08c2dfc7ba4fdd3ae120582ee079524477",
+  "m4_content_set_sha256": "97455c8b8994d0e14543dc276757d06c428e5a9f51a39593f56b4a39f0ce4a1f",
   "m4_document_set_sha256": "a1beffa01b35a2df1f2f4985b05e2de5fb6e3e0d7298e2c1951e8df47756ab4d",
   "m4_normalized_intake_set_sha256": "3fbb872d9ea39c6ee91b0967026b4d927dec13592720a96dd36fac516e2b1300",
   "sealed_full_layout_set_sha256": "1a307105c69e8b76208527e99a9e4887f6cd11d9241fd112c76a9cd862d8ac83",
@@ -82,10 +82,30 @@
     "bench_v1_content": {
       "count": 0,
       "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "m4_frozen_public_or_legacy_content": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "m4_frozen_public_or_legacy_fingerprint": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     }
   },
-  "public_manifest_refreshes_needed": 2,
+  "public_manifest_refreshes_needed": 0,
   "current_public_content_set_sha256": "06c52bfe1dfcef0c0058d67d1feb884daec5afa219e74897c6e9106b29dfca22",
   "current_public_group_set_sha256": "a9f3d4d5db415b2dfdc01b50e823935c97c52109bbaebfa7c37106af8d3f984f",
-  "finding_count": 1
+  "finding_count": 1,
+  "frozen_exclusions_sha256": "32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493",
+  "overlap_checker_sha256": "75d80f1d4e240baa3ab96890f6c45d1546e6e65571e4721a369aa410a5eecd5a",
+  "allowed_finding_count": 0,
+  "blocking_finding_count": 1,
+  "admission_verdict": "BLOCKED",
+  "relative_layout_adjudication": {
+    "unseen_reserved_findings": 1,
+    "m4_layouts_to_retire": [
+      "f09"
+    ],
+    "replacement_constraint": "Avoid grouping the primary transaction register into activity-day blocks."
+  }
 }
