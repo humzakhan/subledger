@@ -17,7 +17,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · public dev gold accepted (decb7b5 labels, 12c026e scorer); sealed build running | Sol 6.2 · sealed builder 23524ea9 | ◐ running | 2026-11-19 | After sealed build: apply exclusion hash handoff (gold-review-2-exclusion-hashes.json), M4 overlap check; queued stock-9B and v5.3 scores on revised gold | GPU busy (veto); comparator halted for user budget |
+| Reader eval | M3 · public dev gold accepted (decb7b5 labels, 12c026e scorer); sealed build running | Sol 6.2 · sealed builder 23524ea9 | ◐ running | 2026-11-19 | After sealed build: apply exclusion hash handoff (gold-review-2-exclusion-hashes.json), M4 overlap check; queued stock-9B and v5.3 runs pin the old manifest d1596f14 (inputs unchanged): re-score their predictions with 12c026e against dev 908f6167 | GPU busy (veto); comparator halted for user budget |
 | 9B data | M4 · phase A done (af0ccf3); phase B gated | Sol 6.2 (high) · task 06eef1b7 (ended) | ⏸ blocked | 2026-11-19 | Phase B: pin M3 exclusions, freeze recipe + 4 dev layouts, pilot 160 statements, then bulk | M3 exclusion freeze + custodian overlap receipt |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
