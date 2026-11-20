@@ -401,6 +401,40 @@ Headline = k=0 slice.
 Recipe C on Qwen3-Reranker-4B (QLoRA r16, 135k pairs). E-dev-select top-1 all 62.21 vs C (0.6B) 61.74: +0.47 pp,
 CI90 [−4.08, +4.79] → **FAIL** (gate ≥ +2). k0 top-1 53.28 vs 56.64. The 4B line stops at the pilot; S4 proceeds on the 0.6B line.
 
+### S4 go/no-go (2026-11-19, Opus 5.5 high): **NO-GO**
+
+The candidate is recipe C on the 0.6B: descriptions off, mix-pilot-v1, first 135k pairs. The R1-dev veto ran locally on
+Claude Haiku and reports aggregates only. It compared the local C retrain (`s3-c-local`) with the zero-shot stock 4B on
+R1-dev set-v1 (manifest `6c7744c2`, 6,432 episodes, 0 missing on both sides).
+
+| Gate | Evidence | Result |
+| --- | --- | --- |
+| Best pilot vs max(stock 9B, TF-IDF+LR), E-dev-select | C k0 top-1 56.64 (Beam) / 55.94 (local) vs TF-IDF+LR 49.8 (canonical) and 9B 38.3 (v2, n = 512). That is about +6 to +7 pts as a point estimate. No paired CI was computed on the frozen subset. | Not decisive (moot) |
+| 4B transfer | +0.47 pp, CI90 [−4.08, +4.79] | **FAIL** |
+| R1-dev, no drop > 1 pt vs zero-shot 4B | top-1 all: C 32.84 vs stock 4B 39.30 → **−6.47 pts**. Every slice drops: k0 24.28 vs 28.86, k4 41.39 vs 49.75, original 32.65 vs 36.97, renamed 33.02 vs 41.64 | **FAIL** |
+| Data | Frozen (`853c082`); pooled noise ≤ 3.2% (the LA deviation is in §11); licence ledger complete for the sources and bases | Pass |
+| Compute | Moot: the 4B full run was already off after the transfer FAIL | n/a |
+
+- **Veto validity.** The two systems are not scored with identical inputs, but the comparison stays valid for this
+  gate.
+  - The stock 4B ran on the Day-0 runner with list descriptions on and a 1,024-token max length (prompt-v2).
+  - C ran with descriptions off at a 512-token sequence length, which is its trained recipe. The scorer refuses an
+    adapter whose description setting differs.
+  - The gate asks whether the trained candidate, as it would ship, is worse on real rows than the stock zero-shot
+    baseline used everywhere else. On E-dev the baseline was also scored descriptions-on.
+  - The miss is 5.5 pts beyond the limit and holds on every slice.
+  - The best descriptions-on 0.6B arm also misses: L2a scored 37.08 on R1-dev, which is −2.22 vs the stock 4B.
+  - The 4B transfer FAIL fails S4 on its own, so no rerun could change this decision.
+- **Decision (plan literal):** stop. No S5 full run, no S6 E-test scoring of the model, and E-test stays sealed (no
+  ticket spent). Release only the `na-txcat-v0` benchmark, and only if it passes its own licence, privacy, PII-review and
+  claims gates (S7, benchmark-only). The recipe C adapters stay unreleased research artifacts.
+- **Consequences:**
+  - The NORTHSTAR `tm-cat-0.6b` component does not ship from this line in Open v0.
+  - `tm-gate` (M2) cannot be fitted because it needs S5 outcomes, so v0 is **suggest-only** (no silent filing), per
+    03-acceptance.
+  - NORTHSTAR/ROADMAP need an owner edit to re-scope the categorizer component. The classifiers are locked (user,
+    2026-11-19), so this decision opens no new pilots or levers.
+
 ## 10. Expected vs actual
 
 ## 11. Deviations and follow-ups
@@ -476,3 +510,16 @@ CI90 [−4.08, +4.79] → **FAIL** (gate ≥ +2). k0 top-1 53.28 vs 56.64. The 4
   serverless RTX4090 48,176–113,984 (user-requested move), local again 113,984–135,000 after Beam credits ran out.
   Recorded throughput counts local receipts only. Not 10 h overnight on one machine as planned; the result (FAIL) does not
   depend on it.
+- **2026-11-19, S4 R1-dev veto (Opus 5.5 high).**
+  - **Harness gap:** the veto wrapper did not forward `--descriptions-off`, so C's predictions came from the score
+    runner called directly with that flag and were then scored through the wrapper's `--pred` path. No scoring code
+    was edited. The prediction and metadata hashes are recorded in `private/lab/opencat/r1dev-veto-c.json` (counts
+    only).
+  - **Baseline asymmetry, accepted:** the stock 4B ran descriptions-on at 1,024 tokens; C ran descriptions-off at 512
+    tokens. See §9 S4 for why the veto stays valid.
+  - **Optional diagnostic, not a gate:** a local Claude-only rerun of the stock 4B on R1-dev with
+    `--descriptions-off --max-length 512` would show how much of the gap the input format explains. It cannot reverse
+    S4, because the 4B transfer FAIL stands on its own.
+  - **R1-dev Day-0 not run:** stock 0.6B, 9B and rc2.1 have no R1-dev scores. They are informational only and are
+    waived by the NO-GO.
+  - **Outcome:** S4 **NO-GO**. The release decision falls to rule 1 (benchmark only). §10 is filled at close-out.
