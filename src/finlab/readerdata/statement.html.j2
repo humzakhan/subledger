@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="{{ statement.language }}">
 <meta charset="utf-8">
+<meta name="dcterms.created" content="{{ pdf_created }}">
 <title>{{ words.title }}</title>
 <style>
 @font-face { font-family: M4; src: url("{{ regular }}"); }
@@ -25,7 +26,7 @@ table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td { padding: 3pt 4pt; text-align: left; vertical-align: top; }
 th { background: #e8edf3; }
 td { border-bottom: .4pt solid #bcc9d6; }
-tr, .slip, .calendar-row { break-inside: avoid; }
+tr, .slip, .entry-tiles { break-inside: avoid; }
 .value-signed, .value-debit, .value-credit, .value-balance { text-align: right; white-space: nowrap; }
 .value-date, .value-posting, .value-effective { width: 67pt; white-space: nowrap; }
 .value-posting { width: 83pt; }
@@ -42,8 +43,7 @@ th.value-date, th.value-posting, th.value-effective { white-space: normal; }
 .dual-date th { color: #fff; background: #324967; }
 .shared-fx td { padding: 1pt 10pt 3pt 67pt; color: #43546b; font-size: 8pt; }
 .shared-closing { margin-top: 6pt; }
-.day-blocks table { margin-bottom: 4pt; }
-.day-blocks h3 { border-bottom: 1pt solid #65788f; }
+.direction-registers h3 { border-bottom: 1pt solid #65788f; }
 .parallel { display: flex; gap: 12pt; }
 .parallel > div { width: 50%; }
 .parallel th, .parallel td { padding: 2pt; font-size: 7.5pt; }
@@ -58,12 +58,20 @@ th.value-date, th.value-posting, th.value-effective { white-space: normal; }
 .transposed td { text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .account-sheets .summary { border: 1pt solid #8596a9; padding: 7pt; }
 .appendix table { width: 52%; }
-.calendar-head, .calendar-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.calendar-head div, .calendar-entry { padding: 3pt; border: .35pt solid #8596a9; }
-.calendar-head div { font-weight: bold; background: #e8edf3; }
-.calendar-entry { font-size: 7.5pt; }
-.calendar-entry time { font-weight: bold; }
-.calendar-entry p { margin-top: 3pt; }
+.entry-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6pt; }
+.entry-tiles article { padding: 5pt 6pt; border: .5pt solid #8596a9; overflow-wrap: anywhere; }
+.entry-tiles .amount { float: right; }
+.stacked-rows .entry-description td { background: #f1f4f8; border-bottom: 0; }
+.stacked-rows tbody { break-inside: avoid; }
+.panels { display: flex; gap: 12pt; }
+.panels .numeric { width: 55%; }
+.panels .narrative { flex: 1; min-width: 0; }
+.panels th { height: 27pt; }
+.panels td { height: 45pt; }
+.panels .value-details { width: auto; }
+.packed-accounts .summary { margin-bottom: 5pt; }
+.inline-register .separator { color: #43546b; }
+.inline-register .inline-entries { line-height: 1.8; overflow-wrap: anywhere; }
 .timeline .summary { margin-bottom: 4pt; }
 </style>
 
@@ -121,12 +129,17 @@ th.value-date, th.value-posting, th.value-effective { white-space: normal; }
     {{ summary(page.account, true) }}
     <h2>{{ words.appendix }}</h2>
     {{ register(page.rows, ('effective', 'balance')) }}
+  {% elif page.mode == 'packed-accounts' %}
+    {% for section in page.sections %}
+      {{ summary(section.account, section.continued) }}
+      {{ register(section.rows, layout.columns) }}
+    {% endfor %}
   {% else %}
     {{ summary(page.account, page.continued) }}
-    {% if page.mode == 'day-blocks' %}
-      {% for day, rows in day_groups(page.rows) %}
-        <h3>{{ words.effective }} {{ rows[0].cells.effective }}</h3>
-        {{ register(rows, ('date', 'details', 'signed')) }}
+    {% if page.mode == 'direction-registers' %}
+      {% for debit, rows in direction_groups(page.rows) %}
+        <h3>{{ words.debits if debit else words.credits }}</h3>
+        {{ register(rows, layout.columns) }}
       {% endfor %}
     {% elif page.mode == 'parallel-registers' %}
       {% set half = (page.rows|length + 1) // 2 %}
@@ -152,23 +165,46 @@ th.value-date, th.value-posting, th.value-effective { white-space: normal; }
         {% endfor %}
       </table>
       {% endfor %}
-    {% elif page.mode == 'calendar-register' %}
-      <p>{{ words.calendar }}</p>
-      <div class="calendar-head">{% for name in words.weekdays %}<div>{{ name }}</div>{% endfor %}</div>
-      {% for week in calendar_weeks(page.rows) %}
-        <div class="calendar-row">
-        {% for rows in week %}
-          <div class="calendar-entry">
-          {% if rows %}<time>{{ rows[0].cells.effective }}</time>{% endif %}
-          {% for row in rows %}<p>{{ value(row, 'details') }}<br>{{ row.cells.signed }}</p>{% endfor %}
-          </div>
-        {% endfor %}
-        </div>
+    {% elif page.mode == 'ordinal-grid' %}
+      <div class="entry-tiles">
+      {% for row in page.rows %}
+        <article><strong>{{ row.cells.date }}</strong>
+          <span class="amount">{{ row.cells.signed }}</span>
+          <div>{{ value(row, 'details') }}</div>
+        </article>
       {% endfor %}
+      </div>
+    {% elif page.mode == 'stacked-rows' %}
+      <table>
+        <thead><tr>{% for key in layout.columns %}<th class="value-{{ key }}">{{ words[key] }}</th>{% endfor %}</tr></thead>
+        {% for row in page.rows %}
+        <tbody>
+          <tr class="entry-description"><td colspan="{{ layout.columns|length }}">{{ value(row, 'details') }}</td></tr>
+          <tr>{% for key in layout.columns %}<td class="value-{{ key }}">{{ value(row, key) }}</td>{% endfor %}</tr>
+        </tbody>
+        {% endfor %}
+      </table>
+    {% elif page.mode == 'facing-panels' %}
+      {% if page.rows %}
+      <div class="panels">
+        <div class="numeric">{{ register(page.rows, layout.columns) }}</div>
+        <div class="narrative">{{ register(page.rows, ('details',)) }}</div>
+      </div>
+      {% endif %}
+    {% elif page.mode == 'inline-register' %}
+      <p class="inline-entries">
+      {% for row in page.rows %}
+        {% if not loop.first %}<span class="separator"> — </span>{% endif %}
+        <strong>{{ row.cells.date }}</strong> · {{ row.cells.details }} · {{ row.cells.signed }}
+        {% if row.cells.posting %} ({{ words.posting }} {{ row.cells.posting }}){% endif %}
+        {% if row.cells.original %} ({{ words.original }} {{ row.cells.original }}){% endif %}
+      {% endfor %}
+      </p>
     {% else %}
       {{ register(page.rows, layout.columns) }}
     {% endif %}
-    {% if not page.rows and page.mode in ('day-blocks', 'transaction-slips', 'transposed-register', 'calendar-register') %}
+    {% if not page.rows and page.mode in ('direction-registers', 'transaction-slips', 'transposed-register',
+      'ordinal-grid', 'stacked-rows', 'facing-panels', 'inline-register') %}
       <p>{{ words.empty }}</p>
     {% endif %}
   {% endif %}

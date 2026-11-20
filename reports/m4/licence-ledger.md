@@ -33,3 +33,20 @@ Font and licence text versions come from the [asset manifest](../../src/finlab/s
 | Qwen publisher Apache-2.0 LICENSE. Recorded at the revision above. | `bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a` |
 
 No logos, images, third-party vocabulary assets, externally supplied truth or model targets are used by the Phase A renderer. Phase B must record the exact tokenizer/chat-template pins and review its offline OCR bundle. M5 must pin the actual SFT weight files and confirm the redistribution obligations for the chosen artefacts.
+
+## Phase B gate 2 decisions
+
+The frozen M4 recipe records these decisions per component and denies any
+unlisted input or use. Training eligibility below still requires corpus
+admission. The smoke artifacts and their derivatives are permanently excluded.
+
+| Component | Access | Training use | Redistribution | Evidence |
+| --- | --- | --- | --- | --- |
+| M4-authored Phase B layouts, renderer, generic EN/FR headings and transform settings | Allowed for local authoring and smoke | Eligible subject to the custodian and corpus review | Denied pending owner release approval | Authored from hand-set structures and constants. No external templates, source statements or model targets. The recipe binds the renderer and template bytes and carries the transform values. |
+| M4 smoke truth, description pool and artifacts | Allowed for bounded local smoke and custody | Denied | Denied | Hand-set truth and strings pinned by the smoke source and per-fixture hashes. |
+| M3 f01–f04 structural records, shared schemas, intake policy and shared system prompts | Allowed for the scoped M4 use | Eligible as design and protocol only, subject to admission | Denied pending owner release approval | Literal schema and source pins, canonical reusable records and the owner-adopted M3/M4 plan. M3 evaluation fixtures, words, questions, presets and other reserved sources remain excluded. |
+| Packaged Liberation Sans and DejaVu fonts | Allowed | Allowed for rendering | Allowed with the notice and other terms above | Phase B embeds whole font faces for byte repeatability. Include the two pinned notices in any authorized distribution of the rendered PDFs or loose assets. |
+| Local renderer, native extractor and recipe toolchain | Allowed under the toolchain licenses | Allowed as processing tools | Denied in the M4 corpus | Installed locked wheels record BSD terms for WeasyPrint, Jinja2 and pydyf, and MIT for fontTools, pdfplumber, pdfminer.six, PyYAML and Pydantic. The recipe pins their lock and installed license files by digest. Native libraries are environment dependencies. |
+| Qwen tokenizer and embedded chat template | Allowed for the pinned local windowing protocol | Eligible for token accounting only, subject to admission | Denied in the M4 corpus | M3 intake-v1 pins the GGUF and chatting mode. The public Qwen revision and terms above are recorded. The smoke did not load or verify the GGUF. No weight or model outputs are corpus assets. |
+| Exact RapidOCR v5 detection and Latin recognition weights and auxiliary dictionary, classifier and runtime closure | Denied for this gate | Denied | Denied | M3 pins three model binaries, but exact v5 terms and dictionary/auxiliary provenance are unresolved. The recipe records the expected pins and disables OCR. No model or auxiliary file was read or fetched. |
+| Future training truth/vocabulary, prompt material outside the shared system prompts, history/routing fixtures, and any model-generated target | Denied until independently authored inputs are hash-pinned and approved. Model-generated targets are prohibited. | Denied | Denied | No complete training input set exists at this gate. |

@@ -292,3 +292,35 @@ See the [layout handoff](../../experiments/reader/m4/README.md) and
   evidence, the M4 licences and split pins, and both the structural and content
   overlap checks for the planned corpus. The [handoff](../../experiments/reader/m4/README.md#phase-b-handoff)
   records the exact inputs and order.
+
+## 12. Phase B gate 2 handoff
+
+The [M4 recipe](../../configs/reader/m4-data-v1.yaml) freezes 12 train and
+four dev families, group allocations, source and licence decisions, native
+and OCR policy, and independent M4-only namespaces and degradation settings.
+The reading pilot allocation is 10 statements per layout. Pilot parent and
+ledger groups have their own namespaces and are excluded from the final corpus.
+The 90/10 final episode allocation remains frozen.
+
+`f17` replaces `f09` with product-aware debit and credit registers. `f18`
+replaces the date-cell `f15` calendar with one tile per transaction, placed in
+posting order. The `f14` balance appendix remains secondary. All four shared
+design pins and the verbatim M3 contracts are bound in the recipe.
+
+The [admission request](../../reports/m4/admission-request.json) records the
+16 planned layout structures and 12 native smoke fixtures (144 rows across
+17 pages). Independent workers reproduced 12/12 PDF byte hashes and all
+12 truth and normalized-intake fingerprints on WSL Ubuntu with Python
+3.12.14, WeasyPrint 70.0 and pdfplumber 0.11.10. The renderer fixes creation
+metadata and embeds whole verified fonts. Repeatability across render stacks
+remains unmeasured. The recheck belongs to the custodian. M3 refreshed the
+working exclusion file during gate 2. The smoke used the requested SHA from
+`9b0694e`, verified byte for byte. The normal smoke entry point rejected the
+working-file mismatch before creating output. Reconcile the frozen pin with
+the custodian's active exclusion version before a pilot.
+
+The 160-statement pilot and 80 ledger episodes remain pending. Exact OCR
+weight and dictionary terms, training truth and vocabulary, the shared
+rows-v1 output prompt, and history and routing fixture pins remain approval
+gates. The [licence ledger](../../reports/m4/licence-ledger.md#phase-b-gate-2-decisions)
+records the known uses and denies unknown ones.

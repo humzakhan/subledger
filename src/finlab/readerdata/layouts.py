@@ -1,8 +1,7 @@
-"""Train-only layout registry and internal text presentation for M4."""
+"""Train and dev layout registries and internal text presentation for M4."""
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -13,7 +12,8 @@ Language = Literal["en", "fr"]
 Currency = Literal["CAD", "USD"]
 Product = Literal["chequing", "credit_card"]
 TRAIN_NAMESPACE = "m4-reader-train-v1"
-SMOKE_NAMESPACE = "m4-reader-phase-a-smoke-v1"
+DEV_NAMESPACE = "m4-reader-dev-v1"
+SMOKE_NAMESPACE = "m4-reader-phase-b-smoke-v1"
 MAX_ROWS = 400
 MAX_PAGES = 12
 CENT = Decimal("0.01")
@@ -23,7 +23,7 @@ MAX_MONEY = Decimal("99999999.99")
 @dataclass(frozen=True)
 class Layout:
     name: str
-    role: Literal["seen_shared", "train_only"]
+    role: Literal["seen_shared", "train_only", "dev_only"]
     columns: tuple[str, ...]
     rows_per_page: int
     font: Literal["liberation", "serif", "sans"]
@@ -60,17 +60,31 @@ TRAIN_LAYOUTS = {
     "f02": _shared("f02", "banded", 26),
     "f03": _shared("f03", "compact", 32, short_dates=True),
     "f04": _shared("f04", "dual-date", 27),
-    "f09": Layout("day-blocks", "train_only", (), 16, "serif"),
     "f10": Layout("parallel-registers", "train_only", ("date", "details", "signed"), 32, "sans"),
     "f11": Layout("transaction-slips", "train_only", (), 8, "liberation", "iso", "cr"),
     "f12": Layout("transposed-register", "train_only", (), 12, "sans", "short"),
     "f13": Layout("account-sheets", "train_only", ("signed", "date", "details", "balance"),
                   24, "serif", "iso"),
     "f14": Layout("balance-appendix", "train_only", ("date", "details", "signed"), 25, "liberation"),
-    "f15": Layout("calendar-register", "train_only", (), 14, "serif", "short"),
     "f16": Layout("consolidated-timeline", "train_only", ("date", "account", "details", "signed"),
                   25, "sans", "iso", "trailing"),
+    "f17": Layout("direction-registers", "train_only", ("date", "details", "signed"),
+                  26, "serif"),
+    "f18": Layout("ordinal-grid", "train_only", ("date", "signed", "details"),
+                  12, "serif", "short"),
 }
+
+DEV_LAYOUTS = {
+    "f19": Layout("stacked-rows", "dev_only", ("date", "posting", "signed", "balance"),
+                  13, "liberation", "locale", "trailing"),
+    "f20": Layout("facing-panels", "dev_only", ("date", "posting", "signed"),
+                  10, "serif", "iso"),
+    "f21": Layout("packed-accounts", "dev_only", ("details", "date", "debit", "credit"),
+                  18, "sans", "short"),
+    "f22": Layout("inline-register", "dev_only", ("date", "details", "signed", "posting"),
+                  16, "sans", "locale"),
+}
+LAYOUTS = TRAIN_LAYOUTS | DEV_LAYOUTS
 
 
 @dataclass(frozen=True)
@@ -108,6 +122,7 @@ class Statement:
 @dataclass(frozen=True)
 class PrintedRow:
     when: date
+    debit: bool
     cells: dict[str, str]
 
 
@@ -122,19 +137,29 @@ class PrintedAccount:
 
 
 @dataclass(frozen=True)
+class AccountSection:
+    account: PrintedAccount
+    rows: tuple[PrintedRow, ...]
+    continued: bool
+
+
+@dataclass(frozen=True)
 class Page:
     mode: str
     account: PrintedAccount | None = None
     rows: tuple[PrintedRow, ...] = ()
     continued: bool = False
     finishes_account: bool = False
+    sections: tuple[AccountSection, ...] = ()
 
 
 def seed_key(family_id: str, index: int, *, smoke: bool = False) -> str:
-    """Give callers an M4-only seed key, with smoke isolated from future train."""
-    if family_id not in TRAIN_LAYOUTS or type(index) is not int or index < 0:
+    """Give callers an M4-only seed key, with separate train, dev and smoke keys."""
+    if family_id not in LAYOUTS or type(index) is not int or index < 0:
         raise ValueError("invalid M4 family or seed ordinal")
-    namespace = SMOKE_NAMESPACE if smoke else TRAIN_NAMESPACE
+    namespace = DEV_NAMESPACE if family_id in DEV_LAYOUTS else TRAIN_NAMESPACE
+    if smoke:
+        namespace = SMOKE_NAMESPACE
     return f"{namespace}:{family_id}:{index}"
 
 
@@ -206,7 +231,7 @@ def _print_account(statement: Statement, account: Account, layout: Layout) -> Pr
         if layout.role == "seen_shared" and tx.effect < 0 and index % 2 == 0:
             signed = magnitude + (" CR" if card else "-")
         blank = "—" if layout.name == "banded" else ""
-        rows.append(PrintedRow(when, {
+        rows.append(PrintedRow(when, debit, {
             "date": _date(tx.transaction_date, language, layout),
             "posting": _date(tx.posting_date, language, layout) if tx.posting_date else "",
             "effective": _date(when, language, layout),
@@ -227,6 +252,27 @@ def _print_account(statement: Statement, account: Account, layout: Layout) -> Pr
     )
 
 
+def _packed_pages(accounts: tuple[PrintedAccount, ...], capacity: int) -> list[Page]:
+    pages = []
+    sections: list[AccountSection] = []
+    remaining = capacity
+    for account in accounts:
+        offset = 0
+        while True:
+            chunk = account.rows[offset:offset + remaining]
+            sections.append(AccountSection(account, chunk, offset != 0))
+            offset += len(chunk)
+            remaining -= max(1, len(chunk))
+            if remaining == 0 or len(sections) == 2:
+                pages.append(Page("packed-accounts", sections=tuple(sections)))
+                sections, remaining = [], capacity
+            if offset == len(account.rows):
+                break
+    if sections:
+        pages.append(Page("packed-accounts", sections=tuple(sections)))
+    return pages
+
+
 def printed_pages(statement: Statement, layout: Layout) -> tuple[tuple[PrintedAccount, ...], tuple[Page, ...]]:
     """Validate bounded truth, derive balances and assemble the planned physical sections."""
     if (statement.language not in ("en", "fr") or not 1 <= len(statement.accounts) <= 4
@@ -242,10 +288,16 @@ def printed_pages(statement: Statement, layout: Layout) -> tuple[tuple[PrintedAc
                  for index, chunk in enumerate(batched(ordered, layout.rows_per_page))]
         if not pages:
             pages = [Page("timeline")]
+    elif layout.name == "packed-accounts":
+        pages = _packed_pages(accounts, layout.rows_per_page)
     else:
         pages = []
         for account in accounts:
-            ordered = account.rows[::-1] if layout.name == "account-sheets" else account.rows
+            ordered = account.rows
+            if layout.name == "account-sheets":
+                ordered = ordered[::-1]
+            elif layout.name == "direction-registers":
+                ordered = tuple(sorted(ordered, key=lambda row: not row.debit))
             chunks = list(batched(ordered, layout.rows_per_page)) or [()]
             pages.extend(Page(layout.name, account, chunk, index != 0, index == len(chunks) - 1)
                          for index, chunk in enumerate(chunks))
@@ -258,16 +310,5 @@ def printed_pages(statement: Statement, layout: Layout) -> tuple[tuple[PrintedAc
     return accounts, tuple(pages)
 
 
-def day_groups(rows: tuple[PrintedRow, ...]) -> tuple[tuple[date, tuple[PrintedRow, ...]], ...]:
-    return tuple((day, tuple(group)) for day, group in groupby(rows, key=lambda row: row.when))
-
-
-def calendar_weeks(rows: tuple[PrintedRow, ...]) -> tuple[tuple[tuple[PrintedRow, ...], ...], ...]:
-    by_day: dict[date, list[PrintedRow]] = defaultdict(list)
-    for row in rows:
-        by_day[row.when].append(row)
-    weeks: dict[int, list[tuple[PrintedRow, ...]]] = {}
-    for day, group in by_day.items():
-        monday = day.toordinal() - day.weekday()
-        weeks.setdefault(monday, [()] * 7)[day.weekday()] = tuple(group)
-    return tuple(tuple(week) for week in weeks.values())
+def direction_groups(rows: tuple[PrintedRow, ...]) -> tuple[tuple[bool, tuple[PrintedRow, ...]], ...]:
+    return tuple((debit, tuple(group)) for debit, group in groupby(rows, key=lambda row: row.debit))

@@ -1,0 +1,403 @@
+# Frozen Phase B gate 2 design. Corpus and pilot admission are denied by default.
+version: m4-data-v1
+state: frozen_for_custodian_recheck
+exclusions:
+  path: configs/reader/m3-exclusions-v1.json
+  sha256: 32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493
+  comparison: fail closed on reserved lineage, IDs, namespaces, content and structural fingerprints
+custody:
+  prior_receipt: reports/m3/sealed-overlap-receipt.json
+  prior_receipt_sha256: e083df18527914ac99e712e3b4cf762d238907c2b0b7c3cd84874cb995049cf5
+  overlap_checker_sha256: 75d80f1d4e240baa3ab96890f6c45d1546e6e65571e4721a369aa410a5eecd5a
+  request: reports/m4/admission-request.json
+  pilot: blocked_pending_custodian_and_all_input_approvals
+  release: blocked_pending_pilot_review_actual_corpus_overlap_and_owner_approval
+retired_families:
+  f09: "Activity-day blocks. Custodian denied the structural relative. Replaced by f17."
+  f15: "Date-cell calendar. Removed under the no activity-day grouping rule. Replaced by f18."
+primary_register_policy: "Dates may appear on each entry. No primary register groups, cells, or headings keyed by activity day."
+
+layouts:
+  f01:
+    role: seen_shared
+    shared_design_sha256: 62a102aaae9b7056ebd7fad6482add6a8d61c34570c0a76bcf945cbb0e444967
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: single_table, fields: [date, details, signed]}
+  f02:
+    role: seen_shared
+    shared_design_sha256: 5c0c4170ee15b2c591ea3ffc4d0d14b4e09c9efed99a4b97bfcb5c4e97781400
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: single_table, fields: [date, details, debit, credit]}
+  f03:
+    role: seen_shared
+    shared_design_sha256: 6d7faa4b7069c3169d518fd01aad85be88d98e53b57c8d2d671b51efce87d842
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: single_table, fields: [signed, details, date]}
+  f04:
+    role: seen_shared
+    shared_design_sha256: f510a946501bdd69a35fbecfeb6689cc083b8c175b21921925adefb1ad2ce374
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: single_table, fields: [date, posting, details, signed]}
+  f10:
+    role: train_only
+    structure: {account_scope: one_account_per_sheet, grouping: chronological_halves_by_row_count, topology: parallel_complete_tables, fields: [date, details, signed]}
+  f11:
+    role: train_only
+    structure: {account_scope: one_account_per_sheet, grouping: one_entry_per_slip, topology: vertical_label_value_slips, fields: [signed, details, date, posting, balance]}
+  f12:
+    role: train_only
+    structure: {account_scope: one_account_per_sheet, grouping: successive_triples_by_row_count, topology: one_entry_per_column, fields: [details, date, signed, balance]}
+  f13:
+    role: train_only
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: reverse_order_table, fields: [signed, date, details, balance]}
+  f14:
+    role: train_only
+    structure: {account_scope: one_account_per_sheet, grouping: none, topology: single_table_with_secondary_balance_appendix, fields: [date, details, signed]}
+  f16:
+    role: train_only
+    structure: {account_scope: mixed_account_rows, grouping: none, topology: consolidated_chronological_table, fields: [date, account, details, signed]}
+  f17:
+    role: train_only
+    replaces: f09
+    structure: {account_scope: one_account_per_sheet, grouping: debit_then_credit, topology: successive_complete_tables, fields: [date, details, signed]}
+  f18:
+    role: train_only
+    replaces: f15
+    structure: {account_scope: one_account_per_sheet, grouping: one_entry_per_tile_in_row_order, topology: three_tiles_across, fields: [date, signed, details]}
+  f19:
+    role: dev_only
+    structure: {account_scope: one_account_per_sheet, grouping: paired_physical_rows_per_entry, topology: description_spanning_number_columns, fields: [details, date, posting, signed, balance]}
+  f20:
+    role: dev_only
+    structure: {account_scope: one_account_per_sheet, grouping: numeric_and_narrative_fields_separated, topology: facing_complementary_tables_aligned_by_row, fields: [date, posting, signed, details]}
+  f21:
+    role: dev_only
+    structure: {account_scope: consecutive_accounts_share_sheets, grouping: account, topology: packed_complete_tables, fields: [details, date, debit, credit]}
+  f22:
+    role: dev_only
+    structure: {account_scope: one_account_per_sheet, grouping: delimiter_between_entries, topology: continuous_wrapping_inline_register, fields: [date, details, signed, posting]}
+
+renderer:
+  id: m4-reader-pdf-b1
+  python: 3.12.14
+  uv: 0.12.11
+  weasyprint: "70.0"
+  pdf_producer: WeasyPrint 70.0
+  pdf_created: "2000-01-01T00:00:00Z"
+  full_fonts: true
+  pdf_identifier: false
+  stage_outside_checkout: true
+  native_page_cap: 10
+  max_statement_rows: 400
+  max_render_pages: 12
+  max_html_bytes: 1048576
+  max_pdf_bytes: 8388608
+  render_timeout_seconds: 120
+  ocr_timeout_seconds: 180
+  max_raster_pixels_per_page: 12000000
+  max_raster_pixels_per_document: 60000000
+  stage_cap_bytes: 32212254720
+  job_timeout_seconds: 43200
+  renderer_workers: 1
+  ocr_workers: 1
+  source_fetch: pinned_packaged_fonts_only
+
+degradation:
+  # Independently hand-set; use the M3 intake mechanics but no M3 preset values or seeds.
+  identity: canonical_JSON_SHA256_of_parameter_map
+  assignment: "Alternate scan preset by frozen parent ordinal after split assignment."
+  presets:
+    m4-scan-balanced-v1: {dpi: 183, rotation: -0.35, contrast: 0.91, blur: 0.26, grain: 3, jpeg_quality: 76}
+    m4-scan-soft-v1: {dpi: 147, rotation: 0.85, contrast: 0.77, blur: 0.58, grain: 8, jpeg_quality: 57}
+  admission: disabled_until_ocr_bundle_licence_and_hash_closure
+  ocr_artifact_pins:
+    ch_PP-OCRv5_det_mobile.onnx: 4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae
+    latin_PP-OCRv5_rec_mobile.onnx: b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a
+    ch_ppocr_mobile_v2.0_cls_mobile.onnx: e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c
+    dictionary_and_auxiliary_manifest: null
+
+namespaces:
+  train_statement: m4-reader-train-v1
+  dev_statement: m4-reader-dev-v1
+  pilot_statement: {train: m4-reader-pilot-train-statement-v1, dev: m4-reader-pilot-dev-statement-v1}
+  scan: m4-reader-scan-v1
+  history: {train: m4-reader-history-train-v1, dev: m4-reader-history-dev-v1}
+  routing: {train: m4-reader-routing-train-v1, dev: m4-reader-routing-dev-v1}
+  pilot_history: {train: m4-reader-pilot-train-history-v1, dev: m4-reader-pilot-dev-history-v1}
+  pilot_routing: {train: m4-reader-pilot-train-routing-v1, dev: m4-reader-pilot-dev-routing-v1}
+  smoke: m4-reader-phase-b-smoke-v1
+  retired_smoke: m4-reader-phase-a-smoke-v1
+  random_keys: "Use namespace, family or task, ordinal and, for derivatives, the full parent key. No cross-split RNG stream."
+
+group_plan:
+  freeze: before_truth_and_augmentation
+  reading_parent_key: [split_statement_namespace, family_id, zero_based_parent_ordinal]
+  account_period_key: [reading_parent_key, zero_based_account_ordinal]
+  ledger_key: [split_history_namespace, zero_based_ledger_ordinal]
+  routing_key: [split_routing_namespace, zero_based_fixture_group_ordinal]
+  derivatives: inherit_parent_key_and_split
+  transitive_split_lock: [layout_family_and_relatives, account_periods, statement_parent, render_and_scan_variants, ledger_and_followups, routing_fixture_family_members]
+  account_rule: "Accounts and their periods belong to one group even across statements or ledgers. Allocate distinct synthetic account and counterparty pools across splits. Masked suffixes are display only."
+  deduplication: "Reject cross-group duplicates and reserved hashes/fingerprints before export. Preserve legitimate repeated rows within a group. Never shift a family, related group or hard case across splits to meet a quota."
+  train: {reading_parents_per_family: 300, reading_episodes: 10800, history_groups: 900, history_episodes: 4500, routing_groups: 540, routing_episodes: 2700}
+  dev: {reading_parents_per_family: 100, reading_episodes: 1200, history_groups: 100, history_episodes: 500, routing_groups: 60, routing_episodes: 300}
+  reading_episodes_per_parent: 3
+  history_episodes_per_ledger: 5
+  routing_episodes_per_group: 5
+  cohort_assignment: "Traverse frozen families by ID, then parent ordinal. Round-robin en/fr × CAD/USD × card/chequing in that order within each split. Include one native and one OCR episode per parent. Assign the third native on even split-local parent indices and OCR on odd indices."
+  coverage_min_fraction: {each_language_currency_product_cell: 0.10, fx_parents: 0.10, multi_account_parents: 0.10, unknown_reading_episodes: 0.10}
+  reading_window_target_fractions: {single_page: 0.50, two_page_continuation: 0.30, whole_document: 0.20}
+  window_note: "Window targets are realized coverage goals. Use the pinned longest-prefix and whole-document fit rules and never truncate."
+  pilot:
+    membership: permanently_excluded_from_final_corpus
+    reading_parents_per_family: 10
+    reading_parents: {train: 120, dev: 40}
+    history_episodes: {train: 45, dev: 5}
+    routing_episodes: {train: 27, dev: 3}
+    review_pairs: 64
+  smoke_membership: permanently_excluded_from_pilot_and_corpus
+
+smoke:
+  families: [f01, f02, f03, f04, f14, f16, f17, f18, f19, f20, f21, f22]
+  observations_per_fixture: 2
+  max_distinct_statements: 12
+  backend: native_only
+
+contracts:
+  intake:
+    path: schemas/reader/intake-v1.json
+    sha256: f697a701be1838cc9c88c58d5142ccb94f36958627b499d5535ed4498e1fbde3
+  rows:
+    path: schemas/reader/rows-v1.json
+    sha256: 043c7b9c57f67ebf2570b80c309d979109cd1ef8324b9d236a0644f5b41e9cbb
+  tools:
+    path: schemas/reader/tools-v1.json
+    sha256: da29bed0d10d5d6ea23f7ab5ee3f77a44c71b4d5b9552d631863199d8b003a0d
+  legacy_adapter:
+    path: src/finlab/reading_bench/legacy.py
+    sha256: 2804d808badf12f5758ab8db5896f9013d764d108bf5d08f2f78f7f00bc9fb60
+  shared_prompt_source:
+    path: src/finlab/reading_bench/wire.py
+    sha256: b25c30a851fd6e2cc72cd6ffe685a8a7867c5a4649a95419374df51a44d82399
+  shared_intake_source:
+    path: src/finlab/reading_bench/intake.py
+    sha256: 63b9d425d1b05f3d0d594a2dde38f7f5a547b38d1f6b4ae46d3ea75d480d7532
+  m3_legacy_adapter_report:
+    path: reports/m3/public-results.md
+    sha256: 747e201277d22e22b2c83f208507a7585cc4f63f263c3c5e718c4fee121d524d
+    bytes: lf_normalized
+  fallback_receipt:
+    path: reports/m3/sealed-overlap-receipt.json
+    sha256: e083df18527914ac99e712e3b4cf762d238907c2b0b7c3cd84874cb995049cf5
+    bytes: lf_normalized
+source_pins:
+  layouts:
+    path: src/finlab/readerdata/layouts.py
+    sha256: b80cda1a8f566b461ba341663ed4563ba748fac05cde8564f5f13878f6b9bf20
+    bytes: lf_normalized
+  renderer:
+    path: src/finlab/readerdata/render.py
+    sha256: fd93e04eaf70c8164d81c4d675f7181fd5770a04fdcf551d62db72461a50447d
+    bytes: lf_normalized
+  template:
+    path: src/finlab/readerdata/statement.html.j2
+    sha256: fbc3126f19bf3bbf4e486b9e01e763262b9780d309bd60cdac248283637fc4f6
+    bytes: lf_normalized
+  smoke:
+    path: experiments/reader/m4/smoke.py
+    sha256: 423989211a880f6bfabd947f4e9144afbcf0e132d6f0d491eeae18551159e2b6
+    bytes: lf_normalized
+  asset_loader:
+    path: src/finlab/synth/assets.py
+    sha256: 2bbac72dc6b9f224a3a1b2628cc9e90fb4bb02d7dd2300565c807beb86d9ac82
+    bytes: lf_normalized
+  identity_helper:
+    path: src/finlab/util.py
+    sha256: ff37d07b0c321a26bcc8903092a0ecf4c1ae8a4cc2218d4c51638f6aed17c2e6
+    bytes: lf_normalized
+  io:
+    path: src/finlab/reading_bench/io.py
+    sha256: 576a87f27b6248b709eb400eaf2b780b09042ed5256328b69851840a8c756113
+    bytes: lf_normalized
+  licence_ledger:
+    path: reports/m4/licence-ledger.md
+    sha256: 365cf16e4bf99c4502aa360295cb80d9b93f3e03df78059256eb0c32eb6db22d
+    bytes: lf_normalized
+  phase_a_inventory:
+    path: reports/m4/generator-inventory.json
+    sha256: e5ea4d37e937764f269c7b2f265cfb2f9105419855122e19aa40b7d4cc91e928
+    bytes: lf_normalized
+  phase_a_smoke_receipt:
+    path: reports/m4/phase-a-smoke.jsonl
+    sha256: 1dc38e3f44116c16a4094b2bb9907fe01725b7ab7e5e059668a3a4bfed718c1c
+    bytes: lf_normalized
+  lockfile:
+    path: uv.lock
+    sha256: f3fd771c899b1a427ad31305d7026965a4fadf2a47635097f0d4af6fbd9ca9fb
+    bytes: lf_normalized
+  qwen_publisher_receipt:
+    path: reports/opencat/s1bc-models-r3.md
+    sha256: 9066c3ee385e4fad66bf6f32a4d1c92008dee0b57d14a703eb4987aaa1797db6
+    bytes: lf_normalized
+intake_policy:
+  native:
+    backend: pdfplumber
+    version: 0.11.10
+    options:
+      x_tolerance: 3
+      y_tolerance: 3
+      layout: false
+  ocr:
+    backend: rapidocr
+    version: 3.10.0
+    onnxruntime: 1.31.0
+    det: ch_PP-OCRv5_det_mobile.onnx
+    rec: latin_PP-OCRv5_rec_mobile.onnx
+    cls: ch_ppocr_mobile_v2.0_cls_mobile.onnx
+    options:
+      Global.use_det: true
+      Global.use_cls: true
+      Global.use_rec: true
+      Global.text_score: 0.5
+      Global.max_side_len: 3500
+      Det.limit_side_len: 3000
+      Det.limit_type: max
+      EngineConfig.onnxruntime.intra_op_num_threads: 1
+      EngineConfig.onnxruntime.inter_op_num_threads: 1
+    reading_order: sort boxes into lines by vertical overlap then left to right; retain characters verbatim
+  page_separator: '
+
+
+    --- PAGE {page} ---
+
+
+    '
+  tokenizer:
+    model: Qwen/Qwen3.5-9B
+    registry_model: qwen3.5-9b-instruct
+    gguf_sha256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+    chat_template: embedded GGUF Jinja; enable_thinking=false
+    runtime: llama.cpp b11972
+  windowing:
+    context_tokens: 16384
+    unit: whole document if chat template plus output fits, else longest contiguous complete-page prefix that fits
+    continuation: previous visible spans only, null when unavailable; offset references always refer to the original page;
+      fail visibly when a single page cannot fit; never truncate input
+tools_limits:
+  calls_per_question: 8
+  rows_per_page: 100
+  ledger_rows: 1000
+  seconds_per_question: 180
+prompt_policy:
+  m3_read_system_utf8_sha256: 47d48e329fae1c4cf9ed9a933a201482e67e4f20c488126942e69ee348d2367f
+  m3_history_system_utf8_sha256: 04cad5eff501b0bf42ca9936cb3b939e975f49f795c2ad663bfffbcc715f5bfa
+  use: Use rows-v1 for pilot and corpus targets. The M3 compact wire is benchmark transport.
+  pilot_read_prompt: denied_pending_shared_rows_v1_output_prompt_pin
+  unreviewed_prompt_material: denied
+licence_closure:
+  default: deny_unknown_unlisted_or_unapproved_uses
+  authority: reports/m4/licence-ledger.md
+  m4_layouts_renderer_headings_presets:
+    origin: hand_set
+    access: local_allowed
+    training: conditional_on_admission
+    redistribution: denied
+  m4_smoke_truth_vocabulary_and_artifacts:
+    origin: hand_set
+    access: local_smoke_only
+    training: denied
+    redistribution: denied
+  m3_shared_f01_f04_schemas_intake_prompts:
+    origin: hand_set
+    access: scoped_local_allowed
+    training: conditional_design_and_protocol_only
+    redistribution: denied
+  fonts:
+    origin: public
+    access: allowed
+    training: allowed_for_rendering
+    redistribution: licensed_with_notice_owner_release_still_required
+    files:
+      fonts/LiberationSans-Regular.ttf:
+        sha256: 075e71be4c58beda172ecb574a799308f04c3d054c6a5b7434954d3b0f1b28d8
+        terms: OFL-1.1
+        notice: licenses/liberation-fonts.copyright.txt
+      fonts/LiberationSans-Bold.ttf:
+        sha256: b72c65e551d653b54217ffad0d1454ce0657e4e8d4a28bcc79e0acd2598f4bf3
+        terms: OFL-1.1
+        notice: licenses/liberation-fonts.copyright.txt
+      fonts/DejaVuSerif.ttf:
+        sha256: a52c2a69dfc93d0b511b98c1019a57eb3d6a62d328bdf1387f00851b02e3a315
+        terms: Bitstream-Vera-and-public-domain
+        notice: licenses/dejavu-fonts.copyright.txt
+      fonts/DejaVuSerif-Bold.ttf:
+        sha256: 3f704f75238454f68a8202e5098cb0687887480dd63d3dc20b34bdbdfa9d9f3f
+        terms: Bitstream-Vera-and-public-domain
+        notice: licenses/dejavu-fonts.copyright.txt
+      fonts/DejaVuSans.ttf:
+        sha256: b4c632e3cdf9acc7f28758fb5a323c8524d7fc6660d46904d9b6cbe2809c419c
+        terms: Bitstream-Vera-and-public-domain
+        notice: licenses/dejavu-fonts.copyright.txt
+      fonts/DejaVuSans-Bold.ttf:
+        sha256: e1d733afbbfce842a1b43dced0c9885a76a4e67290dc7e690c4e9b76ebfc7d23
+        terms: Bitstream-Vera-and-public-domain
+        notice: licenses/dejavu-fonts.copyright.txt
+    notices:
+      licenses/liberation-fonts.copyright.txt: f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9
+      licenses/dejavu-fonts.copyright.txt: 63d3ba759d12804c5b31a9d5940d855c1820d1f5999e6b0872eb1c7ff045fbc9
+  renderer_native_intake_recipe_dependencies:
+    origin: public
+    access: allowed_under_installed_terms
+    training: allowed_as_processing_tools
+    redistribution: denied_in_corpus
+    toolchain:
+      WeasyPrint:
+        version: '70.0'
+        installed_licence_files:
+          LICENSE: bfd14eccfa6100575460e685556b183399d4bd335904e3c9521b0116d21c54da
+      pydyf:
+        version: 0.12.1
+        installed_licence_files:
+          LICENSE: 75461e438973e1ba0f93a7de9e3fe5b2f49e1ab49251d392878a9cdae8ce7e47
+      Jinja2:
+        version: 3.1.6
+        installed_licence_files:
+          LICENSE.txt: 3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b
+      fonttools:
+        version: 4.66.1
+        installed_licence_files:
+          LICENSE: 6787208f83f659ccbc2223b2fde952ffa6f7e8aca62f1a8a2bf5bc51bb1b2383
+          LICENSE.external: 94a83aaee0729a0f302d34acc4acecbd9d58366f262429075fe557e4a54b2e69
+      pdfplumber:
+        version: 0.11.10
+        installed_licence_files:
+          LICENSE.txt: 0d48994da4d1321e395b5e64a724ed4dec63fb96b88ac5b88fc014771e690821
+      pdfminer.six:
+        version: '20260107'
+        installed_licence_files:
+          LICENSE: f01e5d699a33766b5caf4a5099f2856aba4f3f75ea1df05dc0572b34b4bea8f2
+      PyYAML:
+        version: 6.0.3
+        installed_licence_files:
+          LICENSE: 8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4
+      pydantic:
+        version: 2.14.0
+        installed_licence_files:
+          LICENSE: a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3
+  qwen_tokenizer_and_chat_template:
+    origin: public
+    access: local_windowing_only
+    training: conditional_token_accounting_only
+    redistribution: denied_in_corpus
+    terms: Apache-2.0
+    publisher_revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  ocr_runtime_weight_dictionary_and_auxiliary_bundle:
+    access: denied
+    training: denied
+    redistribution: denied
+    reason: exact v5 terms and complete auxiliary lineage unresolved; disable the entire bundle
+  future_training_truth_vocabulary_history_routing_and_extra_prompts:
+    access: denied
+    training: denied
+    redistribution: denied
+    reason: requires exact hand-set source pins and approval before pilot
+  m3_reserved_legacy_real_derived_and_model_generated_targets:
+    access: excluded_from_M4
+    training: denied
+    redistribution: denied
