@@ -722,3 +722,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** 11 of 14 phenomena present in both input types and both cohorts. NBSP, narrow NBSP and the fi ligature are in the source PDFs (NBSP 32 seen / 60 unseen parents; narrow NBSP 28/60; ligature 117/120) but normalize away at intake (zero literal intake hits). Overlap: 0 content, 0 exact layout, 1 structural-relative layout match, so M4 admission is blocked pending adjudication. Six font resource-name failures on first attempt; retry with fixed designs completed all 240. Sealed root manifest 034e8b76.
 - **Next:** Custodian helper (Sol b28f2276) adjudicates the match, applies the public pin handoff and freezes the exclusion file; independent sealed gold review (Sol 70423d80).
 - **Links:** ba330db; [sealed build](../reports/m3/sealed-build.md); [overlap receipt](../reports/m3/sealed-overlap-receipt.json).
+
+### 2026-11-19 M3 exclusions frozen; M4 layout f09 retired
+
+- **Who:** GPT 6.2 Sol (high) custodian helper, task b28f2276; M4 builder task f6ac30a2.
+- **What:** Adjudicated the structural-relative finding, applied the public pin handoff (2 manifest pins, 56 hashes incl. 48 revised targets) and froze `configs/reader/m3-exclusions-v1.json`.
+- **Why:** Keep unseen reserved families out of M4 training.
+- **Outcome:** The match was a prohibited unseen_reserved relative: M4 admission BLOCKED until M4 train layout f09 (activity-day register blocks) is retired; no M4 layout may group the register into activity-day blocks. All other overlap counts 0. Frozen exclusion SHA-256 32506ac7. Smoke PDFs are not byte-reproducible (0/12).
+- **Next:** M4 phase B1 (Sol f6ac30a2): replace f09, freeze recipe and dev layouts, deterministic PDFs if feasible, admission request; then custodian recheck.
+- **Links:** 9b0694e; [overlap receipt](../reports/m3/sealed-overlap-receipt.json).
