@@ -16,7 +16,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lock tm-cat | M1 · S4 go/no-go after R1-dev veto FAIL (C −6.47 pts vs zero-shot 4B; limit −1.0) | Claude Opus high · a9878b5c | ◐ running | 2026-11-19 | Decision recorded in open-cat plan; plan says fail = stop and release the benchmark only | none |
+| Lock tm-cat | M1 · S4 **NO-GO** recorded (4B transfer FAIL; R1-dev veto C −6.47 pts vs zero-shot 4B, limit −1.0; veto valid) | Claude Opus high · a9878b5c | ✓ done | 2026-11-19 | Orchestrator: re-scope NORTHSTAR tm-cat-0.6b and M2 tm-gate (suggest-only); M1 = benchmark-only S7, parked behind the 9B reader | none |
 | Reader eval | M3 · sealed gold review 1 = approved with fixes; sealed gold + scorer self-match fixes running; stock-9B dev run on GPU | Sol 6.2 high · da23d524 | ◐ running | 2026-11-19 | Repair 7 OCR nulls; scorer self-matches 100% of exact gold; refreeze exclusions (M4 re-pins if hash changes); custodian recheck of M4 admission; re-score stock-9B/v5.3 on fixed gold | comparator halted for user budget |
 | 9B data | M4 · phase B1: retire f09, freeze recipe + 4 dev layouts, admission request | Sol 6.2 high · f6ac30a2 | ◐ running | 2026-11-19 | Custodian recheck of reports/m4/admission-request.json; then 160-statement pilot + 64-pair review; then bulk | none |
 
