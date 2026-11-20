@@ -794,3 +794,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** PASS. 0 exact-content, fingerprint or normalized-intake overlaps; layout hashes 4 expected shared, 0 unexpected; structural relatives 0/64 reserved comparisons (positive control from the prior checker reproduced).
 - **Next:** Paused per user. Before the pilot: reconcile the recipe's exclusion pin to 853dc4e9 and approve training inputs and the OCR bundle.
 - **Links:** 3c53d07; reports/m3/sealed-overlap-receipt-m4-b1.json.
+
+### 2026-11-19 M3 public dev scored: stock 9B and v5.3 control
+
+- **Who:** GPT 6.2 Sol (medium), task cd76d59d; spot-check by Claude Opus 5.5 orchestrator.
+- **What:** Re-scored the completed stock Qwen3.5-9B dev run (440/440) with scorer fab347a1 against dev manifest 908f6167; ran and scored the v5.3 4B negative control; paired comparison.
+- **Why:** M3 needs a stock baseline and a negative control before any 9B training.
+- **Outcome:** Stock 9B extraction headline 0.0666 (CI90 0.038 to 0.096); history exact-supported 0.000. v5.3 headline 0.0014 (CI90 0.0006 to 0.0023), so the control passes (≤ 0.30); 186 history call-budget errors. Paired v5.3 − stock −0.065 (CI90 −0.095 to −0.036). Spot-check: stock schema-valid 9.6%, strict JSON 10.4%, row recall 0.092, row precision 0.822, signed amount exact 0.938 on matched rows; all 240 windows finished with `stop`, 215 end with a code-fence character; history made 35 tool calls for 200 questions. The low stock score is likely dominated by output-format or harness loss, not reading. Not yet a trustworthy baseline.
+- **Next:** Paused per user. When resumed: diagnose fence/cleanup parsing and the history call loop, then re-score (no rerun needed if parsing alone).
+- **Links:** runs/stock/192482c83efd935fd3d8/rescore-fab347a1, runs/v53/155cce1ca24cf7431124 (local, public bench).

@@ -16,7 +16,7 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Reader eval | M3 · stock-9B dev run complete (440/440); launcher crashed before v5.3 (mid-run code change) | GPT 6.2 Sol medium · cd76d59d | ◐ running | 2026-11-19 | Re-score stock with scorer fab347a1; run + score v5.3 control (expect ≤ 0.30); then **pause** | user pause after current checks |
+| Reader eval | M3 · dev scored: stock 9B headline 0.067, v5.3 0.001 (control passes); history 0/200 both; schema-valid only 9.6% of stock outputs | Claude Opus · orchestrator | ⏸ paused | 2026-11-19 | Diagnose output-format/harness loss (215/240 stock outputs end in a code-fence char; 35 history calls for 200 questions) before treating 0.067 as the baseline | user pause: waiting for instruction |
 | 9B data | M4 · B1 admitted by custodian (3c53d07; exclusions 853dc4e9; 0 overlaps, 0/64 reserved relatives) | Claude Opus · orchestrator | ⏸ paused | 2026-11-19 | Pilot needs: recipe exclusion pin reconciled to 853dc4e9, training inputs + OCR bundle approved; then 160-statement pilot | user pause: waiting for instruction |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
