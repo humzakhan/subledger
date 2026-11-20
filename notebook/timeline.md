@@ -713,3 +713,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Synthetic checks: duplicate prediction 2/2 matched before, 1/2 after; blanking a wrong description 5/15 to 5/14 before (score rose), 5/25 to 5/25 after (no gain). New manifests: dev 908f6167, seen-family 61a1ee6c. Public dev gold accepted without a third review (scorer-only fixes with explicit checks). Model replays: pending.
 - **Next:** After the sealed build, refresh the exclusion inventory from the hash handoff, then the M4 overlap check; queued stock-9B and v5.3 scores run against the revised gold.
 - **Links:** 12c026e, decb7b5; handoff `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-2-exclusion-hashes.json` (local).
+
+### 2026-11-19 M3 sealed build
+
+- **Who:** GPT 6.2 Sol (high), task 23524ea9.
+- **What:** Built and pinned the sealed reader test outside Git: 240 parents (120 seen f01-f04, 120 unseen f05-f08; 30 per EN/FR x CAD/USD cell), 480 native/OCR inputs, 80 ledgers with 400 Decimal-gold history questions (all replayed through the tool contract). Ran the M4 Phase A overlap check (12 layouts, 12 smoke fixtures).
+- **Why:** Sealed holdout for the 9B reader, and proof that M4 training data does not overlap it.
+- **Outcome:** 11 of 14 phenomena present in both input types and both cohorts. NBSP, narrow NBSP and the fi ligature are in the source PDFs (NBSP 32 seen / 60 unseen parents; narrow NBSP 28/60; ligature 117/120) but normalize away at intake (zero literal intake hits). Overlap: 0 content, 0 exact layout, 1 structural-relative layout match, so M4 admission is blocked pending adjudication. Six font resource-name failures on first attempt; retry with fixed designs completed all 240. Sealed root manifest 034e8b76.
+- **Next:** Custodian helper (Sol b28f2276) adjudicates the match, applies the public pin handoff and freezes the exclusion file; independent sealed gold review (Sol 70423d80).
+- **Links:** ba330db; [sealed build](../reports/m3/sealed-build.md); [overlap receipt](../reports/m3/sealed-overlap-receipt.json).

@@ -17,8 +17,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · public dev gold accepted (decb7b5 labels, 12c026e scorer); sealed build running | Sol 6.2 · sealed builder 23524ea9 | ◐ running | 2026-11-19 | After sealed build: apply exclusion hash handoff (gold-review-2-exclusion-hashes.json), M4 overlap check; queued stock-9B and v5.3 runs pin the old manifest d1596f14 (inputs unchanged): re-score their predictions with 12c026e against dev 908f6167 | GPU busy (veto); comparator halted for user budget |
-| 9B data | M4 · phase A done (af0ccf3); phase B gated | Sol 6.2 (high) · task 06eef1b7 (ended) | ⏸ blocked | 2026-11-19 | Phase B: pin M3 exclusions, freeze recipe + 4 dev layouts, pilot 160 statements, then bulk | M3 exclusion freeze + custodian overlap receipt |
+| Reader eval | M3 · sealed test built (ba330db: 240 parents, 480 inputs, 400 history Qs); overlap adjudication + exclusion freeze; sealed gold review | Sol 6.2 · custodian helper b28f2276 + sealed reviewer 70423d80 | ◐ running | 2026-11-19 | Adjudicate 1 structural relative; apply public pin handoff and freeze exclusions; re-run M4 admission; accept sealed gold; re-score queued stock-9B/v5.3 on dev 908f6167 | GPU busy (veto); comparator halted for user budget |
+| 9B data | M4 · phase A done (af0ccf3); phase B gated | Claude Opus · orchestrator | ⏸ blocked | 2026-11-19 | Phase B (recipe + 4 dev layouts, 160-statement pilot, 64-pair review, bulk) on Sol 6.2 high | M4 admission blocked: 1 structural-relative finding pending custodian adjudication; exclusion file not yet frozen |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)
 
