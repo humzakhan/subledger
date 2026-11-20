@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "m4_train_layouts": 12,
+  "m4_expected_shared_layouts": 4,
+  "m4_smoke_fixtures": 12,
+  "m4_smoke_rows": 103,
+  "m4_smoke_pages": 15,
+  "m4_official_pdf_hashes_reproduced": 0,
+  "m4_content_hashes": 60,
+  "m4_document_fingerprints": 12,
+  "m4_normalized_intake_fingerprints": 12,
+  "unseen_reserved_families": 4,
+  "sealed_statements": 240,
+  "sealed_ledgers": 80,
+  "sealed_derivatives": 480,
+  "sealed_content_hashes": 2652,
+  "sealed_statement_or_ledger_fingerprints": 320,
+  "sealed_normalized_intake_fingerprints": 353,
+  "m4_smoke_historical_receipt_sha256": "1dc38e3f44116c16a4094b2bb9907fe01725b7ab7e5e059668a3a4bfed718c1c",
+  "m4_smoke_source_sha256": "c639100d688081c8daed9d844a870611a6be4f73682e8eca6fac349055cd68d1",
+  "m4_source_set_sha256": "06d6963917665393d0dd6f566476c96e835c2990852fe192002be59eec29e5e9",
+  "m4_layout_hash_set_sha256": "c8dd7df6eb6d36e090d4e31c3e2c15acd329dc2b03ed266d60c2c1c18aab5bf9",
+  "m4_content_set_sha256": "d9ab718f2fd3cde950818150b5613e08c2dfc7ba4fdd3ae120582ee079524477",
+  "m4_document_set_sha256": "a1beffa01b35a2df1f2f4985b05e2de5fb6e3e0d7298e2c1951e8df47756ab4d",
+  "m4_normalized_intake_set_sha256": "3fbb872d9ea39c6ee91b0967026b4d927dec13592720a96dd36fac516e2b1300",
+  "sealed_full_layout_set_sha256": "1a307105c69e8b76208527e99a9e4887f6cd11d9241fd112c76a9cd862d8ac83",
+  "sealed_relative_layout_set_sha256": "44ed39c0387a53918a19d96f877c06cf32b569609eaac4f23fc4764d38c4f550",
+  "m4_full_layout_set_sha256": "9de1221d210d4e4eb899ff47773f9272b79abad609e2c5fe814d548f5aa16454",
+  "m4_relative_layout_set_sha256": "17b9b5c50e33dd078a7bb177b63b4c4af49e66f5ef89864ba76bb9dad74afe41",
+  "sealed_content_set_sha256": "6719ec958564b66b184293b90a3a14073e599481512e8cd7471234bd648249dc",
+  "sealed_statement_or_ledger_set_sha256": "c8bc060b85e48e650b00faa197dcf070a854b5f35a549941080a4537d4f5a15c",
+  "sealed_normalized_intake_set_sha256": "3115659976239c98d60985cd4d1dcfe5d3de60ecf160eb317272c4648a1cf9d8",
+  "matches": {
+    "content": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "statement_or_ledger": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "intake_text": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "reserved_design": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "template_or_generator": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "seed": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "reserved_description": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "full_layout_shape": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "relative_layout_shape": {
+      "count": 1,
+      "sha256": "b3f9573e901c5aff7a7acbb7d94cd702eb5994fec6d6e80a8f2a373304d62d58"
+    },
+    "m3_public_group": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "m3_public_content": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "bench_v1_group": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "bench_v1_content": {
+      "count": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    }
+  },
+  "public_manifest_refreshes_needed": 2,
+  "current_public_content_set_sha256": "06c52bfe1dfcef0c0058d67d1feb884daec5afa219e74897c6e9106b29dfca22",
+  "current_public_group_set_sha256": "a9f3d4d5db415b2dfdc01b50e823935c97c52109bbaebfa7c37106af8d3f984f",
+  "finding_count": 1
+}
