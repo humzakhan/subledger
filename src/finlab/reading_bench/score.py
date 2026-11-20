@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import random
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from decimal import Decimal, localcontext
 from functools import lru_cache
+from itertools import combinations
 from statistics import mean
 
 from .align import ACCOUNT_FIELDS, ROW_FIELDS, normalize_description
@@ -13,6 +15,8 @@ from .io import loads, schema
 
 BOOTSTRAP_SEED = 2026111904
 BOOTSTRAP_DRAWS = 2000
+IDENTITY_FIELDS = ("account_id", "transaction_date", "description")
+ROW_LOCAL_FIELDS = ("raw_date", "raw_posting_date", "description", "raw_amount")
 MONEY = {"amount", "original_amount", "opening", "closing"}
 METRICS = {
     "row_recall": ("matched", "gold_rows"), "row_precision": ("matched", "emitted"),
@@ -34,11 +38,14 @@ def rows_validator():
     return Draft202012Validator(schema("rows"))
 
 
+def _identity_parts(row: dict) -> tuple:
+    account, date, description = (row[field] for field in IDENTITY_FIELDS)
+    return account, date, normalize_description(description) if description else None
+
+
 def _identity(row: dict) -> tuple | None:
-    ident = (row["account_id"], row["transaction_date"], row["description"])
-    if any(not word for word in ident):
-        return None
-    return (ident[0], ident[1], normalize_description(ident[2]))
+    parts = _identity_parts(row)
+    return parts if None not in parts else None
 
 
 def _same(name: str, value, expected) -> bool:
@@ -75,42 +82,98 @@ def _row_exact(target: dict, response: dict) -> bool:
                for name in ROW_FIELDS)
 
 
-def _unmatched_by_scope(rows: list[dict], matched: set[int]) -> dict[tuple, list[int]]:
+def _row_positions(rows: list[dict], lines: dict[int, list[int]]) -> list[tuple[int, int] | None]:
+    """Locate a transaction using its own line, excluding document-wide context spans."""
+    positions = []
+    for row in rows:
+        evidence = row.get("evidence", {})
+        local = set()
+        for name in ROW_LOCAL_FIELDS:
+            if row.get(name) is None:
+                continue
+            # A wrapped description starts on the transaction line.
+            for span in evidence.get(name, [])[:1]:
+                page, start, end = span["page"], span["start"], span["end"]
+                offsets = lines.get(page)
+                if offsets and 0 <= start < end <= offsets[-1]:
+                    line = bisect_right(offsets, start) - 1
+                    if end <= offsets[line + 1]:
+                        local.add((page, line))
+        positions.append(next(iter(local)) if len(local) == 1 else None)
+    return positions
+
+
+def _scopes(parts: list[tuple], matched: set[int]) -> dict[tuple, list[int]]:
     groups: dict[tuple, list[int]] = defaultdict(list)
-    for i, row in enumerate(rows):
-        scope = (row["account_id"], row["transaction_date"])
-        if i not in matched and all(scope):
-            groups[scope].append(i)
+    for i, key in enumerate(parts):
+        if i not in matched:
+            visible = [(j, value) for j, value in enumerate(key) if value is not None]
+            for scope in combinations(visible, 2):
+                groups[scope].append(i)
     return groups
 
 
-def _row_pairs(gold: list[dict], emitted: list[dict]) -> dict[int, int]:
+def _row_pairs(gold: list[dict], emitted: list[dict], pages: list[dict] | None = None) -> dict[int, int]:
+    gold_parts = [_identity_parts(row) for row in gold]
+    emitted_parts = [_identity_parts(row) for row in emitted]
     predicted: dict[tuple, list[int]] = defaultdict(list)
-    for i, row in enumerate(emitted):
-        key = _identity(row)
-        if key is not None:
+    for i, key in enumerate(emitted_parts):
+        if None not in key:
             predicted[key].append(i)
     pairs: dict[int, int] = {}
     cursor: Counter = Counter()
-    for i, target in enumerate(gold):
-        key = _identity(target)
+    for i, key in enumerate(gold_parts):
         available = predicted.get(key, [])
         if cursor[key] < len(available):
             pairs[i] = available[cursor[key]]
             cursor[key] += 1
+    if all(None not in key for key in gold_parts):
+        return pairs
 
-    # Count all remaining rows in a scope before considering a null-description match.
-    gold_scopes = _unmatched_by_scope(gold, set(pairs))
-    emitted_scopes = _unmatched_by_scope(emitted, set(pairs.values()))
-    for scope, indices in gold_scopes.items():
-        candidates = emitted_scopes.get(scope, [])
-        if len(indices) != 1 or len(candidates) != 1:
+    lines = {}
+    for page in pages or []:
+        offsets = [0]
+        for line in page["text"].splitlines(keepends=True):
+            offsets.append(offsets[-1] + len(line))
+        lines[page["page"]] = offsets
+    gold_positions = _row_positions(gold, lines)
+    emitted_positions = _row_positions(emitted, lines)
+    gold_counts = Counter(gold_positions)
+    emitted_counts = Counter(emitted_positions)
+    used = set(pairs.values())
+    # A surplus copy of a keyed prediction cannot represent a null-key row.
+    surplus = {i for i, key in enumerate(emitted_parts) if i not in used and cursor[key]}
+    unavailable = used | surplus
+    by_position = {pos: i for i, pos in enumerate(emitted_positions)
+                   if pos is not None and emitted_counts[pos] == 1 and i not in unavailable}
+    for i, pos in enumerate(gold_positions):
+        if pos is None or gold_counts[pos] != 1 or pos not in by_position:
             continue
-        gold_index, emitted_index = indices[0], candidates[0]
-        # A surplus prediction from a keyed match cannot represent the null row.
-        used_identity = cursor[_identity(emitted[emitted_index])] > 0
-        if gold[gold_index]["description"] is None and not used_identity:
-            pairs[gold_index] = emitted_index
+        j = by_position[pos]
+        known = [(k, value) for k, value in enumerate(gold_parts[i]) if value is not None]
+        if 0 < len(known) < len(IDENTITY_FIELDS) and all(emitted_parts[j][k] == value for k, value in known):
+            pairs[i] = j
+            used.add(j)
+
+    # With no unique row position, require a singleton on both sides of a
+    # scope defined by two resolved identity fields. Count all remaining rows,
+    # including complete gold rows and surplus predictions, in each scope.
+    gold_scopes = _scopes(gold_parts, set(pairs))
+    emitted_scopes = _scopes(emitted_parts, used)
+    claimed_positions = {emitted_positions[j] for j in used} - {None}
+    candidates = {}
+    for scope, targets in gold_scopes.items():
+        responses = emitted_scopes.get(scope, [])
+        if len(targets) != 1 or len(responses) != 1:
+            continue
+        i, j = targets[0], responses[0]
+        target_pos, response_pos = gold_positions[i], emitted_positions[j]
+        if (None not in gold_parts[i] or j in surplus or response_pos in claimed_positions
+                or (target_pos is not None and response_pos is not None and target_pos != response_pos)):
+            continue
+        candidates[i] = j
+    response_counts = Counter(candidates.values())
+    pairs.update((i, j) for i, j in candidates.items() if response_counts[j] == 1)
     return pairs
 
 
@@ -206,7 +269,7 @@ def score_document(gold: dict, intake: dict, prediction: dict) -> dict:
                      strict=int(strict), valid=int(valid))
     counts["ambiguous_or_unresolved_gold"] = sum(_identity(r) is None for r in gold["rows"])
     counts["ambiguous_or_unresolved_emitted"] = sum(_identity(r) is None for r in doc["rows"])
-    pairs = _row_pairs(gold["rows"], doc["rows"])
+    pairs = _row_pairs(gold["rows"], doc["rows"], intake["pages"])
     for i, target in enumerate(gold["rows"]):
         response = doc["rows"][pairs[i]] if i in pairs else {}
         if response:
