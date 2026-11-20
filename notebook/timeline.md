@@ -767,3 +767,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** 32 descriptions repaired across 28 parents (incl. all 7 flagged); 54 stay null. Exact-gold self-match 100%: 480 sealed inputs (12,608 rows), 240 public dev (5,242), 240 seen-family (5,304). Exploit checks hold (no duplicate credit; selective abstention penalized). Scorer fab347a1; sealed root manifest d6c8f576; exclusions refrozen 853dc4e9. Sealed and public gold accepted without a further review round (verified self-match + exploit checks).
 - **Next:** Re-score the cached stock-9B / v5.3 dev predictions with the new scorer; M4 re-pins 853dc4e9 before the custodian admission recheck.
 - **Links:** cdeb52f; sealed review and receipt (local, sealed root).
+
+### 2026-11-19 User pause after current checks; classifier training to be rethought
+
+- **Who:** User decision; recorded by Claude Opus 5.5 orchestrator.
+- **What:** Finish the checks already running (M4 phase B1, stock-9B M3 dev run, re-scores, M4 admission recheck), then pause. No new launches (M4 pilot/bulk, comparator, cloud) until further instruction. Hourly auto-launch cron removed. User note: the classifiers need a better training approach and better data.
+- **Why:** User direction.
+- **Outcome:** in progress (checks finishing).
+- **Next:** Await user instruction; open topic: a better classifier training method and data source.
+- **Links:** ROADMAP Now board.
