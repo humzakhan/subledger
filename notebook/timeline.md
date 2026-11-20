@@ -695,3 +695,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** All 240 public OCR targets scanned; 58 descriptions recovered (dev 30 across 25 parents; seen-family 28 across 23); 14 nulls remain (8 OCR substitutions, 6 deletions). New manifests: dev 1233e5c1, seen-family f3e3ec33. Model scores against the revised gold: pending.
 - **Next:** Focused re-review (Sol e7d21f8e); then refresh the public pins in the exclusion inventory.
 - **Links:** decb7b5; [public results](../reports/m3/public-results.md).
+
+### 2026-11-19 M3 gold re-review 2: accept with fixes
+
+- **Who:** GPT 6.2 Sol (medium), task e7d21f8e.
+- **What:** Focused re-review of decb7b5.
+- **Why:** Confirm the recovered OCR labels and the new scorer pairing before accepting the dev gold.
+- **Outcome:** Labels accepted: all 58 recovered spans verified, 20 visually checked (incl. all 10 from review 1), all 14 remaining nulls are real OCR losses, non-description fields unchanged across 480 targets. Findings: (medium) a duplicate prediction can take credit for another null-description row in a shared account/date scope (no current case); (medium) blanking a wrong description raised field exactness 215/233 to 215/232; (medium) exclusion inventory lacks the revised manifests, indexes and 48 target hashes; (low) aligner not pinned.
+- **Next:** Sol 980aab79 closes the two scorer exploits and pins the aligner; the exclusion inventory refresh follows the sealed build.
+- **Links:** review `F:/projects/finance-models-data/bench/reading-v1/public/reviews/gold-review-2.md` (local), decb7b5.
