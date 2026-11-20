@@ -785,3 +785,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Recipe SHA-256 1faad36c. WSL reproduced 12/12 smoke PDF byte hashes and 12/12 normalized intake fingerprints (144 rows, 17 pages). The request still pinned the old exclusions 32506ac7, so admission stays blocked until the custodian rechecks against 853dc4e9. Still open: OCR permissions, the shared rows-v1 prompt, and pilot inputs.
 - **Next:** Custodian recheck (Sol high, dd2a9b1f). Then pause: no pilot until the user says so.
 - **Links:** fd01ed1; configs/reader/m4-data-v1.yaml; reports/m4/admission-request.json.
+
+### 2026-11-19 M4 B1 admitted by custodian
+
+- **Who:** GPT 6.2 Sol (high), custodian helper, task dd2a9b1f.
+- **What:** Rechecked 12 train + 4 dev layouts and 12 smoke fixtures against exclusions 853dc4e9 and the sealed bench (aggregates only).
+- **Why:** The B1 request pinned the older exclusions 32506ac7; the refreeze added 60 content hashes.
+- **Outcome:** PASS. 0 exact-content, fingerprint or normalized-intake overlaps; layout hashes 4 expected shared, 0 unexpected; structural relatives 0/64 reserved comparisons (positive control from the prior checker reproduced).
+- **Next:** Paused per user. Before the pilot: reconcile the recipe's exclusion pin to 853dc4e9 and approve training inputs and the OCR bundle.
+- **Links:** 3c53d07; reports/m3/sealed-overlap-receipt-m4-b1.json.
