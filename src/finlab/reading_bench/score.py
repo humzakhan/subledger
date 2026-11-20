@@ -104,8 +104,13 @@ def _row_pairs(gold: list[dict], emitted: list[dict]) -> dict[int, int]:
     emitted_scopes = _unmatched_by_scope(emitted, set(pairs.values()))
     for scope, indices in gold_scopes.items():
         candidates = emitted_scopes.get(scope, [])
-        if len(indices) == len(candidates) == 1 and gold[indices[0]]["description"] is None:
-            pairs[indices[0]] = candidates[0]
+        if len(indices) != 1 or len(candidates) != 1:
+            continue
+        gold_index, emitted_index = indices[0], candidates[0]
+        # A surplus prediction from a keyed match cannot represent the null row.
+        used_identity = cursor[_identity(emitted[emitted_index])] > 0
+        if gold[gold_index]["description"] is None and not used_identity:
+            pairs[gold_index] = emitted_index
     return pairs
 
 
@@ -202,7 +207,6 @@ def score_document(gold: dict, intake: dict, prediction: dict) -> dict:
     counts["ambiguous_or_unresolved_gold"] = sum(_identity(r) is None for r in gold["rows"])
     counts["ambiguous_or_unresolved_emitted"] = sum(_identity(r) is None for r in doc["rows"])
     pairs = _row_pairs(gold["rows"], doc["rows"])
-    paired_indices = set(pairs.values())
     for i, target in enumerate(gold["rows"]):
         response = doc["rows"][pairs[i]] if i in pairs else {}
         if response:
@@ -213,9 +217,7 @@ def score_document(gold: dict, intake: dict, prediction: dict) -> dict:
                                  and target["currency"] == response["currency"])
         _field_counts(target, response, ROW_FIELDS, counts)
     counts["extras"] = counts["emitted"] - counts["matched"]
-    counts["field_den"] += invalid_emitted * len(ROW_FIELDS)
-    counts["field_den"] += sum(sum(row[key] is not None for key in ROW_FIELDS) or 1
-                               for i, row in enumerate(doc["rows"]) if i not in paired_indices)
+    counts["field_den"] += counts["extras"] * len(ROW_FIELDS)
     accounts = {account["account_id"]: account for account in doc["accounts"] if account["account_id"] is not None}
     for target in gold["accounts"]:
         _field_counts(target, accounts.pop(target["account_id"], {}), ACCOUNT_FIELDS, counts)

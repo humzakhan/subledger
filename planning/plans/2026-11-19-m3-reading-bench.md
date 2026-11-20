@@ -294,6 +294,7 @@ Not run. This task authored the plan only; no benchmark, models or scorer built.
 
 ## 11. Deviations and follow-ups
 
+- Public gold re-review prompted a scoring rubric revision: null-description fallback excludes surplus keyed identities, and unmatched emitted transaction rows carry a fixed 15-field penalty. The public extraction indexes record the reviewed aligner and base manifest. Re-score with the revised rubric before comparing baselines.
 - Public gold review prompted a pinned OCR text rebuild that recovered 30 dev and 28 seen-family diagnostic descriptions, recorded character-loss subtypes for 14 remaining nulls, and added unique account/date pairing for gold rows with null descriptions. Revised public manifests await focused re-review. See [public results](../../reports/m3/public-results.md).
 
 Open items are eligible fresh-set coverage and comparator budget/access approval.
