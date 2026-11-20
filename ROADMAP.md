@@ -16,7 +16,6 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lock tm-cat | M1 · S4 **NO-GO** recorded (4B transfer FAIL; R1-dev veto C −6.47 pts vs zero-shot 4B, limit −1.0; veto valid) | Claude Opus high · a9878b5c | ✓ done | 2026-11-19 | Orchestrator: re-scope NORTHSTAR tm-cat-0.6b and M2 tm-gate (suggest-only); M1 = benchmark-only S7, parked behind the 9B reader | none |
 | Reader eval | M3 · sealed gold review 1 = approved with fixes; sealed gold + scorer self-match fixes running; stock-9B dev run on GPU | Sol 6.2 high · da23d524 | ◐ running | 2026-11-19 | Repair 7 OCR nulls; scorer self-matches 100% of exact gold; refreeze exclusions (M4 re-pins if hash changes); custodian recheck of M4 admission; re-score stock-9B/v5.3 on fixed gold | comparator halted for user budget |
 | 9B data | M4 · phase B1: retire f09, freeze recipe + 4 dev layouts, admission request | Sol 6.2 high · f6ac30a2 | ◐ running | 2026-11-19 | Custodian recheck of reports/m4/admission-request.json; then 160-statement pilot + 64-pair review; then bulk | none |
 
@@ -34,8 +33,8 @@ Legend: ◐ active · · not started · ✓ done · ✗ failed
 
 | # | Milestone | State | Done when | Plan |
 | --- | --- | --- | --- | --- |
-| M1 | tm-cat-0.6b gates | ◐ | R1-dev veto, S4 go/no-go, S5 full run, S6 E-test scored once | [open-cat line](planning/plans/2026-11-16-open-cat-line.md) |
-| M2 | tm-gate | · | Gate gate on E-test, or suggest-only recorded | open-cat line S5–S6 |
+| M1 | tm-cat-0.6b gates | ✗ | S4 NO-GO 2026-11-19 (f0e70cc): 4B transfer and R1-dev veto failed; no S5/S6, E-test unsealed-ticket unspent. Remaining: benchmark-only S7 (na-txcat-v0), parked behind the 9B reader | [open-cat line](planning/plans/2026-11-16-open-cat-line.md) |
+| M2 | tm-gate | ✗ | Suggest-only recorded 2026-11-19 (no S5 to fit the gate); v0 suggester chosen at M7 from stock candidates | open-cat line S5–S6 |
 | M3 | Reading benchmark | ◐ | Public/fictional split + local real fresh split built and frozen; extraction fresh-set scorer (counts only); history Q&A bars frozen; stock 9B, code parser and best open baselines scored | [M3 plan](planning/plans/2026-11-19-m3-reading-bench.md) |
 | M4 | 9B training data | ◐ | Raw-text fictional statements (many layouts, EN/FR, OCR noise), history Q&A + tool-call traces, licence ledger; generator audit (no real-derived inputs) done | [M4 plan](planning/plans/2026-11-19-m4-reader-data.md) |
 | M5 | 9B pilot (cloud) | · | One small LoRA run beats stock 9B on the reading bench dev; **needs user spend OK** | to write |

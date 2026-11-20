@@ -21,8 +21,8 @@ transaction to *their* chart of accounts, asking only when it is unsure.
 | Piece | Kind | Job | Detail |
 | --- | --- | --- | --- |
 | **tm-reader-9b** (flagship) | LLM agent: Qwen3.5-9B + LoRA | Read statements, answer history questions, route to the tools below | [02](docs/northstar/02-components.md#tm-reader-9b) |
-| **tm-cat-0.6b** | Classifier: Qwen3-Reranker-0.6B + LoRA, recipe C | Pick the category from the user's own list | [02](docs/northstar/02-components.md#tm-cat-06b) |
-| **tm-gate** | Calibrated classifier | File silently, or ask | [02](docs/northstar/02-components.md#tm-gate) |
+| **tm-cat-0.6b** | ~~Classifier: Qwen3-Reranker-0.6B + LoRA, recipe C~~ **NO-GO 2026-11-19 (S4); not in v0.** v0 categorization is suggest-only; the suggester is chosen at M7 from stock, untrained candidates (e.g. zero-shot Qwen3-Reranker-4B, TF-IDF+LR) | Suggest a category from the user's own list | [02](docs/northstar/02-components.md#tm-cat-06b) |
+| **tm-gate** | Calibrated classifier. **Deferred: v0 is suggest-only** (no S5 to fit it) | File silently, or ask | [02](docs/northstar/02-components.md#tm-gate) |
 | **Benchmarks** | Public test sets: `na-txcat` + a statement-reading bench | Prove every claim | [02](docs/northstar/02-components.md#benchmarks) |
 | **Harness** | Code + tools | Parser, Decimal money core, reconciliation, offline runtime | [02](docs/northstar/02-components.md#harness) |
 
@@ -31,9 +31,9 @@ transaction to *their* chart of accounts, asking only when it is unsure.
 - **tm-reader-9b** beats every model we measured on bench-v1 (extraction ≥ 0.87;
   the best open model, DeepSeek V4.1 Flash, scored 0.867) **and** wins on the
   user's real statements, scored locally only. A fictional score alone never counts.
-- **tm-cat-0.6b** beats the stock 9B and TF-IDF+LR by ≥ 5 points top-1 (canonical k0 slice of the frozen shared baseline subset) on the
-  sealed E-test, with paired CI90 lower bound > 0.
-- **tm-gate** files silently at precision ≥ 0.95 on E-test.
+- ~~**tm-cat-0.6b** beats the stock 9B and TF-IDF+LR by ≥ 5 points top-1 (canonical k0 slice of the frozen shared baseline subset) on the
+  sealed E-test, with paired CI90 lower bound > 0.~~ Not reached: S4 NO-GO (4B transfer +0.47 < +2; R1-dev C −6.47 pts vs zero-shot 4B). E-test stays sealed.
+- ~~**tm-gate** files silently at precision ≥ 0.95 on E-test.~~ Deferred; v0 ships suggest-only.
 
 Full bars, fixed before training: [03-acceptance](docs/northstar/03-acceptance.md).
 
