@@ -740,3 +740,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Top-1 all: C 32.84%, stock 4B 39.30%, delta −6.47 pts (limit −1.0): FAIL. Wall time: C predict 3,887 s, stock 4B 6,048 s. Caveat: the wrapper does not forward `--descriptions-off`; the runner was invoked directly with it and scored via `--pred` (no scoring code changed). GPU hit 95-100% during the 4B run.
 - **Next:** S4 go/no-go (Opus high) checks the comparison is like-for-like and records the decision; plan rule on fail: stop, record, release the benchmark only.
 - **Links:** private result `private/lab/opencat/r1dev-veto-c.json` (local, counts only); [open-cat plan](../planning/plans/2026-11-16-open-cat-line.md).
+
+### 2026-11-19 M3 sealed gold review 1: approved with fixes
+
+- **Who:** GPT 6.2 Sol (medium), task 70423d80; fixes by Sol (high), task da23d524.
+- **What:** Independent review of 32 sealed parents (64 inputs, 1,640 row instances) and 30 recomputed history answers. Review stays in the sealed root.
+- **Why:** Gold must be checked before any model is scored on the sealed test.
+- **Outcome:** 7 recoverable OCR description nulls across 4 parents (0.85% of OCR rows; parent 95% upper 26.4%). Scorer gap: an exact copy of the gold misses 26 of 820 sampled OCR rows (null date, null account or null-description collisions); all 820 native rows pair. History 30/30 correct (95% upper 9.5%). The public aligner cannot be replayed on sealed gold (it would break 193 correct wrapped values).
+- **Next:** Sol da23d524 repairs the 7 labels in the sealed wrapping logic, makes the scorer self-match 100% of exact gold on sealed and public inputs, and refreezes the exclusion file.
+- **Links:** sealed review (local, sealed root only); ba330db.
