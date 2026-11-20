@@ -1,7 +1,7 @@
 {
   "version": 1,
   "kind": "m4_admission_request",
-  "admission_status": "awaiting_custodian",
+  "admission_status": "admitted",
   "canonicalization": {
     "layout_and_sets": "M3 canonical JSON (UTF-8, sorted keys, compact, one LF); SHA-256",
     "relative_layout": "grouping, account scope, topology, and order-insensitive semantic field set",
@@ -9,7 +9,7 @@
     "normalized_intake": "M3 legacy.norm per raw page in page order, then canonical JSON SHA-256",
     "normalized_intake_text": "M3 legacy.norm of LF-joined raw pages, then canonical JSON SHA-256"
   },
-  "frozen_exclusions_sha256": "32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493",
+  "frozen_exclusions_sha256": "853dc4e9472a2267d70418c131e732cc46909aeb8e21f620e2ba1b92649fc2db",
   "recipe_sha256": "1faad36c1ce1416169abfa74dda4534292bc6c4a12f1d6e4455acfbd1f34bd8b",
   "prior_receipt_sha256": "e083df18527914ac99e712e3b4cf762d238907c2b0b7c3cd84874cb995049cf5",
   "overlap_checker_sha256": "75d80f1d4e240baa3ab96890f6c45d1546e6e65571e4721a369aa410a5eecd5a",
