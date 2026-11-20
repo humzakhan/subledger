@@ -1,6 +1,6 @@
 # M3 sealed build
 
-The sealed extraction and history inputs are pinned for custody. The Phase A overlap check found one structural overlap. The M4 admission gate fails when any finding is present.
+The sealed extraction and history inputs are pinned for custody.
 
 The extraction targets have code and source-evidence checks. Independent human gold review and the custodian's one-time unlock are pending. The sealed exclusion slot pins the do-not-train inventory.
 
@@ -100,6 +100,16 @@ The 480 paired inputs have 353 distinct normalized text fingerprints. Equal norm
 | seed | 0 | 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570 |
 | statement or ledger | 0 | 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570 |
 | template or generator | 0 | 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570 |
+| M4 vs frozen public or legacy content | 0 | 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570 |
+| M4 vs frozen public or legacy fingerprint | 0 | 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570 |
+
+## Custodian adjudication and admission
+
+**BLOCKED.** The frozen Phase A rerun reproduced one `relative_layout_shape`
+finding against an `unseen_reserved` family. Every other finding category was
+zero. Retire M4 layout `f09`. Avoid grouping the primary transaction register
+into activity-day blocks.
+Recheck the replacement design and the actual M4 corpus before admission.
 
 ## Pins and plan §11
 
@@ -108,12 +118,18 @@ The 480 paired inputs have 353 distinct normalized text fingerprints. Equal norm
 | Sealed root manifest | 034e8b76ece05da91423eadb61b677d7c5dceb513fa41de31ee6cdd19c77910e |
 | Sealed inventory | bea8fe7107bbdab269afc075ef9c8d7ee873006f92f2a2b8899a1e0df9dff0d7 |
 | Exclusion file at sealed handoff | c769f5750c1001af0f8487757f16a1f43274eb80d2a6671c9fe5409563843e15 |
-| Overlap receipt, Git LF bytes | af1b0e21e4df04c0fb1be217b3d9ffe6ec93157c3f177c1b4985c32c5be707e0 |
+| Sealed-build overlap receipt, custodian archive | af1b0e21e4df04c0fb1be217b3d9ffe6ec93157c3f177c1b4985c32c5be707e0 |
+| Public gold review 2 exclusion handoff | cf502432fdf0d8d9225f1522edc599826a6bb4c7dd373177f29a245ecf5e15f1 |
+| [Frozen exclusion file](../../configs/reader/m3-exclusions-v1.json) | 32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493 |
+| [Frozen rerun receipt](sealed-overlap-receipt.json), Git LF bytes | e083df18527914ac99e712e3b4cf762d238907c2b0b7c3cd84874cb995049cf5 |
 
-- One layout pair matched the structural-relative fingerprint. M4 admission stays blocked pending custodian adjudication and a new check on the planned M4 corpus.
 - The final producer resumed after a font resource-name guard correction. The PDF design, planned parent groups and alignment source pin stayed fixed.
 - Independent human gold review and the one-time custodian unlock remain pending. The local review index contains 32 representative parents and 64 paired inputs.
 - Literal intake coverage for U+00A0, U+202F and U+FB01 is reported above. The benchmark keeps the pinned intake behavior.
-- The full exclusion freeze needs 2 public manifest pin refreshes. The check compared the public pins and the current documented public revisions.
+- Public gold review 2 refreshed both manifest pins and added 56 public content
+  hashes. The 2 current and 2 superseded manifest/index pairs and 48 revised
+  targets bring the public content exclusion set to 2,059. The supplied
+  superseded hashes remain reserved. The rerun verified both current manifest
+  pins and all 280 public structural fingerprints.
 - The compact public wire recognizes public period headings. Sealed scoring should use full rows-v1 predictions and a custodian-owned, one-time run receipt.
 - Scope covers Phase A and its smoke fixtures. The future M4 corpus and future M3 baseline and candidate scores require separate receipts.

@@ -276,12 +276,19 @@ See the [layout handoff](../../experiments/reader/m4/README.md) and
   quotas and contracts are unchanged.
 - M4 projects the four public M3 structural records into its own renderer.
   It uses independently authored wording, M4 seed namespaces and its own
-  pagination. M3's frozen reusable design hashes and custodian overlap receipt
-  still gate use. Journal and Now-board text go to the parent for integration.
+  pagination. The custodian verified all four reusable design pins. Journal
+  and Now-board text go to the parent for integration.
 - The native Windows Python renderer lacked a Pango/GLib library. The smoke used
   the local WSL Ubuntu stack with the project's locked dependencies installed
   offline. No package or lock changes were needed.
-- Phase B needs the final M3 contract/exclusion pins and rows-v1 legacy adapter
+- M3 froze the [exclusion file](../../configs/reader/m3-exclusions-v1.json)
+  at SHA-256 `32506ac701417ed3a1c7188a66e088a5cad656712d3d46ebb4a9afb6d77c7493`.
+  The [custodian rerun](../../reports/m3/sealed-overlap-receipt.json)
+  verified the public pins and found one prohibited structural relative among
+  the 12 Phase A layouts and 12 smoke fixtures. Admission is **BLOCKED**.
+  Retire M4 layout `f09` and avoid grouping the primary transaction register
+  into activity-day blocks. Submit the replacement for custodian review.
+- Phase B also needs the final M3 contract pins and rows-v1 legacy adapter
   evidence, the M4 licences and split pins, and both the structural and content
-  overlap checks. The [handoff](../../experiments/reader/m4/README.md#phase-b-handoff)
+  overlap checks for the planned corpus. The [handoff](../../experiments/reader/m4/README.md#phase-b-handoff)
   records the exact inputs and order.
