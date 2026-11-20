@@ -88,8 +88,8 @@ The public root is F:/projects/finance-models-data/bench/reading-v1/public.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| dev.manifest.json | 1233e5c10e1cebd8305d44303a77ea40791ecd51e265f0e9c5b5f1e016ae50da |
-| seen-family-public.manifest.json | f3e3ec33f999845f74861a0c0c0f8006f971c844b3ad9cb099ebaf01362b58aa |
+| dev.manifest.json | 908f616746f9df170f86667842494929923784913353247954ff6a15c92252c1 |
+| seen-family-public.manifest.json | 61a1ee6cb182d087d568faa84aea9ea006e8ed289d5006088e2b387881a46f34 |
 | rows-v1 to bench-json-1 adapter | 2804d808badf12f5758ab8db5896f9013d764d108bf5d08f2f78f7f00bc9fb60 |
 
 The original public exclusion inventory had 2,003 content hashes and 280

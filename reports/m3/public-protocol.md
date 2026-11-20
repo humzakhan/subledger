@@ -32,7 +32,9 @@ separate. Every parent and question stays in its denominator. Row matching
 first uses account, transaction date, normalized description and fixed
 occurrence order. A gold row with a null description can then pair by account
 and transaction date if exactly one gold row and one prediction remain in
-that scope. Collisions stay unmatched. Amount has no role in either join.
+that scope. Leave the candidate unmatched if its normalized identity was
+already used in keyed matching. Collisions stay unmatched. Amount has no role
+in either join.
 Complete row exactness requires matching values and a matching reason for
 each null. Signed exact uses
 Decimal value and currency on matched rows. Reconciliation tests the posted
@@ -46,14 +48,22 @@ joined spelling. Its span still addresses the original characters and spaces.
 Description scoring applies the same allowlist. Characters lost or substituted
 by OCR leave the exact description null. The extraction index stores reviewed
 losses in the variant's `target_review.description_null_subtypes`, keyed by
-one-based target row number. The rows-v1 null reason remains `illegible`.
+one-based target row number. The index's `target_review` also identifies the
+base manifest and the exact aligner used for the reviewed rebuild. The rows-v1
+null reason remains `illegible`.
 The compact transport uses that reason for a null description because every
 public fixture transaction has a printed description.
 
 The headline is the equal-weight mean of seen and unseen parent means where
 both strata exist. Within each parent, each observed input type has equal
-weight. Field exactness counts known targets and penalizes non-null values for
-unsupported fields and unmatched emitted rows. With only the seen stratum on
+weight. Field exactness counts every known target field, including a known
+description predicted as null or missed entirely. A populated prediction for
+a null gold description is wrong and adds one to the denominator, even when
+the row pairs by account and date. A null prediction on a null target is
+scored separately for exact abstention and its reason. Other unsupported
+populated fields on matched records also add one to the denominator. Each
+unmatched emitted transaction row adds the full rows-v1 field width (15),
+including invalid emitted rows. With only the seen stratum on
 dev, the headline reports that stratum's macro mean and unseen loss is
 undefined. Bootstrap draws use 2,000 whole-statement samples with replacement
 and seed 2026111904, stratified by seen/unseen. The same draws apply to both
