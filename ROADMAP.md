@@ -16,8 +16,8 @@ History and numbers go in the [notebook](notebook/timeline.md), not here.
 
 | Workstream | Milestone · step | Owner (agent · task/thread) | State | Updated | Next action | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Lock tm-cat | M1 · R1-dev veto vs zero-shot 4B | Claude Haiku · veto part 2 | ◐ running | 2026-11-19 | Record veto; S4 go/no-go; lock recipe C (no new levers or pilots); then tm-gate calibration and E-test once | none |
-| Reader eval | M3 · exclusions frozen (9b0694e, 32506ac7); sealed gold review running | Sol 6.2 · sealed reviewer 70423d80 | ◐ running | 2026-11-19 | Accept sealed gold; custodian recheck of M4 admission request; re-score queued stock-9B/v5.3 on dev 908f6167 | GPU busy (veto); comparator halted for user budget |
+| Lock tm-cat | M1 · S4 go/no-go after R1-dev veto FAIL (C −6.47 pts vs zero-shot 4B; limit −1.0) | Claude Opus high · a9878b5c | ◐ running | 2026-11-19 | Decision recorded in open-cat plan; plan says fail = stop and release the benchmark only | none |
+| Reader eval | M3 · exclusions frozen (9b0694e, 32506ac7); sealed gold review running | Sol 6.2 · sealed reviewer 70423d80 | ◐ running | 2026-11-19 | Accept sealed gold; custodian recheck of M4 admission request; re-score queued stock-9B/v5.3 on dev 908f6167 | Stock-9B dev run started on GPU (veto done); comparator halted for user budget |
 | 9B data | M4 · phase B1: retire f09, freeze recipe + 4 dev layouts, admission request | Sol 6.2 high · f6ac30a2 | ◐ running | 2026-11-19 | Custodian recheck of reports/m4/admission-request.json; then 160-statement pilot + 64-pair review; then bulk | none |
 
 State: ◐ running · · next · ⏸ blocked · ✓ done (then delete the row) · ✗ failed (then delete the row)

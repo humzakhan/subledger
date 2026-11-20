@@ -731,3 +731,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** The match was a prohibited unseen_reserved relative: M4 admission BLOCKED until M4 train layout f09 (activity-day register blocks) is retired; no M4 layout may group the register into activity-day blocks. All other overlap counts 0. Frozen exclusion SHA-256 32506ac7. Smoke PDFs are not byte-reproducible (0/12).
 - **Next:** M4 phase B1 (Sol f6ac30a2): replace f09, freeze recipe and dev layouts, deterministic PDFs if feasible, admission request; then custodian recheck.
 - **Links:** 9b0694e; [overlap receipt](../reports/m3/sealed-overlap-receipt.json).
+
+### 2026-11-19 tm-cat R1-dev veto: FAIL
+
+- **Who:** Claude Haiku (local, counts only), veto part 2; decision by Claude Opus high, task a9878b5c.
+- **What:** Scored recipe C (local retrain, descriptions off) and the zero-shot stock 4B on private R1-dev.
+- **Why:** S4 gate: no R1-dev drop > 1 pt vs the zero-shot 4B.
+- **Outcome:** Top-1 all: C 32.84%, stock 4B 39.30%, delta −6.47 pts (limit −1.0): FAIL. Wall time: C predict 3,887 s, stock 4B 6,048 s. Caveat: the wrapper does not forward `--descriptions-off`; the runner was invoked directly with it and scored via `--pred` (no scoring code changed). GPU hit 95-100% during the 4B run.
+- **Next:** S4 go/no-go (Opus high) checks the comparison is like-for-like and records the decision; plan rule on fail: stop, record, release the benchmark only.
+- **Links:** private result `private/lab/opencat/r1dev-veto-c.json` (local, counts only); [open-cat plan](../planning/plans/2026-11-16-open-cat-line.md).
