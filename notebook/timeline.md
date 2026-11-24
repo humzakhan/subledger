@@ -803,3 +803,12 @@ User decision: release what was trained on public and fictional data as **Tickma
 - **Outcome:** Stock 9B extraction headline 0.0666 (CI90 0.038 to 0.096); history exact-supported 0.000. v5.3 headline 0.0014 (CI90 0.0006 to 0.0023), so the control passes (≤ 0.30); 186 history call-budget errors. Paired v5.3 − stock −0.065 (CI90 −0.095 to −0.036). Spot-check: stock schema-valid 9.6%, strict JSON 10.4%, row recall 0.092, row precision 0.822, signed amount exact 0.938 on matched rows; all 240 windows finished with `stop`, 215 end with a code-fence character; history made 35 tool calls for 200 questions. The low stock score is likely dominated by output-format or harness loss, not reading. Not yet a trustworthy baseline.
 - **Next:** Paused per user. When resumed: diagnose fence/cleanup parsing and the history call loop, then re-score (no rerun needed if parsing alone).
 - **Links:** runs/stock/192482c83efd935fd3d8/rescore-fab347a1, runs/v53/155cce1ca24cf7431124 (local, public bench).
+
+### 2026-11-24 Handoff written; north-star rethink open
+
+- **Who:** Claude Opus 5.5 orchestrator, at the user's request.
+- **What:** Wrote a handoff prompt covering project state, the M3 scoring/harness bug (fix #1), why the classifiers look worse (private vs open line, different metric), and the proposed north-star rethink (offline toolkit: reading bench, generator, exact-money harness, conditional tm-reader-9b, categorizer as a local recipe).
+- **Why:** User asked to capture everything discussed; real financial data is scarce publicly, so the north star may change.
+- **Outcome:** Handoff committed. Project still paused.
+- **Next:** User decides on the north-star rewrite; recommended first action on resume is fix #1 (Sol medium).
+- **Links:** [handoff](../planning/handoffs/2026-11-24-handoff.md).
