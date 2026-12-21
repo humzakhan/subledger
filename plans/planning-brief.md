@@ -383,3 +383,105 @@ when they start.
 - S-M0-09 Backend interface, local-cpu backend, conformance suite
 - S-M0-10 CLI surface and `commands`/`schema`/`doctor`
 - S-M0-11 End-to-end Classify example on synthetic data (the M0 gate)
+
+## 14. Coordinator decisions after R-01 and R-02 (2026-12-21)
+
+These override earlier sections where they conflict. Writers apply them, and
+ADR-016..019 record them.
+
+- **D1 Minimal M0, proof before platform** (F-01-01, F-02-26). M0 shrinks to
+  about 6 slices and about 80–100 REQs:
+  1. skeleton, envelope, exit codes, money types, privacy refusal (exit 8);
+  2. task-spec loader, which validates every shape name but implements
+     Classify only (no plugin hook yet);
+  3. a human-run holdout carve with a secret salt, import, a sealed store,
+     and time-based or group-based splits;
+  4. in-process train and predict behind the Backend signatures, with
+     baselines for majority class, keyword rules and TF-IDF + logistic
+     regression;
+  5. scorer and report;
+  6. about 9 CLI commands, plus the gate.
+
+  The M0 gate has four parts:
+  1. the synthetic flow runs in CI and is labelled smoke;
+  2. the owner runs a real categorisation export with a time-based holdout;
+  3. a fresh coding agent completes the flow from `subledger commands --json`
+     alone;
+  4. a paper exercise writes the statement-extraction task against the M0
+     contracts and lists the gaps.
+
+  Deferred REQs are **re-tagged with a milestone and a named trigger**, not
+  deleted. Examples: the ledger hash chain and budget reservation move to the
+  first paid backend; the detached runner moves to the first long job.
+- **D2 Isolation tiers** (F-01-02, F-02-02, F-02-19). The guarantee is stated
+  honestly by tier:
+
+  | Tier | Name | What it means |
+  |---|---|---|
+  | T0 | convention | rules only |
+  | T1 | sealed | holdout carved by a human with a secret salt; protected store outside the project dir, at a path pinned at init; gate, metric and split frozen into the protected store at lock; budget and quota kept out of `project.toml` |
+  | T2 | isolated | scorer and holdout run under a separate OS user, container or VM |
+
+  Every report stamps its tier and the scorer code hash. An autonomous
+  engineer loop may run only at T2, which arrives in M1. At T0 and T1 a human
+  drives the run. Holdout membership must not be queryable.
+- **D3 One approval design** (F-02-01). `model promote` reads `/dev/tty` and
+  promotes in the same process, so no token ever exists. The pty bypass is an
+  accepted risk at T0/T1 and closed at T2. Budget increases use the same
+  mechanism. Promotion is M1; the M0 gate only proves that promoting a smoke
+  result is refused.
+- **D4 Names**:
+  - privacy classes are `local_only | cloud_allowed | public`;
+  - splits are `train | dev | holdout`;
+  - exit 1 is an internal error;
+  - error codes are UPPER_SNAKE with an `E_` prefix.
+- **D5 ADRs**:
+  - ADR-013 (Typer) is accepted;
+  - ADR-014 (HTTP + SSE) is accepted for M4;
+  - ADR-015 is amended: M0 runs jobs in process, the detached subprocess
+    comes in M1 and SPEC-008's departures are recorded;
+  - all of them have status accepted.
+- **D6 Gates and metrics** (F-01-03/05/06/13):
+  - gates are relative to the best baseline plus absolute floors, with
+    confidence intervals (Wilson or bootstrap);
+  - accuracy at coverage, with abstention routed to review, is a first-class
+    metric;
+  - the no-float rule applies to money only, and metrics may be floats;
+  - splits default to time-based or grouped (vendor near-duplicates stay on
+    one side), and random splits need an explicit flag;
+  - OUT-01 is reworded to "beats baselines on a real holdout"; the teacher
+    margin applies only where the teacher may see the data;
+  - the planner never climbs a rung on holdout results, only on dev.
+- **D7 Labelling** (F-01-04). Importing the user's history (past categorised
+  transactions from their books) is the premise. Starter models are optional
+  and smoke-labelled, never a requirement.
+- **D8 Shapes** (F-01-07). A shape is defined by its scoring contract. Classify
+  is built first, then Extract. The set closes at M3 (amends ADR-005).
+- **D9 MCP stays in M1** (F-01-12, F-02-14). The M0 tool manifest is dropped.
+  M0 proves agent-nativeness through the gate's agent-driven CLI test.
+- **D10 Agent transcript is a remote log** (F-02-08). For `local_only` tasks,
+  CLI `--json` output redacts row content by default (CLI and MCP alike). A
+  human sets `expose_to_host` in protected config. Document text always goes
+  in a delimited untrusted field, and teacher prompts are hardened against
+  injected text (F-02-21).
+- **D11 Contract fixes** (F-02-03/04/06/09/10/11):
+  - IDs exclude absolute paths;
+  - fix the `run start` step order;
+  - one leak-scan helper decodes Parquet and SQLite and looks for planted
+    sentinels;
+  - fix the missing reads and inconsistencies in the slices.
+- **D12 Licences** (F-02-20). CI runs a dependency licence scan that denies
+  AGPL and GPL, replacing the name list.
+- **D13 Entity model** (F-01-15). One project is one bookkeeping entity (a
+  client's books). Multiple clients means multiple projects (ADR-018).
+- **D14 Runtime** (F-01-11). M2 becomes a simple batch predict runtime.
+  Adapter hot-swap becomes a measured experiment, not a commitment.
+- **D15 Outside user** (F-01-09). Recruit 1–2 design-partner accountants
+  during M1, and run a CLI-guided trial before M4.
+- **New ADRs:**
+  - ADR-016 proof-first M0 and MCP timing;
+  - ADR-017 isolation tiers and approval;
+  - ADR-018 one project per entity;
+  - ADR-019 metrics, gates and splits.
+
+  Writer A owns ADR-016..019.
