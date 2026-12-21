@@ -1,8 +1,8 @@
 # ADR-014 Local API protocol
 
-- Status: proposed
+- Status: accepted (applies from M4; nothing is built before then)
 - Date: 2026-12-21
-- Deciders: project owner to confirm. Recommendation by the planning run.
+- Deciders: project owner and coordinator (`plans/planning-brief.md` section 14, D5). Recommended by the planning run, accepted 2026-12-21 **for M4**.
 - Serves: OUT-05, OUT-07
 - Related: ADR-002, ADR-009, ADR-015, SPEC-013, SPEC-014
 
@@ -32,7 +32,7 @@ The desktop UI is one client. Other local tools might use the API later.
 | D. **Tauri IPC commands to Rust that shell out to the CLI** | No network port | Puts a Rust layer between UI and core. Duplicates the contract. Event streaming awkward. Does not help other local clients |
 | E. **Unix domain socket or named pipe** with HTTP on top | No TCP port. File permissions give access control | Windows named pipes complicate it (M5). Web views and ordinary tools handle it poorly |
 
-## Decision (recommended)
+## Decision
 
 Use **HTTP/1.1 with JSON bodies and SSE**, served by an ASGI application (the
 framework, FastAPI or plain Starlette, is chosen in SPEC-013), bound to

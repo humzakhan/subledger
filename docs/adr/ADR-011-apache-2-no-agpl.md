@@ -29,11 +29,11 @@ common PDF library choice.
 - **No AGPL dependency**, direct or transitive, including optional extras and
   desktop bundles.
 - **PyMuPDF is banned.** Use **pypdfium2** and **pdfplumber** for PDF work.
-- GPL-family dependencies need their own ADR before use.
-- A CI licence scan fails on AGPL. New dependencies are checked when added.
+- GPL-family dependencies are denied by the scan. An exception needs its own ADR before use.
+- A CI **dependency licence scan** reads the licence metadata of every locked package and fails on AGPL or GPL, and on an unknown licence that is not on a reviewed allowlist. It replaces a list of package names (D12). New dependencies are checked when added.
 - The **model registry records each model's licence**. Base models with licences
   that bar redistribution of derived adapters or commercial use cannot be used in
-  project-distributed starter models or official presets. A user may still use
+  project-distributed starter models (optional, `smoke`-labelled) or official presets. A user may still use
   such a model locally on their own task, after the registry shows the licence.
 
 ## Consequences

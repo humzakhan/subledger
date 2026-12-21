@@ -4,7 +4,7 @@
 - Date: 2026-12-21
 - Deciders: project owner (`plans/planning-brief.md`, section 3, constraint 4)
 - Serves: OUT-01, OUT-06
-- Related: ADR-002, ADR-006, RISK-13
+- Related: ADR-002, ADR-006, ADR-019, RISK-13
 
 ## Context
 
@@ -41,10 +41,9 @@ contracts, models' output schemas, metrics, checks or logs.
   scores it (it is a field like any other).
 - Mixed currencies in one calculation are an error unless a rate source is
   named.
-- **Costs and budgets** follow the same rule. The ledger stores USD as an integer
-  in a fixed small unit (micro-USD is the proposal). The envelope's `cost_usd`
-  field is serialised without a binary float (a decimal string is the proposal).
-  SPEC-002 and SPEC-008 fix both.
+- **Costs and budgets** follow the same rule. The ledger stores USD as integer
+  micro-USD. The envelope's `cost_usd` is a decimal string with exactly six places
+  built from micro-USD (for example `"0.012300"`), as SPEC-002 fixes.
 
 ## Consequences
 
@@ -58,3 +57,8 @@ contracts, models' output schemas, metrics, checks or logs.
   decoder converts to minor units, then the checks run.
 - Open question for SPEC-002: how large amounts are serialised in JSON (as
   integers, which exceed 2^53 only for very large values, or as strings).
+
+## Amendment (2026-12-21)
+
+ADR-019 narrows the scope of the no-float rule to **money only**. Metrics (accuracy,
+F1, confidence intervals) may be floats. Exact counts remain the recorded form.

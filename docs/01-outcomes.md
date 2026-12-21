@@ -16,49 +16,61 @@ Each outcome below has:
 
 | ID | Outcome (short) | Proven at | Main specs |
 |---|---|---|---|
-| OUT-01 | Small local model meets the gate and is near the teacher on a real holdout | M1 | SPEC-004, SPEC-007 |
+| OUT-01 | A small local model beats the baselines on a real holdout and meets its gate | M1 | SPEC-004, SPEC-007 |
 | OUT-02 | A new task needs no new core code | M3 | SPEC-003, SPEC-004 |
 | OUT-03 | Local first: client data never leaves without opt-in | M0 | SPEC-003, SPEC-009, SPEC-013 |
 | OUT-04 | Every promoted model has reproducible lineage | M0 | SPEC-001, SPEC-007, SPEC-010 |
 | OUT-05 | Agent native: every capability via CLI `--json` and MCP | M1 | SPEC-002, SPEC-013 |
-| OUT-06 | Controlled spend | M0 | SPEC-008, SPEC-009 |
+| OUT-06 | Controlled spend | M3 (arithmetic in M0) | SPEC-008, SPEC-009 |
 | OUT-07 | A non-technical user trains a preset in the desktop app | M4 | SPEC-014 |
 | OUT-08 | A new training backend is a package | M3 | SPEC-009 |
 
 ---
 
-## OUT-01 Small local model meets the gate and is near the teacher on a real holdout
+## OUT-01 A small local model beats the baselines on a real holdout
 
 **Definition.** For a task, a model of at most 9B total parameters, running
-locally, meets every gate threshold in the task spec and scores within the task
-spec's agreed margin of the teacher on a real (or explicitly designated)
-holdout. "Teacher" means the model that labelled the data: a cloud model, a
-large local model within the cap, or the human review baseline. The margin is
-a field in the task spec, not a global constant. The scorer checks every output
-field, including signs and amounts.
+locally, meets every gate threshold in the task spec on a real (or explicitly
+designated) holdout. The gate is **relative to the best baseline** (majority
+class, rules and each lower rung) **plus absolute floors**, and each gated metric
+is judged on the **lower bound of a confidence interval** (Wilson or bootstrap),
+not a point value ([ADR-019](adr/ADR-019-metrics-gates-splits.md)). The scorer
+checks every output field, including signs and amounts. The comparison with the
+teacher is an extra line in the report, and it applies only where the teacher is
+allowed to see the data (not `local_only`). The margin is a field in the task
+spec, not a global constant.
 
-**How measured.** The scorer ([SPEC-007](spec/)) runs the candidate and the
-teacher on the same locked holdout and writes `metrics.json` and a report. The
-report states the holdout's origin (real or designated), its size, each gate
-threshold, each result and the confidence interval. A model scored only on
-synthetic data is labelled `smoke test` and does not count.
+**How measured.** The scorer ([SPEC-007](spec/)) runs the candidate and every
+baseline on the same locked holdout and writes `metrics.json` and a report. The
+report states the isolation tier and scorer code hash, the holdout's origin (real
+or designated), its split rule (time-based or grouped by default) and its size,
+each gate threshold, each result with its interval, and the baselines table. It
+also reports **accuracy at coverage**: accuracy on the rows the model answers at a
+stated coverage, with the abstained rows routed to review. The coverage point is
+chosen on the dev split, never on the holdout. A model scored only on synthetic
+data is labelled `smoke` and does not count.
 
 **Proven at.** M1, by two presets: categorisation on CPU and statement
-extraction on MLX, each against a real holdout owned by the project owner.
-M0 shows the machinery on synthetic data only.
+extraction on MLX, each against a real holdout. A result from one set of books is
+labelled as a single-entity result; a preset counts as proven when it has passed
+on more than one unrelated set of books (the owner's own, plus the design
+partners' from M1). M0 already produces the first real number: the owner runs a
+real categorisation export with a time-based holdout and the report shows each
+rung against the baselines.
 
-**Counter-metric.** *Field-level regressions and abstention rate.* A model that
+**Counter-metric.** *Field-level regressions and review load.* A model that
 reaches the gate by returning confident wrong values (a flipped sign, a wrong
-account) or by abstaining on many rows has not met the outcome. Track
-per-field error rate and the share of rows routed to human review. Also hold
-latency and memory inside the task's `limits`.
+account) or by abstaining on many rows has not met the outcome. Track per-field
+error rate, the share of rows routed to human review, and the gap between holdout
+score and the correction rate in use ([RISK-15](risks.md)). Also hold latency and
+memory inside the task's `limits`.
 
 ---
 
 ## OUT-02 Any task expressible as task spec plus shape needs no new core code
 
 **Definition.** Adding a task whose input, output, checks and metric fit one of
-the six shapes (or a declared custom-shape plugin) is a change to a task spec,
+a built shape (or a declared custom-shape plugin, once one exists) is a change to a task spec,
 a preset package and, if needed, a recipe package. It is not a change to
 `subledger` core, the CLI, the MCP server or the scorer.
 
@@ -67,10 +79,13 @@ changed under core paths (everything outside `tasks/`, `presets/` and recipe
 packages). The target is zero. Measured on every preset added in M1 and M3, and
 on a held-out set of tasks drafted in M6.
 
-**Proven at.** M3. By then the M1 and M3 presets exist across four shapes
-(Extract, Classify, Match, Detect). The Transform and Explain shapes have no
-preset until later, so M6 (custom tasks) adds the evidence for them. M0 gives
-first evidence: the Classify example is a spec, not code.
+**Proven at.** M3. A shape is defined by its scoring contract
+([ADR-005](adr/ADR-005-six-shapes-custom-plugin.md), amended): Classify is built
+in M0, Extract in M1, and the shape set closes at the M3 review. By then the M1
+and M3 presets exist across the built shapes (Classify, Extract, and Match and
+Detect if their presets are in M3). Transform and Explain have no preset until
+later, so M6 (custom tasks) adds evidence for them. M0 gives first evidence: the
+Classify example is a spec, not code.
 
 **Counter-metric.** *Spec escape-hatch use and spec size.* If zero core change
 is reached only by pushing logic into custom-shape plugins or very large
@@ -85,7 +100,7 @@ and the time an engineer needs to write a spec.
 real client data), no byte of its data, labels, document text or derived
 prompts reaches a cloud backend, a cloud teacher, a remote log or a telemetry
 endpoint. The refusal is made in code, returns exit code 8 and error code
-`privacy_refused`, and does not depend on a warning the user can ignore. Cloud
+`E_PRIVACY_REFUSED`, and does not depend on a warning the user can ignore. Cloud
 use needs an explicit opt-in recorded in the task, per task.
 
 **How measured.**
@@ -125,7 +140,8 @@ recorded seed and compare scores to the tolerance. A lineage completeness test
 fails if any field is missing. `spec_check` rejects a promotion record without
 all fields.
 
-**Proven at.** M0, on the Classify example.
+**Proven at.** M0, on the Classify example: lineage is recorded for every run and the
+reproduction test passes. The first champion (M1) adds the approval audit row.
 
 **Counter-metric.** *Lineage cost.* Track storage per run and the time added
 to a run by recording lineage. Reproducibility that nobody can afford to keep
@@ -150,12 +166,16 @@ and `subledger doctor`.
    command (or a documented reason).
 2. Schema snapshot tests fail on any breaking change to an envelope or
    exit code without a version bump.
-3. A scripted agent session (using a recorded transcript) completes the Classify
-   flow through the CLI with no human text parsing. From M1 it does the same
-   through the MCP server.
+3. **A fresh coding agent completes the Classify flow from
+   `subledger commands --json` alone**, with no prior notes and no human text
+   parsing. This is part 3 of the M0 gate. From M1 a scripted agent session does the
+   same through the MCP server.
+4. For `local_only` tasks, CLI `--json` and MCP output redact row content by
+   default (the agent transcript is a remote log).
 
-**Proven at.** M1. M0 delivers the CLI and the core API the MCP server wraps.
-The MCP server itself is built in M1 (see roadmap note).
+**Proven at.** M1. M0 delivers the CLI and the core API the MCP server wraps, and
+proves agent-nativeness through the agent-driven CLI test in the M0 gate. The MCP
+server is built in M1 ([ADR-016](adr/ADR-016-proof-first-m0.md)).
 
 **Counter-metric.** *Surface drift and agent footguns.* Track differences in
 behaviour between CLI and MCP for the same call (target zero), and the number
@@ -184,9 +204,11 @@ vendor.
 3. Estimate error per backend (actual divided by quote) reported by
    `subledger doctor` and run reports.
 
-**Proven at.** M0, against the fake server. Real vendor billing reconciliation is
-confirmed when the first cloud backend package is added (provisionally M3; see
-roadmap open questions).
+**Proven at.** M3. M0 gives early evidence only: the reservation arithmetic, the
+zero-cost path and the integer micro-USD types. At zero cost no job can approach a
+cap, so the cap itself cannot be proven in M0. The full ledger (reservation, hash chain, in-flight cap)
+is built at the first paid backend (trigger, ADR-016), and real vendor billing
+reconciliation is confirmed when the first cloud backend package is added (M3).
 
 **Counter-metric.** *Over-reservation.* A large buffer can lock budget that
 the job never uses, so affordable jobs are refused. Track the ratio of
@@ -198,17 +220,19 @@ have fit within the cap.
 ## OUT-07 A non-technical user trains a preset end to end in the desktop app, with no code and no API key
 
 **Definition.** A user who is not a developer opens Subledger Desktop, picks a
-preset, imports their data, reviews about 30 items, trains and uses the model,
-without typing a command, editing a file or entering an API key. All steps work
+preset, imports their history (past categorised transactions from their books),
+verifies a sample of labels, trains and uses the model, without typing a command, editing a file or entering an API key. All steps work
 with local training on supported hardware.
 
 **How measured.** A moderated usability session with testers who are not
 developers (for example bookkeepers). Record completion, time per stage,
 errors, points where the tester asked for help and the number of items
 reviewed. The session plan, the tester count and the pass thresholds are set in
-SPEC-014 and recorded before the sessions, not after.
+SPEC-014 and recorded before the sessions, not after. Before M4, one or two
+design-partner accountants are recruited during M1 and run a CLI-guided trial
+(decision D15), and its result decides whether M4 proceeds as planned.
 
-**Proven at.** M4.
+**Proven at.** M4, after the CLI-guided trial with design partners.
 
 **Counter-metric.** *Silent quality loss and trust.* A simple flow must not
 hide failures. Track the share of users who promoted a model that failed or
@@ -235,8 +259,11 @@ changes no file in core.
 3. A "third-party exercise": a backend written from the public docs by someone
    who did not write core, passing conformance with no core change.
 
-**Proven at.** M3, by the first cloud backend package. M0 shows the mechanism
-with `local-cpu`, which is built against the same interface and suite.
+**Proven at.** M3, by the first cloud backend package. M0 shows the interface
+shape only: train and predict run in process behind the Backend method
+signatures, so the interface survives. Entry points, the fake server and the
+conformance suite are built at the second backend (named trigger), which is
+`local-mlx` in M1.
 
 **Counter-metric.** *Lowest-common-denominator interface.* If conformance forces
 every backend to the weakest vendor's feature set, or backends carry

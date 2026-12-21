@@ -66,28 +66,36 @@ stdout.
   "errors": [{"code": "...", "message": "...", "hint": "..."}],
   "run_id": null,
   "job_id": null,
-  "cost_usd": "0"
+  "cost_usd": "0.000000"
 }
 ```
 
 - Logs and progress go to stderr and to `events.jsonl`, never to stdout.
 - `errors[].code` is a stable machine string. `hint` tells an agent what to do
   next. Human text lives in `message`.
-- How `cost_usd` is serialised (a decimal string is the proposal, to avoid a
-  JSON float) is fixed in SPEC-002. See [ADR-004](../adr/ADR-004-money-as-integer-minor-units.md).
+- `cost_usd` is a decimal string with exactly six places, built from integer micro-USD
+  (for example `"0.012300"`), so no JSON float carries money. SPEC-002 fixes the format.
+  See [ADR-004](../adr/ADR-004-money-as-integer-minor-units.md).
+- Error codes are UPPER_SNAKE with an `E_` prefix (for example `E_PRIVACY_REFUSED`). The full
+  table is in SPEC-002 section 1.3.
 
 ### Exit codes (CLI)
 
-| Code | Meaning | Typical `errors[].code` family |
+| Code | Meaning | Typical `errors[].code` |
 |---|---|---|
 | 0 | ok | - |
-| 2 | usage or validation | `usage`, `validation` |
-| 3 | check failed | `check_failed` |
-| 4 | gate failed | `gate_failed` |
-| 5 | budget exceeded, or would be | `budget_exceeded` |
-| 6 | needs human review | `needs_review`, `approval_required` |
-| 7 | backend or transient failure, retryable | `backend_unavailable`, `timeout` |
-| 8 | privacy policy refused | `privacy_refused` |
+| 1 | internal error (an uncaught exception; the traceback goes to stderr and `events.jsonl`, never the envelope) | `E_INTERNAL` |
+| 2 | usage or validation | `E_USAGE`, `E_VALIDATION` |
+| 3 | check failed | `E_CHECK_FAILED` |
+| 4 | gate failed | `E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL` |
+| 5 | budget exceeded, or would be | `E_BUDGET_EXCEEDED`, `E_BUDGET_WOULD_EXCEED` |
+| 6 | needs human review | `E_NEEDS_REVIEW`, `E_APPROVAL_REQUIRED` |
+| 7 | backend or transient failure, retryable | `E_BACKEND_UNAVAILABLE`, `E_JOB_TIMEOUT` |
+| 8 | privacy policy refused | `E_PRIVACY_REFUSED` |
+
+Exit 1 is not in the brief's table. It was added for uncaught exceptions only
+([ADR-013](../adr/ADR-013-cli-framework.md)). SPEC-002 section 1.3 is authoritative for the
+codes and their precedence.
 
 The MCP server and the local API map the same error codes to MCP error content
 and HTTP statuses. The mapping table is in SPEC-013.
@@ -112,22 +120,29 @@ Illustrative nouns (the set is fixed in SPEC-013): `task`, `data`, `run`, `job`,
 `model`, `backend`, `preset`, `project`, plus the self-description commands
 `commands`, `schema` and `doctor`.
 
-**Human-only actions.** Approving a plan's budget and promoting a model are not
-available as non-interactive `--json` commands. They need a human channel: an
-interactive terminal prompt on `/dev/tty` or the desktop app's confirmation
-dialog. They produce an approval record. An agent that runs the same command
-without that channel receives exit code 6 with `approval_required`. Design and
-limits: [security-privacy.md](security-privacy.md).
+**Human-only actions.** Promoting a model and raising a budget are not
+non-interactive `--json` commands. `subledger model promote` opens `/dev/tty` itself
+(not stdin), shows the gate summary, the isolation tier and the spec hash, reads a
+typed confirmation, and promotes **in the same process**. **No approval token ever
+exists**, so none can be passed in a flag or printed in a log. The desktop confirmation
+dialog does the same from M4. Without a terminal the command exits 6 with
+`E_APPROVAL_REQUIRED`. Promotion is built in M1. The pty bypass is an accepted risk at
+tiers T0 and T1 and closed at T2. Design and limits:
+[security-privacy.md](security-privacy.md) section 4.
 
 ## 4. MCP server
+
+Built in **M1** ([ADR-016](../adr/ADR-016-proof-first-m0.md)). There is no MCP tool manifest in
+M0. Until then, coding agents use the CLI, and M0 proves that with a test in which a fresh
+agent completes the flow from `subledger commands --json` alone.
 
 One server, launched with a profile. The official MCP Python SDK. Stdio
 transport first.
 
 | Profile | Tools (from the brief) | For |
 |---|---|---|
-| `use` | `predict`, `submit_correction` | An assistant doing daily work with a champion model |
-| `research` | `task_plan`, `task_run`, `eval_report`, `job_*` (`job_status`, `job_wait`, `job_cancel`, `job_events`) | An engineer agent developing a model |
+| `research` (M1) | `task_plan`, `task_run`, `eval_report`, `job_*` (`job_status`, `job_wait`, `job_cancel`, `job_events`) | An engineer agent developing a model |
+| `use` (with the runtime, M2) | `predict`, `submit_correction` | An assistant doing daily work with a champion model |
 
 Rules, from [ADR-008](../adr/ADR-008-mcp-server-profiles.md):
 
@@ -139,12 +154,12 @@ Rules, from [ADR-008](../adr/ADR-008-mcp-server-profiles.md):
   `{"document": {"trust": "untrusted", "text": "..."}}`. It is never merged into
   a tool description, a prompt template or a message the host treats as an
   instruction. Tool descriptions are static.
-- **Host visibility.** The MCP host is usually a cloud assistant, and its
-  transcript is a remote log. For tasks in privacy class `local_only`, results
-  that carry client data (row contents, amounts, account names) are returned as
-  references and redacted summaries unless the task and the server config
-  explicitly say the host is local or the user has opted in. See
-  [security-privacy.md](security-privacy.md) section 6.
+- **Host visibility.** The agent host is usually a cloud assistant, and its
+  transcript is a remote log. This applies to the CLI as much as to MCP. For tasks in
+  privacy class `local_only`, results that carry client data (row contents, amounts,
+  account names) are redacted by default on **both** surfaces, with row text only in a
+  delimited untrusted field, unless a human has set `expose_to_host` in protected config.
+  See [security-privacy.md](security-privacy.md) section 6.
 - Long-running tools return a `job_id`. They do not block the host session.
 
 ## 5. Local API and desktop
@@ -192,7 +207,7 @@ Rules:
 | Read aggregate eval report | yes | no | yes | yes |
 | Read per-row dev-split output | yes (privacy class permitting) | no | yes (privacy class permitting) | yes |
 | Read holdout labels or per-row holdout output | **no** | **no** | **no** | **no** |
-| Approve a plan or budget | human channel only | no | no | yes, by the user in the UI |
+| Approve a plan that spends money | human channel only | no | no | yes, by the user in the UI |
 | Promote a model | human channel only | no | no | yes, by the user in the UI |
 | Raise a budget | human channel only | no | no | yes, by the user in the UI |
 | Manage jobs | yes | no | yes | yes |

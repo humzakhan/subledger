@@ -12,11 +12,11 @@ conformance, with no core change).
 
 | Package | Runs on | `data_leaves_machine` | Planned |
 |---|---|---|---|
-| `local-cpu` | This machine, CPU | false | M0 (S-M0-09) |
-| `local-mlx` | This machine, Apple silicon, MLX-LM | false | M1 |
-| `together` | Vendor fine-tuning API | true | Not assigned. Provisional M3 |
-| `tinker` | Vendor API | true | Not assigned. Provisional M3 |
-| `runpod` | Rented GPU pod running a checksummed training image | true | Not assigned. Provisional M3 |
+| `local-cpu` | This machine, CPU | false | M0, in process behind the Backend method signatures. Entry points and conformance arrive with the second backend (M1) |
+| `local-mlx` | This machine, Apple silicon, MLX-LM | false | M1 (the second backend: its arrival is the trigger for entry points, the fake server and the conformance suite) |
+| `together` | Vendor fine-tuning API | true | M3 (first cloud backend; the first paid backend triggers the full ledger) |
+| `tinker` | Vendor API | true | M3 or later |
+| `runpod` | Rented GPU pod running a checksummed training image | true | M3 or later |
 | local NVIDIA (Unsloth/PEFT) | This machine, NVIDIA GPU | false | M5 |
 
 Vendor names are candidates, and are verified when the package is written.
@@ -33,11 +33,11 @@ backends/<name>/
   README.md                 capabilities, cost model, privacy statement
 ```
 
-The layout is confirmed in SPEC-009 and S-M0-09.
+The layout is confirmed in SPEC-009 when the second backend arrives.
 
 ## Rules
 
-- A backend declares `data_leaves_machine` truthfully. The suite tests it.
+- A backend declares `data_leaves_machine` and `requires_network` truthfully. The suite tests them, and a backend that needs the network is refused for `local_only` tasks whatever it declares.
 - A backend never reads the project directory, the holdout or the protected store. It
   receives staged data and a JobSpec.
 - No vendor code goes into core. No core import beyond the public backend API.

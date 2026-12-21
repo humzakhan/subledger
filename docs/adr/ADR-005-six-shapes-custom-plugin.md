@@ -4,7 +4,8 @@
 - Date: 2026-12-21
 - Deciders: project owner (`plans/planning-brief.md`, section 5)
 - Serves: OUT-02
-- Related: ADR-006, RISK-07
+- Related: ADR-006, ADR-016, ADR-019, RISK-07, R-01 (F-01-07)
+- Amended: 2026-12-21 by `plans/planning-brief.md` section 14, D8 (see Amendment below)
 
 ## Context
 
@@ -60,3 +61,27 @@ Rules for the plugin path:
   the text matches the input facts.
 - Presets in M1 and M3 cover Extract, Classify, Match and Detect. Transform and
   Explain recipes are specified but have no preset until later.
+
+## Amendment (D8, 2026-12-21)
+
+R-01 (F-01-07) found that six shapes were frozen before a second shape was built,
+and that storage, split and scoring assumed one row in and one label out, which
+Extract, Match and Detect do not satisfy. The decision above is amended as
+follows. The rest of the ADR stands.
+
+1. **A shape is defined by its scoring contract**, not by its name. The contract
+   states the unit of evaluation (a record, a document of records, a candidate
+   set), the alignment rule between predictions and labels, and the per-field
+   comparator.
+2. **Build order.** Classify is built first (M0). Extract follows (M1). Match,
+   Detect, Transform and Explain stay as roadmap names, with no recipe, until a
+   preset needs them. The task-spec loader validates every shape name but
+   implements Classify only. It returns `E_SHAPE_NOT_IMPLEMENTED` for the others.
+3. **The set closes at M3.** At the M3 review the shape set is fixed. Before then,
+   adding or changing a shape is allowed through a spec change. After it, a new
+   shape needs a new ADR.
+4. **No plugin hook in M0.** The custom-shape plugin arrives with the first task
+   that does not fit the built shapes. When it does, plugin metric code stays out
+   of the scorer process's trusted path (ADR-006, ADR-017).
+5. The ladders in `docs/architecture/overview.md` are candidates for shapes not
+   yet built, not commitments.

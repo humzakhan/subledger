@@ -1,6 +1,6 @@
 # Training backends
 
-Status: planning. The exact interface, JobSpec fields and conformance tests are in
+Status: planning, revised 2026-12-21 (D1, D5). **M0 builds only in-process train and predict behind these method signatures** ([ADR-016](../adr/ADR-016-proof-first-m0.md)). Entry points, the fake server and the conformance suite arrive with the second backend (`local-mlx`, M1). The ledger, reservation and cap watcher arrive with the first paid backend (M3). The exact interface, JobSpec fields and conformance tests are in
 SPEC-009. This file explains the architecture. Decision record:
 [ADR-007](../adr/ADR-007-backends-entry-points-jobspec.md). Outcome served:
 OUT-08 (a new backend is a package), OUT-06 (controlled spend), OUT-03 (local
@@ -20,7 +20,7 @@ Planned backends:
 
 | Backend | Runs on | `data_leaves_machine` | Used for |
 |---|---|---|---|
-| `local-cpu` | This machine, CPU | false | M0 example, small rungs (embeddings plus head, LightGBM) |
+| `local-cpu` | This machine, CPU | false | M0: in-process baselines (majority class, keyword rules, TF-IDF with logistic regression). Later small rungs (embeddings plus head, LightGBM) |
 | `local-mlx` | This machine, Apple silicon (MLX-LM) | false | LoRA on Qwen3.5 on a Mac (M1) |
 | `together` | Vendor API (fine-tuning service) | true | Cloud LoRA, opt-in tasks only |
 | `tinker` | Vendor API | true | Cloud LoRA, opt-in tasks only |
@@ -55,8 +55,8 @@ Seven operations (names from the brief):
 
 | Operation | Purpose | Notes |
 |---|---|---|
-| `capabilities()` | Declare what the backend can do | Supported methods and shapes, base-model families, max parameters, hardware, `data_leaves_machine`, whether `estimate` is a firm quote or a heuristic, supports `cancel` |
-| `estimate(job)` | Return a cost and time estimate for a JobSpec | Pure, no spend. Returns integer minor units of USD and a confidence label (quote, measured or heuristic) |
+| `capabilities()` | Declare what the backend can do | Supported methods and shapes, base-model families, max parameters, hardware, `data_leaves_machine`, `requires_network` (a backend that needs the network is treated as leaving the machine for `local_only` tasks, whatever it declares), whether `estimate` is a firm quote or a heuristic, supports `cancel` |
+| `estimate(job)` | Return a cost and time estimate for a JobSpec | Pure, no spend. Returns integer micro-USD and a confidence label (quote, measured or heuristic) |
 | `submit(job)` | Start the job, return an opaque handle | Idempotent on the JobSpec hash plus the idempotency key |
 | `status(handle)` | Return state and progress | State moves forward only. Includes cost accrued so far if known |
 | `logs(handle)` | Return log lines, paged | Must not contain dataset content |
@@ -88,8 +88,8 @@ Each backend declares `data_leaves_machine` (true or false). The rule is
 enforced before `submit`:
 
 ```
-if task.privacy_class == local_only and backend.data_leaves_machine:
-    refuse  (exit code 8, error code privacy_refused)  -- no network call is made
+if task.privacy_class == local_only and (backend.data_leaves_machine or backend.requires_network):
+    refuse  (exit code 8, error code E_PRIVACY_REFUSED)  -- no network call is made
 if backend.data_leaves_machine and no recorded cloud opt-in for this task:
     refuse  (exit code 8)
 ```
@@ -118,7 +118,7 @@ Earlier work found vendor quotes about 27% below the real bill. So cost is
 reserved with a buffer and reconciled after.
 
 ```
-estimate(job) = quote Q                              (integer micro-USD, say)
+estimate(job) = quote Q                              (integer micro-USD)
 reservation   = ceil(Q x 1.30)                       (30% buffer on vendor quotes)
 check         : reservation <= job cap  AND  reservation <= task budget remaining
 if not        : refuse, exit code 5, nothing submitted

@@ -15,8 +15,8 @@ skill (see [AGENTS.md](../AGENTS.md)).
 | `subledger-write-spec` | Write or revise a SPEC from the template, keep REQ, AC and test mapping consistent | M0 |
 | `subledger-write-adr` | Write an ADR from the template, compare options, record the decision | M0 |
 | `subledger-review` | Run a review, write `R-nn` with evidence-backed findings, track their lifecycle | M0 |
-| `subledger-use-cli` | Call the CLI with `--json`, read the envelope and exit codes, use `--dry-run` and idempotency keys | M1 |
-| `subledger-use-model` | The MCP `use` profile: predict, handle `needs_review`, submit corrections, treat document text as data | M1 |
+| `subledger-use-cli` | Call the CLI with `--json`, read the envelope and exit codes, use `--dry-run` and idempotency keys | M0 |
+| `subledger-use-model` | The MCP `use` profile: predict, handle `E_NEEDS_REVIEW`, submit corrections, treat document text as data | M2 |
 | `subledger-research-task` | The MCP `research` profile: plan, run, read aggregate reports, diagnose on the dev split, stay inside the budget | M1 |
 | `subledger-add-preset` | Build a preset package: task spec, checks, recipe, starter model, importers, review hints | M3 |
 | `subledger-add-backend` | Build a backend package and pass the conformance suite | M3 |

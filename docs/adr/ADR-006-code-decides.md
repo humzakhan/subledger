@@ -4,7 +4,7 @@
 - Date: 2026-12-21
 - Deciders: project owner (`plans/planning-brief.md`, section 3, constraint 3)
 - Serves: OUT-01, OUT-04, OUT-06
-- Related: ADR-004, ADR-008, RISK-02, RISK-13
+- Related: ADR-004, ADR-008, ADR-017, RISK-02, RISK-13
 
 ## Context
 
@@ -58,3 +58,12 @@ The enforcement design (layers, limits, what is not guaranteed) is in
   (RISK-13), so each check ships with known-bad fixtures.
 - Changing the scorer, checks, gates or ledger code needs a review by someone
   other than the author.
+
+## Amendment (2026-12-21)
+
+ADR-017 refines two statements above. The protection described here holds by
+isolation tier (T0 convention, T1 sealed, T2 isolated), not unconditionally. The
+"human approval token" is replaced by one human-only `model promote` command that
+reads `/dev/tty` and promotes in the same process, so no token exists. The
+decision to keep promotion with a human stands. The holdout `dev` split is named
+`dev` (ADR-019).

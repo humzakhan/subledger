@@ -16,8 +16,8 @@ one interface (`capabilities`, `estimate`, `submit`, `status`, `logs`, `cancel`,
 `fetch_artifacts`) and declares `data_leaves_machine`. See
 [architecture/training-backends.md](architecture/training-backends.md).
 
-**Champion.** The promoted model for a task. Promotion needs a passing gate and a
-human approval token.
+**Champion.** The promoted model for a task. Promotion needs a passing gate on real
+evidence and a human confirmation (see Promotion).
 
 **Check.** Deterministic code that rejects bad labels and bad outputs. Examples:
 balance reconciliation, amount appears in the source, account exists, tax code valid
@@ -44,17 +44,22 @@ and lineage. It contains no data.
 **Planner.** The rule-based choice of rungs from task, data profile and hardware.
 Presets need only the planner.
 
-**Preset.** A packaged common task: task spec, checks, recipe, starter model (trained
-by the project on synthetic or public data), importers and review layout hints.
+**Preset.** A packaged common task: task spec, checks, recipe, importers and review
+layout hints. The user's own history is the main label source. A starter model
+(trained by the project on synthetic or public data) is optional, labelled `smoke` and
+never a requirement.
 
 **Recipe.** A shape's data build, training method, metric defaults and model ladder.
 
 **Run.** One pipeline attempt for a task. It can contain jobs.
 
-**Shape.** One of six recipe families: Extract (document to structured JSON),
-Classify (item to label), Match (pair to score; rerankers live here), Detect (items
-to flags with reasons), Transform (facts to entries that must balance), Explain
-(numbers to grounded text). A declared **custom-shape plugin** is the escape hatch.
+**Shape.** A recipe family, defined by its scoring contract: the unit of evaluation, the
+alignment rule and the per-field comparator. The named shapes are Extract (document to
+structured JSON), Classify (item to label), Match (pair or candidate set to score;
+rerankers live here), Detect (items to flags with reasons), Transform (facts to entries
+that must balance) and Explain (numbers to grounded text). Classify is built first (M0),
+then Extract (M1). The others stay roadmap names until a preset needs them, and the set
+closes at M3. A declared **custom-shape plugin** is the escape hatch (not in M0).
 
 **Student.** The small model being trained.
 
@@ -71,15 +76,20 @@ the cap, or human review.
 **AC (acceptance criterion).** `AC-nnn-nn`. A condition that shows a requirement is
 met. Each maps to a test path in the SPEC's Acceptance section.
 
+**Accuracy at coverage.** Accuracy on the rows the model chooses to answer, at a stated coverage (the share of rows answered). The abstained rows go to review. A first-class gate metric. The coverage point is chosen on the dev split.
+
 **Active learning.** Choosing which rows a human should label next, so each label
 helps most. Used to keep review to about 30 items to start.
 
-**Approval record / approval token.** A signed record, created through a human
-channel, that binds a plan, budget or promotion to the exact thing approved. Agents
-never hold one.
+**Approval (record).** The audit row kept when a human confirms a promotion, a plan or a
+budget increase. **No approval token exists.** Confirmation is typed at the human channel
+and acted on in the same process (see Human channel), so there is nothing for an agent to
+hold, carry or pass in a flag.
 
 **Base model.** The shared pretrained model an adapter sits on, such as a Qwen3.5
 size. Recorded in the registry with its total parameters, licence and memory needs.
+
+**Baseline.** A simple model that a candidate must beat: majority class, keyword rules, TF-IDF with logistic regression, and each lower rung. Gates are relative to the best baseline plus absolute floors.
 
 **Budget ledger.** The record of reservations, actual costs and releases for every
 job. It lives in the protected store. Agents cannot write to it.
@@ -104,7 +114,8 @@ distributions, formats and layout fingerprints.
 
 **Dataset version.** An immutable Parquet file named by content hash.
 
-**Dev split.** The split used for tuning and diagnosis. The engineer agent may read
+**Dev split.** One of the three splits `train | dev | holdout`. Used for tuning and
+diagnosis. The planner climbs rungs on dev results only. The engineer agent may read
 it (within the privacy class). Holdout rows are never used for this.
 
 **Drift.** A change in inputs or outcomes in use (new layouts, higher check-failure or
@@ -112,10 +123,14 @@ correction rate) that suggests retraining.
 
 **Envelope (result envelope).** The standard result:
 `{ok, data, warnings, errors:[{code,message,hint}], run_id, job_id, cost_usd}`. On the
-CLI it is the only thing on stdout.
+CLI it is the only thing on stdout. `cost_usd` is a decimal string with exactly six
+places built from integer micro-USD, for example `"0.012300"`. Error codes are
+UPPER_SNAKE with an `E_` prefix. Exit code 1 is an internal error.
 
 **Event stream.** Typed events per job (progress, metric, cost, log, state), written to
 `events.jsonl` and streamed to the CLI, MCP and desktop.
+
+**Evidence (`smoke` or `real`).** The report field that says whether a score came from synthetic data (`smoke`) or from a real or explicitly designated holdout (`real`). Only `real` can support promotion.
 
 **Finding (`F-nn-nn`).** One item in a review, with severity, claim, evidence, fix and
 status (fixed, accepted risk or rejected).
@@ -127,12 +142,16 @@ A gate result is produced by the scorer.
 scoring. Labels and per-row output are in the protected store. Agents see aggregate
 metrics only.
 
-**Human channel.** A way to act that an agent cannot drive: the desktop confirmation
-dialog, or an interactive terminal prompt on the controlling terminal. Required for
-approval, promotion and budget increases.
+**Human channel.** The way a human confirms promotion and budget increases:
+`model promote` opens `/dev/tty` itself (not stdin), shows the gate summary, tier and spec
+hash, and acts in the same process. From M4 the desktop confirmation dialog is also a
+human channel. At tiers T0 and T1 an agent with a shell could open a pseudo-terminal, which
+is an accepted risk. T2 closes it.
 
 **Idempotency key.** A caller-supplied key (`--idempotency-key`) that makes a retried
 command safe.
+
+**Isolation tier.** The strength of the holdout and scorer protection, stamped on every report. **T0 convention:** rules only. **T1 sealed:** a human carves the holdout with a secret salt, the protected store is outside the project directory at a pinned path, and gate, metric and split are frozen at lock. **T2 isolated:** the scorer and holdout run under a separate OS user, container or VM. An autonomous engineer loop runs only at T2 (from M1).
 
 **JobSpec.** The neutral description of one training execution: base model, method,
 dataset content hash, params, budget cap, privacy class.
@@ -151,20 +170,24 @@ an integer count of minor units plus an ISO 4217 code.
 **Needs human review.** Exit code 6. An output or action that the code will not
 accept or perform without a person.
 
-**Privacy class.** A task's data-handling label. `local_only` is the default for
-real client data. Cloud use is an explicit opt-in per task. See
+**Privacy class.** A task's data-handling label: `local_only | cloud_allowed | public`.
+`local_only` is the default for real client data. Cloud use is an explicit opt-in per
+task. See
 [architecture/security-privacy.md](architecture/security-privacy.md).
 
 **Profile (MCP).** The tool set an MCP server is started with: `use` (`predict`,
 `submit_correction`) or `research` (`task_plan`, `task_run`, `eval_report`, `job_*`).
 Not to be confused with a *data profile* or a *hardware profile*.
 
-**Promotion.** Making a candidate the champion. Needs a passing gate result and a
-human approval record.
+**Project.** One bookkeeping entity: one client's books. Its data, holdout, budget, tasks and champions belong to it alone. Several clients mean several projects.
+
+**Promotion.** Making a candidate the champion. Needs a passing gate result on `real`
+(or designated) evidence and a human confirmation through the human channel. A smoke
+result is refused. Built in M1.
 
 **Protected store.** The separate, locked store for holdout labels, scorer state,
-check code under evaluation, the budget ledger and approval records. Outside the
-project directory.
+the frozen gate, metric and split, check code under evaluation, the budget ledger, quota
+and approval rows. Outside the project directory, at a path pinned at `project init`.
 
 **Reconciliation.** Comparing a job's actual cost with its reservation and recording
 the difference and the estimate error.
@@ -204,7 +227,11 @@ broken docs-as-spec rules.
 **Surface.** A way to call the core: the CLI, the MCP server, the local API (used by
 the desktop app) and the Python library. A surface has no logic.
 
+**Time-based split.** A split in which the holdout is the latest period of the data. The default for transaction data. A grouped split keeps near-duplicates and vendor groups on one side. A random split needs an explicit flag.
+
 **Train split.** The split used to train the student.
+
+**Trigger.** The named event that moves a deferred requirement into a milestone, for example "the first paid backend". Deferred requirements keep their IDs and are re-tagged, not deleted.
 
 **Untrusted document.** Any document text. It is data, never instructions
 (prompt injection is a design input).

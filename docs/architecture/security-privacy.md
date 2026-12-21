@@ -7,6 +7,10 @@ protected. Exact fields are in the SPECs. Hard constraints it implements: 2
 [RISK-02](../risks.md), [RISK-04](../risks.md), [RISK-05](../risks.md),
 [RISK-13](../risks.md). Outcomes: OUT-03, OUT-04, OUT-06.
 
+Decisions applied here: [ADR-017](../adr/ADR-017-isolation-tiers.md) (isolation
+tiers, one approval design, agent transcript as a remote log) and
+[ADR-019](../adr/ADR-019-metrics-gates-splits.md) (splits, gates).
+
 Related: [overview.md](overview.md), [surfaces.md](surfaces.md),
 [training-backends.md](training-backends.md),
 [ADR-006](../adr/ADR-006-code-decides.md).
@@ -32,11 +36,11 @@ travels with the data into every dataset version, run, job and model pack.
 |---|---|---|---|---|
 | `local_only` | Real client data. **Default.** | refused | refused | refused |
 | `cloud_allowed` | Data may leave the machine, for the named backends and teachers recorded in the task. The user opted in for this task | allowed if named | allowed if named | allowed if recorded |
-| `public` | Synthetic or public data (preset starter training, fixtures) | allowed | allowed | allowed |
+| `public` | Synthetic or public data (optional smoke-labelled starter models, fixtures) | allowed | allowed | allowed |
 
-The class names `cloud_allowed` and `public` are proposed here. The brief fixes
-only `local_only` and the rule that cloud use is an explicit opt-in per task.
-SPEC-003 defines the exact enum, and SPEC-003 wins.
+The class names are `local_only | cloud_allowed | public` (decision D4). The exact
+enum and the decision table are in SPEC-002 section 1.7, and SPEC-002 wins if this
+table differs.
 
 Rules:
 
@@ -45,7 +49,7 @@ Rules:
    task spec with the data it covers. It is part of the plan a human approves.
 2. **Enforcement is in code**, at the core API, before any byte leaves: backend
    `submit`, teacher calls, telemetry and log shipping. The refusal is exit code
-   8 with error code `privacy_refused`. A warning is not enforcement.
+   8 with error code `E_PRIVACY_REFUSED`. A warning is not enforcement.
 3. **Class propagates.** A dataset derived from a `local_only` dataset is
    `local_only`. A model trained on `local_only` data is `local_only` for the
    purposes of export: exporting its model pack needs a human decision, because
@@ -75,10 +79,10 @@ Rules:
 |---|---|---|---|
 | T1 | A `local_only` dataset is sent to a cloud backend or teacher | Privacy gate in the core before `submit` and teacher calls. Backends receive staged data only. Socket-blocked tests for local backends | A user who sets the class lower by mistake. Mitigated by the approval screen listing what leaves |
 | T2 | Client data appears in logs, events, error messages or crash reports | Log hashes and IDs only. Canary tests. No remote logging, no telemetry of content | A bug the canaries do not cover |
-| T3 | Client data goes to the MCP host's vendor through tool results | Host visibility rules (section 6). Redaction by default for `local_only` | A user who sets `host_is_local` falsely, or pastes data into the host themselves |
-| T4 | The engineer agent reads holdout labels or per-row holdout output | Layers in section 4 | See section 4.5. Not fully preventable against a same-user shell |
+| T3 | Client data goes to the agent host's vendor through tool results or CLI output (the transcript is a remote log) | Host visibility rules (section 6), applied to the CLI `--json` output and the MCP server alike. Redaction by default for `local_only`; `expose_to_host` is set by a human in protected config | A user who sets `host_is_local` falsely, or pastes data into the host themselves |
+| T4 | The engineer agent reads holdout labels or per-row holdout output | Isolation tiers in section 4 (guarantee by tier in 4.3) | Not preventable by T0 or T1 against a same-user shell. Closed at T2 (section 4.3) |
 | T5 | The engineer agent overfits the holdout through repeated scoring | Aggregate metrics only. Minimum cell size. Limited evaluations per lineage. Holdout version changes are logged. Canary rows | An agent with many holdout versions. Detect by evaluation counts |
-| T6 | The engineer agent changes the scorer, checks, gates or budget | Those live in zone B. Core API has no tool to change them. Code changes go through review in the repo | A same-user shell can edit files. See section 4.5 |
+| T6 | The engineer agent changes the scorer, checks, gates or budget | The gate, metric and split are frozen into the protected store at holdout lock. Budget and quota live in the protected store, not in `project.toml`. The core API has no tool to change them. Code changes go through review in the repo | A same-user shell can edit files at T0 and T1. Closed at T2 (section 4.3) |
 | T7 | Prompt injection through document text | Section 5 | Residual risk accepted. Checks and human review bound the damage |
 | T8 | A model memorises and leaks training data when shared | Model packs contain no data, but adapter weights can encode it. Exporting a `local_only`-trained model needs a human decision. A pack for sharing is built from `public` or opted-in data | A user who shares a pack trained on client data |
 | T9 | A malicious model pack or preset runs code or poisons results | Packs are weights plus declarative files, no executable code. Checksums. Re-score on the importing user's own holdout before adoption. Custom-shape plugins are flagged unvetted | A malicious base model download. Checksums, registry licence and revision pins |
@@ -91,7 +95,8 @@ Rules:
 
 The goal: the engineer agent can improve a model, and can see whether it
 improved, but cannot learn the holdout answers and cannot change what "good"
-means.
+means. The guarantee depends on the **isolation tier** in force, so this section
+states it by tier (ADR-017).
 
 ### 4.1 What the agent can and cannot see
 
@@ -100,98 +105,107 @@ means.
 | Train and dev rows, labels, predictions on dev | Yes, up to the data exposure level of the privacy class |
 | Aggregate holdout metrics (overall and per-slice with a minimum cell size) | Yes |
 | Per-row holdout inputs, labels or predictions | **No** |
-| Scorer code | Reads the repo code (it is open source). Cannot change what the running scorer uses |
-| Scorer state, check code under evaluation, budget ledger | No |
-| Approval token | No |
+| Holdout membership (whether a given input is in the holdout) | **No.** No count, error or warning may reveal it |
+| Scorer code | Reads the repo code (it is open source). Cannot change what the running scorer uses, at T1 and above through Subledger's interfaces |
+| Scorer state, locked gate, budget ledger, quota | No |
+| Approval records | No. No approval token exists (section 4.6) |
 
-### 4.2 Layers
+### 4.2 The three tiers
 
-```
-L1  API layer     The core exposes no function that returns holdout rows, labels or
-                  per-row predictions. MCP and local API are generated from core
-                  functions, so they have none either.
+| Tier | Name | What it means |
+|---|---|---|
+| T0 | convention | Rules and defaults only. The protected store is a directory with owner-only permissions at a predictable path |
+| T1 | sealed | A **human carves the holdout** in a separate step, with a **secret salt** kept in the protected store, before any agent sees the data. The source file is moved or sealed. The protected store is outside the project directory, at a path **pinned at `project init`** (the resolved path and `project_id` are written into the store, and a mismatch is refused). The **gate, metric and split are frozen into the protected store at lock**, and scoring refuses if `task.yaml` has changed since. Budget, evaluation quota and minimum cell size live in the protected store, not in `project.toml`. Holdout membership is not queryable |
+| T2 | isolated | The scorer and the holdout run under a **separate OS user, container or VM**, and the engineer agent runs where the protected store is not mounted and the keychain is not available. Arrives in M1, for the owner's use first (Boat sandboxes already exist) |
 
-L2  Process       The scorer runs in a separate process. Holdout inputs and labels are
-                  loaded only there. The reply to the caller is the aggregate report.
+Every report stamps its tier and the scorer code hash. A `real` gate pass at T0 or
+T1 with an agent in the loop says so on its first line. `doctor` prints the tier.
 
-L3  Storage       The protected store is outside the project directory, with owner-only
-                  permissions. Holdout labels are encrypted at rest with a key held in the
-                  OS keychain and unlocked for the scorer process only. The project
-                  directory holds only hashes of holdout rows.
+### 4.3 The guarantee, tier by tier
 
-L4  Sandbox       When an engineer agent runs with shell access, run it in an isolated
-                  environment (a container, VM or separate OS user) in which the
-                  protected store is not mounted and the keychain is not available.
-                  The agent calls Subledger through the CLI or MCP. This is the only
-                  layer that holds against an agent with a shell. Boat sandboxes or a
-                  local VM are example environments.
+Be direct about what each tier does and does not do.
 
-L5  Detection     A hash-chained access log in the protected store records every scorer
-                  invocation and holdout read, with caller and candidate. Holdout canary
-                  rows (rows with distinctive planted values that no honest process would
-                  reproduce) are checked against training data, prompts and predictions.
-                  A hit fails the run and raises a finding.
+| Threat | T0 convention | T1 sealed | T2 isolated |
+|---|---|---|---|
+| An honest agent or an accident reads or fits the holdout | Stopped by the interfaces (no core function returns holdout rows) | Stopped | Stopped |
+| An agent using only Subledger's CLI or MCP tries to learn holdout rows | Not stopped if the agent holds the source file and the seed (the split can be recomputed) | **Stopped.** The salt is secret, the source is sealed, membership is not queryable | Stopped |
+| An agent edits `task.yaml`, `project.toml` or env vars to lower the gate, raise a budget or point at a fresh store | Not stopped | **Stopped.** Gate, budget and path are frozen or pinned in the protected store | Stopped |
+| A shell-capable agent as the same OS user reads the protected store files | Not stopped | **Not stopped.** The files are readable by the same user. Labels may be encrypted at rest, which makes a casual read fail but is not a barrier | **Stopped.** The store is not mounted for the agent |
+| A shell-capable agent edits scorer code or the Python environment | Not stopped | Not stopped. The report shows the scorer code hash, so a changed scorer is detectable afterwards | Stopped |
+| An agent promotes a model through a pseudo-terminal | Not stopped (accepted risk) | Not stopped (accepted risk) | **Stopped** (section 4.6) |
+| Autonomous engineer loop allowed | **No.** A human drives each run | **No.** A human drives each run | Yes. This is the only tier where an autonomous loop is allowed |
 
-L6  Rate          The number of holdout evaluations per candidate lineage is capped
-                  (value set in SPEC-007). Slices below the minimum cell size are
-                  suppressed, and aggregate metrics are rounded to the precision SPEC-007
-                  sets. This limits adaptive overfitting and label recovery by repeated
-                  queries.
+In short: T0 and T1 protect against Subledger's own interfaces and honest or
+confused agents. Only T2 holds against a determined agent with a shell. A
+deployment that gives an engineer agent an unrestricted shell on the user's
+machine, at T0 or T1, accepts that residual risk. These residual risks are
+recorded as accepted under [RISK-02](../risks.md).
 
-L7  Review        Code that changes the scorer, checks, gates or ledger needs a recorded
-                  review by someone other than the author (reviews/).
-```
+### 4.4 Detection and rate limits (all tiers)
 
-### 4.3 Splits
+- A hash-chained access log of scorer invocations and holdout reads is planned for
+  the first paid backend, with the ledger chain (a keyed MAC, key outside the
+  agent's reach). Until then every scorer call is recorded in the run store
+  without a chain.
+- **Holdout canary rows** (rows with distinctive planted values that no honest
+  process would reproduce) are checked against training data, prompts and
+  predictions. A hit fails the run and raises a finding.
+- **Rate.** The number of holdout evaluations per candidate lineage is capped
+  (value in SPEC-007). Slices below the minimum cell size are suppressed, and
+  aggregates are rounded to the precision SPEC-007 sets.
+- **The planner never climbs a rung on holdout results.** It reads dev results
+  only. The holdout is scored once per final candidate (ADR-019).
 
-- `train`, `dev` and `holdout` are assigned once, with a seed, when data is
-  imported. Near-duplicates (same normalised content hash) stay in the same split.
-- The holdout is locked before the first plan can run. Moving a row out of the
-  holdout is not possible. Replacing the holdout creates a new holdout version,
-  and every report names the holdout version.
+### 4.5 Splits
+
+- `train`, `dev` and `holdout` are assigned once, when data is imported. The
+  default is **time-based** (the holdout is the latest period) or **grouped**
+  (near-duplicates and vendor groups stay on one side). A random split needs an
+  explicit flag and the report says so (ADR-019).
+- At T1 the holdout is carved by a human with a secret salt. A seed stored in a
+  file the agent can read is not a secret.
+- The holdout is locked before the first plan can run. Replacing the holdout
+  creates a new holdout version, and every report names the holdout version.
 - Diagnosis uses `dev`. No agent needs per-row holdout results to improve a model.
-- A candidate is scored on a holdout version at most the capped number of times.
 
-### 4.4 Promotion and the approval token
+### 4.6 Promotion and the single approval design
 
-Promotion makes a candidate the champion. It needs a passing gate result and an
-approval record.
+Promotion makes a candidate the champion. It needs a passing gate result and a
+human act.
 
-- The approval record binds: task, candidate hash, holdout version, scorer
-  version, gate result hash and plan hash. It is signed with a key in the OS
-  keychain.
-- It is created only through a **human channel**: the desktop confirmation
-  dialog, or an interactive CLI prompt that reads from the controlling terminal
-  (`/dev/tty`), not from stdin or a flag. Where the OS offers a user-presence
-  prompt (Touch ID or password on the keychain item), it is required.
-- Without a record, `model promote` returns exit code 6 with
-  `approval_required`. No flag, environment variable or MCP tool can supply one.
-- Budget approvals and budget increases work the same way.
-- The core verifies the record against the exact candidate and gate result when
-  promoting, so a stale or reused approval fails.
+- `subledger model promote` is one human-only command. It opens **`/dev/tty`
+  itself** (not stdin), shows the gate summary, the tier and the spec hash, reads
+  a typed confirmation and **promotes in the same process**.
+- **No approval token ever exists.** There is nothing to carry to another command,
+  paste into a flag or print to a log. A hashed approval row is kept as the
+  audit record only.
+- Budget increases use the same mechanism.
+- Without a terminal the command refuses with exit code 6 and
+  `E_APPROVAL_REQUIRED`. No flag, environment variable or MCP tool can supply the
+  confirmation.
+- The core verifies that the gate result is for this exact candidate and holdout
+  version, and that the evidence is `real` (or explicitly designated), so a smoke
+  result cannot be promoted.
+- Promotion is built in M1, when the first real gate pass exists. The M0 gate only
+  proves that promoting a smoke result is refused.
 
-### 4.5 What this design does not guarantee
+**The pty bypass.** An agent with a shell can allocate a pseudo-terminal (for
+example with `script`) and type the confirmation itself. At T0 and T1 this is an
+**accepted risk**. At **T2** it is closed, because the agent runs where it cannot
+reach the user's terminal, and from M4 the desktop confirmation dialog is a
+separate process that an agent cannot drive.
 
-Be direct about the limits:
+### 4.7 What this design still does not guarantee
 
-1. **A shell-capable agent running as the same OS user can, in principle, read any
-   file that user can read.** L1 and L2 stop it through Subledger's own
-   interfaces. L3 (encryption, keychain) makes casual reads fail. Only L4 (run the
-   agent where the store is absent) stops a determined one. A deployment that
-   gives an engineer agent an unrestricted shell on the user's machine accepts
-   this residual risk. Subledger must say so in `doctor` and in the research
-   profile documentation.
-2. **A faked terminal.** An agent might allocate a pseudo-terminal. Reading
-   `/dev/tty` and the user-presence prompt make this harder. They do not
-   eliminate it on every OS. The desktop dialog (a separate process the agent
-   cannot drive) is the strongest channel.
-3. **Scoring leaks some information by design.** Aggregate metrics tell an agent
-   something about the holdout. L6 bounds how much.
-4. **Check code is public.** An agent can read it and optimise to pass it. That is
+1. **Same-user shell before T2.** See the tier table above. This is the main
+   residual risk, and `doctor` says so.
+2. **Scoring leaks some information by design.** Aggregate metrics tell an agent
+   something about the holdout. The quota, cell size and rounding bound it.
+3. **Check code is public.** An agent can read it and optimise to pass it. That is
    fine: checks are ground-truth rules (a balance either reconciles or it does
    not). The scorer's use of the real holdout is what decides.
-
-Each of these is tracked in [RISK-02](../risks.md).
+4. **Metric gates may not predict production** even with intact isolation
+   (split leakage, thin holdouts). Tracked as [RISK-15](../risks.md).
 
 ## 5. Prompt injection
 
@@ -238,26 +252,36 @@ fact that Subledger suggests and does not post. [RISK-05](../risks.md) tracks th
 A red-team fixture set of injected documents is part of the test suite for
 extraction and classification recipes.
 
-## 6. What the MCP host can see
+## 6. What the agent host can see
 
-The MCP host is a program such as Claude Desktop or Claude Code. It sends the
-conversation, including every tool result, to a cloud model. For privacy purposes
-**a tool result is a remote log** unless the host is known to be local.
+The agent host is a program such as Claude Desktop or Claude Code. It sends the
+conversation, including every tool result and every command output, to a cloud
+model. For privacy purposes **the agent transcript is a remote log** unless the
+host is known to be local. This applies to the MCP server and equally to the CLI,
+because a coding agent that runs `subledger ... --json` puts the output in its
+transcript. From M0 to M1 the CLI is the agent surface, so the rule is built into
+the core exposure policy and applies to both surfaces (ADR-017, D10).
 
 ### 6.1 The rule
 
 For a task in `local_only`:
 
-- Tool results are returned as **references and redacted summaries**: IDs, counts,
+- Tool results and CLI `--json` output are returned as **references and redacted summaries**: IDs, counts,
   hashes, aggregate metrics, check outcomes, field-level pass or fail, and
   masked samples. Not raw rows, amounts, names or account numbers.
+- Row text appears only in the caller's own input and inside a **delimited
+  untrusted data field**. It is never merged into a message the host may treat as
+  an instruction.
 - `predict` accepts a reference to a document (a path or an ID) and returns the
   structured output as a file or a reference the user can open locally, plus a
   redacted summary. Returning raw predicted values to the host is a separate
-  opt-in (`expose_to_host`, per task).
-- The server config has `host_is_local` (default false). It is true only if the
-  user has said the host model runs locally. If false, the `local_only` rules
-  apply.
+  opt-in, **`expose_to_host`**, set **by a human in the protected config** (not in
+  `project.toml`, not by a flag an agent can pass).
+- If the user says the host model runs locally, the opt-in covers it. Otherwise
+  the `local_only` rules apply.
+- **Teacher prompts** (M1) put document text only in a delimited data field with a
+  fresh nonce. Teacher output is accepted only after the label checks pass, and a
+  planted-injection fixture tests it.
 
 For `cloud_allowed` or `public` tasks, results may carry values, because the user
 has accepted that the data may go to a cloud model.
@@ -293,7 +317,7 @@ at the point where a user connects a host. The user decides.
 - Base models, converters and training runtimes are downloaded on first use,
   pinned to a revision and verified against a checksum in the registry before
   loading. A mismatch stops the run.
-- Dependencies are locked with uv. A CI check scans licences and fails on AGPL
+- Dependencies are locked with uv. A CI dependency licence scan reads package metadata and fails on AGPL or GPL
   ([ADR-011](../adr/ADR-011-apache-2-no-agpl.md)).
 - Presets and model packs contain declarative files and weights only. Python code
   in a pack is not executed on import. Custom-shape plugins run only after a human
@@ -304,19 +328,25 @@ at the point where a user connects a host. The user decides.
 | Property | Test |
 |---|---|
 | No egress for `local_only` | Run the suites with sockets blocked. A cloud backend and a teacher given a `local_only` task are refused before any network call |
-| No content in logs | Canary strings in fixtures. Scan logs, events, errors and MCP results |
+| No content in logs, files or output | One shared leak-scan helper plants sentinel strings in fixture data, decodes every Parquet file and dumps every SQLite file (compressed formats hide raw byte scans), and raw-scans all other files. It scans logs, events, errors, CLI `--json` output and MCP results. A self-test writes a sentinel into a compressed Parquet file and requires the helper to find it |
 | Agents cannot read holdout | No core function returns holdout rows. Parity test that MCP and API tool lists contain none. A static test that the agent-facing modules do not import the protected-store reader |
 | Scorer isolation | The scorer runs as a separate process. A test shows holdout labels are absent from the memory and logs of the caller |
-| Promotion needs a human | `promote` without a record returns exit 6. A record for another candidate fails. No flag can create one |
-| Injection | A fixture set of injected documents. The student's outputs stay in schema. Checks reject the known-bad cases. MCP results keep document text in the delimited field |
+| Promotion needs a human | `promote` without a terminal returns exit 6 `E_APPROVAL_REQUIRED`. No flag, env var or tool supplies the confirmation. A smoke result is refused. No approval token appears anywhere (leak-scan) |
+| Tier stamping | Every report carries the tier and the scorer code hash. A `real` pass at T0 or T1 with an agent in the loop says so first |
+| Sealed settings | Changing `task.yaml` gate, `project.toml` budget or the store path after lock is refused or has no effect |
+| Membership | No counter, warning or error changes with holdout membership of an imported input |
+| Injection | A fixture set of injected documents. The student's outputs stay in schema. Checks reject the known-bad cases. MCP results and CLI output keep document text in the delimited field. Teacher prompts do the same (M1) |
 | Budget | Ledger invariants and fault-injection suites (OUT-06) |
 
 ## Open questions
 
 - The minimum cell size, the maximum holdout evaluations per lineage and the
   rounding precision of aggregates (SPEC-007, owner: scorer spec author, due M0).
-- Whether L3 encryption of holdout labels is built in M0 or added at M1
-  (SPEC-001 and SPEC-006, due M0).
-- The exact definition of the `expose_to_host` opt-in and the `host_is_local`
-  setting (SPEC-013, due M0, for M1 build).
+- Whether holdout labels are encrypted at rest at T1 in M0 or in M1 (SPEC-001 and
+  SPEC-006, due M0). T1 does not depend on it, because encryption is not a barrier
+  against a same-user shell.
+- The exact definition of the `expose_to_host` protected-config setting and its
+  per-task scope (SPEC-013, due M0, for the M1 build).
+- The T2 mechanism for the owner's first use: separate OS user, container or a
+  Boat sandbox (SPEC-011 and S-M1 planning, due M1 start).
 - Telemetry stays off. Revisit only with an ADR.

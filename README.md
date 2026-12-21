@@ -5,7 +5,7 @@ The models are at most 9B parameters and run on your machine.
 
 > The big model designs, the small model works, and code decides.
 
-Status: **planning (v0.x)**. This repository holds the plan, the specifications
+Status: **planning (v0.x)**, revised after two design reviews (R-01, R-02). This repository holds the plan, the specifications
 and the decisions. There is no application code yet. Code starts with milestone
 M0 ([plans/roadmap.md](plans/roadmap.md)).
 
@@ -59,22 +59,25 @@ Three roles, kept apart:
   locally.
 - **Code decides.** Deterministic checks, a locked holdout and a scorer that the
   big model cannot change decide whether a model is good enough. A human
-  approves promotion.
+  promotes, at a terminal or a confirmation dialog. How strong the protection is
+  depends on the isolation tier, and every report states it (T0 convention, T1
+  sealed, T2 isolated).
 
 Two rules shape everything else:
 
 - **Local first.** Real client data never leaves the machine unless you opt in,
   task by task. The code enforces this.
 - **Real data decides.** Scores on synthetic data are smoke tests. A model is
-  done only on a real holdout.
+  done only on a real holdout, and it must beat simple baselines, with a
+  confidence interval.
 
 ## Who it is for
 
 | User | Surface | When |
 |---|---|---|
-| Coding agents (Claude Code, Codex) | CLI `subledger <noun> <verb> --json` and the MCP server | from M0 (CLI), M1 (MCP server) |
+| Coding agents (Claude Code, Codex) | CLI `subledger <noun> <verb> --json` first, then the MCP server | M0 (CLI), M1 (MCP `research`), M2 (MCP `use`) |
 | Developers | CLI and Python library | M0 |
-| Accountants, bookkeepers, small businesses | Subledger Desktop: pick a preset, import data, review about 30 items, train, use | M4 |
+| Accountants, bookkeepers, small businesses | Subledger Desktop: pick a preset, import your history, verify labels, train, use | M4 |
 
 All surfaces call one core API. There is no logic in a surface. See
 [docs/architecture/surfaces.md](docs/architecture/surfaces.md).

@@ -7,10 +7,11 @@ a direction, not a commitment. The commitments are in
 ## The one-paragraph version
 
 A bookkeeper opens Subledger Desktop, picks "Transaction categorisation", points
-it at last year's ledger export, reviews about 30 items the app is unsure about
-and clicks Train. An hour later a small model that runs on the same laptop
-categorises new transactions as well as a large cloud model did on a test the
-bookkeeper's own data supplied. No data left the machine. The bookkeeper never
+it at their past categorised transactions, verifies a sample of labels the app is
+unsure about and clicks Train. An hour later a small model that runs on the same
+laptop categorises new transactions better than the simple baselines, with a
+confidence interval, on a test drawn from the latest period of the bookkeeper's own
+data, and routes the doubtful rows to the bookkeeper. No data left the machine. The bookkeeper never
 saw an API key. An accountant's coding agent can do the same thing through the
 command line or MCP. A developer who needs a task nobody has built asks the
 engineer agent to draft one, and the same code that decides quality for presets
@@ -33,20 +34,25 @@ Subledger Desktop is for accountants, bookkeepers and small businesses. These
 users do not write code and do not have an API key.
 
 - **Preset gallery.** Each preset is a packaged common task: a task spec, checks,
-  a recipe, a starter model trained by the project on synthetic or public data,
-  importers and review-layout hints. Day-one presets: statement to
+  a recipe, importers and review-layout hints. A starter model trained on
+  synthetic or public data is optional, labelled `smoke` and never a requirement,
+  because the user's own history is the premise. Day-one presets: statement to
   transactions, and transaction categorisation. Later: bank reconciliation,
   invoice and receipt extraction, sales tax code (GST, QST, HST, US),
   duplicate payments and vendor cleanup.
-- **Import.** Drop in a CSV, a bank export or PDFs. The app profiles the data and
-  tells the user in plain words what it found.
-- **Review about 30 items.** The app chooses the items where a human label helps
-  most (active learning) and shows them in a layout fitted to the task. Checks
-  run on every label.
+- **Import.** Drop in a CSV, a bank export or PDFs, above all the user's past
+  categorised transactions. The app profiles the data and tells the user in plain
+  words what it found. One project is one client's books.
+- **Verify labels.** The app chooses the items where a human label helps most
+  (active learning) and shows them in a layout fitted to the task. Checks run on
+  every label. The aim is a small review (about 30 items to start), and the holdout
+  is built from history and verified, not from a handful of labels.
 - **Train and use.** The planner picks the cheapest rung that can pass the gate,
   shows the cost (zero for local training) and asks for approval. After a
-  passing score and the user's approval, the model becomes the champion and
-  serves predictions. Corrections feed the next training round.
+  passing score and the user's confirmation in the app, the model becomes the
+  champion and serves predictions. The gate is relative to baselines and reports
+  accuracy at a coverage, so the model answers what it is sure of and routes the
+  rest to review. Corrections feed the next training round.
 - **Hardware aware.** The app knows whether the machine is Apple silicon, NVIDIA
   or CPU only, and only offers what the machine can do.
 
@@ -56,13 +62,18 @@ The first release is Mac only. Windows, NVIDIA and CPU-only support follow in M5
 
 Coding agents and desktop assistants are first-class users.
 
-- One MCP server with two profiles. The `use` profile lets an agent run a
-  trained model and submit corrections. The `research` profile lets an agent
-  plan, run and read reports for a task.
-- Every capability is also a CLI command with `--json` output, stable error
-  codes and exit codes, so a script and an agent behave the same way.
+- One MCP server with two profiles. The `research` profile (M1) lets an agent
+  plan, run and read reports for a task. The `use` profile (with the runtime in
+  M2) lets an agent run a trained model and submit corrections.
+- Before the MCP server exists, coding agents use the CLI. Every capability is a
+  CLI command with `--json` output, stable error codes and exit codes, so a script
+  and an agent behave the same way. M0 proves this by having a fresh agent drive the
+  CLI from `subledger commands --json` alone.
+- The agent transcript is a remote log. For `local_only` tasks, CLI and MCP
+  output redact row content unless a human has opted in.
 - Agents never see holdout labels, cannot promote a model and cannot raise a
-  budget. Document text comes back in a delimited data field so a hostile
+  budget. The guarantee is stated by isolation tier: an autonomous engineer loop
+  runs only where the holdout and scorer are isolated (tier T2, from M1). Document text comes back in a delimited data field so a hostile
   document cannot give an agent orders.
 
 The aim: an accountant tells their assistant "classify this month's
@@ -76,15 +87,16 @@ spec.
 
 - The user (or a developer) describes the task: "match supplier invoices to
   purchase orders, allowing for partial deliveries".
-- The engineer agent drafts the spec, asks which of the six shapes fits, proposes
+- The engineer agent drafts the spec, asks which of the built shapes fits, proposes
   checks, picks a starting rung on the ladder, estimates cost, runs
   experiments inside a budget and permissions sandbox, and diagnoses
   failures.
 - It uses the user's own API key (bring your own key). It sees only what the
   privacy class allows. It cannot touch the holdout, the scorer or the budget
   ledger, and it cannot promote.
-- If none of the six shapes fits, a declared custom-shape plugin is the escape
-  hatch. It is flagged as unvetted until reviewed.
+- If no built shape fits, a declared custom-shape plugin is the escape hatch.
+  Shapes are defined by their scoring contract. Classify comes first, then Extract,
+  and the set closes at M3. It is flagged as unvetted until reviewed.
 
 The success test: an accounting task that can be written as a task spec plus a
 shape needs no new core code ([OUT-02](01-outcomes.md)).
@@ -98,8 +110,8 @@ scores, the recipe and lineage. It contains no data.
   checks the base model's licence, the checksum and the lineage, and the user
   re-scores it on their own holdout before adopting it. A pack's published
   score is a claim. The importing user's holdout is the evidence.
-- Community presets: a task spec, checks, a recipe, importers and a starter
-  pack, published as a package. Presets are reviewed before they join the
+- Community presets: a task spec, checks, a recipe, importers and, optionally, a
+  starter pack, published as a package. Presets are reviewed before they join the
   official gallery.
 - Backends follow the same pattern: a new training backend is a package that
   passes the conformance suite, with no core change ([OUT-08](01-outcomes.md)).
@@ -110,7 +122,7 @@ scores, the recipe and lineage. It contains no data.
   file returns or hold the books. It produces suggestions and checked outputs
   that another system or a person acts on.
 - **Not an unsupervised decision maker.** Doubtful outputs go to a human. A model
-  is promoted only by a human approval, and outputs that fail checks are not
+  is promoted only by a human at a terminal or confirmation dialog, and outputs that fail checks are not
   returned as answers.
 - **Not tax or audit advice.** Checks encode rules the user selects (for example
   a jurisdiction's tax codes). They do not guarantee compliance.
@@ -130,26 +142,28 @@ scores, the recipe and lineage. It contains no data.
 
 | Outcome | Short form | Proven at | Evidence arrives first at |
 |---|---|---|---|
-| [OUT-01](01-outcomes.md) | Small local model meets the gate on real holdout | M1 | M0 (smoke test only) |
+| [OUT-01](01-outcomes.md) | Small local model beats baselines on a real holdout | M1 | M0 (first real number, owner-run) |
 | [OUT-02](01-outcomes.md) | New task needs no new core code | M3 | M0 (Classify example) |
 | [OUT-03](01-outcomes.md) | Local first | M0 | M0 |
 | [OUT-04](01-outcomes.md) | Reproducible lineage | M0 | M0 |
-| [OUT-05](01-outcomes.md) | Agent native | M1 | M0 (CLI) |
-| [OUT-06](01-outcomes.md) | Controlled spend | M0 | M0 |
-| [OUT-07](01-outcomes.md) | Non-technical user trains a preset | M4 | M1 (CLI) |
-| [OUT-08](01-outcomes.md) | New backend is a package | M3 | M0 (local-cpu) |
+| [OUT-05](01-outcomes.md) | Agent native | M1 | M0 (agent-driven CLI test) |
+| [OUT-06](01-outcomes.md) | Controlled spend | M3 | M0 (arithmetic only) |
+| [OUT-07](01-outcomes.md) | Non-technical user trains a preset | M4 | M1 (design-partner CLI trial) |
+| [OUT-08](01-outcomes.md) | New backend is a package | M3 | M1 (second backend) |
 
 Milestone detail, exit criteria and dependencies are in
 [../plans/roadmap.md](../plans/roadmap.md).
 
 ## What could make this vision wrong
 
-- The six shapes may not cover real accounting work ([RISK-07](risks.md)).
-- Synthetic starter models may not transfer to real data ([RISK-01](risks.md)).
+- The shapes may not cover real accounting work ([RISK-07](risks.md)).
+- Synthetic scores, and starter models trained on synthetic data, may not transfer to
+  real data ([RISK-01](risks.md)).
+- A passing gate may not predict production ([RISK-15](risks.md)).
 - Labelling real data may cost more user time than the design assumes
   ([RISK-12](risks.md)).
 - A desktop app that bundles Python and downloads training runtimes may be too
   large or too fragile ([RISK-09](risks.md)).
 
-The plan answers each by measuring early: M0 and M1 are built to find out
-cheaply.
+The plan answers each by measuring early: M0 ends in one real number and M1 adds a
+second set of books, so the design finds out cheaply.

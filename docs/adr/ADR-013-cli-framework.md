@@ -1,10 +1,10 @@
 # ADR-013 CLI framework
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-21
-- Deciders: project owner to confirm. Recommendation by the planning run.
+- Deciders: project owner and coordinator (`plans/planning-brief.md` section 14, D5). Recommended by the planning run, accepted 2026-12-21.
 - Serves: OUT-05
-- Related: ADR-001, ADR-002, SPEC-002, SPEC-013, S-M0-10
+- Related: ADR-001, ADR-002, SPEC-002, SPEC-013, ADR-016
 
 ## Context
 
@@ -34,7 +34,7 @@ that the framework must meet:
 | D. **Cyclopts** or similar newer libraries | Modern, typed, Pydantic-friendly | Smaller user base and fewer agent-known idioms. Younger project, risk for a stable contract |
 | E. Generate the CLI from the Pydantic request models | Strongest "no drift" story | Own framework to maintain. Flag naming and help quality need work. A lot of design before proof (RISK-06) |
 
-## Decision (recommended)
+## Decision
 
 Use **Typer**, with these rules:
 
@@ -50,15 +50,17 @@ Use **Typer**, with these rules:
    command lacks `--json` support, a help string or a typed request model.
 5. The framework is hidden behind `subledger.cli` only. No other module imports
    Typer or click.
+6. Exit 1 is an internal error (an uncaught exception), and error codes are
+   UPPER_SNAKE with an `E_` prefix (SPEC-002). The group class maps both.
 
 Why Typer over click: with every command a typed function, the signature to
 request-model mapping is shorter and checkable, which fits ADR-002. Because
 Typer compiles to click, dropping to click costs one module if Typer proves
-wrong, and the first slice (S-M0-10) exposes any trouble early.
+wrong, and the CLI slice in M0 exposes any trouble early.
 
 ## Consequences
 
-- A spike in S-M0-10 proves rules 2, 3 and 4 with tests before more commands are
+- A spike in the M0 CLI slice proves rules 2, 3 and 4 with tests before more commands are
   added: a usage error with `--json` produces a valid envelope and exit code 2, and
   no escape sequences appear on stdout.
 - Pin Typer and click versions. A change in help or error formatting must not
@@ -70,4 +72,4 @@ wrong, and the first slice (S-M0-10) exposes any trouble early.
 ## Open questions
 
 - Whether the dependency is `typer` or `typer-slim` (no Rich), to avoid Rich in the
-  core. Owner: S-M0-10 author, due M0.
+  core. Owner: M0 CLI slice author, due M0.
