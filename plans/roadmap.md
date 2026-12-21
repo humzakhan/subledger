@@ -77,8 +77,13 @@ that M0 can really exercise, and defers the rest with named triggers
    `smoke`. The privacy refusal test (exit 8) and the "promoting a smoke result is refused"
    test pass.
 2. **Real, owner-run.** The owner runs a real categorisation export from their own books
-   with a time-based holdout. The report shows each rung against the baselines, with
-   intervals and accuracy at coverage. This is not in CI, and the data is not in the repo.
+   with a time-based holdout. The report measures the **incremental automation of the
+   candidate over a train-only recurring-payee lookup baseline** (D16): reviews saved and
+   accepted errors per 100 transactions, with one frozen dev threshold used for both
+   evaluation and prediction, intervals, the baselines table and repeat versus new payees
+   where safe. The candidate is never its own baseline. This is not in CI, and the data is
+   not in the repo. **A negative result still completes M0.** It is recorded as evidence
+   for the decision below.
 3. **Agent-driven.** A fresh coding agent completes the flow from `subledger commands --json`
    alone, with no prior notes.
 4. **Paper exercise.** The statement-to-transactions `task.yaml` and its metric definitions
@@ -95,6 +100,17 @@ that M0 can really exercise, and defers the rest with named triggers
 4. A reproduction test rebuilds the example's dataset by hash and re-scores within the
    recipe's tolerance.
 5. Every report names its isolation tier and scorer code hash.
+
+**What the real result triggers.** The owner records one decision after part 2, with the
+report attached (a safe copy, no row content):
+
+| Result | Decision |
+|---|---|
+| The candidate saves reviews over the lookup at an acceptable accepted-error rate | Proceed to M1 as planned |
+| The lookup already matches the candidate | Ship the payee rules as the first preset rung, and investigate missing context (for example memo or amount) before adding a model rung |
+| Neither the lookup nor the candidate reaches an acceptable error rate | Test a higher rung or more context in a bounded experiment, or stop and revise the thesis. M1 does not start until the decision is recorded |
+
+A negative result does not fail M0. M0 fails only if the measurement cannot be made.
 
 **Advances / proves.** OUT-03 and OUT-04 proven. OUT-05 (agent-driven CLI), OUT-01 (first real
 number) and OUT-02 (first evidence) advanced. OUT-06 has the arithmetic only.

@@ -151,7 +151,7 @@ is an accepted risk. T2 closes it.
 **Idempotency key.** A caller-supplied key (`--idempotency-key`) that makes a retried
 command safe.
 
-**Isolation tier.** The strength of the holdout and scorer protection, stamped on every report. **T0 convention:** rules only. **T1 sealed:** a human carves the holdout with a secret salt, the protected store is outside the project directory at a pinned path, and gate, metric and split are frozen at lock. **T2 isolated:** the scorer and holdout run under a separate OS user, container or VM. An autonomous engineer loop runs only at T2 (from M1).
+**Isolation tier.** The strength of the holdout and scorer protection, stamped on every report. **T0 convention:** rules only. **T1 sealed:** a human carves the holdout with a secret salt, the protected store is outside the project directory and bound to the project root, and gate, metric and split are frozen at lock. **T2 isolated:** the scorer and holdout run under a separate OS user, container or VM. An autonomous engineer loop runs only at T2 (from M1).
 
 **JobSpec.** The neutral description of one training execution: base model, method,
 dataset content hash, params, budget cap, privacy class.
@@ -187,7 +187,7 @@ result is refused. Built in M1.
 
 **Protected store.** The separate, locked store for holdout labels, scorer state,
 the frozen gate, metric and split, check code under evaluation, the budget ledger, quota
-and approval rows. Outside the project directory, at a path pinned at `project init`.
+and approval rows. Outside the project directory, bound to the project root by an owner-controlled binding kept outside project configuration.
 
 **Reconciliation.** Comparing a job's actual cost with its reservation and recording
 the difference and the estimate error.

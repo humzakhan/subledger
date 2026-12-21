@@ -105,7 +105,7 @@ states it by tier (ADR-017).
 | Train and dev rows, labels, predictions on dev | Yes, up to the data exposure level of the privacy class |
 | Aggregate holdout metrics (overall and per-slice with a minimum cell size) | Yes |
 | Per-row holdout inputs, labels or predictions | **No** |
-| Holdout membership (whether a given input is in the holdout) | **No.** No count, error or warning may reveal it |
+| Holdout membership (whether a given input is in the holdout) | **No.** No count, error, warning, dataset identity or visible row may reveal it, including through imports (section 4.7) |
 | Scorer code | Reads the repo code (it is open source). Cannot change what the running scorer uses, at T1 and above through Subledger's interfaces |
 | Scorer state, locked gate, budget ledger, quota | No |
 | Approval records | No. No approval token exists (section 4.6) |
@@ -115,7 +115,7 @@ states it by tier (ADR-017).
 | Tier | Name | What it means |
 |---|---|---|
 | T0 | convention | Rules and defaults only. The protected store is a directory with owner-only permissions at a predictable path |
-| T1 | sealed | A **human carves the holdout** in a separate step, with a **secret salt** kept in the protected store, before any agent sees the data. The source file is moved or sealed. The protected store is outside the project directory, at a path **pinned at `project init`** (the resolved path and `project_id` are written into the store, and a mismatch is refused). The **gate, metric and split are frozen into the protected store at lock**, and scoring refuses if `task.yaml` has changed since. Budget, evaluation quota and minimum cell size live in the protected store, not in `project.toml`. Holdout membership is not queryable |
+| T1 | sealed | A **human carves the holdout** in a separate step, with a **secret salt** kept in the protected store, before any agent sees the data. The source file is moved or sealed. The protected store is outside the project directory. Its identity is **bound by an owner-controlled root-to-store binding at a fixed location outside project configuration** (section 4.7), so a changed `project_id`, environment variable or a fresh empty store cannot stand in for it. The **gate, metric and split are frozen into the protected store at lock**, and scoring refuses if `task.yaml` has changed since. Budget, evaluation quota and minimum cell size live in the protected store, not in `project.toml`. Holdout membership is not queryable |
 | T2 | isolated | The scorer and the holdout run under a **separate OS user, container or VM**, and the engineer agent runs where the protected store is not mounted and the keychain is not available. Arrives in M1, for the owner's use first (Boat sandboxes already exist) |
 
 Every report stamps its tier and the scorer code hash. A `real` gate pass at T0 or
@@ -129,7 +129,7 @@ Be direct about what each tier does and does not do.
 |---|---|---|---|
 | An honest agent or an accident reads or fits the holdout | Stopped by the interfaces (no core function returns holdout rows) | Stopped | Stopped |
 | An agent using only Subledger's CLI or MCP tries to learn holdout rows | Not stopped if the agent holds the source file and the seed (the split can be recomputed) | **Stopped.** The salt is secret, the source is sealed, membership is not queryable | Stopped |
-| An agent edits `task.yaml`, `project.toml` or env vars to lower the gate, raise a budget or point at a fresh store | Not stopped | **Stopped.** Gate, budget and path are frozen or pinned in the protected store | Stopped |
+| An agent edits `task.yaml`, `project.toml` or env vars to lower the gate, raise a budget or point at a fresh store | Not stopped | **Stopped.** Gate, budget, privacy class and store identity are frozen or bound in the protected store | Stopped |
 | A shell-capable agent as the same OS user reads the protected store files | Not stopped | **Not stopped.** The files are readable by the same user. Labels may be encrypted at rest, which makes a casual read fail but is not a barrier | **Stopped.** The store is not mounted for the agent |
 | A shell-capable agent edits scorer code or the Python environment | Not stopped | Not stopped. The report shows the scorer code hash, so a changed scorer is detectable afterwards | Stopped |
 | An agent promotes a model through a pseudo-terminal | Not stopped (accepted risk) | Not stopped (accepted risk) | **Stopped** (section 4.6) |
@@ -151,7 +151,9 @@ recorded as accepted under [RISK-02](../risks.md).
   process would reproduce) are checked against training data, prompts and
   predictions. A hit fails the run and raises a finding.
 - **Rate.** The number of holdout evaluations per candidate lineage is capped
-  (value in SPEC-007). Slices below the minimum cell size are suppressed, and
+  (value in SPEC-007). Every new evaluation that discloses anything is **charged
+  atomically before its result is released**, including a run whose gate fails and
+  returns metrics. Replaying an existing protected score does not charge twice. Slices below the minimum cell size are suppressed, and
   aggregates are rounded to the precision SPEC-007 sets.
 - **The planner never climbs a rung on holdout results.** It reads dev results
   only. The holdout is scored once per final candidate (ADR-019).
@@ -195,7 +197,47 @@ example with `script`) and type the confirmation itself. At T0 and T1 this is an
 reach the user's terminal, and from M4 the desktop confirmation dialog is a
 separate process that an agent cannot drive.
 
-### 4.7 What this design still does not guarantee
+### 4.7 Bindings, membership and receipts
+
+These rules close R-03 findings on how the sealed settings are tied to what they protect.
+
+**Privacy class is bound before data is touched (F-03-03).** At the carve, the core binds
+the **task, project, dataset, run and effective privacy class** together in the protected
+store. Every later step (import, training, evaluation, prediction, report disclosure)
+checks the binding first and **refuses before any output or submission** if the task,
+project, run or class no longer match. The class in editable `task.yaml` is a request, not
+the authority. **Relaxing a class** (for example `local_only` to `cloud_allowed`) needs
+protected consent through the human channel, and is refused for existing data otherwise.
+A task edit therefore cannot change the policy applied to data already imported. The
+`public` class does not relax the transcript rule for any task that has real data bound
+to it.
+
+**Holdout membership is not queryable through imports (F-03-06).** In M0, **post-lock
+agent imports are removed**. Importing after the lock is a human-only workflow outside
+the agent surface. An import result, the resulting dataset identity and the visible rows
+must not differ between two neighbouring holdouts with identical visible history, and a
+test checks that. Evaluations are charged as in section 4.4.
+
+**The store establishes its own identity (F-03-07).** An **owner-controlled binding from
+the project root to its store** is kept at a fixed location outside project
+configuration. `project init` **creates** the binding. Every other command **opens** it and
+**fails closed** if the binding or the store is missing, or if the project ID in
+`project.toml` or an environment override names a different store. Moving a store is a
+human relocation step. The same-user caveat stays: at T0 and T1 a shell-capable same-user
+agent can still edit these files.
+
+**Promotion is bound to what was evaluated (F-03-10).** Promotion needs a **protected
+evaluation receipt** that binds the **project, task, holdout, scorer version and code
+hash, report body, serving artifact digest and decision threshold**. Before committing a
+champion and before loading it, the core revalidates the receipt against the current files.
+A changed report, spec or artifact fails the check. The terminal used for the
+confirmation cannot be injected by a caller outside tests, and a test-only terminal
+injection stays private. At **T2** only the **human-side process holds promotion
+authority**. The agent principal cannot commit a promotion even if it controls a terminal,
+and a test checks that. The implementation is built in M1. The receipt inputs are defined
+now.
+
+### 4.8 What this design still does not guarantee
 
 1. **Same-user shell before T2.** See the tier table above. This is the main
    residual risk, and `doctor` says so.
@@ -272,13 +314,29 @@ For a task in `local_only`:
 - Row text appears only in the caller's own input and inside a **delimited
   untrusted data field**. It is never merged into a message the host may treat as
   an instruction.
-- `predict` accepts a reference to a document (a path or an ID) and returns the
-  structured output as a file or a reference the user can open locally, plus a
-  redacted summary. Returning raw predicted values to the host is a separate
-  opt-in, **`expose_to_host`**, set **by a human in the protected config** (not in
-  `project.toml`, not by a flag an agent can pass).
-- If the user says the host model runs locally, the opt-in covers it. Otherwise
-  the `local_only` rules apply.
+- **CLI `predict` output versus the transcript (R-03 F-03-02).** `predict` writes raw
+  predictions to a local file and returns a **typed local result reference plus
+  redacted counts** on stdout, **including on failure**. The raw predicted labels stay
+  local. This holds for the default CLI as much as for MCP, because stdout is captured by
+  the host. The same redaction covers:
+  - class names in missing-class or unscored-class lists, because a class name can be an
+    account name (counts and hashes instead);
+  - column headers and invalid-input echoes;
+  - error messages, and tracebacks on **stderr**, which the host also captures (stderr
+    and `events.jsonl` carry IDs and hashes, never row content);
+  - the real evaluation report, which stays local. What is handed back to an agent or
+    attached anywhere is a **safe copy** containing counts and aggregates only.
+  MCP resources and tools use the same projection. Tests check labels, headers,
+  invalid inputs and exception text on both streams and in hand-back artifacts. Raw
+  prediction semantics are tested locally.
+- **`expose_to_host` needs human authorisation.** Returning raw predicted values to the
+  host is a separate opt-in, **`expose_to_host`**. It is **not a flag**. No CLI option,
+  environment variable, `project.toml` entry or tool argument can set it. In **M0 it does not
+  exist**. It is deferred until protected human consent exists: a record written to the
+  protected store through the human channel (section 4.6), scoped to a task and a
+  host. Nothing an agent can write enables it.
+- If the user says the host model runs locally, the same protected consent records it.
+  Otherwise the `local_only` rules apply.
 - **Teacher prompts** (M1) put document text only in a delimited data field with a
   fresh nonce. Teacher output is accepted only after the label checks pass, and a
   planted-injection fixture tests it.

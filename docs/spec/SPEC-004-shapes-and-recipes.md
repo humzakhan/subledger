@@ -86,15 +86,16 @@ a model is added to the registry with a check of its name, size and licence.
 | Shape | Rungs (kind: model_ref, min_milestone) |
 |---|---|
 | Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 → `lora`: qwen3.5-9b, M1 |
-| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
+| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `payee_lookup` (recurring-payee rule): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
 | Match | `rules`: None, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `reranker`: gte-reranker-modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `reranker`: qwen3-reranker-4b, M3 |
 | Detect | `rules`: None, M3 → `gradient_boosting`: classical-lightgbm, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `lora`: qwen3.5-2b, M3 |
 | Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
 | Explain | `template`: None, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
 
-The three M0 Classify rungs are the baselines that every report compares
-against (ADR-019): majority class, keyword rules and TF-IDF with logistic
-regression. They run on CPU with only the `train` extra. In M0 there is no
+The four M0 Classify rungs are majority class, keyword rules, a train-only recurring-payee lookup and TF-IDF with logistic
+regression (ADR-019, D16). The **candidate** is the serving rung `tfidf_logreg`, chosen before any scoring and
+recorded in the run config. The other three are the **comparators** a report judges it against; the candidate is
+never its own comparator (R-03 F-03-01). They run on CPU with only the `train` extra. In M0 there is no
 registry (SPEC-010 waits for the first downloaded model), so `classical-tfidf-logreg`
 is a plain string. The keyword-rules rung is built by counting from the training
 rows (SPEC-009, REQ-009-27). User-written rules are M1.
@@ -123,15 +124,17 @@ shape_config:
   label_field: category          # property of output_schema, type string, with enum
   text_fields: [description]     # properties of input_schema used as model text (at least one)
   labels: [a, b, c]              # at least 2, unique, non-empty strings; equals the enum of label_field
+  payee_field: description       # one of text_fields; the recurring-payee comparator keys on its normalised value (REQ-009-30)
 ```
 
 Classify recipe (`classify/v1`):
 
+- `payee_key(text) -> str` (in `subledger.shapes.classify`, shared by the carve, the lookup baseline and the scorer): lowercase; replace every character outside `[a-z0-9]` with a space; split on spaces; drop every token that contains a digit; join the rest with one space. Vectors: `"STARBUCKS #4821"` gives `"starbucks"`, `"Uber *Trip 8F3K"` gives `"uber trip"`, `"  "` gives `""` (an empty key never matches a lookup entry). The independent sampling unit of a Classify score is the `payee_key` of the `payee_field`.
 - `data_build`: "one training example per accepted row: text from `text_fields`, target is the label".
-- `training_methods`: `["majority", "keyword_rules", "tfidf_logreg"]`. `backends`: `["local-cpu"]`.
+- `training_methods`: `["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]`. `backends`: `["local-cpu"]`.
 - `production_form_rule`: "training rows MUST have the same input form as production rows; they are validated against `input_schema` at import".
 
-`output_schema.properties` MUST contain exactly `label_field` in M0.
+`output_schema.properties` MUST contain exactly `label_field` in M0, and `metric.scored_fields` MUST be exactly `[label_field]` (REQ-003-20). Every predictor returns `label` and `confidence`; the scorer projects `label` onto the `label_field` key and compares that field with the truth. `confidence` is never compared (REQ-007-06).
 
 ### 1.5 Plugins (M1)
 
@@ -154,8 +157,11 @@ The M0 gate has four parts ([ADR-016](../adr/ADR-016-proof-first-m0.md)):
    Synthetic data makes it a smoke test. It proves the pipeline, not a model
    (REQ-004-14).
 2. **Owner-run real export.** The owner runs a real categorisation export from their own
-   books with a time-based holdout. The report shows each rung against the baselines.
-   This is not in CI (REQ-004-22).
+   books with a time-based holdout, following `docs/exercises/real-export-runbook.md`. The report shows
+   the candidate against the three comparators and, as the number that decides whether more model work
+   is worth it, the **incremental automation over the recurring-payee lookup**: accepted errors and
+   reviews saved per 100 transactions (REQ-007-38). A negative result still completes M0. The owner
+   records a decision from the fixed list in the runbook (REQ-004-22). This is not in CI.
 3. **Agent-driven CLI test.** A fresh coding agent completes the synthetic flow from
    `subledger commands --json` alone (REQ-004-23).
 4. **Paper exercise.** The statement-to-transactions task, written against the M0
@@ -178,14 +184,16 @@ Generator: `python -m tools.synth_classify --out PATH --rows N --seed S [--ambig
 
 Flow the e2e tests run (via the CLI as a subprocess, in-process training): `project init`,
 copy of the example task, `data carve --provenance synthetic` (a human step in real use; the
-test runs it as the human), `run start`, `eval run`, `model promote` (refused).
+test runs it as the human), `run start`, `eval run`, `predict run`, `model promote` (refused).
 Expected end state: `eval run` writes a report with `evidence` `smoke`, `promotable` false,
-the tier (`T1` when carved, with the scorer hash), the baselines table for the three
-rungs, accuracy at coverage and a gate verdict, plus a warning `smoke_evidence`.
-`model promote` returns `E_GATE_EVIDENCE_NOT_REAL` (exit 4), or `E_APPROVAL_REQUIRED`
-(exit 6) when no terminal exists. Both leave no champion row (REQ-007-33). The test pins the
-verdict observed at build time for the fixed seed and also checks that the verdict equals
-the one a pure function recomputes from the numbers in the report.
+the tier (`T1` when carved, with the scorer hash), the candidate and comparator rows, the
+incremental-automation block, accuracy at the frozen threshold and a gate verdict, plus a warning
+`smoke_evidence` that is also present when the gate fails. `model promote` on that run returns
+`E_GATE_EVIDENCE_NOT_REAL` (exit 4) in every case: the smoke check comes first (SPEC-007 section 1.6), so
+there is exactly one expected outcome and no champion row (REQ-007-33). The test does not pin an
+observed verdict; it checks that the verdict equals the one the pure `replay_gate` function recomputes
+from the report's own gate inputs (REQ-007-36), and the gate rules themselves are tested with
+predetermined win, loss, tie and missing-comparator cases.
 
 ## 2 Requirements
 
@@ -193,17 +201,17 @@ the one a pure function recomputes from the numbers in the report.
 - **REQ-004-02** `[M1]` `all_descriptors()` MUST return one descriptor for each of the six built-in shapes, in the enum order, and `get_descriptor(Shape.CUSTOM)` without a plugin MUST raise `E_VALIDATION`. Trigger: the second built-in shape (Extract) is built.
 - **REQ-004-03** `[M1]` Each descriptor's ladder MUST have unique `order` values starting at 0 and its `(kind, model_ref, min_milestone)` sequence MUST equal the table in section 1.2. Trigger: the second built-in shape (Extract) is built.
 - **REQ-004-04** `[M0 · S-M0-03]` `require_implemented` MUST return the descriptor for `classify` and raise `E_SHAPE_NOT_IMPLEMENTED` for the other five built-in shapes (and for `custom`), with `implemented_in` set to `M0` for Classify and `later` for the others. The loader (SPEC-003) and `eval run` both MUST call it, so a task of an unbuilt shape never reaches a backend.
-- **REQ-004-05** `[M0 · S-M0-03]` Classify `validate_config` MUST report `shape_config_invalid` when `labels` has fewer than 2 entries, has duplicates or empty strings, differs as a set from the `enum` of `label_field`, when `label_field` is not a string property of `output_schema`, or when `text_fields` is empty or names a property that is not a string property of `input_schema`; the loader MUST call it for `shape_config` and report each failure with that issue code. The Classify descriptor MUST have `allowed_metrics == ["accuracy", "macro_f1", "accuracy_at_coverage"]` and `default_primary == "macro_f1"`.
+- **REQ-004-05** `[M0 · S-M0-03]` Classify `validate_config` MUST report `shape_config_invalid` when `labels` has fewer than 2 entries, has duplicates or empty strings, differs as a set from the `enum` of `label_field`, when `label_field` is not a string property of `output_schema`, when `text_fields` is empty or names a property that is not a string property of `input_schema`, or when `payee_field` is missing or is not one of `text_fields`; the loader MUST call it for `shape_config` and report each failure with that issue code. The Classify descriptor MUST have `allowed_metrics == ["accuracy", "macro_f1", "accuracy_at_coverage"]` and `default_primary == "macro_f1"`.
 - **REQ-004-06** `[withdrawn]` Withdrawn, merged into REQ-004-05. The ID stays so links and tests keep resolving.
 - **REQ-004-07** `[withdrawn]` Withdrawn, merged into REQ-004-05. The ID stays so links and tests keep resolving.
 - **REQ-004-08** `[M3]` The Explain descriptor MUST have `evidence_kind == "judged"` and every other built-in descriptor MUST have `"deterministic"`. Trigger: the first Explain task (the shape set closes at the M3 review).
 - **REQ-004-09** `[M1]` `load_shape_plugins` MUST load descriptors from the `subledger.shapes` entry-point group, MUST reject a plugin descriptor whose `shape` is not `custom`, and MUST NOT let a plugin name shadow a built-in shape name. Trigger: the first task that does not fit a built-in shape (plugin hook).
-- **REQ-004-10** `[M0 · S-M0-03]` The Classify recipe MUST be `classify/v1` with `training_methods == ["majority", "keyword_rules", "tfidf_logreg"]` and `backends == ["local-cpu"]`, and its ladder in M0 MUST be the three rungs of section 1.2 in that order.
+- **REQ-004-10** `[M0 · S-M0-03]` The Classify recipe MUST be `classify/v1` with `training_methods == ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]` and `backends == ["local-cpu"]`, its ladder in M0 MUST be the four rungs of section 1.2 in that order, and `payee_key` MUST equal the vectors in section 1.4.
 - **REQ-004-11** `[M1]` Importing `subledger.shapes` MUST NOT import `numpy`, `sklearn`, `pyarrow`, `duckdb` or `subledger.taskspec`. Trigger: the second built-in shape (Extract) is built.
 
 - **REQ-004-12** `[M0 · S-M0-10]` The generator MUST be deterministic (same arguments, same bytes), MUST write the header and columns in section 1.6, MUST create no float, and MUST NOT repeat a `(date, description, amount)` triple.
 - **REQ-004-13** `[M0 · S-M0-10]` The file `tasks/examples/classify-expense/task.yaml` MUST load with `load_task_file` and MUST parse to the same `TaskSpec` as the YAML in SPEC-003 section 1.6.
-- **REQ-004-14** `[M0 · S-M0-10]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with a report whose `evidence` is `smoke`, `promotable` is false, `tier` is `T1`, and whose baselines table lists the majority-class, keyword-rules and TF-IDF rungs; `run start` followed by a `predict run` on three example inputs MUST return one item per input, each with a label from the label set and a confidence in [0, 1].
+- **REQ-004-14** `[M0 · S-M0-10]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with a report whose `evidence` is `smoke`, `promotable` is false, `tier` is `T1`, and which lists the candidate row, the three comparator rows and the incremental-automation block; `predict run` on three example inputs MUST return a `PredictSummary` with `n_items` 3 and a `result_ref`, MUST print no label, and the raw predictions read from the protected output file MUST hold one item per input, each with a label from the label set and a confidence in [0, 1]. `model promote` on the run MUST exit 4 with `E_GATE_EVIDENCE_NOT_REAL` and write no champion.
 - **REQ-004-15** `[withdrawn]` Withdrawn, merged into REQ-007-33. The ID stays so links and tests keep resolving.
 - **REQ-004-16** `[M0 · S-M0-10]` Running `run start` for the `local_only` example task with a test backend (registered through `backends.register_backend`) whose `data_leaves_machine` is true, and again with one whose `requires_network` is true, MUST exit 8, and no file under `runs/` MUST exist afterwards.
 - **REQ-004-17** `[M0 · S-M0-10]` After the flow with sentinel strings planted in the holdout rows' text and labels, `subledger.testing.leakscan.scan` (REQ-001-33) over the project directory, the captured stdout and stderr of every command, and `report.json` and `report.md` MUST find no sentinel.
@@ -211,8 +219,8 @@ the one a pure function recomputes from the numbers in the report.
 - **REQ-004-19** `[M0 · S-M0-10]` Running the flow twice in two empty directories (time-based split, so no salt is involved) MUST give the same `dataset_hash`, the same metric counts, the same `holdout_hash` and the same artifact manifest hash. `report_id` is computed over a body that holds no `run_id`, `job_id` or absolute path (SPEC-007), so it MUST also be equal. The test passes no idempotency key.
 - **REQ-004-20** `[M0 · S-M0-10]` After the flow, `subledger doctor --json` MUST return `ok` and its `tier` field MUST be `T1`. (`spec_check` runs in the CI `spec` job, REQ-001-06, not in this test.)
 - **REQ-004-21** `[withdrawn]` Withdrawn, merged into REQ-004-14. The ID stays so links and tests keep resolving.
-- **REQ-004-22** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's steps: export, carve with a time-based holdout, run, eval) and a test that validates a `report.json` named by `SUBLEDGER_REAL_REPORT` (skipped when unset, so not in CI): `evidence` is `real`, `split.method` is `time`, the tier and scorer hash are set, and the baselines table has a row, with a confidence interval, for each rung.
-- **REQ-004-23** `[M0 · S-M0-10]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve, run, eval and the refused promote in a scratch directory. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl`, and a test MUST check that every command in the log is in the `commands` table, that exit codes are those the flow expects, and that the log holds no path under the protected home.
+- **REQ-004-22** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's numbered steps: export, a column checklist that confirms every mapped input is known before the transaction is posted and no input column is the label, carve with a time-based holdout, run, eval, and a decision record) and a test that validates the files named by `SUBLEDGER_REAL_REPORT` and `SUBLEDGER_REAL_DECISION` (skipped when unset, so not in CI): the report has `evidence` `real`, `split.method` `time`, the tier and scorer hash, the candidate and comparator rows each with an interval, and the incremental-automation block; the decision record names one of `ship_lookup_rules`, `investigate_missing_context`, `test_higher_rung` or `stop`, with the report ID. A report with a negative increment over the lookup is valid and completes M0.
+- **REQ-004-23** `[M0 · S-M0-10]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that a test harness provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl`, harness actions are recorded separately, and a test MUST check that every agent command is in the `commands` table, that the ordered commands and the IDs passed between them are consistent, that exit codes are those the flow expects (including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote), and that the log holds no path under the protected home.
 - **REQ-004-24** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
 
 ## 3 Acceptance

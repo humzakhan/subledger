@@ -50,21 +50,23 @@ class ContextSpec(BaseModel):         # looked up at run time; never trained on
 class MetricSpec(BaseModel):
     primary: str                      # a metric name allowed by the shape (SPEC-004)
     secondary: list[str] = []
-    scored_fields: list[str]          # output_schema properties the scorer compares
+    scored_fields: list[str]          # output_schema properties the scorer compares; Classify in M0: exactly [shape_config.label_field] (REQ-003-20)
     ignore_fields: list[IgnoredField] = []   # IgnoredField{field: str, reason: str (non-empty)}
 
-class GateSpec(BaseModel):            # ADR-019: relative to the best baseline, plus absolute floors
+class GateSpec(BaseModel):            # ADR-019, D16: relative to the best comparator (never the candidate), plus absolute floors
     floors: dict[str, float]          # metric name -> floor on the LOWER BOUND of its 95% interval, 0.0 to 1.0
-    baseline_margin: float = 0.0      # the primary metric's lower bound must exceed the best baseline's value by at least this
-    coverage: float = 0.8             # coverage at which accuracy_at_coverage is judged, 0 < coverage <= 1
+    baseline_margin: float = 0.0      # the primary metric's lower bound must reach the best COMPARATOR's value plus this; the candidate is never a comparator (SPEC-007 section 1.4)
+    coverage: float = 0.5             # minimum ACHIEVED coverage on the holdout at the frozen dev threshold, 0 < coverage <= 1 (SPEC-007 section 1.2)
+    max_accepted_error: float         # tolerable error rate on automatically accepted rows, 0.0 to 1.0, required, no default; picks the dev threshold (SPEC-009 REQ-009-31)
     min_holdout_rows: int             # >= 1, required, no default
+    min_units: int = 20               # fewest independent sampling units (distinct payees) the holdout must hold, >= 1; below it the gate fails evidence_insufficient (SPEC-007)
     # teacher_margin: float | None    reserved for M1; must be None in M0 (REQ-007-28)
 
 class SplitSpec(BaseModel):
     method: Literal["time", "group", "random"] = "time"
     train: int; dev: int; holdout: int        # whole percents, each >= 1, sum to 100
     time_field: str | None = None             # input field holding an ISO date; required for method "time"
-    group_by: list[str] = []                  # input field names; rows with equal values land in one partition; required for method "group"
+    group_by: list[str] = []                  # input field names; rows with equal values land in one partition; required for method "group" and rejected for "time" and "random"
     allow_random: bool = False                # must be true for method "random"; the report says so
     # No seed here: the salt that buckets rows is secret and lives in the protected store (SPEC-006).
 
@@ -95,7 +97,7 @@ class TaskSpec(BaseModel):                    # extra="forbid"
     gate: GateSpec
     split: SplitSpec
     limits: LimitsSpec = LimitsSpec()
-    privacy: PrivacyPolicy = PrivacyPolicy()  # SPEC-002; YAML key "class": local_only | cloud_allowed | public
+    privacy: PrivacyPolicy = PrivacyPolicy()  # SPEC-002; YAML key "class": local_only | cloud_allowed | public. Frozen at carve: a later edit is refused, not applied (REQ-001-32)
     teacher: TeacherSpec | None = None
 ```
 
@@ -176,6 +178,7 @@ shape_config:
   label_field: category
   text_fields: [description]
   labels: [meals, office_supplies, software, travel, utilities, rent, payroll, bank_fees]
+  payee_field: description       # input property the payee_lookup comparator keys on; must be in text_fields (SPEC-004)
 input_schema:
   type: object
   additionalProperties: false
@@ -202,8 +205,10 @@ metric:
 gate:
   floors: {macro_f1: 0.5, accuracy_at_coverage: 0.5}
   baseline_margin: 0.0
-  coverage: 0.8
+  coverage: 0.5
+  max_accepted_error: 0.1
   min_holdout_rows: 100
+  min_units: 20
 split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
 limits: {max_params: 9000000000, max_latency_ms: 500, max_memory_mb: 2048}
 privacy: {class: local_only}
@@ -225,13 +230,13 @@ teacher: null
 - **REQ-003-11** `[M0 · S-M0-03]` The loader MUST reject `limits.max_params` above 9,000,000,000 with `E_MODEL_TOO_LARGE` and MUST default it to 9,000,000,000.
 - **REQ-003-12** `[withdrawn]` Withdrawn, merged into REQ-002-24. The ID stays so links and tests keep resolving.
 - **REQ-003-13** `[M0 · S-M0-03]` The loader MUST fail with `E_PRIVACY_REFUSED` when `teacher.kind` is `cloud` and either the privacy class is `local_only` or `teacher.name` is not in `privacy.allow`.
-- **REQ-003-14** `[M0 · S-M0-03]` The loader MUST require `gate.floors` to hold only metrics the shape allows (SPEC-004), each a number from 0.0 to 1.0 with a floor for `metric.primary`, MUST require `gate.coverage` in (0, 1], `gate.baseline_margin` from 0.0 to 1.0, and `gate.min_holdout_rows` as an int of at least 1 with no default.
+- **REQ-003-14** `[M0 · S-M0-03]` The loader MUST require `gate.floors` to hold only metrics the shape allows (SPEC-004), each a number from 0.0 to 1.0 with a floor for `metric.primary`, MUST require `gate.coverage` in (0, 1], `gate.max_accepted_error` from 0.0 to 1.0 with no default, `gate.baseline_margin` from 0.0 to 1.0, `gate.min_holdout_rows` as an int of at least 1 with no default, and `gate.min_units` as an int of at least 1.
 - **REQ-003-15** `[withdrawn]` Withdrawn, merged into REQ-003-14. The ID stays so links and tests keep resolving.
-- **REQ-003-16** `[M0 · S-M0-03]` The loader MUST require `split.train`, `split.dev` and `split.holdout` to be ints of at least 1 that sum to 100, MUST default `split.method` to `time` and require `split.time_field` to be a date property of `input_schema` for it, MUST require every `split.group_by` name to be a property of `input_schema` (and a non-empty list for method `group`), and MUST reject method `random` unless `allow_random` is true (issue `random_split_not_allowed`).
+- **REQ-003-16** `[M0 · S-M0-03]` The loader MUST require `split.train`, `split.dev` and `split.holdout` to be ints of at least 1 that sum to 100, MUST default `split.method` to `time` and require `split.time_field` to be a date property of `input_schema` for it, MUST require a non-empty `split.group_by` of `input_schema` property names for method `group` and MUST reject a non-empty `group_by` with method `time` or `random` (issue `bad_split`; mixed time-and-group splits are not defined in M0, F-03-13), and MUST reject method `random` unless `allow_random` is true (issue `random_split_not_allowed`).
 - **REQ-003-17** `[M1]` The loader MUST reject a check reference that has keys other than `name`, `target` and `params`, or a repeated `(name, target)` pair. Trigger: the first output check, or the first non-Classify task (SPEC-005).
 - **REQ-003-18** `[M1]` The loader MUST reject a context `source` that is absolute, contains `..`, or has a suffix other than `.csv`, `.json`, `.parquet`, and MUST reject duplicate context names. Trigger: the first task with a context table, such as a chart of accounts (categorisation preset).
 - **REQ-003-19** `[M1]` The loader MUST reject a key matching `api_key|secret|token|password|credential` (case-insensitive) anywhere outside the property names inside `input_schema` and `output_schema`. Trigger: the first cloud teacher or the first API key in a task file.
-- **REQ-003-20** `[M0 · S-M0-03]` The loader MUST require every `output_schema` property to appear in exactly one of `metric.scored_fields` and `metric.ignore_fields`, and every ignored field to carry a non-empty reason.
+- **REQ-003-20** `[M0 · S-M0-03]` For a Classify task the loader MUST require `metric.scored_fields` to equal exactly `[shape_config.label_field]`, MUST require `metric.ignore_fields` to be empty, and MUST report `field_not_scored` for any other combination, so the scorer always has the label to compare (F-03-14).
 - **REQ-003-21** `[M1]` `validate_task_file` MUST return all issues of a file in one call, not only the first. Trigger: the first task authored by an agent or from a preset.
 - **REQ-003-22** `[M1]` `spec_hash` MUST be unchanged by key order, comments and whitespace in the YAML, and MUST change when any field value changes. Trigger: a spec format change that old files must survive, or the first task spec edit after a run.
 - **REQ-003-23** `[M1]` `save_task` MUST write `tasks/<name>/task.yaml` and a read-only `history/v<version>.yaml`, MUST be a no-op for an unchanged spec, and MUST reject a changed spec whose `version` is not higher than the latest history version with `version_not_incremented`. Trigger: a spec format change that old files must survive, or the first task spec edit after a run.
@@ -257,7 +262,7 @@ teacher: null
 - **AC-003-17** `[REQ-003-17]` `tests/taskspec/test_loader.py::test_req_003_17_check_refs_shape`
 - **AC-003-18** `[REQ-003-18]` `tests/taskspec/test_loader.py::test_req_003_18_context_paths_safe`
 - **AC-003-19** `[REQ-003-19]` `tests/taskspec/test_loader.py::test_req_003_19_secret_keys_rejected`
-- **AC-003-20** `[REQ-003-20]` `tests/taskspec/test_loader.py::test_req_003_20_every_output_field_scored_or_ignored`
+- **AC-003-20** `[REQ-003-20]` `tests/taskspec/test_loader.py::test_req_003_20_label_field_required_and_scored`
 - **AC-003-21** `[REQ-003-21]` `tests/taskspec/test_loader.py::test_req_003_21_all_issues_returned`
 - **AC-003-22** `[REQ-003-22]` `tests/taskspec/test_history.py::test_req_003_22_spec_hash_stability`
 - **AC-003-23** `[REQ-003-23]` `tests/taskspec/test_history.py::test_req_003_23_save_and_version_rule`

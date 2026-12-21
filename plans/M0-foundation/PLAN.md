@@ -11,8 +11,7 @@ M0 produces **one real number**. A Classify task runs spec, carve, train, score 
 through the real CLI, with every hard constraint that M0 can exercise enforced in code: the privacy
 refusal (exit 8), integer money, the reservation arithmetic with its 30% buffer, the 9B parameter cap
 at task load, and a holdout that is carved by a human with a secret salt into a sealed store. The report
-compares the model with the baselines (majority class, keyword rules, TF-IDF with logistic regression),
-shows confidence intervals and accuracy at coverage, and states its isolation tier and scorer hash.
+judges the candidate (TF-IDF with logistic regression) against three comparators (majority class, keyword rules and a train-only recurring-payee lookup), shows confidence intervals and accuracy at one frozen dev threshold, and states its isolation tier and scorer hash. Its headline number is the **incremental automation over the payee lookup**: reviews saved and accepted errors per 100 transactions (D16). A negative result completes M0.
 
 The synthetic flow in CI is a smoke test, labelled so, and promotion is refused for it
 ([RISK-01](../../docs/risks.md#risk-01)). The real number comes from the owner's own categorisation
@@ -25,20 +24,19 @@ Outcomes advanced: [OUT-01](../../docs/01-outcomes.md#out-01) (first real number
 
 ## Scope
 
-In scope: 100 requirements in 6 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
+In scope: 105 requirements in 6 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
 SPEC-013 and one requirement of SPEC-008):
 
 1. Skeleton and contracts: repository, CI with a licence scan, `spec_check` limited to REQ to AC links,
    envelope, error and exit codes, money and micro-USD types, the privacy refusal, `reserve_amount`.
 2. Task-spec loader for Classify. Every shape name is validated; only Classify is implemented; no plugin hook.
-3. Human-run `data carve` (secret salt, sealed source file, frozen gate), `data import`, the protected store
+3. Human-run, staged and resumable `data carve` (secret salt, sealed source file, lock written last, frozen gate and privacy binding), the protected store
    outside the project, the leak-scan helper, time-based, group-based and (flagged) random splits.
-4. In-process train and predict behind the Backend method signatures, with the three baselines.
-5. Scorer and report: intervals, accuracy at coverage, baselines table, tier and scorer-hash stamp, frozen gate,
-   and the refusals of `model promote`.
-6. About ten CLI commands and the gate (see below).
+4. In-process train and predict behind the Backend method signatures: three comparators (majority, keyword rules, payee lookup), the TF-IDF candidate and the dev threshold each rung freezes.
+5. Scorer and report: intervals on payee units, accuracy at the frozen threshold, candidate and comparator rows, incremental automation, pure `replay_gate`, tier and scorer-hash stamp, frozen gate, and the refusals of `model promote` in one precedence order.
+6. Nine CLI commands (`project init`, `data carve`, `run start`, `eval run`, `model promote`, `predict run`, `commands`, `schema`, `doctor`) and the gate (see below).
 
-Deferred, not deleted (142 requirements re-tagged with a milestone and a `Trigger:` note in their spec; 42
+Deferred, not deleted (145 requirements re-tagged with a milestone and a `Trigger:` note in their spec; 42
 withdrawn into other requirements; all IDs stay). The triggers:
 
 | Deferred | Milestone | Trigger |
@@ -48,7 +46,9 @@ withdrawn into other requirements; all IDs stay). The triggers:
 | Entry points, conformance suite, fake backend | M1 | the second backend |
 | Registry and hardware profile | M1 | the first downloaded model |
 | Checks library (SPEC-005) | M1 | the first Extract task or output check |
-| Approval and promotion (one human-only `/dev/tty` step, no token) | M1 | the first real gate pass |
+| Approval and promotion (one human-only `/dev/tty` step, no token), promotion receipt (REQ-007-39) | M1 | the first real gate pass |
+| Post-lock `data import` with exclusion (human-only), `ProtectedStore.filter_excluded` (REQ-006-07, REQ-006-14, REQ-006-15) | M1 | the first second file for a locked task |
+| Exposing labels or rows of a `local_only` task to the host, relocating a protected store | M1 | a protected human consent step exists |
 | Shape plugin hook, task history, templates, idempotency, dry run | M1 | see the `Trigger:` on each requirement |
 | MCP manifest and server | M1 | the first MCP server (ADR-016: dropped from M0) |
 | Isolated tier T2 (separate OS user, container or VM) | M1 | the owner's first autonomous loop |
@@ -61,13 +61,13 @@ withdrawn into other requirements; all IDs stay). The triggers:
 |---|---|---|---|---|---|
 | [S-M0-01](slices/S-M0-01.md) | Skeleton, envelope, exit codes, money types, privacy refusal | M | none | SPEC-001, SPEC-002, SPEC-008 | 17 |
 | [S-M0-03](slices/S-M0-03.md) | Task-spec loader (Classify only) | M | 01 | SPEC-003, SPEC-004 | 13 |
-| [S-M0-04](slices/S-M0-04.md) | Holdout carve, import, sealed store, splits | M | 01, 03 | SPEC-001, SPEC-006 | 24 |
-| [S-M0-07](slices/S-M0-07.md) | Scorer and report | M | 01, 03, 04, 09 | SPEC-007 | 14 |
-| [S-M0-09](slices/S-M0-09.md) | In-process train and predict, baselines | M | 01, 03 | SPEC-009 | 11 |
-| [S-M0-10](slices/S-M0-10.md) | CLI commands and the M0 gate | M | 01, 03, 04, 07, 09 | SPEC-004, SPEC-013 | 21 |
-| | **Total** | | | | **100** |
+| [S-M0-04](slices/S-M0-04.md) | Holdout carve, import, sealed store, splits | M | 01, 03 | SPEC-001, SPEC-006 | 22 |
+| [S-M0-07](slices/S-M0-07.md) | Scorer and report | M | 01, 03, 04, 09 | SPEC-007 | 18 |
+| [S-M0-09](slices/S-M0-09.md) | In-process train and predict, baselines | M | 01, 03 | SPEC-009 | 13 |
+| [S-M0-10](slices/S-M0-10.md) | CLI commands and the M0 gate | M | 01, 03, 04, 07, 09 | SPEC-004, SPEC-013 | 22 |
+| | **Total** | | | | **105** |
 
-Every M0 REQ is built by exactly one slice. `S-M0-04` and `S-M0-10` carry the most requirements. If a
+Every M0 REQ is built by exactly one slice. `S-M0-04`, `S-M0-10` and `S-M0-07` carry the most requirements. If a
 slice review finds one over M, the coordinator splits it before more work lands (S-M0-10 at the
 `api`/`cli` boundary and the gate files).
 
@@ -121,24 +121,27 @@ not own stops and reports. A pair is merged one at a time, the one with fewer de
 The gate has four parts. All four must hold for M0 to close ([ADR-016](../../docs/adr/ADR-016-proof-first-m0.md)).
 
 1. **Synthetic flow in CI, labelled smoke.** On a clean checkout (Linux and macOS, Python 3.12,
-   `uv sync --extra dev --extra train --locked`): `pytest -m e2e` runs the real CLI as a subprocess through
+   `uv sync --group dev --extra train --locked`): `pytest -m e2e` runs the real CLI as a subprocess through
    the flow in SPEC-004 section 1.6. The report has `evidence` `smoke`, `promotable` false, the tier and
-   scorer hash, and the baselines table; the verdict equals the one a pure function recomputes from the report.
-   `model promote` on that run is refused (exit 4 `E_GATE_EVIDENCE_NOT_REAL`, or exit 6 `E_APPROVAL_REQUIRED`
-   with no terminal) and writes no champion. A run against a backend with `data_leaves_machine = true` or
+   scorer hash, the candidate and comparator rows and the incremental-automation block; the verdict equals the
+   one `replay_gate` recomputes from the report, and the gate rules are tested with predetermined win, loss, tie and
+   missing-comparator cases. `model promote` on that run exits 4 with `E_GATE_EVIDENCE_NOT_REAL` (the smoke check
+   comes first, so there is one expected outcome) and writes no champion. A run against a backend with `data_leaves_machine = true` or
    `requires_network = true` exits 8 and leaves nothing under `runs/`. `subledger.testing.leakscan` finds no
    holdout sentinel in the project directory or in any command output. Two runs in two directories give the
    same `dataset_hash`, metric counts, `holdout_hash`, artifact manifest hash and `report_id`.
    Also: `pytest -m "not e2e and not slow"`, `ruff`, `pyright` (strict), `python -m tools.spec_check` and
    `python -m tools.licence_scan` pass.
 2. **Owner-run real number (not in CI).** The owner exports a real categorisation history from their own
-   books, runs `data carve` with a time-based holdout, `run start` and `eval run` by the runbook
-   `docs/exercises/real-export-runbook.md` (REQ-004-22). The report shows each rung against the baselines with
-   intervals, accuracy at coverage, evidence `real`, and the tier. A weak result is a result: the gate asks for
-   the number, not for a pass.
+   books, runs `data carve` themselves (a human step, never an agent) with a time-based holdout, then `run start` and
+   `eval run` by the runbook `docs/exercises/real-export-runbook.md` (REQ-004-22). The report shows the candidate against
+   the three comparators with intervals, evidence `real`, the tier, and the **reviews saved and accepted errors per
+   100 transactions against the recurring-payee lookup** (REQ-007-38). The owner records one decision: `ship_lookup_rules`,
+   `investigate_missing_context`, `test_higher_rung` or `stop`. A negative result still completes M0: it is the evidence for
+   whether more model investment is justified. The attached report is `report.json` (it holds no class name or row content).
 3. **Agent-driven CLI test.** A fresh coding agent, given only the output of `subledger commands --json` and
-   the generator command, completes init, carve, run, eval and the refused promote. The recorded session is
-   checked by a test (REQ-004-23).
+   the generator command, completes init, carve (synthetic data only), run, eval, predict and the refused promote in a
+   provisioned scratch directory. The recorded session is checked by a test (REQ-004-23) and is recorded before S-M0-10 is accepted.
 4. **Paper exercise.** The statement-to-transactions task is written against the M0 contracts, with every gap
    listed and each gap citing a SPEC or REQ ID (REQ-004-24). The gaps feed the M1 specs.
 
@@ -172,18 +175,19 @@ blocker, major, minor, nit; see `reviews/README.md`).
 | Risk | What we watch in M0 | Where it is handled |
 |---|---|---|
 | [RISK-01](../../docs/risks.md#risk-01) Synthetic-to-real gap | The synthetic result is labelled smoke and cannot be promoted. The owner's real export is part of the gate. | REQ-007-14, REQ-007-33, REQ-004-22 |
-| [RISK-02](../../docs/risks.md#risk-02) Holdout leakage | Carve with a secret salt, sealed source file, protected store outside the project with a pinned path, gate frozen at lock, membership not queryable, tier stamped on every report. Residual: same-OS-user reads at T0 and T1. | REQ-001-28, REQ-001-31, REQ-001-32, REQ-006-15, REQ-006-23, REQ-007-29, REQ-007-32 |
+| [RISK-02](../../docs/risks.md#risk-02) Holdout leakage | Carve with a secret salt, staged and resumable sealing, protected store outside the project found through an owner-controlled binding record, gate and privacy class frozen at lock, no post-lock import so no membership oracle, tier stamped on every report. Residual: same-OS-user reads at T0 and T1. | REQ-001-28, REQ-001-31, REQ-001-32, REQ-006-23, REQ-006-25, REQ-007-29, REQ-007-32 |
 | [RISK-03](../../docs/risks.md#risk-03) Budget overrun | Reservation arithmetic with the 30% buffer. Ledger and caps are M1. | REQ-008-04 |
-| [RISK-04](../../docs/risks.md#risk-04) Real data leaks | Privacy check before any run, fail closed, `requires_network` counts as leaving; CLI output redacted for `local_only`. | REQ-002-22, REQ-002-24, REQ-004-16, REQ-013-35 |
+| [RISK-04](../../docs/risks.md#risk-04) Real data leaks | Privacy check before any run, fail closed, `requires_network` counts as leaving; CLI output is counts and references for `local_only`, with no exposure flag; privacy class bound at carve. | REQ-002-22, REQ-002-24, REQ-004-16, REQ-013-35, REQ-013-36 |
 | [RISK-06](../../docs/risks.md#risk-06) Scope sprawl | 6 slices, one backend, one shape, no daemon, no server. Every deferral has a trigger. | this plan |
 | [RISK-08](../../docs/risks.md#risk-08) Hardware variance | `local-cpu` pins single-thread math. Byte equality is claimed only on the same machine. | REQ-009-12 |
-| [RISK-15](../../docs/risks.md#risk-15) Gates that do not predict production | Gate relative to the best baseline on interval lower bounds; time-based split by default. | REQ-007-12, REQ-007-34, REQ-006-24 |
+| [RISK-15](../../docs/risks.md#risk-15) Gates that do not predict production | Gate relative to the best comparator (never the candidate) on interval lower bounds, one frozen dev threshold for eval and predict, payee units; time-based split by default. | REQ-007-12, REQ-007-36, REQ-007-37, REQ-007-40, REQ-006-24 |
 
 ## Decisions the specs made that the brief left open
 
 Each is also in the spec named.
 
-- Classify ladder has three M0 rungs: majority class, keyword rules (built by counting) and TF-IDF with logistic regression on a feature-hashed featurizer. SPEC-004, SPEC-009.
+- Classify ladder has four M0 rungs: majority class, keyword rules (built by counting), a train-only recurring-payee lookup, and the candidate TF-IDF with logistic regression on a feature-hashed featurizer. The candidate is never its own comparator (R-03 F-03-01). SPEC-004, SPEC-009.
+- **R-03 choices (D16, simpler option kept).** No post-lock `data import` in M0 (it is M1 and human-only), so no membership oracle exists; the dev threshold is chosen from `gate.max_accepted_error` and frozen in each rung's `decision.json`; Wilson stays row-level and a unit count (`gate.min_units`) guards it, with unit-bootstrap for `macro_f1` and the increments (Q-007-4); the CLI never exposes labels for a `local_only` task (no flag).
 - Money in USD cost is integer micro-USD; the envelope's `cost_usd` is a 6-place decimal string. Metrics are floats with exact counts beside them (ADR-019). SPEC-002, SPEC-007.
 - The split method is `time`, `group` or flagged `random`; the salt is secret and lives in the protected store. SPEC-006.
 - Budget, evaluation quota, `min_cell_size`, the gate, the metric and the split are frozen or kept in the protected store, not in `project.toml` or `task.yaml`. SPEC-001, SPEC-007.

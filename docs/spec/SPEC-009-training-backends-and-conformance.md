@@ -14,9 +14,9 @@ worker comes in M1 with the first long job). The Backend method signatures are t
 same as for a detached backend, so the interface survives. The conformance suite
 and the fake backend wait for the second backend (M1).
 
-`local-cpu` provides three rungs of the Classify ladder (SPEC-004): the majority-class
-baseline, the keyword-rules baseline and TF-IDF with logistic regression. Every report
-compares against them (SPEC-007).
+`local-cpu` provides four rungs of the Classify ladder (SPEC-004): the majority-class
+baseline, the keyword-rules baseline, a train-only recurring-payee lookup and TF-IDF with logistic regression
+(the candidate). Every report compares the candidate with the other three (SPEC-007).
 
 Decisions behind this spec: [ADR-007](../adr/ADR-007-backends-entry-points-jobspec.md),
 [ADR-015](../adr/ADR-015-job-runner-model.md),
@@ -120,10 +120,12 @@ Backends return artifacts as safetensors plus a manifest. For `local-cpu`:
 <dest>/featurizer.json        (tfidf_logreg) {"n_features_log2": int, "ngram_max": int, "text_fields": [str], "classes": [str]}
 <dest>/majority.json          (majority) {"label": str, "share_num": int, "share_den": int}
 <dest>/rules.json             (keyword_rules) {"rules": [{"token": str, "label": str, "num": int, "den": int}], "fallback": str}
+<dest>/payee.json             (payee_lookup) {"entries": {payee_key: {"label": str, "num": int, "den": int}}, "fallback": str, "fallback_share_num": int, "fallback_share_den": int}
+<dest>/decision.json          (every rung) {"threshold": float | null, "max_accepted_error": "0.1", "n_dev": int, "dev_accepted": int, "dev_errors": int}   # listed in manifest `files`, so verify_manifest protects it
 <dest>/dev_predictions.parquet  columns: row_id (str), predicted_json (str), confidence (double, 0 to 1); dev rows only
 ```
 
-A run holds one directory per rung: `runs/<run_id>/artifacts/{majority,keyword_rules,tfidf_logreg}/`.
+A run holds one directory per rung: `runs/<run_id>/artifacts/{majority,keyword_rules,payee_lookup,tfidf_logreg}/`.
 
 ```
 ```
@@ -132,13 +134,15 @@ No pickle, joblib or `.npy` with pickled objects are allowed anywhere in an arti
 
 ### 1.4 `local-cpu` backend
 
-Methods `majority`, `keyword_rules` and `tfidf_logreg`. Common `params` keys (`text_fields`, `label_field`, `labels_json`); the rest are for `tfidf_logreg`. Required keys:
+Methods `majority`, `keyword_rules`, `payee_lookup` and `tfidf_logreg`. Common `params` keys (`text_fields`, `label_field`, `labels_json`, `payee_field`, `max_accepted_error`); the rest are for `tfidf_logreg`. Required keys:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `text_fields` | str | none | comma-separated input property names |
 | `label_field` | str | none | output property holding the label |
 | `labels_json` | str | none | canonical JSON list of label strings |
+| `payee_field` | str | none | input property the lookup keys on (`shape_config.payee_field`) |
+| `max_accepted_error` | str | none | decimal string, e.g. `"0.1"`, from `gate.max_accepted_error`; used only by `select_threshold` |
 | `n_features_log2` | int | 16 | feature-hash size, `2**n` columns |
 | `ngram_max` | int | 2 | word n-grams from 1 to `ngram_max` |
 | `c_milli` | int | 1000 | logistic regression `C = c_milli / 1000` |
@@ -159,6 +163,10 @@ Baselines (`baselines.py`, no sklearn, integer counting):
 
 - `majority`: the label with the most train rows (ties: the first in `labels` order). `confidence` = its share of train rows.
 - `keyword_rules`: tokenise as the featurizer does. Keep tokens that occur in at least 3 train rows. For each token take `label* = argmax count(token, label)` (ties: `labels` order) and the ratio `count(token, label*) / count(token)`. Per label, keep the 3 tokens with the highest ratio (ties: larger `count`, then token ascending). Order all rules by ratio descending, then count descending, then token ascending. Predict the label of the first rule whose token is in the row; with no match predict the majority label. `confidence` = the matched rule's ratio, or the majority share for the fallback. Rules are built by counting; user-written rules are M1.
+
+- `payee_lookup` (R-03 F-03-05, D16): the recurring-payee rule a bookkeeper already uses. Key each train row by `payee_key(row[payee_field])` (SPEC-004 section 1.4); rows with an empty key are skipped. For each key take the modal label (ties: `labels` order) and its count `num` over the key's total `den`. Predict the modal label of the row's key; an unseen or empty key predicts the majority label with `confidence` `0.0`, so an unseen payee is always below any threshold above zero and goes to review. `confidence` for a seen key = `num/den`. The lookup uses only columns available at prediction time (the input) and never reads the label of the row it predicts. The mapping rule of REQ-006-02 stops a target column being mapped as an input.
+
+**Decision threshold** (`backends/threshold.py`, no sklearn). `select_threshold(dev, max_accepted_error)` takes the dev rows as `(confidence, correct)` pairs and returns `float | None`: sort the distinct confidences ascending; for each `c`, accepted = rows with `confidence >= c`; return the first (lowest) `c` for which `accepted > 0` and `errors/accepted <= max_accepted_error` (compared as `Fraction`); return `None` when there is no such `c` or no dev row. `decide(confidence, threshold)` returns `threshold is not None and confidence >= threshold`. Both are written to `decision.json` at `fetch_artifacts` and are the only decision code that `predict run` and `eval run` use.
 
 Dev metrics for each rung are computed by `scoring.metrics` (SPEC-007) from `dev_predictions.parquet` and never read the holdout.
 
@@ -223,7 +231,7 @@ replay only, no network); first paid backends; `local-mlx`.
 - **REQ-009-07** `[M0 · S-M0-09]` `LocalCpuBackend.capabilities()` MUST report `data_leaves_machine = False`, `requires_network = False`, `methods = ["majority", "keyword_rules", "tfidf_logreg"]`, `hardware = ["cpu"]` and `max_params` at or below 9,000,000,000, and `submit` for `tfidf_logreg` without `sklearn` MUST raise `E_BACKEND_UNAVAILABLE` with the install hint.
 - **REQ-009-08** `[M1]` When `sklearn` is not installed, `LocalCpuBackend.capabilities()` MUST report `ready = False` with a `not_ready_reason` naming `subledger[train]`, `submit` MUST raise `E_BACKEND_UNAVAILABLE`, and `sklearn` MUST NOT be imported by `capabilities`, `estimate`, `status`, `logs`, `cancel` or `fetch_artifacts`. Trigger: the first backend that needs more than CPU (readiness reporting).
 - **REQ-009-09** `[M1]` `LocalCpuBackend.estimate` MUST return `quote_micro_usd = 0` with confidence `exact` and MUST NOT create a file. Trigger: the first detached or paid backend (JobSpec).
-- **REQ-009-10** `[M0 · S-M0-09]` Each of the three methods MUST end `succeeded` on a small labelled fixture, `fetch_artifacts` MUST produce exactly the files listed in section 1.3 for that method plus `manifest.json`, and `dev_predictions.parquet` MUST hold one row per dev row with a `confidence` in [0, 1].
+- **REQ-009-10** `[M0 · S-M0-09]` Each of the four methods MUST end `succeeded` on a small labelled fixture, `fetch_artifacts` MUST produce exactly the files listed in section 1.3 for that method plus `decision.json` and `manifest.json`, and `dev_predictions.parquet` MUST hold one row per dev row with a `confidence` in [0, 1]. The TF-IDF fit is the first test marked `slow` (SPEC-001 section 1.4).
 - **REQ-009-11** `[M1]` The `local-cpu` worker MUST verify `train_sha256` and `dev_sha256` against the files before training and MUST end `failed` with message `dataset_hash_mismatch` and no artifacts when either differs. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-12** `[M0 · S-M0-09]` Two jobs with identical `JobSpec` values and identical data MUST give identical `dev_predictions.parquet` content (row by row, confidence equal to 12 decimal places) and an identical `manifest.json` hash, on the same machine and library versions.
 - **REQ-009-13** `[M0 · S-M0-09]` An artifact directory MUST contain no pickle: no `.pkl`, `.pickle`, `.joblib` or `.npy` file, and `featurizer.json` MUST parse as plain JSON.
@@ -243,6 +251,8 @@ replay only, no network); first paid backends; `local-mlx`.
 - **REQ-009-27** `[M0 · S-M0-09]` The `keyword_rules` method MUST build its rules by the counting procedure in section 1.4 and MUST give the same rules for the same train file in any row order, and a row matching no rule MUST get the majority label.
 - **REQ-009-28** `[M0 · S-M0-09]` Every predictor MUST return `confidence` as a float in [0, 1] for every input, and a prediction that is not a member of `labels` MUST NOT be returned.
 - **REQ-009-29** `[M1]` A paid backend MUST declare `supports_vendor_cap` and pass the job's cap to the vendor, or `submit_job` MUST refuse it. Trigger: the first paid backend. The poll overshoot of an uncapped vendor is accepted for M0 (RISK-03).
+- **REQ-009-30** `[M0 · S-M0-09]` The `payee_lookup` method MUST build its entries by the counting procedure in section 1.4 from the train file only, MUST give the same `payee.json` for the same train file in any row order, MUST predict `confidence` `num/den` for a seen key and `0.0` with the majority label for an unseen or empty key, and a test MUST show it never reads the predicted row's label.
+- **REQ-009-31** `[M0 · S-M0-09]` `select_threshold` MUST return the lowest distinct dev confidence whose accepted rows meet `max_accepted_error` and `None` for an empty dev set or no qualifying confidence, `decide` MUST accept a row only when `confidence >= threshold` and never when the threshold is `None`, every rung's `decision.json` MUST be listed in its manifest, and tests MUST cover all-equal confidences, shifted confidences and ties.
 
 ## 3 Acceptance
 
@@ -272,6 +282,8 @@ replay only, no network); first paid backends; `local-mlx`.
 - **AC-009-27** `[REQ-009-27]` `tests/backends/test_baselines.py::test_req_009_27_keyword_rules_counting_and_fallback`
 - **AC-009-28** `[REQ-009-28]` `tests/backends/test_predictor.py::test_req_009_28_confidence_in_unit_interval_and_labels_in_set`
 - **AC-009-29** `[REQ-009-29]` `tests/backends/test_capabilities.py::test_req_009_29_paid_backend_declares_vendor_cap`
+- **AC-009-30** `[REQ-009-30]` `tests/backends/test_payee_lookup.py::test_req_009_30_payee_lookup_counting_and_unseen_review`
+- **AC-009-31** `[REQ-009-31]` `tests/backends/test_threshold.py::test_req_009_31_select_threshold_and_decide`
 
 ## 4 Failure modes
 

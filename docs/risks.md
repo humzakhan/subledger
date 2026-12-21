@@ -40,6 +40,8 @@ Rules:
 
 ---
 
+<a id="risk-01"></a>
+
 ## RISK-01 Synthetic-to-real gap
 
 A model that scores well on synthetic or fictional data fails on real data.
@@ -63,8 +65,17 @@ A model that scores well on synthetic or fictional data fails on real data.
      time-based holdout. Starter models are optional, `smoke`-labelled and never a
      requirement (D7).
   6. M1's exit requires a real-data score.
+  7. **The thesis may fail (D16).** The M0 real-data measure is incremental automation
+     over a train-only recurring-payee lookup, in reviews saved and accepted errors per
+     100 transactions. If the learned candidate adds nothing over the lookup, that is a
+     valid result and M0 still completes. The recorded decision is one of: ship payee
+     rules as the first preset rung, investigate missing context, test a higher rung in
+     a bounded experiment, or revise the thesis. M1 does not start until it is
+     recorded.
 - **Owning SPEC:** SPEC-004. Also SPEC-006, SPEC-007.
 - **Status:** open.
+
+<a id="risk-02"></a>
 
 ## RISK-02 Holdout leakage and eval overfitting by the engineer agent
 
@@ -81,7 +92,8 @@ so scores no longer measure generalisation.
      functions (ADR-006, ADR-008). Holdout membership is not queryable.
   2. **T1 sealed (M0):** a human carves the holdout with a secret salt and seals the
      source file. The protected store is outside the project directory, at a path
-     pinned at init. The gate, metric and split are frozen into the store at
+     bound to the project root outside project configuration (fails closed if missing or
+     mismatched). Privacy class is bound at carve. The gate, metric and split are frozen into the store at
      lock. Budget, quota and minimum cell size live in the store, not in
      `project.toml`.
   3. **T2 isolated (M1):** the scorer and holdout run under a separate OS user,
@@ -109,6 +121,8 @@ so scores no longer measure generalisation.
 - **Owning SPEC:** SPEC-007. Also SPEC-001, SPEC-006, SPEC-013.
 - **Status:** open. AR-1 and AR-2 are accepted (reasons above). Both are closed by T2.
 
+<a id="risk-03"></a>
+
 ## RISK-03 Budget overrun and quote undercount
 
 A job costs more than its cap, or a vendor's quote is lower than the real bill.
@@ -133,10 +147,17 @@ A job costs more than its cap, or a vendor's quote is lower than the real bill.
   8. **Timing:** M0 keeps integer micro-USD, the reservation arithmetic and the
      privacy check. The ledger, hash chain, in-flight watcher and conformance fault
      injection are built at the first paid backend (trigger, ADR-016).
-- **Accepted for M0:** the poll-based cap can overshoot. M0 has no paid backend, so
-  every cost is zero.
+- **Accepted for M0, with a note on poll overshoot (SPEC-008 Q-008-1):** a cap enforced
+  by polling can overshoot by up to one poll interval plus the vendor's billing lag. M0
+  has no paid backend, so every cost is zero. Before the first paid backend, the spec
+  must choose one of: pass the job cap to the vendor as a vendor-side limit, set the
+  poll interval so that the worst-case overshoot fits inside the 30% buffer, or refuse
+  the backend. Until it does, the overshoot is a known, accepted gap and not a guarantee
+  that no job exceeds its cap.
 - **Owning SPEC:** SPEC-008. Also SPEC-009.
 - **Status:** open.
+
+<a id="risk-04"></a>
 
 ## RISK-04 Real data leaks
 
@@ -166,6 +187,8 @@ transcript.
 - **Owning SPEC:** SPEC-009. Also SPEC-003, SPEC-008, SPEC-013.
 - **Status:** open.
 
+<a id="risk-05"></a>
+
 ## RISK-05 Prompt injection through document content
 
 Text inside a document steers a model or an agent: changes a label, extracts a
@@ -193,6 +216,8 @@ secret or triggers an action.
 - **Owning SPEC:** SPEC-013. Also SPEC-004, SPEC-011.
 - **Status:** open.
 
+<a id="risk-06"></a>
+
 ## RISK-06 Scope sprawl: platform before proof
 
 Infrastructure grows before any model works end to end.
@@ -217,6 +242,8 @@ Infrastructure grows before any model works end to end.
   M0 gate (S-M0-11).
 - **Status:** open.
 
+<a id="risk-07"></a>
+
 ## RISK-07 Six shapes do not fit real tasks
 
 Real accounting tasks need something the six shapes cannot express.
@@ -237,6 +264,8 @@ Real accounting tasks need something the six shapes cannot express.
 - **Owning SPEC:** SPEC-004. Also SPEC-003.
 - **Status:** open.
 
+<a id="risk-08"></a>
+
 ## RISK-08 Hardware variance breaks recipes
 
 A recipe that works on one machine fails or is too slow on another.
@@ -253,6 +282,8 @@ A recipe that works on one machine fails or is too slow on another.
   5. Reproducibility tolerance, not bit equality, is the OUT-04 standard.
 - **Owning SPEC:** SPEC-010. Also SPEC-004, SPEC-009.
 - **Status:** open.
+
+<a id="risk-09"></a>
 
 ## RISK-09 Desktop packaging size and sidecar fragility
 
@@ -277,6 +308,8 @@ The desktop app is too big, slow to start or breaks on update.
 - **Owning SPEC:** SPEC-014. Also SPEC-013.
 - **Status:** open.
 
+<a id="risk-10"></a>
+
 ## RISK-10 Adapter hot-swap latency or memory
 
 Swapping per-task adapters on a shared base model is too slow or uses too much
@@ -297,6 +330,8 @@ memory.
 - **Owning SPEC:** SPEC-012.
 - **Status:** open.
 
+<a id="risk-11"></a>
+
 ## RISK-11 Model or licence churn
 
 Models are renamed, withdrawn, re-licensed or superseded, and the default family
@@ -316,6 +351,8 @@ changes.
   5. Lineage records the exact base model revision.
 - **Owning SPEC:** SPEC-010. Also SPEC-014.
 - **Status:** open.
+
+<a id="risk-12"></a>
 
 ## RISK-12 Real-data labelling bottleneck
 
@@ -342,6 +379,8 @@ There is not enough real, correct labelled data, or labelling takes too much use
 - **Owning SPEC:** SPEC-006. Also SPEC-011, SPEC-014.
 - **Status:** open.
 
+<a id="risk-13"></a>
+
 ## RISK-13 Wrong or weak checks giving false confidence
 
 A check passes bad outputs or rejects good ones, so a model looks better or worse than
@@ -367,6 +406,8 @@ it is.
 - **Owning SPEC:** SPEC-005. Also SPEC-007.
 - **Status:** open.
 
+<a id="risk-14"></a>
+
 ## RISK-14 Backend API drift and vendor lock-in
 
 A vendor changes or removes its API or pricing, or Subledger becomes tied to one
@@ -387,6 +428,8 @@ vendor.
   6. The core never imports a vendor SDK.
 - **Owning SPEC:** SPEC-009.
 - **Status:** open.
+
+<a id="risk-15"></a>
 
 ## RISK-15 Metric gates do not predict production
 
@@ -414,5 +457,9 @@ optimistic or too weak to show the difference.
      report says it is a single-entity result.
   6. The runtime tracks the correction rate and review-routing rate (drift step), and
      compares them with the holdout score.
+  7. **The thesis may fail.** The candidate is never its own baseline, and a recurring-payee
+     lookup is a required comparator (ADR-019 amendment). A report that shows no
+     advantage over the lookup is a valid negative result, and it triggers the decision
+     recorded in `plans/roadmap.md` (M0), not a quiet change of gate.
 - **Owning SPEC:** SPEC-007. Also SPEC-006, SPEC-004.
 - **Status:** open.

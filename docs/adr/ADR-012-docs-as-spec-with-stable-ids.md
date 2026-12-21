@@ -53,3 +53,10 @@ Adopt the **docs-as-spec** conventions:
   old one. `spec_check` then fails any document that still cites the superseded
   one.
 - Agents quote IDs in commit messages, tests and reviews.
+
+## Amendment (2026-12-21, R-03 F-03-12)
+
+In M0, `spec_check` enforces SC-01 only: every REQ has an AC. The other five
+rules (SC-02..SC-06) are deferred to M1, with the trigger "first slice built
+after M0". SPEC-001 records the M0 scope. The full rule set above remains the
+target.

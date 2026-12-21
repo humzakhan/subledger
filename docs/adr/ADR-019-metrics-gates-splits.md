@@ -4,7 +4,7 @@
 - Date: 2026-12-21
 - Deciders: project owner and coordinator (`plans/planning-brief.md` section 14, D4, D6, D7)
 - Serves: OUT-01, OUT-04
-- Related: ADR-004, ADR-005, ADR-006, ADR-017, RISK-01, RISK-12, RISK-13, RISK-15, R-01 (F-01-03, F-01-04, F-01-05, F-01-06, F-01-10, F-01-13)
+- Related: R-03 (F-03-01, F-03-04, F-03-05), ADR-004, ADR-005, ADR-006, ADR-017, RISK-01, RISK-12, RISK-13, RISK-15, R-01 (F-01-03, F-01-04, F-01-05, F-01-06, F-01-10, F-01-13)
 - Amends: ADR-004 (the no-float rule applies to money only), `plans/planning-brief.md` section 3 constraint 8 wording for OUT-01
 
 ## Context
@@ -73,3 +73,32 @@ Take option B.
 - SPEC-004, SPEC-006, SPEC-007 and SPEC-011 follow this ADR where they differ.
 - The M0 report includes the baselines table, the interval, accuracy at coverage
   and the `evidence` field (`smoke` or `real`).
+
+## Amendment (D16, 2026-12-21)
+
+R-03 found that the gate as worded could not establish a win, and that a real score
+alone cannot show whether learning is worthwhile. The decisions above stand, with these
+semantics made exact.
+
+1. **The candidate is never its own baseline.** The scorer marks the preselected
+   candidate separately from its eligible comparators. The gate compares the candidate
+   with the best comparator. A learned rung that is also the candidate (for example
+   TF-IDF with logistic regression) is excluded from the comparator list for that
+   run. Every row is still shown in the baselines table for display.
+2. **A train-only recurring-payee lookup is a required baseline.** For each normalised
+   payee it predicts the account most often used in the training period, with a fallback
+   for payees not seen. It uses only columns available at prediction time. A direct
+   mapping from the target column is rejected. Keyword rules alone are not enough to
+   count as the bookkeeper's own rule.
+3. **One frozen dev threshold.** The confidence threshold is chosen once on the dev
+   split and frozen. The same threshold is used for evaluation and for prediction, so the
+   reported coverage is the coverage production gets. Accuracy at coverage is not computed
+   by taking the top fraction of the holdout.
+4. **The report carries the decision inputs.** It states the primary metric, floors,
+   minimum holdout size, margin, tie rule and comparator IDs, so the verdict can be
+   replayed from the report alone.
+5. **The M0 measure** is incremental automation over the payee lookup: reviews saved and
+   accepted errors per 100 transactions. A negative result is valid evidence and completes
+   M0 (OUT-01, `plans/roadmap.md`).
+6. **Where this conflicts with D1 to D15**, the simpler option that keeps the M0 scope
+   was chosen: no new baseline family beyond the payee lookup, and no new rung.

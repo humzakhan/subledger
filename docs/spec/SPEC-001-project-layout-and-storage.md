@@ -61,10 +61,12 @@ reports it to the coordinator.
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
 | extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
-| extra `mcp` | `mcp>=1.0` (M1; declared now so the lock is stable) |
-| extra `mlx` | `mlx-lm` (M1; Apple silicon only; marker `sys_platform == 'darwin'`) |
-| extra `cuda` | `peft`, `unsloth` (M5; Linux only) |
-| extra `dev` | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `types-PyYAML`, `types-jsonschema` |
+| dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `types-PyYAML`, `types-jsonschema` |
+
+The extras `mcp` (M1), `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
+that first uses it, so the M0 lock holds no platform-specific package that the licence scan (REQ-001-30)
+could not read (R-03 F-03-12). Test tooling is a dependency group so that the `core-only` job can install
+it without the `train` extra.
 
 - `torch`, `transformers`, `mlx` and `sentence-transformers` MUST NOT appear in `dependencies`.
 - CLI framework: Typer ([ADR-013](../adr/ADR-013-cli-framework.md), accepted). Typer brings click.
@@ -119,10 +121,10 @@ Parse formats the tool relies on (every spec and slice file MUST follow them):
 
 ### 1.4 CI (`.github/workflows/ci.yml`)
 
-Matrix: `ubuntu-latest` and `macos-latest`, Python 3.12, `uv sync --extra dev --extra train --locked`.
+Matrix: `ubuntu-latest` and `macos-latest`, Python 3.12, `uv sync --group dev --extra train --locked`.
 Jobs: `lint` (`ruff check .`, `ruff format --check .`), `types` (`pyright`),
-`test` (`pytest -m "not e2e and not slow"`), `slow` (`pytest -m slow`),
-`spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`, REQ-001-30), `e2e` (`pytest -m e2e`: the synthetic flow, labelled smoke; exit code 5, "no tests collected", is accepted only until S-M0-10 lands, and the workflow carries a comment saying so), `core-only` (`uv sync --locked` without extras, then `python -c "import subledger"` and `pytest tests/repo`). No job uses secrets or network services other than the package index.
+`test` (`pytest -m "not e2e and not slow"`), `slow` (`pytest -m slow`; exit code 5, "no tests collected", is accepted only until S-M0-09 lands its first `slow` test, the TF-IDF fit, and the workflow carries a comment saying so),
+`spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`, REQ-001-30, run after the full `uv sync` so every locked M0 package is installed), `e2e` (`pytest -m e2e`: the synthetic flow, labelled smoke; exit code 5, "no tests collected", is accepted only until S-M0-10 lands, and the workflow carries a comment saying so), `core-only` (`uv sync --locked --group dev`: test tooling but no `train` extra, then `python -c "import subledger"` and `pytest tests/repo`). No job uses secrets or network services other than the package index.
 
 ### 1.5 Project directory (the user's data directory)
 
@@ -155,9 +157,11 @@ Protected store (outside the project directory):
 
 ```
 <protected_home>/<project_id>/          mode 0700
-  protected.sqlite                      mode 0600: meta (project_id, pinned path, salt), controls, frozen gate, holdout state, evals, champions
+  protected.sqlite                      mode 0600: meta (project_id, pinned path, salt), controls, frozen gate and bindings, carves, evals, champions
   holdout/<task>/rows.jsonl             mode 0600: holdout input + label rows
   holdout/<task>/predictions/<run_id>.jsonl   mode 0600
+  outputs/<task>/<ref>.jsonl            mode 0600: raw predictions of `predict run` for `local_only` tasks (REQ-013-35)
+  staging/<task>/                       mode 0700: carve staging, removed at finalize (REQ-006-23)
   sealed/<task>/<source file>           mode 0600: the source file moved here by `data carve`
 ```
 
@@ -167,9 +171,16 @@ paths with `Path.resolve()` and refuses with `E_VALIDATION` (hint: "protected
 store must be outside the project directory") if the protected path is inside
 the project directory or the other way round.
 
-The resolved protected path and the `project_id` are written into
-`protected.sqlite` at `project init` and are pinned from then on (REQ-001-31).
-The environment variable and the path are read at `project init` only.
+**Binding record (R-03 F-03-07).** The protected store cannot establish its own identity, so
+`project init` also writes an owner-controlled binding at a fixed location that depends on neither
+`project.toml` nor `SUBLEDGER_PROTECTED_HOME`:
+`<platformdirs.user_data_dir("subledger")>/bindings/<sha256(canonical project root)[:16]>.json`
+(mode 0600) holding `{project_id, protected_path, root}`. `Project.open` finds the store only through
+this record, then checks that `project.toml`, the record and `protected.sqlite` `meta` name the same
+`project_id` and the same path (REQ-001-31). The environment variable is read at `project init` only.
+A missing record, store or schema fails closed with `E_VALIDATION`; `open` never creates anything.
+Relocating a store is not supported in M0 (a moved project is a new project); a human-only relocation
+command is M1. The same-OS-user caveat stays: a process with the owner's rights can edit the record.
 
 Isolation tier of this layout: **T1 sealed** when the holdout was carved by a
 human with `data carve` and the source file sits in `sealed/`. Without the carve
@@ -225,7 +236,8 @@ class Project:
 # storage/runs.py
 class RunStore:
     # run_id = content_id("run", {"config": config, "key": idempotency_key or random_id("n")})
-    # config holds only paths relative to the project root, so run_id never depends on an absolute path
+    # config holds only paths relative to the project root, so run_id never depends on an absolute path.
+    # create() generates the id once and returns it in the RunRecord; callers never compute a run_id themselves (F-03-09).
     def create(self, task: str, config: dict[str, JsonValue], idempotency_key: str | None) -> "RunRecord": ...
     def get(self, run_id: str) -> "RunRecord": ...
     def list(self, task: str | None = None) -> list["RunRecord"]: ...
@@ -241,20 +253,27 @@ class HoldoutRow(BaseModel): row_id: str; input_hash: str; group_key: str; input
 class HoldoutState(BaseModel):
     task: str; locked: bool; n_rows: int; holdout_hash: str | None   # holdout_hash = content_id("hh", sorted row_ids)
     evidence: Literal["real","smoke","empty"]; locked_at: str | None
-    frozen: "FrozenControls | None"                     # gate, metric, split, spec_hash copied at lock (REQ-001-32)
+    frozen: "FrozenControls | None"                     # gate, metric, split, spec_hash, privacy class and bindings copied at lock (REQ-001-32)
+    carve_state: Literal["none", "pending", "complete"]   # REQ-006-23, REQ-006-25
 
 class FrozenControls(BaseModel):
     gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by}
     spec_hash: str; scorer_hash: str
+    project_id: str; task: str; privacy_class: str; dataset_id: str   # the carve binding: later calls are checked against it (REQ-001-32)
 
 class ProtectedControls(BaseModel):        # initial values come from `project init` flags
     budget_total_micro_usd: int; holdout_eval_quota: int; min_cell_size: int
 
 class ProtectedStore:
     root: Path
-    def connect(self) -> sqlite3.Connection                    # protected.sqlite, schema created on first use
+    @classmethod
+    def create(cls, protected_home: Path, project_id: str, controls: ProtectedControls) -> "ProtectedStore"   # project init only; creates the schema
+    @classmethod
+    def open(cls, binding: "StoreBinding") -> "ProtectedStore"        # never creates; E_VALIDATION when the store, schema or meta is missing or differs
+    def connect(self) -> sqlite3.Connection                    # protected.sqlite
     def holdout_state(self, task: str) -> HoldoutState
-    def filter_excluded(self, task: str, group_keys: Sequence[str]) -> list[bool]   # True = drop the row. The caller adds the count to a generic `excluded` total; no reason and no per-key answer leave the importer (REQ-006-15)
+    # filter_excluded (post-lock import) is M1 (REQ-006-15): M0 has no membership question to answer after the lock.
+    def check_binding(self, task: str, *, privacy_class: str, dataset_id: str | None = None) -> None   # E_PRIVACY_REFUSED or E_VALIDATION on any mismatch (REQ-001-32)
     def controls(self) -> ProtectedControls
     def freeze(self, task: str, frozen: FrozenControls) -> None       # called by holdout_lock; once only
     def holdout_label_counts(self, task: str, label_field: str) -> dict[str, int]   # aggregate; used by lock warnings only
@@ -270,12 +289,16 @@ S-M0-04 owns this DDL. Other slices read and write these tables through their
 own services (SPEC-007) and never alter the DDL.
 
 ```sql
-CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, salt (hex, random at init)
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, root, salt (hex, random at init)
 CREATE TABLE controls(key TEXT PRIMARY KEY, value INTEGER NOT NULL CHECK (typeof(value) = 'integer'));   -- budget_total_micro_usd, holdout_eval_quota, min_cell_size
 CREATE TABLE frozen(task TEXT PRIMARY KEY, gate_json TEXT NOT NULL, metric_json TEXT NOT NULL, split_json TEXT NOT NULL,
-  spec_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL, locked_at TEXT NOT NULL);                     -- SPEC-006, SPEC-007
+  spec_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL, privacy_class TEXT NOT NULL, project_id TEXT NOT NULL,
+  dataset_id TEXT NOT NULL, locked_at TEXT NOT NULL);                                               -- SPEC-006, SPEC-007
+CREATE TABLE carves(task TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('pending','complete')),
+  source_name TEXT NOT NULL, source_sha256 TEXT NOT NULL, ds_id TEXT NOT NULL, started_at TEXT NOT NULL);   -- REQ-006-23, REQ-006-25
 CREATE TABLE holdout_evals(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL, run_id TEXT NOT NULL,
-  ts TEXT NOT NULL, spec_hash TEXT NOT NULL, holdout_hash TEXT NOT NULL, report_id TEXT NOT NULL);   -- SPEC-007
+  ts TEXT NOT NULL, spec_hash TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
+  report_id TEXT NOT NULL);              -- SPEC-007: one row per disclosed evaluation, failed gates included (REQ-007-03)
 -- M1 tables, created when their trigger fires: ledger_entries (SPEC-008, first paid backend) and approvals
 -- (audit rows only; ADR-017 keeps no token). Their DDL is in SPEC-008 section 1.4 and SPEC-007 section 1.6.
 CREATE TABLE champions(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL, run_id TEXT NOT NULL,
@@ -325,7 +348,7 @@ Repository and tooling (S-M0-01). SC-02 to SC-09 and the other `[M1]` items are 
 - **REQ-001-12** `[M1]` `spec_check` MUST report SC-07, SC-08 and SC-09 as defined in section 1.3. Trigger: a second author edits `docs/`, or the first spec reaches status `built`.
 - **REQ-001-13** `[withdrawn]` Withdrawn, merged into REQ-001-06. The ID stays so links and tests keep resolving.
 - **REQ-001-14** `[withdrawn]` Withdrawn, merged into REQ-001-30. The ID stays so links and tests keep resolving.
-- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` CI job (`tools/licence_scan.py`) MUST read the licence metadata of every package in `uv.lock` with `importlib.metadata`, and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata, unless it is on `tools/licence_allowlist.txt` with a review note. The name list in REQ-001-03 stays.
+- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` CI job (`tools/licence_scan.py`) MUST read every `name==version` pair in `uv.lock` and the licence metadata of the installed distribution of exactly that version (`importlib.metadata`), MUST fail with `licence_metadata_missing` for a locked package that is not installed or whose installed version differs (so an uninstalled dependency is a failure, never a skip), and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata. `tools/licence_allowlist.txt` MAY exempt a package with a review note, but it MUST NOT exempt an AGPL package (AGENTS.md section 10). The name list in REQ-001-03 stays.
 
 Project directory and protected store (S-M0-04):
 
@@ -344,8 +367,8 @@ Project directory and protected store (S-M0-04):
 - **REQ-001-27** `[M0 · S-M0-04]` `ProtectedStore.holdout_state` MUST report `evidence = "smoke"` when any stored holdout row has provenance `synthetic`, `"real"` when all rows are `real`, and `"empty"` with no rows.
 - **REQ-001-28** `[M0 · S-M0-04]` `ProtectedStore` MUST be the only module in `src/subledger/` that opens paths under the protected home, and no module outside `storage/` MUST import `platformdirs` (both checked by scanning for `protected_home`, `holdout/`, `sealed/` and `platformdirs` outside `storage/`).
 - **REQ-001-29** `[withdrawn]` Withdrawn, merged into REQ-001-32. The ID stays so links and tests keep resolving.
-- **REQ-001-31** `[M0 · S-M0-04]` `Project.init` MUST write the resolved protected path and the `project_id` into `protected.sqlite` and MUST refuse a protected path inside the project directory (or the project inside the protected path) with `E_VALIDATION`. A later `Project.open` MUST raise `E_VALIDATION` when `project.toml` names a different `project_id` than an existing store, and when `SUBLEDGER_PROTECTED_HOME` resolves to a path other than the pinned one. The override works at `project init` only.
-- **REQ-001-32** `[M0 · S-M0-04]` The budget, `holdout_eval_quota` and `min_cell_size` MUST live in the protected `controls` table (set by `project init` flags), and `project.toml` MUST NOT hold them. `holdout_lock` MUST copy the task's gate, metric, split, `spec_hash` and the scorer code hash into the `frozen` table, and a later `data import` whose task `split` differs from the frozen one MUST fail with `E_VALIDATION`.
+- **REQ-001-31** `[M0 · S-M0-04]` `Project.init` MUST write the binding record of section 1.5 (outside the project and independent of `project.toml` and `SUBLEDGER_PROTECTED_HOME`) and MUST write the `project_id` and resolved path into `protected.sqlite` `meta`, and MUST refuse a protected path inside the project directory (or the project inside the protected path) with `E_VALIDATION`. `Project.open` MUST find the store only through the binding record and MUST raise `E_VALIDATION`, creating nothing, when the record, the store or its schema is missing, when `project.toml`, the record and `meta` do not all name the same `project_id` and path, and when two projects have exchanged `project_id` values. A fresh process MUST reopen a project that was initialised with a custom `SUBLEDGER_PROTECTED_HOME` after that variable is unset or changed. The override works at `project init` only.
+- **REQ-001-32** `[M0 · S-M0-04]` The budget, `holdout_eval_quota` and `min_cell_size` MUST live in the protected `controls` table (set by `project init` flags), and `project.toml` MUST NOT hold them. `holdout_lock` MUST copy the task's gate, metric, split, `spec_hash`, the effective privacy class, the `project_id`, the task name, the carved `ds_id` and the scorer code hash into the `frozen` table. `ProtectedStore.check_binding` MUST then raise `E_PRIVACY_REFUSED` (exit 8) when the task's current privacy class differs from the frozen one (relaxing or tightening; changing it needs the M1 human step) and `E_VALIDATION` when the task, project or dataset differs, and `run start`, `eval run` and `predict run` MUST call it before they read, train on, score or print anything. There is no post-lock import in M0 (REQ-006-15).
 - **REQ-001-33** `[M0 · S-M0-04]` `subledger.testing.leakscan.scan(root, sentinels)` MUST decode every Parquet file under `root` with pyarrow, dump every SQLite file with `iterdump`, read every other file as raw bytes, and return a hit for each sentinel substring found in any field or value. It MUST also check the stdout, stderr, log records and warnings that a caller passes in. A self-test MUST plant a sentinel in a snappy-compressed Parquet file and in a SQLite row and MUST find both.
 
 ## 3 Acceptance
@@ -373,8 +396,8 @@ Project directory and protected store (S-M0-04):
 - **AC-001-26** `[REQ-001-26]` `tests/storage/test_protected.py::test_req_001_26_append_after_lock_refused`
 - **AC-001-27** `[REQ-001-27]` `tests/storage/test_protected.py::test_req_001_27_evidence_from_provenance`
 - **AC-001-28** `[REQ-001-28]` `tests/storage/test_protected.py::test_req_001_28_only_storage_touches_protected_paths`
-- **AC-001-30** `[REQ-001-30]` `tests/repo/test_licence.py::test_req_001_30_scan_denies_agpl_gpl_and_unknown`
-- **AC-001-31** `[REQ-001-31]` `tests/storage/test_protected.py::test_req_001_31_pinned_path_and_project_id`
+- **AC-001-30** `[REQ-001-30]` `tests/repo/test_licence.py::test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled`
+- **AC-001-31** `[REQ-001-31]` `tests/storage/test_protected.py::test_req_001_31_binding_record_reopen_and_exchanged_ids`
 - **AC-001-32** `[REQ-001-32]` `tests/storage/test_protected.py::test_req_001_32_controls_and_frozen_gate_in_protected_store`
 - **AC-001-33** `[REQ-001-33]` `tests/storage/test_leakscan.py::test_req_001_33_finds_sentinel_in_snappy_parquet_and_sqlite`
 

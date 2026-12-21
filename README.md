@@ -20,9 +20,10 @@ reading a bank statement. They have four problems for this work:
 - They can change underneath you.
 
 Small models fix all four, but a small model out of the box is bad at these
-tasks. Subledger makes "small, and as good as the big model on this narrow
-task" a repeatable process, and it proves the result with numbers from real
-data.
+tasks. Subledger makes "small, local, and measurably better than simple
+baselines on this narrow task" a repeatable process, and it proves the result
+with numbers from real data (OUT-01). Matching a big model is a goal it
+measures only where the big model may see the data. It is never assumed.
 
 ## The 60-second picture
 

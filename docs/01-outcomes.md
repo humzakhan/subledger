@@ -27,6 +27,8 @@ Each outcome below has:
 
 ---
 
+<a id="out-01"></a>
+
 ## OUT-01 A small local model beats the baselines on a real holdout
 
 **Definition.** For a task, a model of at most 9B total parameters, running
@@ -54,9 +56,24 @@ data is labelled `smoke` and does not count.
 extraction on MLX, each against a real holdout. A result from one set of books is
 labelled as a single-entity result; a preset counts as proven when it has passed
 on more than one unrelated set of books (the owner's own, plus the design
-partners' from M1). M0 already produces the first real number: the owner runs a
-real categorisation export with a time-based holdout and the report shows each
-rung against the baselines.
+partners' from M1). M0 already produces the first real number, measured as
+incremental automation over a payee lookup (next paragraph).
+
+**The M0 real-data measure (D16).** The question M0 answers is not "is the model
+accurate" but "how much extra automation does the learned candidate add over what a
+bookkeeper's own rule already gives". On a time-based holdout from the owner's real
+categorisation export, the report compares the candidate with a **train-only
+recurring-payee lookup baseline**: for each normalised payee, the account it was
+most often coded to in the training period, with a fallback for new payees. Both use the
+same frozen dev threshold for evaluation and for prediction. The report states, **per 100
+transactions**, the **reviews saved** and the **accepted errors** (rows the rule answers
+and gets wrong) for the candidate against the lookup, with repeat and new payees
+separated where that is safe. It records whether to ship rules, investigate missing
+context or test a higher rung. The claim is limited to this entity and the measured
+comparators, not to parity with a large model. **A negative result is valid M0
+evidence.** If the candidate adds no reviews saved over the lookup at an acceptable error
+rate, M0 is still complete, and the result is recorded as evidence for whether further
+model investment is justified.
 
 **Counter-metric.** *Field-level regressions and review load.* A model that
 reaches the gate by returning confident wrong values (a flipped sign, a wrong
@@ -66,6 +83,8 @@ score and the correction rate in use ([RISK-15](risks.md)). Also hold latency an
 memory inside the task's `limits`.
 
 ---
+
+<a id="out-02"></a>
 
 ## OUT-02 Any task expressible as task spec plus shape needs no new core code
 
@@ -93,6 +112,8 @@ specs, the outcome is not met. Track how many tasks need a custom-shape plugin,
 and the time an engineer needs to write a spec.
 
 ---
+
+<a id="out-03"></a>
 
 ## OUT-03 Local first: real client data never leaves the machine without explicit per-task opt-in
 
@@ -125,6 +146,8 @@ work gets circumvented.
 
 ---
 
+<a id="out-04"></a>
+
 ## OUT-04 Every promoted model has reproducible lineage
 
 **Definition.** For every champion, the registry holds: the task spec version
@@ -148,6 +171,8 @@ to a run by recording lineage. Reproducibility that nobody can afford to keep
 gets switched off.
 
 ---
+
+<a id="out-05"></a>
 
 ## OUT-05 Agent native: every capability via CLI `--json` and MCP, with stable contracts
 
@@ -184,6 +209,8 @@ track holdout or budget exposure through any surface (target zero).
 
 ---
 
+<a id="out-06"></a>
+
 ## OUT-06 Controlled spend: no job exceeds its cap, and estimates are reconciled
 
 **Definition.** Every job has a hard USD cap. The core reserves the vendor quote
@@ -217,6 +244,8 @@ have fit within the cap.
 
 ---
 
+<a id="out-07"></a>
+
 ## OUT-07 A non-technical user trains a preset end to end in the desktop app, with no code and no API key
 
 **Definition.** A user who is not a developer opens Subledger Desktop, picks a
@@ -241,6 +270,8 @@ failure), and whether users can say, after the session, what the model will not
 do. Also track install size and first-launch time (RISK-09).
 
 ---
+
+<a id="out-08"></a>
 
 ## OUT-08 A new training backend is a package that passes conformance, with no core change
 
