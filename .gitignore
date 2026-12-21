@@ -1,0 +1,66 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.python-version.local
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+htmlcov/
+.hypothesis/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.*
+
+# Local Subledger projects, runs and data. Real client data must never be committed.
+/projects/
+/.subledger/
+/data/
+/runs/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.parquet
+!tests/fixtures/**/*.parquet
+!presets/**/fixtures/**/*.parquet
+
+# Models and training artifacts (large, licence-bound, never committed)
+/models/
+*.safetensors
+*.gguf
+*.ggml
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.npz
+!tests/fixtures/**/*.safetensors
+checkpoints/
+wandb/
+mlruns/
+
+# Desktop app (Tauri / TypeScript), once M4 starts
+node_modules/
+target/
+.vite/
+*.dmg
+*.msi
+*.AppImage
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

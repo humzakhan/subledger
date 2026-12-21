@@ -1,0 +1,245 @@
+# Outcomes
+
+An outcome is a result a user or agent can observe. Each outcome has an ID that
+never changes. Specs say which outcomes they serve (`serves OUT-*`).
+
+Each outcome below has:
+
+- **Definition.** What must be true, in terms a test or an audit can check.
+- **How measured.** The instrument. Numeric targets are set in the owning SPEC
+  or in a task spec's gate, not here. This file does not invent benchmark
+  numbers.
+- **Proven at.** The milestone whose exit criteria include the evidence. See
+  [../plans/roadmap.md](../plans/roadmap.md).
+- **Counter-metric.** What must not get worse while we chase the outcome. A
+  gain on the outcome that costs the counter-metric does not count.
+
+| ID | Outcome (short) | Proven at | Main specs |
+|---|---|---|---|
+| OUT-01 | Small local model meets the gate and is near the teacher on a real holdout | M1 | SPEC-004, SPEC-007 |
+| OUT-02 | A new task needs no new core code | M3 | SPEC-003, SPEC-004 |
+| OUT-03 | Local first: client data never leaves without opt-in | M0 | SPEC-003, SPEC-009, SPEC-013 |
+| OUT-04 | Every promoted model has reproducible lineage | M0 | SPEC-001, SPEC-007, SPEC-010 |
+| OUT-05 | Agent native: every capability via CLI `--json` and MCP | M1 | SPEC-002, SPEC-013 |
+| OUT-06 | Controlled spend | M0 | SPEC-008, SPEC-009 |
+| OUT-07 | A non-technical user trains a preset in the desktop app | M4 | SPEC-014 |
+| OUT-08 | A new training backend is a package | M3 | SPEC-009 |
+
+---
+
+## OUT-01 Small local model meets the gate and is near the teacher on a real holdout
+
+**Definition.** For a task, a model of at most 9B total parameters, running
+locally, meets every gate threshold in the task spec and scores within the task
+spec's agreed margin of the teacher on a real (or explicitly designated)
+holdout. "Teacher" means the model that labelled the data: a cloud model, a
+large local model within the cap, or the human review baseline. The margin is
+a field in the task spec, not a global constant. The scorer checks every output
+field, including signs and amounts.
+
+**How measured.** The scorer ([SPEC-007](spec/)) runs the candidate and the
+teacher on the same locked holdout and writes `metrics.json` and a report. The
+report states the holdout's origin (real or designated), its size, each gate
+threshold, each result and the confidence interval. A model scored only on
+synthetic data is labelled `smoke test` and does not count.
+
+**Proven at.** M1, by two presets: categorisation on CPU and statement
+extraction on MLX, each against a real holdout owned by the project owner.
+M0 shows the machinery on synthetic data only.
+
+**Counter-metric.** *Field-level regressions and abstention rate.* A model that
+reaches the gate by returning confident wrong values (a flipped sign, a wrong
+account) or by abstaining on many rows has not met the outcome. Track
+per-field error rate and the share of rows routed to human review. Also hold
+latency and memory inside the task's `limits`.
+
+---
+
+## OUT-02 Any task expressible as task spec plus shape needs no new core code
+
+**Definition.** Adding a task whose input, output, checks and metric fit one of
+the six shapes (or a declared custom-shape plugin) is a change to a task spec,
+a preset package and, if needed, a recipe package. It is not a change to
+`subledger` core, the CLI, the MCP server or the scorer.
+
+**How measured.** For each new task or preset, a diff review: count of files
+changed under core paths (everything outside `tasks/`, `presets/` and recipe
+packages). The target is zero. Measured on every preset added in M1 and M3, and
+on a held-out set of tasks drafted in M6.
+
+**Proven at.** M3. By then the M1 and M3 presets exist across four shapes
+(Extract, Classify, Match, Detect). The Transform and Explain shapes have no
+preset until later, so M6 (custom tasks) adds the evidence for them. M0 gives
+first evidence: the Classify example is a spec, not code.
+
+**Counter-metric.** *Spec escape-hatch use and spec size.* If zero core change
+is reached only by pushing logic into custom-shape plugins or very large
+specs, the outcome is not met. Track how many tasks need a custom-shape plugin,
+and the time an engineer needs to write a spec.
+
+---
+
+## OUT-03 Local first: real client data never leaves the machine without explicit per-task opt-in
+
+**Definition.** For a task in privacy class `local_only` (the default for any
+real client data), no byte of its data, labels, document text or derived
+prompts reaches a cloud backend, a cloud teacher, a remote log or a telemetry
+endpoint. The refusal is made in code, returns exit code 8 and error code
+`privacy_refused`, and does not depend on a warning the user can ignore. Cloud
+use needs an explicit opt-in recorded in the task, per task.
+
+**How measured.**
+
+1. Contract tests: every backend and teacher adapter, given a `local_only`
+   task, is refused before any network call. A socket-blocking fixture proves
+   zero outbound connections from the local backends and from the core.
+2. An egress audit in CI: the core, CLI and MCP test suites run with the
+   network disabled.
+3. A log audit: seeded canary values in fixture data must not appear in any
+   log, event stream, error message or MCP result that leaves the local
+   boundary.
+4. Before M7: a manual review of every outbound call site.
+
+**Proven at.** M0 (the mechanism and the contract tests). Re-proven at M4 for
+the desktop app and at M7 by the call-site review.
+
+**Counter-metric.** *False refusals and bypass.* Track refusals on data that is
+`public` or opted in (false refusals) and the rate at which users switch a
+task's class just to get past a refusal. A privacy rule that blocks legitimate
+work gets circumvented.
+
+---
+
+## OUT-04 Every promoted model has reproducible lineage
+
+**Definition.** For every champion, the registry holds: the task spec version
+(content hash), dataset version hashes and split seed, recipe and its version,
+base model identity and revision, backend and job IDs, JobSpec hash, code
+version, scorer version, scores and the approval record. Re-running the recipe
+from the lineage on the same data version produces a model whose holdout score
+is within the tolerance stated in the recipe.
+
+**How measured.** A reproduction test: rebuild a promoted model's dataset from
+hashes and verify byte-identical content hashes. Re-train on `local-cpu` with the
+recorded seed and compare scores to the tolerance. A lineage completeness test
+fails if any field is missing. `spec_check` rejects a promotion record without
+all fields.
+
+**Proven at.** M0, on the Classify example.
+
+**Counter-metric.** *Lineage cost.* Track storage per run and the time added
+to a run by recording lineage. Reproducibility that nobody can afford to keep
+gets switched off.
+
+---
+
+## OUT-05 Agent native: every capability via CLI `--json` and MCP, with stable contracts
+
+**Definition.** Every user-visible capability is available as a CLI command with
+`--json` and, where the profile allows, as an MCP tool, both calling the same
+core API function. Contracts are stable: result envelope
+`{ok, data, warnings, errors:[{code,message,hint}], run_id, job_id, cost_usd}`
+on stdout, logs on stderr, defined exit codes, `--dry-run` on costly or
+mutating commands, content-hashed IDs with `--idempotency-key`, and
+self-description through `subledger commands --json`, `subledger schema <type>`
+and `subledger doctor`.
+
+**How measured.**
+
+1. A coverage test lists every core API function and fails if one lacks a CLI
+   command (or a documented reason).
+2. Schema snapshot tests fail on any breaking change to an envelope or
+   exit code without a version bump.
+3. A scripted agent session (using a recorded transcript) completes the Classify
+   flow through the CLI with no human text parsing. From M1 it does the same
+   through the MCP server.
+
+**Proven at.** M1. M0 delivers the CLI and the core API the MCP server wraps.
+The MCP server itself is built in M1 (see roadmap note).
+
+**Counter-metric.** *Surface drift and agent footguns.* Track differences in
+behaviour between CLI and MCP for the same call (target zero), and the number
+of agent sessions that needed a human to untangle an ambiguous error. Also
+track holdout or budget exposure through any surface (target zero).
+
+---
+
+## OUT-06 Controlled spend: no job exceeds its cap, and estimates are reconciled
+
+**Definition.** Every job has a hard USD cap. The core reserves the vendor quote
+plus a 30% buffer before submission and refuses a job whose reservation exceeds
+the cap or the remaining task budget (exit code 5). After the job, the ledger
+records actual cost and the estimate error. No job's recorded cost exceeds its
+cap. A job that approaches its cap is cancelled by the core, not left to the
+vendor.
+
+**How measured.**
+
+1. Ledger invariants checked by tests and by a replay of the ledger after
+   every run: reserved never below actual; released equals reserved minus
+   actual; the sum over jobs never exceeds the task budget.
+2. Fault-injection in the conformance suite: a fake vendor that undercounts its
+   quote by about 27% (as observed in earlier work), a vendor that bills after
+   cancel, and a vendor whose status lags.
+3. Estimate error per backend (actual divided by quote) reported by
+   `subledger doctor` and run reports.
+
+**Proven at.** M0, against the fake server. Real vendor billing reconciliation is
+confirmed when the first cloud backend package is added (provisionally M3; see
+roadmap open questions).
+
+**Counter-metric.** *Over-reservation.* A large buffer can lock budget that
+the job never uses, so affordable jobs are refused. Track the ratio of
+reserved to actual spend and the number of jobs refused for budget that would
+have fit within the cap.
+
+---
+
+## OUT-07 A non-technical user trains a preset end to end in the desktop app, with no code and no API key
+
+**Definition.** A user who is not a developer opens Subledger Desktop, picks a
+preset, imports their data, reviews about 30 items, trains and uses the model,
+without typing a command, editing a file or entering an API key. All steps work
+with local training on supported hardware.
+
+**How measured.** A moderated usability session with testers who are not
+developers (for example bookkeepers). Record completion, time per stage,
+errors, points where the tester asked for help and the number of items
+reviewed. The session plan, the tester count and the pass thresholds are set in
+SPEC-014 and recorded before the sessions, not after.
+
+**Proven at.** M4.
+
+**Counter-metric.** *Silent quality loss and trust.* A simple flow must not
+hide failures. Track the share of users who promoted a model that failed or
+barely passed its gate (target zero: the app blocks promotion on gate
+failure), and whether users can say, after the session, what the model will not
+do. Also track install size and first-launch time (RISK-09).
+
+---
+
+## OUT-08 A new training backend is a package that passes conformance, with no core change
+
+**Definition.** A training backend is an installable package that registers an
+entry point, implements the backend interface (`capabilities`, `estimate`,
+`submit`, `status`, `logs`, `cancel`, `fetch_artifacts`), declares
+`data_leaves_machine`, and passes the shared conformance suite. Adding it
+changes no file in core.
+
+**How measured.**
+
+1. The conformance suite runs against every backend using a fake server and
+   recorded HTTP fixtures. CI spends no money.
+2. A diff check on the pull request that adds a backend: files changed outside
+   the new package and its fixtures must be zero.
+3. A "third-party exercise": a backend written from the public docs by someone
+   who did not write core, passing conformance with no core change.
+
+**Proven at.** M3, by the first cloud backend package. M0 shows the mechanism
+with `local-cpu`, which is built against the same interface and suite.
+
+**Counter-metric.** *Lowest-common-denominator interface.* If conformance forces
+every backend to the weakest vendor's feature set, or backends carry
+vendor-specific hacks in core, the interface is wrong. Track the number of
+optional capabilities declared and the count of vendor names in core code
+(target zero).
