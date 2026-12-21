@@ -485,3 +485,16 @@ ADR-016..019 record them.
   - ADR-019 metrics, gates and splits.
 
   Writer A owns ADR-016..019.
+
+## 15. Coordinator decision after R-03 (Astra), 2026-12-21
+
+- **D16** Fix all R-03 critical and high findings (F-03-01..14) as R-03
+  proposes. Medium and low findings stay open in R-03 and carry into the build.
+- **The M0 real-data experiment** measures how much extra automation the
+  candidate adds over a **train-only recurring-payee lookup baseline**.
+  - The same frozen dev threshold is used for both evaluation and prediction.
+  - The report gives reviews saved and accepted errors per 100 transactions.
+  - A negative result still completes M0. It is recorded as evidence for
+    deciding whether further model investment is justified.
+- **Where a fix conflicts with D1–D15,** choose the simpler option that keeps
+  the M0 scope, and record the choice.
