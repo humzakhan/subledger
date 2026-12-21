@@ -3,28 +3,30 @@
 - ID: SPEC-013
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-07](../01-outcomes.md#out-07)
-- Milestone: M0 (CLI and the MCP tool manifest); M1 (MCP server); M4 (local API)
+- Milestone: M0 (about ten CLI commands); M1 (MCP manifest and server); M4 (local API)
 - Built by: S-M0-10 (M0 items)
 
 All surfaces call one core API. There is no logic in a surface. This spec fixes
 the CLI contract and the MCP tool list, and outlines the local API for the desktop.
 
 Decisions behind this spec: [ADR-008](../adr/ADR-008-mcp-server-profiles.md),
-[ADR-013](../adr/ADR-013-cli-framework.md), [ADR-014](../adr/ADR-014-local-api-protocol.md).
+[ADR-013](../adr/ADR-013-cli-framework.md), [ADR-014](../adr/ADR-014-local-api-protocol.md),
+[ADR-016](../adr/ADR-016-proof-first-m0.md) (no MCP manifest in M0; agent-nativeness is proved by a CLI test),
+[ADR-017](../adr/ADR-017-isolation-tiers.md) (CLI output redaction for `local_only`).
 Overview: [surfaces](../architecture/surfaces.md).
 
 ## 1 Contract
 
 Code: `src/subledger/api/` (core API: one module per noun, plus `registry.py`
 that holds `OPERATIONS`), `src/subledger/cli/` (`main.py`, `commands.py`,
-`render.py`), `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/__main__.py`.
+`render.py`), `src/subledger/__main__.py`. `src/subledger/surfaces/mcp_manifest.py` is M1.
 
 ### 1.1 Layers
 
 ```
 cli/        parses argv, calls api.<operation>, prints the Envelope. imports: typer, click, json, sys, subledger.api, subledger.core
 api/        one function per operation; wires services (data, jobs, scoring, ...) into OperationSpecs; no click, no printing
-services    data/, jobs/, scoring/, checks/, taskspec/, backends/, registry/, hardware/, storage/
+services    data/, scoring/, taskspec/, backends/, storage/   (M1 adds jobs/, checks/, registry/, hardware/)
 core/       envelope, errors, privacy, money, ids
 ```
 
@@ -40,57 +42,45 @@ operations up there.
 | `--json` | Print the envelope as one JSON line on stdout. Without it, print a short human summary. Env `SUBLEDGER_JSON=1` has the same effect as `--json`. |
 | stdout | In JSON mode only the envelope. Logs, progress and warnings from libraries go to stderr. |
 | `--project PATH` | Project directory. Order of resolution: flag, env `SUBLEDGER_PROJECT`, upward search from the working directory. |
-| `--dry-run` | Present on every command with `supports_dry_run`. Returns `data = {plan, estimate}` and changes nothing. |
-| `--idempotency-key KEY` | Present on every command with `supports_idempotency` (all mutating commands). |
+| `--dry-run`, `--idempotency-key KEY` | M1 (REQ-013-06 to REQ-013-08). M0 commands have neither flag. |
 | Exit code | `exit_code_for(envelope.errors)` (SPEC-002). |
 | Human mode errors | `error[CODE]: message` then `hint: ...` on stderr, same exit code. |
-| Agent marker | Env `SUBLEDGER_AGENT=1` marks an agent session. `approval issue` refuses when it is set (SPEC-007). |
+| Agent marker | Env `SUBLEDGER_AGENT=1` marks an agent session. It is a convention, not a barrier (SPEC-007). |
+| Redaction | For a `local_only` task no `--json` output holds row content (REQ-013-35). |
 
 ### 1.3 Command table (M0)
 
-All commands accept `--json`, `--project`. `Dry` = has `--dry-run`. `Idem` = has `--idempotency-key`.
-`Out` is the Pydantic type of `data` (`subledger schema <out-kebab>` prints its JSON Schema).
+All commands accept `--json` and `--project`. `Out` is the Pydantic type of `data`
+(`subledger schema <out-kebab>` prints its JSON Schema). M0 has no `--dry-run` and no
+`--idempotency-key`, so the table has no `Dry` or `Idem` column.
 
-| Command | Arguments and options | Operation | Mut | Cost | Dry | Idem | Out |
-|---|---|---|---|---|---|---|---|
-| `project init` | `PATH`, `--name TEXT` | `project.init` | y | n | y | y | `ProjectInfo` |
-| `project info` | | `project.info` | n | n | | | `ProjectInfo` |
-| `task new` | `NAME`, `--shape classify` | `task.new` | y | n | y | y | `SavedTask` |
-| `task validate` | `NAME_OR_PATH` | `task.validate` | n | n | | | `TaskValidation` (`{ok, issues[]}`; errors if not ok) |
-| `task show` | `NAME` | `task.show` | n | n | | | `TaskShow` (`{spec, spec_hash}`) |
-| `task list` | | `task.list` | n | n | | | `list[TaskSummary]` |
-| `check list` | | `check.list` | n | n | | | `list[CheckInfo]` |
-| `data import` | `--task`, `FILE`, `--provenance real\|synthetic`, `--mapping-file PATH`, `--strict` | `data.import` | y | n | y | y | `ImportResult` |
-| `data lock-holdout` | `--task` | `data.lock-holdout` | y | n | y | y | `LockResult` |
-| `data profile` | `--task`, `--dataset` | `data.profile` | n | n | | | `DatasetProfile` |
-| `data list` | `--task` | `data.list` | n | n | | | `list[DatasetSummary]` |
-| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--base-model ID` (default `classical-tfidf-logreg`), `--seed INT` (default `split.seed`), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | y | y | y | `RunStartResult` |
-| `run show` | `RUN_ID` | `run.show` | n | n | | | `RunRecord` |
-| `run list` | `--task` | `run.list` | n | n | | | `list[RunRecord]` |
-| `job status` | `JOB_ID` | `job.status` | n | n | | | `JobRecord` |
-| `job wait` | `JOB_ID`, `--timeout SECONDS` | `job.wait` | n | n | | | `JobRecord` |
-| `job cancel` | `JOB_ID` | `job.cancel` | y | n | y | y | `JobRecord` |
-| `job events` | `JOB_ID`, `--since SEQ`, `--follow` | `job.events` | n | n | | | `list[Event]` |
-| `job list` | `--run` | `job.list` | n | n | | | `list[JobRecord]` |
-| `eval run` | `--task`, `--run` | `eval.run` | y | n | y | y | `Report` |
-| `eval report` | `RUN_ID`, `--format json\|md` | `eval.report` | n | n | | | `Report` or markdown text in `data.markdown` |
-| `approval issue` | `--task`, `--run` | `approval.issue` | y | n | | | `IssuedApproval` (interactive terminal only) |
-| `model promote` | `--task`, `--run`, `--approval-token TOKEN` (or env `SUBLEDGER_APPROVAL_TOKEN`) | `model.promote` | y | n | y | y | `Champion` |
-| `model champion` | `--task` | `model.champion` | n | n | | | `Champion` or `null` |
-| `model list` | `--shape`, `--all` | `model.list` | n | n | | | `list[ModelEntry]` |
-| `ledger show` | `--task` | `ledger.show` | n | n | | | `LedgerSummary` |
-| `backend list` | | `backend.list` | n | n | | | `list[str]` |
-| `backend capabilities` | `NAME` | `backend.capabilities` | n | n | | | `Capabilities` |
-| `hardware show` | | `hardware.show` | n | n | | | `HardwareProfile` |
-| `predict run` | `--task`, `--run`, `--input JSON` or `--file PATH` (JSON object, JSON array, or JSON Lines) | `predict.run` | n | n | | | `PredictResult` |
-| `commands` | | `meta.commands` | n | n | | | `CommandCatalog` |
-| `schema` | `TYPE` | `meta.schema` | n | n | | | JSON Schema object |
-| `doctor` | | `meta.doctor` | n | n | | | `DoctorReport` |
-| `version` | | `meta.version` | n | n | | | `{version}` |
+| Command | Arguments and options | Operation | Mut | Cost | Out |
+|---|---|---|---|---|---|
+| `project init` | `PATH`, `--name TEXT`, `--budget-usd DECIMAL`, `--eval-quota INT`, `--min-cell-size INT`, `--expose-to-host` | `project.init` | y | n | `ProjectInfo` |
+| `data carve` | `--task`, `FILE`, `--provenance real\|synthetic`, `--mapping-file PATH` | `data.carve` | y | n | `ImportResult` |
+| `data import` | `--task`, `FILE`, `--provenance real\|synthetic`, `--mapping-file PATH` | `data.import` | y | n | `ImportResult` |
+| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--seed INT` (default 1337), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | n | `RunStartResult` |
+| `eval run` | `--task`, `--run` | `eval.run` | y | n | `Report` |
+| `model promote` | `--task`, `--run` | `model.promote` | y | n | M0: refusal only (`E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL` or `E_APPROVAL_REQUIRED`; SPEC-007) |
+| `predict run` | `--task`, `--run`, `--input JSON` or `--file PATH` (JSON object, JSON array, or JSON Lines) | `predict.run` | n | n | `PredictResult` |
+| `commands` | | `meta.commands` | n | n | `CommandCatalog` |
+| `schema` | `TYPE` | `meta.schema` | n | n | JSON Schema object |
+| `doctor` | | `meta.doctor` | n | n | `DoctorReport` |
 
-`approval issue` is the only command that cannot run without a terminal.
+`data carve` is the human step of ADR-017: its help text says it must be run by a person before
+any agent has seen the source file, and it prints the tier. `model promote` has no
+`--approval-token`: no token exists, and the human step is built in M1 on `/dev/tty`.
 
-`task.validate` returns the issues of `validate_task_file` (SPEC-003) plus those of `validate_check_refs` (SPEC-005), and its `ok` is true only when both lists are empty.
+Deferred commands (M1), each with its trigger:
+
+| Command | Trigger |
+|---|---|
+| `project info`, `version`, `task new`, `task validate`, `task show`, `task list`, `check list` | the first task authored by an agent or from a preset |
+| `data profile`, `data list`, `run show`, `run list`, `eval report`, `model champion` | the first run that a second session must find again |
+| `job status`, `job wait`, `job cancel`, `job events`, `job list` | the first detached job (ADR-015) |
+| `model list`, `backend list`, `backend capabilities`, `hardware show` | the second backend or the first downloaded model |
+| `ledger show` | the first paid backend |
+| `approval issue` | never: removed by ADR-017 (one approval design, no token) |
 
 ### 1.4 Types
 
@@ -99,49 +89,55 @@ class ArgSpec(BaseModel):      name: str; kind: Literal["argument","option","fla
 class CommandSpec(BaseModel):
     path: list[str]; summary: str; operation: str
     args: list[ArgSpec]
-    mutating: bool; costly: bool; supports_dry_run: bool; supports_idempotency: bool; interactive_only: bool
+    mutating: bool; costly: bool; supports_dry_run: bool; supports_idempotency: bool; interactive_only: bool   # both supports_* are false in M0
     output_type: str; exit_codes: list[int]; mcp_tool: str | None
 class CommandCatalog(BaseModel): catalog_version: Literal[1]; commands: list[CommandSpec]
 
+class RungDev(BaseModel):       rung: str; dev_correct: int; n_dev: int; threshold: float | None     # threshold: confidence cut at gate.coverage chosen on dev
 class RunStartResult(BaseModel):
-    run_id: str; job_id: str; backend: str; task: str; dataset_ids: list[str]; dataset_hash: str
-    n_train: int; n_val: int; quote_usd: str; reserved_usd: str          # 6-place decimal strings
-class RunRecord(BaseModel):
-    run_id: str; task: str; created_at: str; config_hash: str; job_ids: list[str]
-    state: JobState | None; evaluated: bool; report_id: str | None
-class PredictItem(BaseModel):   output: dict[str, JsonValue]; checks_ok: bool; failed_checks: list[str]    # check codes only
-class PredictResult(BaseModel): run_id: str; items: list[PredictItem]
+    run_id: str; backend: str; task: str; dataset_ids: list[str]; dataset_hash: str
+    n_train: int; n_dev: int; rungs: list[RungDev]                    # dev results only; the planner and the person read these, never the holdout
+class PredictItem(BaseModel):   label: str; confidence: float; needs_review: bool          # needs_review: confidence below the dev threshold; no input text is echoed
+class PredictResult(BaseModel): run_id: str; rung: str; items: list[PredictItem]
 class DoctorCheck(BaseModel):   id: str; status: Literal["ok","warn","fail"]; message: str; hint: str | None
 class DoctorReport(BaseModel):  ok: bool; checks: list[DoctorCheck]
 ```
 
-`run.config.json` content (written by `run start` through `RunStore.create`):
+`runs/<run_id>/config.json` content (written by `run start` through `RunStore.create`; no absolute path):
 
 ```json
 {"task": "classify-expense", "task_version": 1, "task_spec_hash": "ts_...", "dataset_ids": ["ds_..."],
- "dataset_hash": "dh_...", "backend": "local-cpu", "base_model": "classical-tfidf-logreg",
- "method": "tfidf_logreg", "params": {}, "seed": 1337, "recipe_id": "classify/v1"}
+ "dataset_hash": "dh_...", "backend": "local-cpu", "rungs": ["majority", "keyword_rules", "tfidf_logreg"],
+ "serving_rung": "tfidf_logreg", "params": {}, "seed": 1337, "recipe_id": "classify/v1"}
 ```
 
 `schema TYPE` names (kebab-case of the class name): `envelope`, `error-item`, `task-spec`, `job-spec`,
-`job-record`, `event`, `report`, `check-report`, `import-result`, `lock-result`, `dataset-profile`,
-`hardware-profile`, `model-entry`, `capabilities`, `artifact-manifest`, `project-config`, `champion`,
-`predict-result`, `command-catalog`, `run-start-result`, `doctor-report`.
+`report`, `import-result`, `capabilities`, `artifact-manifest`, `project-config`, `predict-result`,
+`command-catalog`, `run-start-result`, `doctor-report`.
 
 ### 1.5 `run start` order
 
-1. Load and validate the task (`task.validate`). 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout locked (`E_HOLDOUT_NOT_LOCKED`). 4. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 5. `resolve_for_job(base_model)` (`E_MODEL_UNKNOWN`, `E_MODEL_UNVERIFIED`). 6. Backend loaded (`E_BACKEND_UNAVAILABLE`). 7. Privacy (`enforce_privacy`, exit 8; in dry-run too). 8. `materialize`. 9. Build `JobSpec` (params from `shape_config` plus `--param`; `budget_cap_micro_usd` = the task's `budget_micro_usd`). 10. `RunStore.create`. 11. `submit_job`. In dry-run, steps 8 to 11 are replaced by counting rows and returning `SubmitPlan`, and nothing is written.
+`run start` runs in process (ADR-015 as amended). Steps, in order; it stops at the first failing
+step with that step's error code:
 
-### 1.6 After a job succeeds
+1. Load and validate the task. 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout locked (`E_HOLDOUT_NOT_LOCKED`). 4. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 5. Backend loaded (`E_BACKEND_UNAVAILABLE`). 6. Privacy: `enforce_privacy` for the backend, exit 8. 7. `plan_dataset_hash` (a pure function of the dataset manifests; no file is written). 8. Build the config (SPEC-001 section 1.4 `config.json` keys, relative paths only) and `run_id = content_id("run", config + key)`. 9. `RunStore.create`. 10. `materialize(out_dir=runs/<run_id>/inputs)`; its `dataset_hash` must equal step 7. 11. Build one `JobSpec` per rung (relative paths). 12. For each rung: `backend.submit` (trains in process), `fetch_artifacts` into `runs/<run_id>/artifacts/<rung>`, dev metrics and the dev threshold into `runs/<run_id>/dev_metrics.json`.
 
-The job worker (SPEC-008) fetches and verifies the artifacts into `runs/<run_id>/artifacts`, writes `predictions.parquet`, and only then appends the terminal event. `job.status` and `job.wait` call `refresh` and never fetch. `run start` returns as soon as the worker has started, so the CLI can exit.
+Privacy and every validation step come before `RunStore.create`, so a refused run leaves no
+`runs/<run_id>` directory (REQ-004-16). A failure after step 9 writes `runs/<run_id>/failed.json`
+with the error code and nothing else.
+
+### 1.6 After `run start`
+
+`run start` returns when all three rungs have finished. There are no job IDs and no `job` commands in M0.
+`eval run` loads the three predictors from `runs/<run_id>/artifacts/` and scores them on the holdout.
 
 ### 1.7 `predict run`
 
-Loads `load_predictor(runs/<run_id>/artifacts)`, validates each input against `input_schema`
-(failure: `E_VALIDATION`), predicts, and runs the task's `output` checks. If any item fails a check,
-the result still returns all items, `ok` is false and the error is `E_NEEDS_REVIEW` (exit 6).
-Only check codes are returned for failures, not check detail.
+Loads `load_predictor(runs/<run_id>/artifacts/<serving_rung>)`, validates each input against `input_schema`
+(failure: `E_VALIDATION`) and predicts. An item is flagged `needs_review` when its confidence is below
+the dev threshold in `dev_metrics.json`. When any item is flagged, the result still returns all
+items, `ok` is false and the error is `E_NEEDS_REVIEW` (exit 6): this is how abstention is routed
+to review. Output checks (SPEC-005) are M1. No input text is echoed.
 
 ### 1.8 `doctor` checks
 
@@ -151,21 +147,20 @@ Only check codes are returned for failures, not check detail.
 | `core_imports` | `import subledger` fails |
 | `extra_train` | `sklearn` missing (status `warn`) |
 | `project_found` | no project (status `warn`) |
-| `project_version` | project schema version newer than supported |
-| `project_index` | `project.sqlite` cannot open or has no WAL |
-| `protected_store` | missing, not mode 0700 and 0600, or inside the project |
-| `ledger_chain` | `Ledger.verify` not ok |
-| `registry` | registry does not load or `check_ladders` not empty |
-| `backends` | an entry point does not load |
-| `hardware` | detection raises |
+| `protected_store` | missing, not mode 0700 and 0600, inside the project, or its path or `project_id` differs from the pinned values |
+| `tier` | never `fail`; the message names the tier of each task (`T0` with no carve, `T1` after a carve with the source file in `sealed/`) and says what that tier does and does not stop |
 | `banned_packages` | `fitz` or `pymupdf` is importable |
-| `interrupted_jobs` | `recover_jobs` would fail a job (status `warn`) |
 
 `doctor` is `ok` when no check is `fail`. Otherwise it returns `E_CHECK_FAILED` (exit 3).
 
-### 1.9 MCP tool manifest (data only in M0; the server is M1)
+### 1.9 MCP tool manifest and server (M1)
 
-`surfaces/mcp_manifest.py` holds `TOOLS: tuple[McpTool, ...]` and `FORBIDDEN_WORDS`. It does not import the MCP SDK.
+The manifest is **not built in M0** (decision D9, ADR-016): it had no consumer. M0 proves
+agent-nativeness with the agent-driven CLI test of REQ-004-23. The `research` profile is built in
+M1 and the `use` profile arrives with the runtime. Trigger for REQ-013-25 to REQ-013-28: the first
+MCP server. The design below is kept so M1 does not start from nothing.
+
+`surfaces/mcp_manifest.py` will hold `TOOLS: tuple[McpTool, ...]` and `FORBIDDEN_WORDS`. It does not import the MCP SDK.
 
 ```python
 class McpTool(BaseModel):
@@ -200,7 +195,7 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
 ```
 
   `NONCE` is 16 random hex digits per response and is regenerated until the text does not contain the end marker. Instructions never contain document text.
-- For a `local_only` task, a tool result contains no row text except the caller's own input echoed back inside the delimited field.
+- For a `local_only` task, a tool result contains no row text except the caller's own input echoed back inside the delimited field. The CLI follows the same rule (REQ-013-35).
 
 ### 1.10 Local API (M4; outline)
 
@@ -212,40 +207,41 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 
 ## 2 Requirements
 
-- **REQ-013-01** `[M0 · S-M0-10]` The Typer/click command tree MUST be generated from `COMMANDS`, and `subledger commands --json` MUST return the same list, with `catalog_version = 1`.
-- **REQ-013-02** `[M0 · S-M0-10]` The set of command paths MUST equal the table in section 1.3, and each command's `operation`, `mutating`, `costly`, `supports_dry_run` and `supports_idempotency` MUST match the table.
-- **REQ-013-03** `[M0 · S-M0-10]` With `--json`, every command MUST write exactly one envelope line to stdout (two or more only for `job events --follow`, each a full envelope), and nothing else.
+- **REQ-013-01** `[M0 · S-M0-10]` The Typer/click command tree MUST be generated from `COMMANDS`, and `subledger commands --json` MUST return the same list, with `catalog_version = 1`, so that an agent can find every M0 command, its arguments, its output type and its exit codes from that one call.
+- **REQ-013-02** `[M0 · S-M0-10]` The set of command paths MUST equal the M0 table in section 1.3, and each command's `operation`, `mutating` and `costly` MUST match the table; `supports_dry_run` and `supports_idempotency` MUST be false for every M0 command.
+- **REQ-013-03** `[M0 · S-M0-10]` With `--json`, every command MUST write exactly one envelope line to stdout (compact JSON, one trailing newline, no NaN) and nothing else, and library warnings, `print` calls and log records MUST go to stderr or be suppressed so that stdout parses as that one line.
 - **REQ-013-04** `[M0 · S-M0-10]` The process exit code MUST equal `exit_code_for` of the envelope, for success and for each error code that the commands in the table can return.
-- **REQ-013-05** `[M0 · S-M0-10]` Library warnings, `print` calls and log records MUST go to stderr or be suppressed, so that stdout parses as JSON even when a dependency emits a warning.
-- **REQ-013-06** `[M0 · S-M0-10]` For every command with `supports_dry_run`, running with `--dry-run` MUST return `data.plan` and a `dry_run` warning, and MUST leave the project directory and the protected store byte-identical.
-- **REQ-013-07** `[M0 · S-M0-10]` A command without `supports_dry_run` MUST reject `--dry-run` with `E_USAGE` and exit code 2.
-- **REQ-013-08** `[M0 · S-M0-10]` For every mutating command, a repeat with the same `--idempotency-key` and arguments MUST return the first envelope plus an `idempotent_replay` warning, and with different arguments MUST return `E_IDEMPOTENCY_CONFLICT`.
-- **REQ-013-09** `[M0 · S-M0-10]` The project MUST be resolved in the order flag, `SUBLEDGER_PROJECT`, upward search, and a command that needs a project MUST return `E_PROJECT_NOT_FOUND` when none resolves.
+- **REQ-013-05** `[withdrawn]` Withdrawn, merged into REQ-013-03. The ID stays so links and tests keep resolving.
+- **REQ-013-06** `[M1]` For every command with `supports_dry_run`, running with `--dry-run` MUST return `data.plan` and a `dry_run` warning, and MUST leave the project directory and the protected store byte-identical. Trigger: the first command that spends money or rewrites many files (first paid backend).
+- **REQ-013-07** `[M1]` A command without `supports_dry_run` MUST reject `--dry-run` with `E_USAGE` and exit code 2. Trigger: the first command that spends money or rewrites many files (first paid backend).
+- **REQ-013-08** `[M1]` For every mutating command, a repeat with the same `--idempotency-key` and arguments MUST return the first envelope plus an `idempotent_replay` warning, and with different arguments MUST return `E_IDEMPOTENCY_CONFLICT`. Trigger: the first command whose retry spends money or changes many files (first paid backend).
+- **REQ-013-09** `[withdrawn]` Withdrawn, merged into REQ-001-17. The ID stays so links and tests keep resolving.
 - **REQ-013-10** `[M0 · S-M0-10]` `subledger schema TYPE` MUST return `model_json_schema()` of the named type for every name in section 1.4 and `E_SCHEMA_UNKNOWN` for any other name.
-- **REQ-013-11** `[M0 · S-M0-10]` `doctor` MUST return the check ids in section 1.8, and MUST return `E_CHECK_FAILED` when any check has status `fail`.
-- **REQ-013-12** `[M0 · S-M0-10]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002.
-- **REQ-013-13** `[M0 · S-M0-10]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`.
-- **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order and MUST stop at the first failing step with that step's error code.
-- **REQ-013-15** `[M0 · S-M0-10]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings.
+- **REQ-013-11** `[M0 · S-M0-10]` `doctor` MUST return the check ids in section 1.8, MUST return `E_CHECK_FAILED` when any check has status `fail`, and its `tier` check MUST name `T0` for a task with no carve and `T1` for a carved task.
+- **REQ-013-12** `[M1]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-13** `[M1]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run privacy (step 6) and every validation before `RunStore.create`, and MUST NOT write any file under `runs/` for a failure in steps 1 to 8.
+- **REQ-013-15** `[M1]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-16** `[M0 · S-M0-10]` `run start` MUST fail with `E_HOLDOUT_NOT_LOCKED` when the task's holdout is not locked, and MUST NOT materialize a dataset in that case.
-- **REQ-013-17** `[M0 · S-M0-10]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file.
-- **REQ-013-18** `[M0 · S-M0-10]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded.
-- **REQ-013-19** `[M0 · S-M0-10]` `predict run` MUST validate inputs against `input_schema`, run the output checks, and return `E_NEEDS_REVIEW` (exit 6) with all items when any item fails a check, with check codes and no check detail.
-- **REQ-013-20** `[M0 · S-M0-10]` `approval issue` MUST call `confirm_on_tty`, so it fails with `E_APPROVAL_DENIED` (exit 4) when stdin is piped, when stdout is not a terminal, or when `SUBLEDGER_AGENT` is set.
-- **REQ-013-21** `[M0 · S-M0-10]` After a project with a locked holdout containing sentinel strings is created, no command in the table MUST print a sentinel on stdout or stderr, in `--json` or human mode.
-- **REQ-013-22** `[M0 · S-M0-10]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode.
-- **REQ-013-23** `[M0 · S-M0-10]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state.
-- **REQ-013-24** `[M0 · S-M0-10]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table.
-- **REQ-013-25** `[M0 · S-M0-10]` `TOOLS` in `mcp_manifest.py` MUST list exactly the ten tools in section 1.9, with exactly `predict` and `submit_correction` in profile `use` and the other eight in profile `research`.
-- **REQ-013-26** `[M0 · S-M0-10]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
-- **REQ-013-27** `[M0 · S-M0-10]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation.
-- **REQ-013-28** `[M0 · S-M0-10]` `mcp_manifest.py` MUST NOT import the `mcp` package.
+- **REQ-013-17** `[M1]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-18** `[M1]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-19** `[M0 · S-M0-10]` `predict run` MUST validate inputs against `input_schema`, return one `PredictItem` per input with `label`, `confidence` and `needs_review`, and return `E_NEEDS_REVIEW` (exit 6) with all items when any item's confidence is below the dev threshold; it MUST NOT echo any input text.
+- **REQ-013-20** `[withdrawn]` Withdrawn, merged into REQ-007-19 (ADR-017). The ID stays so links and tests keep resolving.
+- **REQ-013-21** `[M0 · S-M0-10]` After a project with a locked holdout containing sentinel strings is created, no command in the table MUST print a sentinel on stdout or stderr, in `--json` or human mode, checked with `subledger.testing.leakscan` (REQ-001-33) over the captured output of every command and the project directory.
+- **REQ-013-22** `[M1]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-23** `[M1]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-24** `[M1]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-25** `[M1]` `TOOLS` in `mcp_manifest.py` MUST list exactly the ten tools in section 1.9, with exactly `predict` and `submit_correction` in profile `use` and the other eight in profile `research`. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
+- **REQ-013-26** `[M1]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
+- **REQ-013-27** `[M1]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
+- **REQ-013-28** `[M1]` `mcp_manifest.py` MUST NOT import the `mcp` package. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
 - **REQ-013-29** `[M1]` `subledger mcp serve` MUST serve the manifest tools of the chosen profile over stdio with the official MCP Python SDK, default profile `use`.
 - **REQ-013-30** `[M1]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response.
 - **REQ-013-31** `[M1]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input.
 - **REQ-013-32** `[M1]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files.
 - **REQ-013-33** `[M4]` The local API MUST bind to `127.0.0.1` only and MUST reject a request without the per-session bearer token.
 - **REQ-013-34** `[M4]` The local API MUST return `Envelope` bodies for every route and MUST NOT offer a route for approval.
+- **REQ-013-35** `[M0 · S-M0-10]` For a `local_only` task, no `--json` or human output of any M0 command MUST contain row content (input text or label text of any dataset row, visible or holdout), unless the protected `controls` table has `expose_to_host = 1`, which only `project init --expose-to-host` sets. Where a later command prints row text (M1), the text MUST sit in a delimited untrusted field with a fresh nonce (section 1.9).
 
 ## 3 Acceptance
 
@@ -253,11 +249,9 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-02** `[REQ-013-02]` `tests/cli/test_registry.py::test_req_013_02_command_set_matches_table`
 - **AC-013-03** `[REQ-013-03]` `tests/cli/test_output.py::test_req_013_03_one_envelope_on_stdout`
 - **AC-013-04** `[REQ-013-04]` `tests/cli/test_output.py::test_req_013_04_exit_code_matches_envelope`
-- **AC-013-05** `[REQ-013-05]` `tests/cli/test_output.py::test_req_013_05_stdout_clean_with_library_warnings`
 - **AC-013-06** `[REQ-013-06]` `tests/cli/test_dry_run.py::test_req_013_06_dry_run_changes_nothing_for_every_command`
 - **AC-013-07** `[REQ-013-07]` `tests/cli/test_dry_run.py::test_req_013_07_dry_run_rejected_where_unsupported`
 - **AC-013-08** `[REQ-013-08]` `tests/cli/test_idempotency.py::test_req_013_08_replay_and_conflict`
-- **AC-013-09** `[REQ-013-09]` `tests/cli/test_project_resolution.py::test_req_013_09_resolution_order`
 - **AC-013-10** `[REQ-013-10]` `tests/cli/test_meta.py::test_req_013_10_schema_command`
 - **AC-013-11** `[REQ-013-11]` `tests/cli/test_meta.py::test_req_013_11_doctor_checks_and_exit`
 - **AC-013-12** `[REQ-013-12]` `tests/cli/test_registry.py::test_req_013_12_output_types_and_exit_codes_valid`
@@ -268,7 +262,6 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-17** `[REQ-013-17]` `tests/cli/test_jobs.py::test_req_013_17_artifacts_present_after_wait`
 - **AC-013-18** `[REQ-013-18]` `tests/cli/test_jobs.py::test_req_013_18_eval_needs_finished_job`
 - **AC-013-19** `[REQ-013-19]` `tests/cli/test_predict.py::test_req_013_19_predict_checks_and_needs_review`
-- **AC-013-20** `[REQ-013-20]` `tests/cli/test_approval.py::test_req_013_20_approval_issue_needs_terminal`
 - **AC-013-21** `[REQ-013-21]` `tests/cli/test_holdout_isolation.py::test_req_013_21_no_command_prints_holdout_sentinels`
 - **AC-013-22** `[REQ-013-22]` `tests/cli/test_output.py::test_req_013_22_human_mode`
 - **AC-013-23** `[REQ-013-23]` `tests/cli/test_jobs.py::test_req_013_23_follow_stream`
@@ -283,22 +276,23 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-32** `[REQ-013-32]` `tests/surfaces/test_mcp_server.py::test_req_013_32_resources_limited`
 - **AC-013-33** `[REQ-013-33]` `tests/surfaces/test_local_api.py::test_req_013_33_localhost_and_token`
 - **AC-013-34** `[REQ-013-34]` `tests/surfaces/test_local_api.py::test_req_013_34_envelope_bodies_no_approval_route`
+- **AC-013-35** `[REQ-013-35]` `tests/cli/test_redaction.py::test_req_013_35_local_only_output_has_no_row_content`
 
 ## 4 Failure modes
 
-- [RISK-04](../risks.md#risk-04) Real data leaks through an MCP host transcript. In M0 the manifest forbids holdout, approval and budget tools (REQ-013-26). In M1 the server returns no row text for `local_only` tasks except the caller's own input (REQ-013-31). Any MCP tool result can end up in a cloud model's transcript, so tools return aggregates and IDs by default.
+- [RISK-04](../risks.md#risk-04) Real data leaks through an MCP host transcript. The CLI transcript is as exposed as the MCP host: the CLI redacts row content for `local_only` tasks (REQ-013-35). In M1 the server does the same (REQ-013-31) and its manifest forbids holdout, approval and budget tools (REQ-013-26). Any MCP tool result can end up in a cloud model's transcript, so tools return aggregates and IDs by default.
 - [RISK-05](../risks.md#risk-05) Prompt injection through document content. Document text goes only into the delimited data field with a per-response nonce (REQ-013-30). Tool descriptions and system text never include document text. The delimiter reduces the risk and does not remove it: a host model can still be talked into following text it was told is data. The model that reads documents in this project is the small local model, which has no tools.
 - [RISK-02](../risks.md#risk-02) Holdout leakage through any surface. REQ-013-21 runs a sentinel test across the whole command table.
-- [RISK-06](../risks.md#risk-06) Scope sprawl. M0 ships the CLI and a manifest, not an MCP server or an API (M1, M4).
+- [RISK-06](../risks.md#risk-06) Scope sprawl. M0 ships the CLI only: no manifest, no MCP server, no API (M1, M4).
 - [RISK-09](../risks.md#risk-09) Desktop sidecar fragility. The local API is the same `OPERATIONS` table behind HTTP, so the desktop does not need a second code path (REQ-013-34).
 - Flag drift between CLI and MCP. Both are generated from `OPERATIONS` and `COMMANDS` (REQ-013-01, REQ-013-27).
-- An agent calls `approval issue` through a pty. A terminal check is a speed bump, not a lock. SPEC-007 failure modes record the residual risk.
-- Stdout polluted by a library. Output is checked per command (REQ-013-05) and the CLI redirects `sys.stdout` for the duration of the operation, writing the envelope to the real stdout at the end.
-- `--dry-run` that writes. The test runs over the whole table and hashes both trees (REQ-013-06).
+- An agent allocates a pty to reach the M1 promote step. Accepted risk at T0 and T1, closed at T2 (ADR-017, SPEC-007).
+- Stdout polluted by a library. Output is checked per command (REQ-013-03) and the CLI redirects `sys.stdout` for the duration of the operation, writing the envelope to the real stdout at the end.
+- `--dry-run` that writes. Built with the first command that has a dry run (REQ-013-06, M1); the test hashes both trees.
 
 ## 5 Out of scope
 
-- The MCP server implementation, `mcp serve`, `data correct` and `task plan` (M1).
+- The MCP manifest, the MCP server, `mcp serve`, `data correct` and `task plan` (M1).
 - The local API and the desktop shell (M4).
 - Shell completion, a TUI and colour themes.
 - Authentication for multi-user setups.
@@ -306,6 +300,5 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 
 ## 6 Open questions
 
-- **Q-013-1** ADR-013 recommends Typer and this spec assumes it. The contract is framework-neutral: `COMMANDS` is the source of truth and the framework only binds it, so a switch to plain click touches `cli/` only. Owner: coordinator. Due: before S-M0-10 starts.
-- **Q-013-2** Should `task_run` in the `research` profile be able to start paid backends, or only after a human sets a budget? M1 proposal: budgets are set by the human in `project.toml`, never by a tool. Owner: coordinator. Due: M1 planning.
-- **Q-013-3** The stdout redirect in REQ-013-05 can hide output from subprocess children. Do we need a pipe for them? Owner: S-M0-10 builder. Due: at build.
+- **Q-013-2** Should `task_run` in the `research` profile be able to start paid backends, or only after a human sets a budget? M1 proposal: budgets are set by the human in the protected store (REQ-001-32), never by a tool. Owner: coordinator. Due: M1 planning.
+- **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Owner: S-M0-10 builder. Due: at build.

@@ -8,7 +8,7 @@
 
 A preset is a packaged common task. A model pack is a distributable bundle of an
 adapter and its evidence, with no data. The desktop app lets an accountant pick a
-preset, import data, review about 30 items, train and use, with no code and no API key.
+preset, import their history, verify labels for the holdout, train and use, with no code and no API key. Importing the user's own history is the premise; a starter model is optional and always labelled `smoke` (D7). The project recruits one or two design-partner accountants during M1 and runs a CLI-guided trial before M4 (D15, RISK-09).
 
 Decisions behind this spec: [ADR-009](../adr/ADR-009-desktop-tauri-sidecar.md).
 
@@ -21,7 +21,7 @@ presets/<id>/
   preset.yaml        PresetManifest
   task.yaml          a normal task spec (SPEC-003)
   context/           optional lookup tables
-  starter/           the starter model pack (section 1.2), built by the project
+  starter/           optional starter model pack (section 1.2); never required (D7)
   importers/         importer definitions (column maps for common bank and accounting exports)
   review.yaml        review layout hints for the desktop
 ```
@@ -36,7 +36,7 @@ class PresetManifest(BaseModel):
 class StarterModel(BaseModel):
     pack: str                            # path inside the preset
     trained_on: Literal["synthetic", "public"]
-    evidence: Literal["starter"]         # never "real"; real evidence comes only from the user's own holdout
+    evidence: Literal["smoke"]           # never "real"; real evidence comes only from the user's own holdout
 ```
 
 Day-one presets (M1): statement to transactions (Extract), transaction categorisation (Classify).
@@ -65,7 +65,7 @@ downloaded on first use and checksummed. Approval is a native dialog.
 
 - **REQ-014-01** `[M1]` A preset's `preset.yaml` MUST validate against `PresetManifest`, and its `task.yaml` MUST load with the SPEC-003 loader and pass `validate_check_refs`.
 - **REQ-014-02** `[M1]` The repository MUST ship the two day-one presets, `statement-to-transactions` and `transaction-categorisation`.
-- **REQ-014-03** `[M1]` A starter model MUST be built from synthetic or public data only, MUST carry `evidence = "starter"`, and every surface MUST show it as a starter result until the user's own holdout evaluates the model.
+- **REQ-014-03** `[M1]` A starter model is OPTIONAL and MUST NEVER be required by a preset. When one exists it MUST be built from synthetic or public data only, MUST carry `evidence = "smoke"`, and every surface MUST show it as a smoke result until the user's own holdout evaluates the model. A preset MUST work with no starter model, from the user's imported history. Trigger: the first preset that benefits from a zero-label baseline.
 - **REQ-014-04** `[M1]` Installing a preset MUST copy its task spec and context into the project and MUST NOT modify files inside the preset.
 - **REQ-014-05** `[M3]` Each preset listed in section 1.1 for M3 MUST validate as in REQ-014-01.
 - **REQ-014-06** `[M7]` Importing a model pack MUST recompute every file hash in `pack.json`, MUST refuse a pack whose base model is unverified or above 9,000,000,000 total parameters, and MUST record the licence.
@@ -74,7 +74,7 @@ downloaded on first use and checksummed. Approval is a native dialog.
 - **REQ-014-09** `[M4]` The desktop shell MUST start the sidecar with a fresh random token per session, MUST bind it to `127.0.0.1`, and MUST stop it on exit.
 - **REQ-014-10** `[M4]` The first-run runtime download MUST verify a checksum and MUST refuse a file that does not match.
 - **REQ-014-11** `[M4]` Training a preset on a `local_only` task MUST need no API key and MUST make no network call, as checked with egress blocked.
-- **REQ-014-12** `[M4]` The review screen MUST show a default batch of 30 items, configurable by the user.
+- **REQ-014-12** `[M4]` The review screen MUST show a default batch of 30 items, configurable by the user, and the screen is for label verification of the holdout and for corrections, not a source of the training set.
 - **REQ-014-13** `[M4]` Promotion in the desktop MUST need a click in a native dialog and MUST NOT be reachable through the local API.
 
 ## 3 Acceptance
@@ -95,9 +95,9 @@ downloaded on first use and checksummed. Approval is a native dialog.
 
 ## 4 Failure modes
 
-- [RISK-01](../risks.md#risk-01) Synthetic-to-real gap. A starter model is labelled `starter` and is not evidence (REQ-014-03). The user's own holdout is the only gate.
+- [RISK-01](../risks.md#risk-01) Synthetic-to-real gap. A starter model, when one exists, is labelled `smoke` and is not evidence (REQ-014-03). The user's own holdout is the only gate.
 - [RISK-09](../risks.md#risk-09) Desktop packaging size and sidecar fragility. Runtimes download on first use with a checksum (REQ-014-10). The sidecar is the same core behind a localhost API.
-- [RISK-12](../risks.md#risk-12) Labelling bottleneck. The review screen asks for about 30 items at a time (REQ-014-12); the number is a default, not a promise that 30 labels are enough.
+- [RISK-12](../risks.md#risk-12) Labelling bottleneck. The review screen asks for about 30 items at a time (REQ-014-12); the number is a default, not a promise that 30 labels are enough. Past categorised history is the main label source (D7).
 - [RISK-11](../risks.md#risk-11) Model and licence churn. A pack records the licence and base model revision; import refuses an unverified base model (REQ-014-06).
 - [RISK-04](../risks.md#risk-04) Real data leaks. A pack holds no data (REQ-014-07); the desktop trains offline for `local_only` tasks (REQ-014-11).
 - A preset that works on synthetic data and fails on real statements (the lesson from the private lab). The preset's importer and its training rows must have the production input form (SPEC-006 REQ-006-03), and the gate is the user's real holdout.

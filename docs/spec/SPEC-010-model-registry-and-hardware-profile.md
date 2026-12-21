@@ -3,13 +3,12 @@
 - ID: SPEC-010
 - Status: draft
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-04](../01-outcomes.md#out-04)
-- Milestone: M0
-- Built by: S-M0-12
+- Milestone: M1 (deferred from M0 by ADR-016)
+- Built by: none until M1 (first downloaded model)
 
 The registry says which models exist, how big they are, under what licence, and
 which shapes they serve. The hardware profile says what this machine can run.
-The planner (SPEC-011) joins the two. In M0 the registry guards the 9B cap and
-the backends read it.
+The planner (SPEC-011) joins the two. In M0 there is no registry: the 9B cap is checked when a task spec loads (SPEC-003 REQ-003-11) and the three M0 rungs are plain strings (SPEC-004). The registry and the hardware profile are built when the first downloaded model arrives (MLX LoRA, M1).
 
 Decisions behind this spec: [ADR-010](../adr/ADR-010-9b-parameter-cap-qwen35.md),
 [ADR-011](../adr/ADR-011-apache-2-no-agpl.md).
@@ -121,19 +120,19 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 
 ## 2 Requirements
 
-- **REQ-010-01** `[M0 · S-M0-12]` `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry` objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed wheel.
-- **REQ-010-02** `[M0 · S-M0-12]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`.
-- **REQ-010-03** `[M0 · S-M0-12]` `load_registry` MUST fail with `E_MODEL_TOO_LARGE` for any entry whose `params_total` is above 9,000,000,000, and a test entry with 26,000,000,000 total and 3,000,000,000 active parameters MUST be refused.
-- **REQ-010-04** `[M0 · S-M0-12]` `validate_entry` MUST return `unverified_shape` for an unverified entry that has a `params_total` or a licence other than `unverified`.
-- **REQ-010-05** `[M0 · S-M0-12]` `Registry.resolve_for_job` MUST raise `E_MODEL_UNVERIFIED` for an unverified entry and `E_MODEL_UNKNOWN` for an unknown id, each with a hint that says what to do.
-- **REQ-010-06** `[M0 · S-M0-12]` `Registry.models_for(shape)` MUST return only verified entries that list the shape, and with `verified_only=False` MUST also return unverified candidates.
-- **REQ-010-07** `[M0 · S-M0-12]` `check_ladders` MUST return an empty list, meaning every non-null `model_ref` in the ladders of SPEC-004 exists in the registry.
-- **REQ-010-08** `[M0 · S-M0-12]` The packaged registry MUST have exactly two verified entries (`classical-tfidf-logreg`, `classical-rules`) and MUST list every candidate name in section 1.2 as unverified.
-- **REQ-010-09** `[M0 · S-M0-12]` `detect_hardware` MUST return a valid `HardwareProfile` on the current machine without importing `torch` or `mlx`, and MUST call subprocesses only through the injected `run`.
-- **REQ-010-10** `[M0 · S-M0-12]` `detect_hardware` MUST apply the rules in section 1.3 for Darwin arm64, Linux with and without `nvidia-smi`, and Windows, as checked with stubbed `platform` values and a stubbed `run`.
-- **REQ-010-11** `[M0 · S-M0-12]` `detect_hardware` MUST NOT raise when `run` raises or exits non-zero, and MUST fall back to `accelerator = "cpu"`.
-- **REQ-010-12** `[M0 · S-M0-12]` `detect_hardware` MUST use `SUBLEDGER_HARDWARE` when set and MUST raise `E_VALIDATION` naming the bad field when it is invalid.
-- **REQ-010-13** `[M0 · S-M0-12]` `fits` MUST compute `needed_mb` as `ceil(memory_mb * (100 + headroom_pct) / 100)` with integers, compare it with `available_mb`, and raise `E_VALIDATION` for a quantisation the entry does not list.
+- **REQ-010-01** `[M1]` `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry` objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed wheel. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-02** `[M1]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-03** `[M1]` `load_registry` MUST fail with `E_MODEL_TOO_LARGE` for any entry whose `params_total` is above 9,000,000,000, and a test entry with 26,000,000,000 total and 3,000,000,000 active parameters MUST be refused. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-04** `[M1]` `validate_entry` MUST return `unverified_shape` for an unverified entry that has a `params_total` or a licence other than `unverified`. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-05** `[M1]` `Registry.resolve_for_job` MUST raise `E_MODEL_UNVERIFIED` for an unverified entry and `E_MODEL_UNKNOWN` for an unknown id, each with a hint that says what to do. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-06** `[M1]` `Registry.models_for(shape)` MUST return only verified entries that list the shape, and with `verified_only=False` MUST also return unverified candidates. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-07** `[M1]` `check_ladders` MUST return an empty list, meaning every non-null `model_ref` in the ladders of SPEC-004 exists in the registry. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-08** `[M1]` The packaged registry MUST have exactly two verified entries (`classical-tfidf-logreg`, `classical-rules`) and MUST list every candidate name in section 1.2 as unverified. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-09** `[M1]` `detect_hardware` MUST return a valid `HardwareProfile` on the current machine without importing `torch` or `mlx`, and MUST call subprocesses only through the injected `run`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-10** `[M1]` `detect_hardware` MUST apply the rules in section 1.3 for Darwin arm64, Linux with and without `nvidia-smi`, and Windows, as checked with stubbed `platform` values and a stubbed `run`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-11** `[M1]` `detect_hardware` MUST NOT raise when `run` raises or exits non-zero, and MUST fall back to `accelerator = "cpu"`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-12** `[M1]` `detect_hardware` MUST use `SUBLEDGER_HARDWARE` when set and MUST raise `E_VALIDATION` naming the bad field when it is invalid. Trigger: the first backend that needs more than CPU.
+- **REQ-010-13** `[M1]` `fits` MUST compute `needed_mb` as `ceil(memory_mb * (100 + headroom_pct) / 100)` with integers, compare it with `available_mb`, and raise `E_VALIDATION` for a quantisation the entry does not list. Trigger: the first backend that needs more than CPU.
 
 ## 3 Acceptance
 

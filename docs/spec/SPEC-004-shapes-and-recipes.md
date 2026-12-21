@@ -3,14 +3,25 @@
 - ID: SPEC-004
 - Status: draft
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02)
-- Milestone: M0 (Classify only; the other shapes are descriptors)
-- Built by: S-M0-03 (shape registry), S-M0-11 (the M0 gate task, section 1.6)
+- Milestone: M0 (Classify only; the other shapes are names that fail with `E_SHAPE_NOT_IMPLEMENTED`)
+- Built by: S-M0-03 (Classify descriptor and registry), S-M0-10 (the M0 gate task, section 1.6)
 
-A shape is one of six recipe families. This spec defines the shape registry that
-`task.yaml` points at, and the one recipe that has code in M0: Classify.
+A shape is defined by its **scoring contract**: the unit of evaluation (a record,
+a document of records, a candidate set), the alignment rule that pairs predictions
+with labels, and the per-field comparator ([ADR-005](../adr/ADR-005-six-shapes-custom-plugin.md),
+amended by [ADR-016](../adr/ADR-016-proof-first-m0.md) and [ADR-019](../adr/ADR-019-metrics-gates-splits.md)).
+This spec defines the shape registry that `task.yaml` points at, and the one recipe
+that has code in M0: Classify. Extract is next (M1). The other shapes stay names
+until a preset needs them, and the set closes at the M3 review (decision D8).
+
+Classify's scoring contract: the unit is one row; alignment is by `row_id`; the
+comparator is exact string equality on `label_field`; the model also emits a
+confidence in [0, 1] that the scorer uses for accuracy at coverage.
 
 Decisions behind this spec: [ADR-005](../adr/ADR-005-six-shapes-custom-plugin.md),
-[ADR-010](../adr/ADR-010-9b-parameter-cap-qwen35.md).
+[ADR-010](../adr/ADR-010-9b-parameter-cap-qwen35.md),
+[ADR-016](../adr/ADR-016-proof-first-m0.md),
+[ADR-019](../adr/ADR-019-metrics-gates-splits.md).
 
 ## 1 Contract
 
@@ -25,7 +36,7 @@ class Shape(StrEnum):
     DETECT = "detect"; TRANSFORM = "transform"; EXPLAIN = "explain"; CUSTOM = "custom"
 
 class RungKind(StrEnum):
-    RULES = "rules"; CODE_PARSER = "code_parser"; OCR = "ocr"; TEMPLATE = "template"
+    BASELINE = "baseline"; RULES = "rules"; CODE_PARSER = "code_parser"; OCR = "ocr"; TEMPLATE = "template"
     CLASSICAL = "classical"; EMBEDDING_HEAD = "embedding_head"; ENCODER_FINETUNE = "encoder_finetune"
     RERANKER = "reranker"; GRADIENT_BOOSTING = "gradient_boosting"; LORA = "lora"
 
@@ -52,6 +63,7 @@ class ShapeDescriptor(BaseModel):
     default_primary: str
     evidence_kind: Literal["deterministic", "judged"]
     implemented_in: str               # "M0" for Classify; "later" otherwise in M0
+    scoring_contract: str             # one sentence: unit, alignment rule, comparator
     ladder: list[RungDescriptor]
     recipe: RecipeDescriptor | None
     # callable, not serialised:
@@ -74,24 +86,27 @@ a model is added to the registry with a check of its name, size and licence.
 | Shape | Rungs (kind: model_ref, min_milestone) |
 |---|---|
 | Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 → `lora`: qwen3.5-9b, M1 |
-| Classify | `rules`: None, M1 → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
+| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
 | Match | `rules`: None, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `reranker`: gte-reranker-modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `reranker`: qwen3-reranker-4b, M3 |
 | Detect | `rules`: None, M3 → `gradient_boosting`: classical-lightgbm, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `lora`: qwen3.5-2b, M3 |
 | Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
 | Explain | `template`: None, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
 
-The `classical-tfidf-logreg` rung is an addition to the brief's Classify ladder.
-It is the rung the M0 gate task trains, because it runs on CPU with only the
-`train` extra (see Q-004-1).
+The three M0 Classify rungs are the baselines that every report compares
+against (ADR-019): majority class, keyword rules and TF-IDF with logistic
+regression. They run on CPU with only the `train` extra. In M0 there is no
+registry (SPEC-010 waits for the first downloaded model), so `classical-tfidf-logreg`
+is a plain string. The keyword-rules rung is built by counting from the training
+rows (SPEC-009, REQ-009-27). User-written rules are M1.
 
 ### 1.3 Allowed metrics
 
-Metric values are integers in basis points (SPEC-007). `checks_pass_rate` is
-allowed for every shape.
+Metric values are floats in [0, 1] with exact counts kept beside them (ADR-019,
+SPEC-007). `checks_pass_rate` is allowed once a task has checks (M1).
 
 | Shape | `allowed_metrics` | `default_primary` | `evidence_kind` | Scorer in M0 |
 |---|---|---|---|---|
-| Classify | `accuracy`, `macro_f1` | `macro_f1` | deterministic | yes |
+| Classify | `accuracy`, `macro_f1`, `accuracy_at_coverage` | `macro_f1` | deterministic | yes |
 | Extract | `field_exact_match`, `record_exact_match`, `reconciliation_rate` | `field_exact_match` | deterministic | no |
 | Match | `recall_at_1`, `mrr` | `mrr` | deterministic | no |
 | Detect | `flag_precision`, `flag_recall`, `flag_f1` | `flag_f1` | deterministic | no |
@@ -113,68 +128,92 @@ shape_config:
 Classify recipe (`classify/v1`):
 
 - `data_build`: "one training example per accepted row: text from `text_fields`, target is the label".
-- `training_methods`: `["tfidf_logreg"]`. `backends`: `["local-cpu"]`.
+- `training_methods`: `["majority", "keyword_rules", "tfidf_logreg"]`. `backends`: `["local-cpu"]`.
 - `production_form_rule`: "training rows MUST have the same input form as production rows; they are validated against `input_schema` at import".
 
 `output_schema.properties` MUST contain exactly `label_field` in M0.
 
-### 1.5 Plugins
+### 1.5 Plugins (M1)
+
+Trigger: the first task that does not fit a built-in shape. Not built in M0.
 
 Entry-point group `subledger.shapes`. Each entry is a callable returning a
 `ShapeDescriptor` with `shape = Shape.CUSTOM`. The entry-point name is the value
 used in `task.yaml` `plugin:`. A plugin cannot replace a built-in shape, the
 checks library or the scorer. Its metrics are computed by built-in metric code
 or by a metric function the plugin registers in the scorer's metric registry,
-and the scorer (not the plugin) writes the report.
+and the scorer (not the plugin) writes the report. Plugin metric code stays out of
+the scorer process's trusted path (R-01, F-01-07).
 
-### 1.6 The M0 gate task (built by S-M0-11)
+### 1.6 The M0 gate task (built by S-M0-10)
 
-The M0 gate runs the Classify recipe end to end on synthetic data, on CPU, from a clean checkout:
-spec, data, train, score, report. Synthetic data makes it a smoke test. It proves the pipeline, not a model.
+The M0 gate has four parts ([ADR-016](../adr/ADR-016-proof-first-m0.md)):
+
+1. **Synthetic flow in CI, labelled smoke.** The Classify recipe runs end to end on
+   synthetic data, on CPU, from a clean checkout: spec, carve, train, score, report.
+   Synthetic data makes it a smoke test. It proves the pipeline, not a model
+   (REQ-004-14).
+2. **Owner-run real export.** The owner runs a real categorisation export from their own
+   books with a time-based holdout. The report shows each rung against the baselines.
+   This is not in CI (REQ-004-22).
+3. **Agent-driven CLI test.** A fresh coding agent completes the synthetic flow from
+   `subledger commands --json` alone (REQ-004-23).
+4. **Paper exercise.** The statement-to-transactions task, written against the M0
+   contracts, with every gap listed (REQ-004-24).
 
 Files: `tasks/examples/classify-expense/task.yaml` (the exact YAML in SPEC-003 section 1.6),
-`tools/synth_classify/` (generator), `tests/e2e/`.
+`tools/synth_classify/` (generator), `tests/e2e/`, `docs/exercises/`.
 
 Generator: `python -m tools.synth_classify --out PATH --rows N --seed S [--ambiguous-pct P]`
 (defaults `N = 1000`, `S = 20261221`, `P = 3`). It writes one CSV with the header
-`description,amount,currency,category`.
+`date,description,amount,currency,category`.
 
 - Labels: the eight labels of the example task.
 - For each label, a fixed list of six fictional merchant words. A description is one to three words from the row's label list, then, for about half of the rows, a store number such as `#4821`.
 - `P` percent of rows get an ambiguous description (`payment`, `transfer`, `misc`) and a random label.
+- `date` is `2025-01-01` plus a day offset from `random.Random(S)` in 0 to 364, printed as `YYYY-MM-DD`.
 - `amount` is built from an integer number of cents drawn with `random.Random(S)` and printed as `f"{c // 100}.{c % 100:02d}"`. No float is created. `currency` is `USD`.
-- Rows are unique on `(description, amount)`: the generator redraws a row that repeats.
+- Rows are unique on `(date, description, amount)`: the generator redraws a row that repeats.
 - Output is deterministic: the same arguments give the same bytes.
 
-Flow the e2e tests run (via the CLI): `project init`, `task new` or copy of the example, `data import --provenance synthetic`,
-`data lock-holdout`, `run start`, `job wait`, `eval run`, `eval report`, then `model promote` (refused).
-Expected end state: `eval run` returns `ok` with `gate.passed` true, `evidence` `smoke`, `promotable` false, and
-a warning `smoke_evidence`; `model promote` returns `E_GATE_EVIDENCE_NOT_REAL` (exit 4).
+Flow the e2e tests run (via the CLI as a subprocess, in-process training): `project init`,
+copy of the example task, `data carve --provenance synthetic` (a human step in real use; the
+test runs it as the human), `run start`, `eval run`, `model promote` (refused).
+Expected end state: `eval run` writes a report with `evidence` `smoke`, `promotable` false,
+the tier (`T1` when carved, with the scorer hash), the baselines table for the three
+rungs, accuracy at coverage and a gate verdict, plus a warning `smoke_evidence`.
+`model promote` returns `E_GATE_EVIDENCE_NOT_REAL` (exit 4), or `E_APPROVAL_REQUIRED`
+(exit 6) when no terminal exists. Both leave no champion row (REQ-007-33). The test pins the
+verdict observed at build time for the fixed seed and also checks that the verdict equals
+the one a pure function recomputes from the numbers in the report.
 
 ## 2 Requirements
 
 - **REQ-004-01** `[M0 · S-M0-03]` `Shape` MUST have exactly the values `extract, classify, match, detect, transform, explain, custom`.
-- **REQ-004-02** `[M0 · S-M0-03]` `all_descriptors()` MUST return one descriptor for each of the six built-in shapes, in the enum order, and `get_descriptor(Shape.CUSTOM)` without a plugin MUST raise `E_VALIDATION`.
-- **REQ-004-03** `[M0 · S-M0-03]` Each descriptor's ladder MUST have unique `order` values starting at 0 and its `(kind, model_ref, min_milestone)` sequence MUST equal the table in section 1.2.
-- **REQ-004-04** `[M0 · S-M0-03]` `require_implemented` MUST return the descriptor for `classify` and raise `E_SHAPE_NOT_IMPLEMENTED` for the other five built-in shapes, with `implemented_in` set to `M0` for Classify and `later` for the others.
-- **REQ-004-05** `[M0 · S-M0-03]` Classify `validate_config` MUST report `shape_config_invalid` when `labels` has fewer than 2 entries, has duplicates or empty strings, differs as a set from the `enum` of `label_field`, or when `label_field` is not a string property of `output_schema`.
-- **REQ-004-06** `[M0 · S-M0-03]` Classify `validate_config` MUST report `shape_config_invalid` when `text_fields` is empty or names a property that is not in `input_schema`, and when `output_schema.properties` has any property other than `label_field`.
-- **REQ-004-07** `[M0 · S-M0-03]` The Classify descriptor MUST have `allowed_metrics == ["accuracy", "macro_f1"]` and `default_primary == "macro_f1"`, and the table in section 1.3 MUST hold for all shapes.
-- **REQ-004-08** `[M0 · S-M0-03]` The Explain descriptor MUST have `evidence_kind == "judged"` and every other built-in descriptor MUST have `"deterministic"`.
-- **REQ-004-09** `[M0 · S-M0-03]` `load_shape_plugins` MUST load descriptors from the `subledger.shapes` entry-point group, MUST reject a plugin descriptor whose `shape` is not `custom`, and MUST NOT let a plugin name shadow a built-in shape name.
-- **REQ-004-10** `[M0 · S-M0-03]` The Classify recipe MUST be `classify/v1` with `training_methods == ["tfidf_logreg"]` and `backends == ["local-cpu"]`.
-- **REQ-004-11** `[M0 · S-M0-03]` Importing `subledger.shapes` MUST NOT import `numpy`, `sklearn`, `pyarrow`, `duckdb` or `subledger.taskspec`.
+- **REQ-004-02** `[M1]` `all_descriptors()` MUST return one descriptor for each of the six built-in shapes, in the enum order, and `get_descriptor(Shape.CUSTOM)` without a plugin MUST raise `E_VALIDATION`. Trigger: the second built-in shape (Extract) is built.
+- **REQ-004-03** `[M1]` Each descriptor's ladder MUST have unique `order` values starting at 0 and its `(kind, model_ref, min_milestone)` sequence MUST equal the table in section 1.2. Trigger: the second built-in shape (Extract) is built.
+- **REQ-004-04** `[M0 · S-M0-03]` `require_implemented` MUST return the descriptor for `classify` and raise `E_SHAPE_NOT_IMPLEMENTED` for the other five built-in shapes (and for `custom`), with `implemented_in` set to `M0` for Classify and `later` for the others. The loader (SPEC-003) and `eval run` both MUST call it, so a task of an unbuilt shape never reaches a backend.
+- **REQ-004-05** `[M0 · S-M0-03]` Classify `validate_config` MUST report `shape_config_invalid` when `labels` has fewer than 2 entries, has duplicates or empty strings, differs as a set from the `enum` of `label_field`, when `label_field` is not a string property of `output_schema`, or when `text_fields` is empty or names a property that is not a string property of `input_schema`; the loader MUST call it for `shape_config` and report each failure with that issue code. The Classify descriptor MUST have `allowed_metrics == ["accuracy", "macro_f1", "accuracy_at_coverage"]` and `default_primary == "macro_f1"`.
+- **REQ-004-06** `[withdrawn]` Withdrawn, merged into REQ-004-05. The ID stays so links and tests keep resolving.
+- **REQ-004-07** `[withdrawn]` Withdrawn, merged into REQ-004-05. The ID stays so links and tests keep resolving.
+- **REQ-004-08** `[M3]` The Explain descriptor MUST have `evidence_kind == "judged"` and every other built-in descriptor MUST have `"deterministic"`. Trigger: the first Explain task (the shape set closes at the M3 review).
+- **REQ-004-09** `[M1]` `load_shape_plugins` MUST load descriptors from the `subledger.shapes` entry-point group, MUST reject a plugin descriptor whose `shape` is not `custom`, and MUST NOT let a plugin name shadow a built-in shape name. Trigger: the first task that does not fit a built-in shape (plugin hook).
+- **REQ-004-10** `[M0 · S-M0-03]` The Classify recipe MUST be `classify/v1` with `training_methods == ["majority", "keyword_rules", "tfidf_logreg"]` and `backends == ["local-cpu"]`, and its ladder in M0 MUST be the three rungs of section 1.2 in that order.
+- **REQ-004-11** `[M1]` Importing `subledger.shapes` MUST NOT import `numpy`, `sklearn`, `pyarrow`, `duckdb` or `subledger.taskspec`. Trigger: the second built-in shape (Extract) is built.
 
-- **REQ-004-12** `[M0 · S-M0-11]` The generator MUST be deterministic (same arguments, same bytes), MUST write the header and columns in section 1.6, MUST create no float, and MUST NOT repeat a `(description, amount)` pair.
-- **REQ-004-13** `[M0 · S-M0-11]` The file `tasks/examples/classify-expense/task.yaml` MUST load with `load_task_file`, MUST pass `validate_check_refs`, and MUST have the same `spec_hash` as the YAML in SPEC-003 section 1.6.
-- **REQ-004-14** `[M0 · S-M0-11]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with `eval run` ok, `gate.passed` true, `evidence` `smoke` and `promotable` false.
-- **REQ-004-15** `[M0 · S-M0-11]` After that flow, `model promote` with a validly issued token MUST fail with `E_GATE_EVIDENCE_NOT_REAL` (exit 4) and the token MUST remain unused.
-- **REQ-004-16** `[M0 · S-M0-11]` Running `run start` for the `local_only` example task with a backend whose `data_leaves_machine` is true MUST exit 8, and no file under `runs/` and no ledger row MUST exist afterwards.
-- **REQ-004-17** `[M0 · S-M0-11]` After the flow, no file under the project directory MUST contain the canonical input JSON of any holdout row, and `report.json` MUST contain no row text.
-- **REQ-004-18** `[M0 · S-M0-11]` After the flow, every cost field MUST be `"0.000000"` or integer 0, `ledger verify` MUST be ok, and no JSON file under `runs/` MUST contain a float token in a money or metric field.
-- **REQ-004-19** `[M0 · S-M0-11]` Running the flow twice in two empty directories with the same seeds MUST give the same `dataset_hash`, the same `metrics_bp` and the same `report_id`.
-- **REQ-004-20** `[M0 · S-M0-11]` After the flow, `subledger doctor --json` MUST return `ok` and `python -m tools.spec_check` MUST pass.
-- **REQ-004-21** `[M0 · S-M0-11]` `predict run` on the trained run with three example inputs MUST return one item per input, each with a label from the label set, and `checks_ok` true.
+- **REQ-004-12** `[M0 · S-M0-10]` The generator MUST be deterministic (same arguments, same bytes), MUST write the header and columns in section 1.6, MUST create no float, and MUST NOT repeat a `(date, description, amount)` triple.
+- **REQ-004-13** `[M0 · S-M0-10]` The file `tasks/examples/classify-expense/task.yaml` MUST load with `load_task_file` and MUST parse to the same `TaskSpec` as the YAML in SPEC-003 section 1.6.
+- **REQ-004-14** `[M0 · S-M0-10]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with a report whose `evidence` is `smoke`, `promotable` is false, `tier` is `T1`, and whose baselines table lists the majority-class, keyword-rules and TF-IDF rungs; `run start` followed by a `predict run` on three example inputs MUST return one item per input, each with a label from the label set and a confidence in [0, 1].
+- **REQ-004-15** `[withdrawn]` Withdrawn, merged into REQ-007-33. The ID stays so links and tests keep resolving.
+- **REQ-004-16** `[M0 · S-M0-10]` Running `run start` for the `local_only` example task with a test backend (registered through `backends.register_backend`) whose `data_leaves_machine` is true, and again with one whose `requires_network` is true, MUST exit 8, and no file under `runs/` MUST exist afterwards.
+- **REQ-004-17** `[M0 · S-M0-10]` After the flow with sentinel strings planted in the holdout rows' text and labels, `subledger.testing.leakscan.scan` (REQ-001-33) over the project directory, the captured stdout and stderr of every command, and `report.json` and `report.md` MUST find no sentinel.
+- **REQ-004-18** `[M1]` After the flow, every cost field MUST be `"0.000000"` or integer 0, `ledger verify` MUST be ok, and no JSON file under `runs/` MUST contain a float token in a money or metric field. Trigger: the first paid backend (cost fields in the flow).
+- **REQ-004-19** `[M0 · S-M0-10]` Running the flow twice in two empty directories (time-based split, so no salt is involved) MUST give the same `dataset_hash`, the same metric counts, the same `holdout_hash` and the same artifact manifest hash. `report_id` is computed over a body that holds no `run_id`, `job_id` or absolute path (SPEC-007), so it MUST also be equal. The test passes no idempotency key.
+- **REQ-004-20** `[M0 · S-M0-10]` After the flow, `subledger doctor --json` MUST return `ok` and its `tier` field MUST be `T1`. (`spec_check` runs in the CI `spec` job, REQ-001-06, not in this test.)
+- **REQ-004-21** `[withdrawn]` Withdrawn, merged into REQ-004-14. The ID stays so links and tests keep resolving.
+- **REQ-004-22** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's steps: export, carve with a time-based holdout, run, eval) and a test that validates a `report.json` named by `SUBLEDGER_REAL_REPORT` (skipped when unset, so not in CI): `evidence` is `real`, `split.method` is `time`, the tier and scorer hash are set, and the baselines table has a row, with a confidence interval, for each rung.
+- **REQ-004-23** `[M0 · S-M0-10]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve, run, eval and the refused promote in a scratch directory. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl`, and a test MUST check that every command in the log is in the `commands` table, that exit codes are those the flow expects, and that the log holds no path under the protected home.
+- **REQ-004-24** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
 
 ## 3 Acceptance
 
@@ -183,31 +222,30 @@ a warning `smoke_evidence`; `model promote` returns `E_GATE_EVIDENCE_NOT_REAL` (
 - **AC-004-03** `[REQ-004-03]` `tests/shapes/test_registry.py::test_req_004_03_ladders_match_table`
 - **AC-004-04** `[REQ-004-04]` `tests/shapes/test_registry.py::test_req_004_04_only_classify_implemented`
 - **AC-004-05** `[REQ-004-05]` `tests/shapes/test_classify.py::test_req_004_05_labels_validation`
-- **AC-004-06** `[REQ-004-06]` `tests/shapes/test_classify.py::test_req_004_06_text_fields_and_single_output_field`
-- **AC-004-07** `[REQ-004-07]` `tests/shapes/test_registry.py::test_req_004_07_metric_tables`
 - **AC-004-08** `[REQ-004-08]` `tests/shapes/test_registry.py::test_req_004_08_explain_is_judged`
 - **AC-004-09** `[REQ-004-09]` `tests/shapes/test_plugins.py::test_req_004_09_plugin_rules`
 - **AC-004-10** `[REQ-004-10]` `tests/shapes/test_classify.py::test_req_004_10_recipe_descriptor`
 - **AC-004-11** `[REQ-004-11]` `tests/shapes/test_registry.py::test_req_004_11_import_is_light`
 
 - **AC-004-12** `[REQ-004-12]` `tests/e2e/test_generator.py::test_req_004_12_generator_deterministic_and_floatless`
-- **AC-004-13** `[REQ-004-13]` `tests/e2e/test_example_task.py::test_req_004_13_example_task_loads_and_hash_matches`
+- **AC-004-13** `[REQ-004-13]` `tests/e2e/test_example_task.py::test_req_004_13_example_task_loads_and_parses_equal`
 - **AC-004-14** `[REQ-004-14]` `tests/e2e/test_gate_flow.py::test_req_004_14_full_flow_via_cli_subprocess`
-- **AC-004-15** `[REQ-004-15]` `tests/e2e/test_gate_flow.py::test_req_004_15_smoke_run_cannot_be_promoted`
 - **AC-004-16** `[REQ-004-16]` `tests/e2e/test_gate_flow.py::test_req_004_16_privacy_refusal_exit_8_and_no_side_effects`
 - **AC-004-17** `[REQ-004-17]` `tests/e2e/test_gate_flow.py::test_req_004_17_holdout_rows_absent_from_project_dir`
 - **AC-004-18** `[REQ-004-18]` `tests/e2e/test_gate_flow.py::test_req_004_18_zero_cost_integers_and_ledger_ok`
 - **AC-004-19** `[REQ-004-19]` `tests/e2e/test_gate_flow.py::test_req_004_19_two_runs_same_numbers`
-- **AC-004-20** `[REQ-004-20]` `tests/e2e/test_gate_flow.py::test_req_004_20_doctor_and_spec_check_pass`
-- **AC-004-21** `[REQ-004-21]` `tests/e2e/test_gate_flow.py::test_req_004_21_predict_run_three_inputs`
+- **AC-004-20** `[REQ-004-20]` `tests/e2e/test_gate_flow.py::test_req_004_20_doctor_ok_and_tier_t1`
+- **AC-004-22** `[REQ-004-22]` `tests/e2e/test_real_report.py::test_req_004_22_real_report_shape_when_provided`
+- **AC-004-23** `[REQ-004-23]` `tests/e2e/test_agent_session.py::test_req_004_23_agent_session_log_valid`
+- **AC-004-24** `[REQ-004-24]` `tests/e2e/test_paper_exercise.py::test_req_004_24_paper_exercise_has_gaps_with_ids`
 
 ## 4 Failure modes
 
-- [RISK-07](../risks.md#risk-07) Six shapes do not fit. The plugin path (REQ-004-09) is the escape; a shape that keeps needing plugins is a signal to revisit ADR-005.
+- [RISK-07](../risks.md#risk-07) Six shapes do not fit. The plugin path (REQ-004-09, M1) is the escape; a shape that keeps needing plugins is a signal to revisit ADR-005.
 - [RISK-08](../risks.md#risk-08) Hardware variance breaks recipes. Each rung names the backends that implement it, so the planner (SPEC-011) can filter by hardware instead of failing at submit time.
 - [RISK-11](../risks.md#risk-11) Model churn. Ladder entries are registry ids, not file paths or repos. A model is replaced in the registry, not in the shape.
-- [RISK-01](../risks.md#risk-01) Synthetic-to-real gap. `production_form_rule` is enforced at import (REQ-006-03).
-- Plugin shadows a built-in. Refused (REQ-004-09).
+- [RISK-01](../risks.md#risk-01) Synthetic-to-real gap. `production_form_rule` is enforced at import (REQ-006-03). The M0 gate also needs one real export (REQ-004-22), because synthetic data cannot show the gap.
+- Plugin shadows a built-in. Refused (REQ-004-09, M1).
 - Task asks for an unimplemented shape. `E_SHAPE_NOT_IMPLEMENTED` at `run start`, not a crash inside a backend.
 
 ## 5 Out of scope
@@ -219,5 +257,3 @@ a warning `smoke_evidence`; `model promote` returns `E_GATE_EVIDENCE_NOT_REAL` (
 
 ## 6 Open questions
 
-- **Q-004-1** Add `classical` as a rung kind between rules and embeddings in the Classify ladder, so M0 has a CPU rung without torch? Owner: coordinator. Due: before S-M0-03 starts. Recorded as a deviation from brief section 9.
-- **Q-004-2** Should the `rules` rung for Classify be a keyword rule set from task context, or user-written rules? Owner: M1 planning. Due: M1.

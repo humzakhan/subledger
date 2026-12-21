@@ -23,11 +23,11 @@ Decisions behind this spec: [ADR-005](../adr/ADR-005-six-shapes-custom-plugin.md
 class DataProfile(BaseModel):            # from SPEC-006 profile_dataset, train and val only
     n_train: int; n_val: int; label_counts: dict[str, int]; provenance: Literal["real", "synthetic", "mixed"]
 
-class RunSummary(BaseModel):             # one finished run, from reports (SPEC-007)
-    run_id: str; rung_order: int; primary_metric: str; primary_bp: int; evidence: Literal["real", "smoke"]; cost_micro_usd: int
+class RunSummary(BaseModel):             # one finished run, from its DEV results (`runs/<run_id>/dev_metrics.json`, SPEC-013). Never from a holdout report
+    run_id: str; rung_order: int; primary_metric: str; dev_primary: float; cost_micro_usd: int
 
 class PlateauRule(BaseModel):            # in task.yaml under `planner`, defaults set in M1 (Q-011-1)
-    window: int; min_gain_bp: int
+    window: int; min_gain: float
 
 class PlanRung(BaseModel):
     rung: RungDescriptor                 # SPEC-004
@@ -45,7 +45,7 @@ def plan(task: TaskSpec, data: DataProfile, hardware: HardwareProfile, registry:
          history: Sequence[RunSummary], backends: Mapping[str, Capabilities]) -> Plan    # pure
 ```
 
-Teacher choice (M1): a cloud teacher only when `privacy.class == cloud_ok` and its name is in `privacy.allow`;
+Teacher choice (M1): a cloud teacher only when `privacy.class == cloud_allowed` and its name is in `privacy.allow`;
 otherwise the largest local model that fits the hardware and the 9B cap; otherwise human review with active
 learning (items go to `E_NEEDS_REVIEW` queues).
 
@@ -54,7 +54,7 @@ learning (items go to `E_NEEDS_REVIEW` queues).
 ```python
 class AgentPolicy(BaseModel):
     allowed_operations: list[str]        # subset of OPERATIONS: task.new/validate/show, data.profile, run.start, job.*, eval.run, eval.report, check.list
-    forbidden_operations: list[str]      # always includes approval.issue, model.promote, ledger.*, anything that reads the protected store
+    forbidden_operations: list[str]      # always includes model.promote, ledger.*, anything that reads the protected store
     max_runs: int
     agent_budget_micro_usd: int          # the agent's own model calls, reserved and settled in the same ledger
     protected_fields: list[str]          # task.yaml blocks the agent cannot change without a human-approved diff: gate, privacy, limits, budget_usd, teacher, checks
@@ -67,17 +67,18 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 
 - **REQ-011-01** `[M1]` `plan` MUST be a pure function: equal inputs give an equal `Plan`, with no clock, randomness, network or filesystem access.
 - **REQ-011-02** `[M1]` `plan` MUST start at the lowest rung that is implemented, has a verified model and fits the hardware, and MUST mark every rung it cannot use `blocked` with a reason from the list in section 1.1.
-- **REQ-011-03** `[M1]` `plan` MUST move to a higher rung only when the last `window` runs on the current rung gained less than `min_gain_bp` on the primary metric.
+- **REQ-011-03** `[M1]` `plan` MUST move to a higher rung only when the last `window` runs on the current rung gained less than `min_gain` on the primary DEV metric. The planner MUST NOT read any holdout report: the holdout is scored once per final candidate (ADR-019, R-01 F-01-10).
 - **REQ-011-04** `[M1]` `plan` MUST block every rung whose backend has `data_leaves_machine` true when the task is `local_only`, with reason `privacy`.
 - **REQ-011-05** `[M1]` `plan` MUST block a rung whose model is unverified or above 9,000,000,000 total parameters.
 - **REQ-011-06** `[M1]` `plan` MUST block a rung whose reserve (SPEC-008) does not fit the task's remaining budget, with reason `over_budget`.
 - **REQ-011-07** `[M1]` Teacher selection MUST follow the order in section 1.1 and MUST NOT choose a cloud teacher for a `local_only` task.
 - **REQ-011-08** `[M6]` The engineer agent MUST call only operations in `allowed_operations`, and each call MUST be appended to `agent.jsonl` with its envelope.
-- **REQ-011-09** `[M6]` The engineer agent MUST NOT be able to call `approval.issue`, `model.promote`, any `ledger` operation, or `holdout_read`, and a change to a protected field of `task.yaml` MUST need a human-approved diff.
+- **REQ-011-09** `[M6]` The engineer agent MUST NOT be able to call `model.promote`, any `ledger` operation, or `holdout_read`, and a change to a protected field of `task.yaml` MUST need a human-approved diff.
 - **REQ-011-10** `[M6]` The agent's own model-call cost MUST be reserved and settled in the ledger with a hard cap `agent_budget_micro_usd`, and a call that would exceed it MUST be refused with `E_BUDGET_WOULD_EXCEED`.
 - **REQ-011-11** `[M6]` For a `local_only` task, no row content MUST be sent to the agent's model; the agent sees aggregate profiles, reports and error-code counts only, and an attempt to send row text MUST return `E_PRIVACY_REFUSED`.
-- **REQ-011-12** `[M6]` The agent MUST run in an OS-level sandbox that denies read and write access to the protected store.
+- **REQ-011-12** `[M6]` The agent MUST run in an OS-level sandbox that denies read and write access to the protected store, and an autonomous engineer loop MUST run only at isolation tier T2 (ADR-017).
 - **REQ-011-13** `[M6]` Document text MUST reach the agent only in a delimited data field (SPEC-013 section 1.9) and never in instruction position.
+- **REQ-011-14** `[M1]` A teacher prompt MUST put document text only in a delimited data field with a fresh nonce per prompt, MUST never put it in instruction position, and teacher output MUST be accepted only after the label checks pass; a planted-injection fixture (a document that says to ignore the instructions and output a chosen label) MUST NOT change the accepted labels. Trigger: the first cloud or local teacher.
 
 ## 3 Acceptance
 
@@ -94,6 +95,7 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - **AC-011-11** `[REQ-011-11]` `tests/agent/test_privacy.py::test_req_011_11_no_row_content_for_local_only`
 - **AC-011-12** `[REQ-011-12]` `tests/agent/test_sandbox.py::test_req_011_12_protected_store_denied`
 - **AC-011-13** `[REQ-011-13]` `tests/agent/test_privacy.py::test_req_011_13_document_text_in_data_position`
+- **AC-011-14** `[REQ-011-14]` `tests/planner/test_teacher_prompt.py::test_req_011_14_injection_fixture_does_not_change_labels`
 
 ## 4 Failure modes
 
@@ -113,5 +115,5 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 
 ## 6 Open questions
 
-- **Q-011-1** What default `window` and `min_gain_bp` for the plateau rule? Set from the first M1 runs. Owner: coordinator. Due: M1.
+- **Q-011-1** What default `window` and `min_gain` for the plateau rule? Set from the first M1 runs. Owner: coordinator. Due: M1.
 - **Q-011-2** How does a human approve a protected-field diff in the CLI and in the desktop? Owner: coordinator. Due: M6 planning.

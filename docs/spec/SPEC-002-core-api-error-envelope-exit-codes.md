@@ -4,11 +4,14 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-06](../01-outcomes.md#out-06)
 - Milestone: M0
-- Built by: S-M0-02
+- Built by: S-M0-01
 
 Decisions behind this spec: [ADR-002](../adr/ADR-002-pydantic-v2-contracts.md),
 [ADR-004](../adr/ADR-004-money-as-integer-minor-units.md),
-[ADR-006](../adr/ADR-006-code-decides.md).
+[ADR-006](../adr/ADR-006-code-decides.md),
+[ADR-016](../adr/ADR-016-proof-first-m0.md) (M0 scope),
+[ADR-017](../adr/ADR-017-isolation-tiers.md) (approval is one human-only step),
+[ADR-019](../adr/ADR-019-metrics-gates-splits.md) (the no-float rule is for money only).
 
 ## 1 Contract
 
@@ -58,12 +61,16 @@ It is produced from integer micro-USD by `format_usd_micro`.
 ### 1.3 Error codes and exit codes
 
 `ExitCode` is an `IntEnum`: `OK=0, INTERNAL=1, USAGE=2, CHECK_FAILED=3, GATE_FAILED=4, BUDGET=5, NEEDS_REVIEW=6, BACKEND=7, PRIVACY=8`.
-Code 1 is not in the brief's table. It is added for uncaught exceptions only
-(see Q-002-1).
+Code 1 is for uncaught exceptions only (decision D4). Code 6 means a person must
+act: a prediction that failed a check, or an approval that needs a human at a terminal.
+
+The table lists every code so that numbers never change. Codes for a subsystem that
+waits for its trigger (backend jobs, ledger, registry) are defined here and first
+raised in M1.
 
 | ErrorCode | Exit | Retryable | Meaning |
 |---|---|---|---|
-| `E_INTERNAL` | 1 | no | unexpected exception; traceback goes to stderr and `events.jsonl`, never into the envelope |
+| `E_INTERNAL` | 1 | no | unexpected exception; traceback goes to stderr, never into the envelope |
 | `E_USAGE` | 2 | no | bad flags or arguments |
 | `E_VALIDATION` | 2 | no | request or file failed validation |
 | `E_TASK_SPEC_INVALID` | 2 | no | `task.yaml` failed validation (SPEC-003) |
@@ -90,11 +97,10 @@ Code 1 is not in the brief's table. It is added for uncaught exceptions only
 | `E_GATE_FAILED` | 4 | no | one or more gate thresholds not met |
 | `E_GATE_EVIDENCE_NOT_REAL` | 4 | no | gate met on smoke (synthetic) evidence; promotion refused |
 | `E_HOLDOUT_QUOTA` | 4 | no | holdout evaluation quota used up |
-| `E_APPROVAL_DENIED` | 4 | no | approval requested without a human at a terminal |
-| `E_APPROVAL_INVALID` | 4 | no | token missing, expired, used, or for another run |
 | `E_BUDGET_EXCEEDED` | 5 | no | spend reached the cap |
 | `E_BUDGET_WOULD_EXCEED` | 5 | no | reservation does not fit in the remaining cap |
 | `E_NEEDS_REVIEW` | 6 | no | output failed a check at prediction time; a person must look |
+| `E_APPROVAL_REQUIRED` | 6 | no | promotion or a budget increase was asked for without a human at a terminal (`/dev/tty` unavailable or not confirmed). No token exists (ADR-017) |
 | `E_BACKEND_UNAVAILABLE` | 7 | yes | backend missing, extra not installed, or unreachable |
 | `E_BACKEND_TRANSIENT` | 7 | yes | backend said try again |
 | `E_JOB_FAILED` | 7 | no | job ended in `failed` |
@@ -108,8 +114,8 @@ errors, with precedence `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
 
 `WARNING_CODES` (lowercase snake case): `idempotent_replay`, `already_imported`,
 `unmapped_columns`, `quarantined_rows`, `holdout_locked_overflow`,
-`holdout_class_missing`, `unchecked_field`, `unreconciled_cost`, `already_terminal`,
-`suppressed_classes`, `dry_run`, `smoke_evidence`, `budget_overrun`.
+`excluded_rows`, `holdout_class_missing`, `unchecked_field`, `unreconciled_cost`, `already_terminal`,
+`suppressed_classes`, `dry_run`, `smoke_evidence`, `tier_convention`, `random_split`, `budget_overrun`.
 
 ### 1.4 Operations
 
@@ -164,6 +170,10 @@ def sha256_bytes(b: bytes) -> str                         # full 64-char hex
 def sha256_file(path: Path) -> str                        # streams in 1 MiB chunks
 def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o644) -> None
     # write to a temp file in the same directory, fsync file, os.replace, fsync directory
+
+**IDs never hold an absolute path** (D11). `JobSpec`, run configs and every value passed
+to `content_id` hold paths relative to the project root. Two checkouts of one project
+in different directories give the same IDs.
 ```
 
 Test vectors (SHA-256, first 16 hex characters):
@@ -176,7 +186,7 @@ Test vectors (SHA-256, first 16 hex characters):
 
 ID prefixes used across the project: `prj` project, `ds` dataset, `run` run,
 `job` job, `rq` request hash, `rep` report, `dh` dataset-hash for a JobSpec,
-`tok` approval token record. Prefixes are lowercase and 2 to 4 letters.
+`apr` approval audit row (no token exists). Prefixes are lowercase and 2 to 4 letters.
 
 ### 1.6 Money
 
@@ -206,7 +216,7 @@ Vectors: `("1,234.56","USD") -> 123456`; `("(12.30)","USD") -> -1230`;
 ### 1.7 Privacy
 
 ```python
-class PrivacyClass(StrEnum): LOCAL_ONLY = "local_only"; CLOUD_OK = "cloud_ok"
+class PrivacyClass(StrEnum): LOCAL_ONLY = "local_only"; CLOUD_ALLOWED = "cloud_allowed"; PUBLIC = "public"
 
 class PrivacyPolicy(BaseModel):            # extra="forbid"; YAML key is "class" (alias)
     privacy_class: PrivacyClass = PrivacyClass.LOCAL_ONLY    # alias "class"
@@ -218,6 +228,7 @@ class Destination(BaseModel):
     kind: DestinationKind
     name: str
     data_leaves_machine: bool | None       # None means "unknown"
+    requires_network: bool = False         # True is treated as data_leaves_machine=None unless the name is in CORE_NETWORK_ALLOWLIST (empty in M0)
 
 def enforce_privacy(policy: PrivacyPolicy, dest: Destination) -> None
     # raises SubledgerError(E_PRIVACY_REFUSED) or returns None
@@ -227,13 +238,20 @@ def enforce_privacy(policy: PrivacyPolicy, dest: Destination) -> None
 
 | policy.class | `dest.data_leaves_machine` | `dest.name in policy.allow` | result |
 |---|---|---|---|
-| any | `False` | n/a | allow |
-| `local_only` | `True` or `None` | n/a | refuse |
-| `cloud_ok` | `True` or `None` | no | refuse |
-| `cloud_ok` | `True` or `None` | yes | allow |
+| any | `False` and `requires_network` false | n/a | allow |
+| `public` | any | n/a | allow |
+| `local_only` | `True`, `None`, or `requires_network` true | n/a | refuse |
+| `cloud_allowed` | `True`, `None`, or `requires_network` true | no | refuse |
+| `cloud_allowed` | `True`, `None`, or `requires_network` true | yes | allow |
+
+`requires_network` true on a destination that is not in `CORE_NETWORK_ALLOWLIST`
+counts as `data_leaves_machine = None`: a backend that needs the network is not
+trusted to keep a `local_only` row at home.
 
 ### 1.8 JSON Schema snapshots
 
+The snapshot files are written from literal field and code lists typed in the tests
+from sections 1.2 and 1.3, so a snapshot cannot be regenerated by accident.
 `Envelope.model_json_schema()` is saved at
 `tests/core/snapshots/envelope.schema.json`. The error-code table is saved at
 `tests/core/snapshots/error_codes.json` as `{"E_X": {"exit": 2, "retryable": false}, ...}`.
@@ -241,68 +259,61 @@ Changing either file is a contract change and needs a note in the pull request.
 
 ## 2 Requirements
 
-- **REQ-002-01** `[M0 · S-M0-02]` `Envelope` MUST have exactly the fields `ok, data, warnings, errors, run_id, job_id, cost_usd` and MUST reject extra fields.
-- **REQ-002-02** `[M0 · S-M0-02]` `Envelope` validation MUST fail when `ok` is true with a non-empty `errors`, or false with an empty `errors`, and MUST allow `data` to be non-null when `ok` is false.
-- **REQ-002-03** `[M0 · S-M0-02]` `ErrorItem.code` MUST be an `ErrorCode` member and `ErrorItem.hint` MUST be non-empty for every code (`DEFAULT_HINTS` covers all codes).
-- **REQ-002-04** `[M0 · S-M0-02]` Every `ErrorCode` MUST map to exactly one `ExitCode` in `EXIT_FOR_ERROR`.
-- **REQ-002-05** `[M0 · S-M0-02]` `ExitCode` values MUST equal 0, 1, 2, 3, 4, 5, 6, 7, 8 for OK, INTERNAL, USAGE, CHECK_FAILED, GATE_FAILED, BUDGET, NEEDS_REVIEW, BACKEND, PRIVACY, and each `ErrorCode` MUST map to the exit code in the table in section 1.3.
-- **REQ-002-06** `[M0 · S-M0-02]` `exit_code_for` MUST return 0 for no errors and otherwise the highest-precedence exit code under `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
-- **REQ-002-07** `[M0 · S-M0-02]` `Envelope.to_json_line` MUST emit one line of compact JSON ending in a single newline, with no NaN or Infinity, and re-parsing it MUST give an equal `Envelope`.
-- **REQ-002-08** `[M0 · S-M0-02]` `run_operation` MUST turn a `SubledgerError` raised by the handler into an envelope with `ok` false and one `ErrorItem`, and an `OpFailure` into an envelope carrying its errors and its data.
-- **REQ-002-09** `[M0 · S-M0-02]` `run_operation` MUST turn any other exception into `E_INTERNAL` with a fixed message and MUST NOT put the exception text or a traceback into the envelope.
-- **REQ-002-10** `[M0 · S-M0-02]` `run_operation` MUST return `E_VALIDATION` when the request does not validate, and the message MUST name each failing field path.
-- **REQ-002-11** `[M0 · S-M0-02]` `run_operation` MUST return `E_USAGE` without calling the handler when `dry_run` is true and `spec.supports_dry_run` is false, and MUST pass `dry_run` to the handler otherwise.
-- **REQ-002-12** `[M0 · S-M0-02]` With an idempotency key and a store, a repeated call with the same operation and request MUST return the stored envelope with an added `idempotent_replay` warning and MUST NOT call the handler.
-- **REQ-002-13** `[M0 · S-M0-02]` With an idempotency key, the same operation and a different request MUST return `E_IDEMPOTENCY_CONFLICT` without calling the handler.
-- **REQ-002-14** `[M0 · S-M0-02]` `canonical_json` MUST give identical bytes for dicts with different key insertion order, MUST NOT escape non-ASCII, and MUST raise on NaN and Infinity.
-- **REQ-002-15** `[M0 · S-M0-02]` `content_id` MUST return the vectors in section 1.5.
-- **REQ-002-16** `[M0 · S-M0-02]` `sha256_file` MUST equal `hashlib.sha256` of the same bytes for files of 0 bytes, 1 byte and more than 1 MiB.
-- **REQ-002-17** `[M0 · S-M0-02]` `Money` MUST reject a float, a bool, a numeric string and a currency code that is not in `CURRENCY_EXPONENTS`.
-- **REQ-002-18** `[M0 · S-M0-02]` `parse_amount` MUST return the vectors in section 1.6 and MUST NOT call `float()`.
-- **REQ-002-19** `[M0 · S-M0-02]` `format_amount(parse_amount(x, c), c)` MUST round-trip for a table of at least 20 valid amounts across USD, JPY, KWD and EUR, including negatives and zero.
-- **REQ-002-20** `[M0 · S-M0-02]` `parse_usd_micro` MUST accept `"5.00"` and the int `5`, MUST raise `E_MONEY_FLOAT` for a Python float, and `format_usd_micro` MUST always print exactly 6 fractional digits using integer division.
-- **REQ-002-21** `[M0 · S-M0-02]` A lint test MUST fail when any Pydantic model in `subledger` has a field typed `float` whose name matches `amount|cost|price|budget|usd|balance|fee|total` (names ending `_bp` are exempt), and MUST fail when `float(` appears in `core/money.py`, `jobs/budget.py` or `jobs/ledger.py`.
-- **REQ-002-22** `[M0 · S-M0-02]` `enforce_privacy` MUST raise `E_PRIVACY_REFUSED` for every row of the decision table in section 1.7 that says refuse, and return `None` for the rows that say allow.
-- **REQ-002-23** `[M0 · S-M0-02]` `enforce_privacy` MUST treat `data_leaves_machine = None` as true (fail closed).
-- **REQ-002-24** `[M0 · S-M0-02]` `PrivacyPolicy()` MUST default to `local_only` with an empty `allow`, `cloud_ok` with an empty `allow` MUST fail validation, and `local_only` with a non-empty `allow` MUST fail validation.
-- **REQ-002-25** `[M0 · S-M0-02]` `Envelope.cost_usd` MUST be built from integer micro-USD with `format_usd_micro` and MUST be `None` when `OpResult.cost_micro_usd` is `None`.
-- **REQ-002-26** `[M0 · S-M0-02]` `atomic_write_bytes` MUST leave the previous file content intact and no temp file behind when the write is interrupted before `os.replace`.
-- **REQ-002-27** `[M0 · S-M0-02]` The error-code table and the envelope JSON Schema MUST match the snapshots under `tests/core/snapshots/`.
+- **REQ-002-01** `[M0 · S-M0-01]` `Envelope` MUST have exactly the fields `ok, data, warnings, errors, run_id, job_id, cost_usd`, MUST reject extra fields, MUST fail validation when `ok` is true with a non-empty `errors` or false with an empty `errors` (warnings are allowed with either), and its field list and the error-code table MUST equal literal lists typed in the test from sections 1.2 and 1.3 (the files under `tests/core/snapshots/` are written from them).
+- **REQ-002-02** `[withdrawn]` Withdrawn, merged into REQ-002-01. The ID stays so links and tests keep resolving.
+- **REQ-002-03** `[M1]` `ErrorItem.code` MUST be an `ErrorCode` member and `ErrorItem.hint` MUST be non-empty for every code (`DEFAULT_HINTS` covers all codes). Trigger: the first consumer of `to_json_line` other than the CLI, and the first manifest check.
+- **REQ-002-04** `[withdrawn]` Withdrawn, merged into REQ-002-05. The ID stays so links and tests keep resolving.
+- **REQ-002-05** `[M0 · S-M0-01]` `ExitCode` values MUST equal 0, 1, 2, 3, 4, 5, 6, 7, 8 for OK, INTERNAL, USAGE, CHECK_FAILED, GATE_FAILED, BUDGET, NEEDS_REVIEW, BACKEND, PRIVACY, and each `ErrorCode` MUST map to exactly one exit code, the one in the table in section 1.3 (`E_APPROVAL_REQUIRED` maps to 6).
+- **REQ-002-06** `[M0 · S-M0-01]` `exit_code_for` MUST return 0 for no errors and otherwise the highest-precedence exit code under `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
+- **REQ-002-07** `[M1]` `Envelope.to_json_line` MUST emit one line of compact JSON ending in a single newline, with no NaN or Infinity, and re-parsing it MUST give an equal `Envelope`. Trigger: the first consumer of `to_json_line` other than the CLI, and the first manifest check.
+- **REQ-002-08** `[M0 · S-M0-01]` `run_operation` MUST turn a `SubledgerError` raised by the handler into an envelope with `ok` false and one `ErrorItem`, an `OpFailure` into an envelope carrying its errors and its data, and a request that does not validate into `E_VALIDATION` whose message names each failing field by JSON pointer and contains no field value.
+- **REQ-002-09** `[M0 · S-M0-01]` `run_operation` MUST turn any other exception into `E_INTERNAL` with a fixed message and MUST NOT put the exception text or a traceback into the envelope.
+- **REQ-002-10** `[withdrawn]` Withdrawn, merged into REQ-002-08. The ID stays so links and tests keep resolving.
+- **REQ-002-11** `[M1]` `run_operation` MUST return `E_USAGE` without calling the handler when `dry_run` is true and `spec.supports_dry_run` is false, and MUST pass `dry_run` to the handler otherwise. Trigger: the first command that spends money or rewrites many files (first paid backend).
+- **REQ-002-12** `[M1]` With an idempotency key and a store, a repeated call with the same operation and request MUST return the stored envelope with an added `idempotent_replay` warning and MUST NOT call the handler. Trigger: the first command whose retry spends money or changes many files (first paid backend).
+- **REQ-002-13** `[M1]` With an idempotency key, the same operation and a different request MUST return `E_IDEMPOTENCY_CONFLICT` without calling the handler. Trigger: the first command whose retry spends money or changes many files (first paid backend).
+- **REQ-002-14** `[withdrawn]` Withdrawn, merged into REQ-002-15. The ID stays so links and tests keep resolving.
+- **REQ-002-15** `[M0 · S-M0-01]` `canonical_json` MUST give identical bytes for dicts with different key insertion order and MUST NOT escape non-ASCII, `content_id` MUST return the vectors in section 1.5, and `content_id` MUST raise `E_VALIDATION` for a value that holds a `float` NaN or an absolute path string (starts with `/` or a drive letter and `:\`) under a key named `path` or ending `_path`.
+- **REQ-002-16** `[M1]` `sha256_file` MUST equal `hashlib.sha256` of the same bytes for files of 0 bytes, 1 byte and more than 1 MiB. Trigger: the first consumer of `to_json_line` other than the CLI, and the first manifest check.
+- **REQ-002-17** `[M0 · S-M0-01]` `Money` MUST reject a float, a bool, a numeric string and a currency code that is not in `CURRENCY_EXPONENTS`, and `parse_amount` MUST return the vectors in section 1.6 without calling `float()`.
+- **REQ-002-18** `[withdrawn]` Withdrawn, merged into REQ-002-17. The ID stays so links and tests keep resolving.
+- **REQ-002-19** `[M1]` `format_amount(parse_amount(x, c), c)` MUST round-trip for a table of at least 20 valid amounts across USD, JPY, KWD and EUR, including negatives and zero. Trigger: the first atomic write that two writers can contend for.
+- **REQ-002-20** `[M0 · S-M0-01]` `parse_usd_micro` MUST accept `"5.00"` and the int `5`, MUST raise `E_MONEY_FLOAT` for a Python float, and `format_usd_micro` MUST always print exactly 6 fractional digits using integer division.
+- **REQ-002-21** `[M0 · S-M0-01]` A lint test MUST fail when any Pydantic model in `subledger` has a field typed `float` whose name matches `amount|cost|price|budget|usd|balance|fee|total`, and MUST fail when `float(` appears in `core/money.py` or `jobs/budget.py`. The rule is for money only: metric values (accuracy, F1, coverage, interval bounds) may be floats (ADR-019).
+- **REQ-002-22** `[M0 · S-M0-01]` `enforce_privacy` MUST raise `E_PRIVACY_REFUSED` for every row of the decision table in section 1.7 that says refuse, MUST return `None` for the rows that say allow, and MUST treat `data_leaves_machine = None` and `requires_network = True` (name not in `CORE_NETWORK_ALLOWLIST`) as leaving the machine.
+- **REQ-002-23** `[withdrawn]` Withdrawn, merged into REQ-002-22. The ID stays so links and tests keep resolving.
+- **REQ-002-24** `[M0 · S-M0-01]` `PrivacyPolicy()` MUST default to `local_only` with an empty `allow`, `cloud_allowed` with an empty `allow` MUST fail validation, `local_only` or `public` with a non-empty `allow` MUST fail validation, and a missing `privacy` key in a task spec MUST load as `local_only`.
+- **REQ-002-25** `[M1]` `Envelope.cost_usd` MUST be built from integer micro-USD with `format_usd_micro` and MUST be `None` when `OpResult.cost_micro_usd` is `None`. Trigger: the first paid backend (cost reaches the envelope).
+- **REQ-002-26** `[M1]` `atomic_write_bytes` MUST leave the previous file content intact and no temp file behind when the write is interrupted before `os.replace`. Trigger: the first atomic write that two writers can contend for.
+- **REQ-002-27** `[withdrawn]` Withdrawn, merged into REQ-002-01. The ID stays so links and tests keep resolving.
 
 ## 3 Acceptance
 
 - **AC-002-01** `[REQ-002-01]` `tests/core/test_envelope.py::test_req_002_01_exact_fields_no_extras`
-- **AC-002-02** `[REQ-002-02]` `tests/core/test_envelope.py::test_req_002_02_ok_matches_errors`
 - **AC-002-03** `[REQ-002-03]` `tests/core/test_errors.py::test_req_002_03_every_code_has_hint`
-- **AC-002-04** `[REQ-002-04]` `tests/core/test_errors.py::test_req_002_04_mapping_is_total`
 - **AC-002-05** `[REQ-002-05]` `tests/core/test_errors.py::test_req_002_05_exit_values_match_table`
 - **AC-002-06** `[REQ-002-06]` `tests/core/test_errors.py::test_req_002_06_precedence`
 - **AC-002-07** `[REQ-002-07]` `tests/core/test_envelope.py::test_req_002_07_json_line_roundtrip`
 - **AC-002-08** `[REQ-002-08]` `tests/core/test_operation.py::test_req_002_08_handler_errors_become_envelope`
 - **AC-002-09** `[REQ-002-09]` `tests/core/test_operation.py::test_req_002_09_unexpected_exception_is_internal`
-- **AC-002-10** `[REQ-002-10]` `tests/core/test_operation.py::test_req_002_10_validation_names_field_paths`
 - **AC-002-11** `[REQ-002-11]` `tests/core/test_operation.py::test_req_002_11_dry_run_support_check`
 - **AC-002-12** `[REQ-002-12]` `tests/core/test_operation.py::test_req_002_12_idempotent_replay`
 - **AC-002-13** `[REQ-002-13]` `tests/core/test_operation.py::test_req_002_13_idempotency_conflict`
-- **AC-002-14** `[REQ-002-14]` `tests/core/test_ids.py::test_req_002_14_canonical_json_rules`
 - **AC-002-15** `[REQ-002-15]` `tests/core/test_ids.py::test_req_002_15_content_id_vectors`
 - **AC-002-16** `[REQ-002-16]` `tests/core/test_ids.py::test_req_002_16_sha256_file_matches_hashlib`
 - **AC-002-17** `[REQ-002-17]` `tests/core/test_money.py::test_req_002_17_money_is_strict`
-- **AC-002-18** `[REQ-002-18]` `tests/core/test_money.py::test_req_002_18_parse_amount_vectors`
 - **AC-002-19** `[REQ-002-19]` `tests/core/test_money.py::test_req_002_19_format_roundtrip`
 - **AC-002-20** `[REQ-002-20]` `tests/core/test_money.py::test_req_002_20_usd_micro_parse_and_format`
 - **AC-002-21** `[REQ-002-21]` `tests/core/test_lint.py::test_req_002_21_no_float_money_fields`
 - **AC-002-22** `[REQ-002-22]` `tests/core/test_privacy.py::test_req_002_22_decision_table`
-- **AC-002-23** `[REQ-002-23]` `tests/core/test_privacy.py::test_req_002_23_unknown_fails_closed`
 - **AC-002-24** `[REQ-002-24]` `tests/core/test_privacy.py::test_req_002_24_policy_defaults_and_validation`
 - **AC-002-25** `[REQ-002-25]` `tests/core/test_operation.py::test_req_002_25_cost_usd_string`
 - **AC-002-26** `[REQ-002-26]` `tests/core/test_fsio.py::test_req_002_26_atomic_write_keeps_old_content`
-- **AC-002-27** `[REQ-002-27]` `tests/core/test_snapshots.py::test_req_002_27_snapshots_match`
 
 ## 4 Failure modes
 
 - [RISK-04](../risks.md#risk-04) Real data leaks. `enforce_privacy` fails closed on unknown destinations. Error messages never carry row content (REQ-002-09, section 1.2).
-- [RISK-03](../risks.md#risk-03) Budget overrun. Money is integer micro-USD end to end (REQ-002-20, REQ-002-21).
+- [RISK-03](../risks.md#risk-03) Budget overrun. Money is integer micro-USD end to end (REQ-002-20, REQ-002-21). M0 builds the reservation arithmetic only (REQ-008-04); the ledger waits for the first paid backend.
 - Handler raises while holding partial state. The handler owns cleanup. `run_operation` only converts the exception.
 - Idempotency store unavailable. `run_operation` runs without replay protection only if `store is None`. If the store raises, the result is `E_INTERNAL` and the handler is not called.
 - Contract drift. The snapshot tests make error codes and the envelope shape change on purpose only.
@@ -310,11 +321,10 @@ Changing either file is a contract change and needs a note in the pull request.
 ## 5 Out of scope
 
 - Surface behaviour such as flags and stdout (SPEC-013).
-- Event types (SPEC-008).
+- Event types (SPEC-008, M1).
 - Locale-aware number parsing beyond `.` and `,` decimal marks.
 - Currency conversion and exchange rates.
 
 ## 6 Open questions
 
-- **Q-002-1** Exit code 1 is not in the brief's table. Keep it for uncaught exceptions? Owner: coordinator. Due: before S-M0-02 starts.
-- **Q-002-2** Source of the ISO 4217 exponent table (no stdlib source). Proposal: a checked-in JSON file `src/subledger/core/iso4217.json`, copied from the ISO 4217 maintenance agency list, with the retrieval date in a comment key. Owner: S-M0-02 builder. Due: at build.
+- **Q-002-2** Source of the ISO 4217 exponent table (no stdlib source). Proposal: a checked-in JSON file `src/subledger/core/iso4217.json`, copied from the ISO 4217 maintenance agency list, with the retrieval date in a comment key. Owner: S-M0-01 builder. Due: at build.
