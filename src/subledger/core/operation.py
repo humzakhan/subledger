@@ -39,21 +39,15 @@ class OperationSpec(BaseModel):
     name: str  # "<noun>.<verb>", for example "data.import"
     mutating: bool
     costly: bool
-    supports_dry_run: bool  # required True if mutating or costly
-    supports_idempotency: bool  # required True if mutating
+    supports_dry_run: bool  # false for every M0 command (REQ-013-02)
+    supports_idempotency: bool  # false for every M0 command (REQ-013-02)
     request_model: type[BaseModel]
     response_model: type[BaseModel]
 
     @model_validator(mode="after")
-    def _check_flags(self) -> Self:
+    def _check_name(self) -> Self:
         if _NAME_RE.fullmatch(self.name) is None:
             msg = "name must be <noun>.<verb>"
-            raise ValueError(msg)
-        if (self.mutating or self.costly) and not self.supports_dry_run:
-            msg = "a mutating or costly operation must support dry run"
-            raise ValueError(msg)
-        if self.mutating and not self.supports_idempotency:
-            msg = "a mutating operation must support idempotency"
             raise ValueError(msg)
         return self
 
@@ -148,10 +142,10 @@ def run_operation(
     envelope.
     """
     try:
-        request = _parse_request(spec, raw_request)
-    except ValidationError as err:
-        return _single(ErrorCode.E_VALIDATION, _validation_message(err))
-    try:
+        try:
+            request = _parse_request(spec, raw_request)
+        except ValidationError as err:
+            return _single(ErrorCode.E_VALIDATION, _validation_message(err))
         return _succeed(spec, handler(request, False))
     except SubledgerError as err:
         return _failure([err.to_item()])
