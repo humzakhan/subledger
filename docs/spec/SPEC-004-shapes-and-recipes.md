@@ -205,6 +205,11 @@ agent with that directory as its working directory, and writes the session log. 
 `tests/e2e/fixtures/agent_session.jsonl`. The coordinator records it once, after S-M0-14 has merged: it is a
 step of the M0 plan, not part of any slice. The agent works on synthetic data only.
 
+The subject is a fresh agent with the host's user and project customizations turned off (for Claude Code,
+`--safe-mode`). Ruling (coordinator, 2026-12-22, first recording): the harness does not sandbox file reads, so the
+subject can read the installed Subledger source. M0 accepts this. The log proves which commands ran and in what
+order; the spec gap that made the first subject read the source (the money shape) is fixed by REQ-013-39.
+
 The log is JSON Lines, one object per line, in the order the commands ran:
 
 | Field | Type | Meaning |
@@ -219,8 +224,10 @@ The log is JSON Lines, one object per line, in the order the commands ran:
 The validator is a function in the harness module and the REQ-004-23 test calls it. A log is valid when:
 
 - `seq` runs 1, 2, 3 and so on, and every field above is present with its type;
-- every `agent` line that starts with `subledger` names a command path in the `commands` table, and the only other
-  `agent` command allowed is the generator command;
+- every `agent` line that starts with `subledger` (or `python -m subledger`, the same program) names a command path
+  in the `commands` table, and the only other `agent` command allowed is the generator command;
+- the `agent` lines complete the flow's commands in order, and a line whose `argv` holds `--help` never counts as a
+  completed step (R-GATE-fable F-GF-01);
 - every value in `ids_in` equals the value of the same key in `ids_out` of an earlier line;
 - every `exit_code` is the flow's expected one: 0; 0 or 4 (`E_GATE_FAILED`, envelope `data` holds the report) for
   `eval run`, because section 1.6 does not fix the verdict on synthetic data (SPEC-007 section 1.5); 6 for
@@ -301,4 +308,10 @@ test is not a pass: the plan's closing steps record the fixture and the test the
 - Metric computation (SPEC-007).
 
 ## 6 Open questions
+
+- **Q-004-R1** (owner) Should the section 1.7 validator accept an `agent` line that exits 2 when the next
+  `agent` line runs the same command and exits as the flow expects (a recovery from the error's hint)? Proposed
+  in M0 and reverted because it widened a MUST without sign-off (R-GATE-opus F-GO-01). If accepted, it must
+  name the error codes allowed, not exit 2 alone, since many codes share exit 2 (R-GATE-fable F-GF-03), and a
+  `--help` line never counts as the recovery (F-GF-01).
 

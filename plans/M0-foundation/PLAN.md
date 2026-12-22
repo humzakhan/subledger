@@ -98,6 +98,12 @@ The owner authorised maximum parallel lanes. It changes when a slice may start, 
 - An upstream slice pushes its interface commits first, so that a downstream slice can build against them.
 - Merges stay in dependency order. Each needs a slice review and a green `python -m tools.check` on a fresh Linux Boat VM.
 
+Integration fix **S-M0-INT-C** (no slice file; coordinator-run on branch `int/M0-C`): REQ-013-39, found by the
+first agent-session recording. It changed `src/subledger/api/meta.py`, `src/subledger/api/predict.py`,
+`src/subledger/api/catalog.py`, `tools/agent_session/harness.py`, `tests/cli/test_meta.py`,
+`tests/e2e/test_agent_session.py` and `tests/e2e/fixtures/agent_session.jsonl`, and was reviewed by the M0 gate
+reviews (R-GATE-opus, R-GATE-fable).
+
 While it applies, it replaces the two-slice limit below and the "dependencies are merged" condition for starting a slice.
 
 ## Slice DAG

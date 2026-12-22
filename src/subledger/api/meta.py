@@ -19,15 +19,9 @@ from subledger.api.models import (
     DoctorReport,
     DoctorRequest,
     JsonSchemaDocument,
-    PredictResult,
-    PredictSummary,
-    ProjectInfo,
-    ReportRef,
-    RunStartResult,
     SchemaRequest,
 )
-from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
-from subledger.core.envelope import Envelope
+from subledger.api.schemas import MONEY_SCHEMA, SCHEMA_MODELS
 from subledger.core.errors import (
     DEFAULT_HINTS,
     ErrorCode,
@@ -36,31 +30,10 @@ from subledger.core.errors import (
     SubledgerError,
 )
 from subledger.core.operation import OpResult
-from subledger.data.models import ImportResult
-from subledger.scoring.models import Report
-from subledger.storage.project import Project, ProjectConfig
-from subledger.taskspec.models import TaskSpec
+from subledger.storage.project import Project
+from subledger.taskspec.schemas import money_schema
 
 __all__ = ["list_commands", "run_doctor", "show_schema"]
-
-_SCHEMAS: dict[str, type[BaseModel]] = {
-    "envelope": Envelope,
-    "error-item": ErrorItem,
-    "task-spec": TaskSpec,
-    "job-spec": JobSpec,
-    "report": Report,
-    "import-result": ImportResult,
-    "capabilities": Capabilities,
-    "artifact-manifest": ArtifactManifest,
-    "project-config": ProjectConfig,
-    "predict-result": PredictResult,
-    "command-catalog": CommandCatalog,
-    "run-start-result": RunStartResult,
-    "doctor-report": DoctorReport,
-    "project-info": ProjectInfo,
-    "predict-summary": PredictSummary,
-    "report-ref": ReportRef,
-}
 
 _TIERS = {
     "T0": "T0 convention: nothing stops a process from reading the source or the holdout",
@@ -77,7 +50,9 @@ def list_commands(request: CommandsRequest) -> OpResult[BaseModel]:
 
 def show_schema(request: SchemaRequest) -> OpResult[BaseModel]:
     """`meta.schema`: returns a JSON Schema object."""
-    model = _SCHEMAS.get(request.type)
+    if request.type == MONEY_SCHEMA:
+        return OpResult[BaseModel](data=JsonSchemaDocument(money_schema()))
+    model = SCHEMA_MODELS.get(request.type)
     if model is None:
         raise SubledgerError(ErrorCode.E_SCHEMA_UNKNOWN, "There is no schema type with that name.")
     return OpResult[BaseModel](data=JsonSchemaDocument(model.model_json_schema()))

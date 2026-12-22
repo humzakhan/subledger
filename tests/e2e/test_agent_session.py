@@ -20,6 +20,9 @@ def test_req_004_23_agent_session_log_valid(tmp_path: Path) -> None:
     invalid.write_text(f"{line.model_dump_json()}\n", encoding="utf-8")
     # A short log also misses the flow, so name the problem the path must cause.
     assert "line 1: holds an absolute path" in validate_log(invalid)
+    listed = line.model_copy(update={"argv": ["cp", "a.csv,/synthetic/b.csv", "task.yaml"]})
+    invalid.write_text(f"{listed.model_dump_json()}\n", encoding="utf-8")
+    assert "line 1: holds an absolute path" in validate_log(invalid)
     if not _LOG.exists():
         pytest.skip("agent_session.jsonl not recorded yet")
     assert validate_log(_LOG) == []

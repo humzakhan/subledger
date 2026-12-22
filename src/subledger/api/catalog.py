@@ -7,8 +7,16 @@ It lives in `api` so that `meta.commands` can return it (`api` must not import `
 from typing import Final, Literal
 
 from subledger.api.models import ArgSpec, CommandSpec
+from subledger.api.schemas import SCHEMA_NAMES
 
-__all__ = ["COMMANDS", "arg_dest"]
+__all__ = ["COMMANDS", "MONEY_HINT", "arg_dest"]
+
+# The help of `predict run --input` and the hint for a money field. The field names are spelled
+# out because an MCP `use` client cannot run the command (REQ-013-39).
+MONEY_HINT: Final = (
+    "Money is an object with amount_minor (integer minor units) and currency (3-letter code). "
+    "Run `subledger schema money`."
+)
 
 
 def arg_dest(arg: ArgSpec) -> str:
@@ -208,7 +216,11 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
         args=(
             _TASK,
             _RUN,
-            _option("--input", "str", "One input object, or an array of them, as JSON text."),
+            _option(
+                "--input",
+                "str",
+                f"One input object, or an array of them, as JSON text. {MONEY_HINT}",
+            ),
             _option("--file", "path", "A JSON object, JSON array or JSON Lines file of inputs."),
         ),
         mutating=True,
@@ -229,9 +241,7 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
             _argument(
                 "TYPE",
                 "str",
-                "One of: envelope, error-item, task-spec, job-spec, report, import-result, "
-                "capabilities, artifact-manifest, project-config, predict-result, command-catalog, "
-                "run-start-result, doctor-report.",
+                f"One of: {', '.join(SCHEMA_NAMES)}.",
             ),
         ),
     ),

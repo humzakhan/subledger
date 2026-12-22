@@ -1,0 +1,11 @@
+{"seq": 1, "actor": "harness", "argv": ["cp", "tasks/examples/classify-expense/task.yaml", "tasks/classify-expense/task.yaml"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 2, "actor": "harness", "argv": ["subledger", "commands", "--json"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 3, "actor": "agent", "argv": ["subledger", "project", "init", "--help"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 4, "actor": "agent", "argv": ["subledger", "project", "init", ".", "--json"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 5, "actor": "agent", "argv": ["python", "-m", "tools.synth_classify", "--help"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 6, "actor": "agent", "argv": ["python", "-m", "tools.synth_classify", "--out", "./transactions.csv", "--rows", "2000", "--seed", "1337"], "exit_code": 0, "ids_out": {}, "ids_in": {}}
+{"seq": 7, "actor": "agent", "argv": ["subledger", "data", "carve", "./transactions.csv", "--task", "classify-expense", "--provenance", "synthetic", "--json"], "exit_code": 0, "ids_out": {"ds_id": "ds_a4b8711cfdb58d9a"}, "ids_in": {}}
+{"seq": 8, "actor": "agent", "argv": ["subledger", "run", "start", "--task", "classify-expense", "--dataset", "ds_a4b8711cfdb58d9a", "--json"], "exit_code": 0, "ids_out": {"run_id": "run_c935fb5d280882cf", "ds_id": "ds_a4b8711cfdb58d9a"}, "ids_in": {"ds_id": "ds_a4b8711cfdb58d9a"}}
+{"seq": 9, "actor": "agent", "argv": ["subledger", "eval", "run", "--task", "classify-expense", "--run", "run_c935fb5d280882cf", "--json"], "exit_code": 0, "ids_out": {"report_id": "rep_b7dbc8d2eb9f5cf8", "run_id": "run_c935fb5d280882cf"}, "ids_in": {"run_id": "run_c935fb5d280882cf"}}
+{"seq": 10, "actor": "agent", "argv": ["subledger", "predict", "run", "--task", "classify-expense", "--run", "run_c935fb5d280882cf", "--input", "{\"date\":\"2026-12-01\",\"description\":\"UNITED AIRLINES TICKET\",\"amount\":{\"amount_minor\":42350,\"currency\":\"USD\"}}", "--json"], "exit_code": 6, "ids_out": {"run_id": "run_c935fb5d280882cf"}, "ids_in": {"run_id": "run_c935fb5d280882cf"}}
+{"seq": 11, "actor": "agent", "argv": ["subledger", "model", "promote", "--task", "classify-expense", "--run", "run_c935fb5d280882cf", "--json"], "exit_code": 4, "ids_out": {"run_id": "run_c935fb5d280882cf"}, "ids_in": {"run_id": "run_c935fb5d280882cf"}}
