@@ -29,6 +29,7 @@ Template: [../templates/adr.md](../templates/adr.md). Process rule:
 | [ADR-017](ADR-017-isolation-tiers.md) | Isolation tiers and the single approval design | accepted |
 | [ADR-018](ADR-018-one-project-per-entity.md) | One project per entity | accepted |
 | [ADR-019](ADR-019-metrics-gates-splits.md) | Metrics, gates and splits | accepted |
+| [ADR-020](ADR-020-mcp-server-in-m0.md) | MCP server in M0, a tool for every operation an agent may call (amends ADR-016 decision 4) | accepted |
 
 ADRs 013 to 015 were left open by the planning brief. Each compared the options and
 recommended one. They were accepted on 2026-12-21 (`plans/planning-brief.md` section
