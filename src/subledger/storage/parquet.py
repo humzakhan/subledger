@@ -61,6 +61,11 @@ def read_parquet(source: Path | bytes, columns: Sequence[str] | None = None) -> 
     except (pa.ArrowException, OSError) as err:
         msg = "not a readable Parquet file"
         raise ParquetError(msg) from err
-    floats = frozenset(field.name for field in table.schema if pa.types.is_floating(field.type))
+    # A dictionary-encoded column is judged by its value type.
+    kinds = [
+        (field.name, field.type.value_type if pa.types.is_dictionary(field.type) else field.type)
+        for field in table.schema
+    ]
+    floats = frozenset(name for name, kind in kinds if pa.types.is_floating(kind))
     metadata: dict[bytes, bytes] = dict(table.schema.metadata or {})
     return ParquetData(list(table.column_names), floats, rows, metadata)

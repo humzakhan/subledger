@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
@@ -44,6 +45,16 @@ def test_req_006_19_materialize_rules(tmp_path: Path) -> None:
     assert table.column("row_id").to_pylist() == list(selection.train_ids)
     pair = write_split_pair(tmp_path / "pair")
     assert table.schema.equals(pq.read_table(pair.train_path).schema)
+
+    # A row of any other split is not read: it neither joins the sets nor causes a conflict.
+    other = write_dataset(project, TASK, [_row("train", "alder", "travel")])
+    held = project.paths().dataset_dir(TASK, other) / "rows.parquet"
+    rows = pq.read_table(held)
+    index = rows.column_names.index("split")
+    pq.write_table(rows.set_column(index, "split", pa.array(["holdout"])), held)
+    visible = select_rows(project, TASK, [first, other])
+    assert (len(visible.train_ids), len(visible.dev_ids)) == (2, 1)
+    assert visible.n_conflicts_dropped == 0
 
     path = project.paths().dataset_dir(TASK, second) / "rows.parquet"
     path.write_bytes(path.read_bytes() + b"x")

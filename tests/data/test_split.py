@@ -8,7 +8,6 @@ import pytest
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data import (
-    EVALUATION_KIND,
     CarveRequest,
     bucket,
     carve,
@@ -26,11 +25,29 @@ from subledger.testing.project import (
 )
 
 GROUP = "{method: group, train: 50, dev: 25, holdout: 25, group_by: [description]}"
+_SALT = "0123456789abcdef" * 2
 RANDOM = "{method: random, train: 50, dev: 25, holdout: 25, allow_random: true}"
+
+
+def _pin_salt(project: Project) -> None:
+    """A group or random split depends on the salt. A fixed one makes the carve repeatable."""
+    con = project.protected().connect()
+    with con:
+        (generated,) = con.execute("SELECT value FROM meta WHERE key = 'salt'").fetchone()
+        assert len(generated) == 32
+        con.execute("UPDATE meta SET value = ? WHERE key = 'salt'", (_SALT,))
+    con.close()
+
+
+def _kind(project: Project) -> object:
+    frozen = project.protected().holdout_state("classify-expense").frozen
+    assert frozen is not None
+    return frozen.split["evaluation_kind"]
 
 
 def _carve(tmp_path: Path, name: str, rows: list[dict[str, str]], split: str | None = None):
     project = make_project(tmp_path, name=name)
+    _pin_salt(project)
     if split is None:
         write_task(project)
     else:
@@ -63,13 +80,8 @@ def test_req_006_10_bucket_vector_and_total_partition(tmp_path: Path) -> None:
     for number, row in enumerate(rows):
         rows[number] = {**row, "amount": f"{number}.00"}
     project, _ = _carve(tmp_path, "p", rows, GROUP)
-    store = project.protected()
-    con = store.connect()
-    (salt,) = con.execute("SELECT value FROM meta WHERE key = 'salt'").fetchone()
-    con.close()
-    assert len(salt) == 32
-    assert store.bucket("row1") == bucket(salt, "row1")
-    assert scan(project.root, [salt]) == []
+    assert project.protected().bucket("row1") == bucket(_SALT, "row1")
+    assert scan(project.root, [_SALT]) == []
 
 
 def test_req_006_24_time_default_group_and_random_flag(tmp_path: Path) -> None:
@@ -86,17 +98,13 @@ def test_req_006_24_time_default_group_and_random_flag(tmp_path: Path) -> None:
     with pytest.raises(SubledgerError) as short:
         time_cutoffs(days[:1], split)
     assert short.value.code is ErrorCode.E_HOLDOUT_TOO_SMALL
-    assert EVALUATION_KIND == {
-        "time": "future_transactions",
-        "group": "unseen_groups",
-        "random": "random_rows",
-    }
 
     # Date ties: rows 30 to 39 share one date, so all of them land in the holdout.
     rows = synthetic_rows(40)
     for row in rows[30:]:
         row["date"] = "2026-03-01"
-    _, outcome = _carve(tmp_path, "ties", rows)
+    project, outcome = _carve(tmp_path, "ties", rows)
+    assert _kind(project) == "future_transactions"
     assert outcome.data is not None
     assert (outcome.data.n_holdout, outcome.data.n_dev, outcome.data.n_train) == (10, 2, 28)
     assert outcome.warnings == []
@@ -121,8 +129,10 @@ def test_req_006_24_time_default_group_and_random_flag(tmp_path: Path) -> None:
     for held in project.protected().holdout_read("classify-expense"):
         sides.setdefault(held.group_key, set()).add("holdout")
     assert all(len(found) == 1 for found in sides.values())
+    assert _kind(project) == "unseen_groups"
 
-    _, randomised = _carve(tmp_path, "random", grouped, RANDOM)
+    project, randomised = _carve(tmp_path, "random", grouped, RANDOM)
+    assert _kind(project) == "random_rows"
     assert [warning.code for warning in randomised.warnings] == ["random_split"]
     for name, refused in (
         ("noflag", "{method: random, train: 50, dev: 25, holdout: 25}"),
