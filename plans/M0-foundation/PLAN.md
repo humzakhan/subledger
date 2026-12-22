@@ -111,7 +111,7 @@ Only wave 3 builds two slices at once (S-M0-04, S-M0-09). They share no file and
 | Slice | Owned paths |
 |---|---|
 | S-M0-01 | `pyproject.toml`, `uv.lock`, `.python-version`, `tools/check.py`, `src/subledger/__init__.py`, `src/subledger/py.typed`, `src/subledger/testing/__init__.py`, `src/subledger/core/**`, `src/subledger/jobs/__init__.py`, `src/subledger/jobs/budget.py`, `tools/__init__.py`, `tools/spec_check/**`, `tools/banned_deps.txt`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tests/conftest.py`, `tests/repo/**`, `tests/tools/**`, `tests/core/**`, `tests/jobs/test_budget.py` |
-| S-M0-03 | `src/subledger/taskspec/**`, `src/subledger/shapes/**`, `tests/taskspec/**`, `tests/shapes/**` |
+| S-M0-03 | `src/subledger/taskspec/**`, `src/subledger/shapes/**`, `src/subledger/testing/splits.py`, `tests/taskspec/**`, `tests/shapes/**` |
 | S-M0-04 | `src/subledger/storage/**`, `src/subledger/data/**`, `src/subledger/testing/project.py`, `src/subledger/testing/leakscan.py`, `tests/storage/**`, `tests/data/**` |
 | S-M0-07 | `src/subledger/scoring/**`, `tests/scoring/**` |
 | S-M0-09 | `src/subledger/backends/**`, `tests/backends/**` |
@@ -120,7 +120,7 @@ Only wave 3 builds two slices at once (S-M0-04, S-M0-09). They share no file and
 | S-M0-14 | `docs/exercises/**`, `tools/agent_session/**`, `tests/e2e/test_real_report.py`, `tests/e2e/test_agent_session.py`, `tests/e2e/test_paper_exercise.py` |
 
 No path appears twice. `.claude/**`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `plans/` and `reviews/` are coordinator-owned: a builder does not edit them and reports a needed change in the hand-back. The one exception is `docs/exercises/**`, which S-M0-14 owns although it sits under `docs/`. `tests/e2e/fixtures/agent_session.jsonl` belongs to no slice: the coordinator records it (see the closing steps). `src/subledger/testing/` is shared by directory only: each file has one owner
-(`__init__.py` S-M0-01, `project.py` and `leakscan.py` S-M0-04). `src/subledger/jobs/` holds only
+(`__init__.py` S-M0-01, `splits.py` S-M0-03, `project.py` and `leakscan.py` S-M0-04). `src/subledger/jobs/` holds only
 `__init__.py` and `budget.py` in M0, owned by S-M0-01. A slice that needs a change in a file it does
 not own stops and reports. A pair is merged one at a time, the one with fewer dependents first.
 

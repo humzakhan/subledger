@@ -16,11 +16,12 @@ S-M0-nn <title>, branch <name>, head <commit sha>
 - [x] <line from the slice file>: <command and the last lines of its output, or the test name>
 
 ## Checks run (real commands, real output)
+- `uv run python -m tools.check` -> <result: one line per job>
 - `uv run ruff check` -> <result>
 - `uv run pyright` -> <result>
 - `uv run lint-imports` -> <result>
 - `uv run pytest` -> <result: N passed, M skipped (why)>
-- `uv run spec_check` -> <result>
+- `uv run python -m tools.spec_check` -> <result>
 - Not run: <anything skipped, and why>
 
 ## Spec ambiguities or errors found
@@ -30,5 +31,5 @@ S-M0-nn <title>, branch <name>, head <commit sha>
 - <path>: <change needed, why, which slice or the coordinator owns it>
 
 ## Time
-Started <hh:mm>, finished <hh:mm>, actual elapsed <n> minutes (slice size <S|M|L>).
+Started <hh:mm>, finished <hh:mm>, actual elapsed <n> minutes (slice budget <N> minutes).
 ```

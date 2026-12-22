@@ -294,5 +294,5 @@ an agent principal cannot commit even with a terminal.
 
 - **Q-007-1** How is a holdout "explicitly designated" when real data does not exist yet? M1 proposal: the single human step (ADR-017) plus a written reason stored in the holdout state. Owner: coordinator. Due: M1 planning.
 - **Q-007-2** The default `holdout_eval_quota = 20` and `min_cell_size = 10` are placeholders. Set them from the first real task. Owner: coordinator. Due: M1. The values live in the protected `controls` table (REQ-001-32).
-- **Q-007-3** Should `eval.run` on smoke evidence exit non-zero instead of exit 0 with a `smoke_evidence` warning? M0 assumes exit 0, because the gate result is what exit 4 reports. Owner: coordinator. Due: before S-M0-07 starts.
+- **Q-007-3** Should `eval.run` on smoke evidence exit non-zero instead of exit 0 with a `smoke_evidence` warning? Resolved (2026-12-22, coordinator decision): keep exit 0 with the `smoke_evidence` warning; exit 4 is reserved for the gate result. Owner: coordinator. Due: before S-M0-07 starts (done).
 - **Q-007-4** Wilson intervals treat rows as independent; a recurring payee makes that optimistic. M0 guards with `min_units` and unit-bootstrap for `macro_f1` and the increments. Should M1 move every interval to the unit bootstrap? Owner: coordinator. Due: after the first real report.

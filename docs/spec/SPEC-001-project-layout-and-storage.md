@@ -36,6 +36,7 @@ src/subledger/taskspec/   S-M0-03   SPEC-003
 src/subledger/shapes/     S-M0-03   SPEC-004 (Classify only)
 src/subledger/storage/    S-M0-04   this spec, section 1.5 onward
 src/subledger/data/       S-M0-04   SPEC-006 (carve, import, splits)
+src/subledger/testing/splits.py   S-M0-03   shared fixture: a tiny train and dev Parquet pair with the SPEC-006 section 1.7 columns
 src/subledger/testing/leakscan.py S-M0-04   REQ-001-33
 src/subledger/backends/   S-M0-09   SPEC-009 (in-process train and predict, baselines)
 src/subledger/scoring/    S-M0-07   SPEC-007
