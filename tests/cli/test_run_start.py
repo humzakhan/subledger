@@ -50,7 +50,7 @@ def test_req_013_14_step_order_and_codes(locked, monkeypatch: pytest.MonkeyPatch
         (["--task", "no-such-task", "--dataset", project.dataset_id], "E_TASK_NOT_FOUND"),
         (["--task", TASK, "--dataset", project.dataset_id, "--dataset", "ds_" + "0" * 16],
          "E_DATASET_NOT_FOUND"),
-        ([*good, "--backend", "no-such-backend"], "E_BACKEND_UNKNOWN"),
+        ([*good, "--backend", "no-such-backend"], "E_BACKEND_UNAVAILABLE"),
     ):  # fmt: skip
         result = project.run("run", "start", *args)
         assert result.error_code == code, result.stdout

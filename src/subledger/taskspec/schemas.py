@@ -1,5 +1,6 @@
 """Checks on `input_schema` and `output_schema` (SPEC-003 section 1.3, REQ-003-08)."""
 
+import math
 import re
 from collections.abc import Iterator
 from typing import Final, cast
@@ -13,14 +14,18 @@ __all__ = [
     "inject_money",
     "money_field_paths",
     "money_schema",
+    "non_finite_paths",
     "schema_is_valid",
     "strict_validator",
+    "unsupported_keyword_paths",
 ]
 
 MONEY_REF: Final = "#/$defs/money"
 
 _MONEY_NAME: Final = re.compile(r"(^|_)(amount|price|cost|fee|balance|total)(_|$)")
 _REF_SIBLINGS: Final = frozenset({"$ref", "description"})
+# Each of these can point the validator at another document, or redefine `$defs/money`.
+_BANNED: Final = ("$id", "$schema", "$dynamicRef")
 # Keywords whose value is a subschema, a list of subschemas or a mapping of subschemas.
 _ONE: Final = (
     "items",
@@ -90,7 +95,9 @@ def _pointer(base: str, token: str) -> str:
     return f"{base}/{token.replace('~', '~0').replace('/', '~1')}"
 
 
-def _children(node: dict[str, JsonValue], path: str) -> Iterator[tuple[str, JsonValue]]:
+def _children(
+    node: dict[str, JsonValue], path: str, *, root: bool
+) -> Iterator[tuple[str, JsonValue]]:
     for key in _ONE:
         if key in node:
             yield _pointer(path, key), node[key]
@@ -103,8 +110,8 @@ def _children(node: dict[str, JsonValue], path: str) -> Iterator[tuple[str, Json
         value = node.get(key)
         if isinstance(value, dict):
             for name, item in value.items():
-                # The injected money definition is exempt.
-                if not (key == "$defs" and name == "money"):
+                # The root money definition is exempt: `inject_money` replaces it.
+                if not (root and key == "$defs" and name == "money"):
                     yield _pointer(_pointer(path, key), name), item
 
 
@@ -116,14 +123,47 @@ def _is_money_or_count(prop: JsonValue) -> bool:
     return prop.get("$ref") == MONEY_REF and prop.keys() <= _REF_SIBLINGS
 
 
-def money_field_paths(schema: JsonValue, path: str) -> Iterator[str]:
-    """Yield the pointer of each money-named property that is not money and not a count."""
+def _subschemas(
+    schema: JsonValue, path: str, *, root: bool = True
+) -> Iterator[tuple[str, dict[str, JsonValue]]]:
+    """Yield `schema` and every schema nested in it, each with its pointer."""
     if not isinstance(schema, dict):
         return
-    properties = schema.get("properties")
-    if isinstance(properties, dict):
-        for name, prop in properties.items():
-            if _MONEY_NAME.search(name) and not _is_money_or_count(prop):
-                yield _pointer(_pointer(path, "properties"), name)
-    for child_path, child in _children(schema, path):
-        yield from money_field_paths(child, child_path)
+    yield path, schema
+    for child_path, child in _children(schema, path, root=root):
+        yield from _subschemas(child, child_path, root=False)
+
+
+def money_field_paths(schema: JsonValue, path: str) -> Iterator[str]:
+    """Yield the pointer of each money-named property that is not money and not a count."""
+    for node_path, node in _subschemas(schema, path):
+        properties = node.get("properties")
+        if isinstance(properties, dict):
+            for name, prop in properties.items():
+                if _MONEY_NAME.search(name) and not _is_money_or_count(prop):
+                    yield _pointer(_pointer(node_path, "properties"), name)
+
+
+def unsupported_keyword_paths(schema: JsonValue, path: str) -> Iterator[str]:
+    """Yield the pointer of each `$ref` other than money, `$id`, `$schema` and `$dynamicRef`.
+
+    With these refused, validating a document never fetches a URL or reads a file.
+    """
+    for node_path, node in _subschemas(schema, path):
+        for key in _BANNED:
+            if key in node:
+                yield _pointer(node_path, key)
+        if "$ref" in node and node["$ref"] != MONEY_REF:
+            yield _pointer(node_path, "$ref")
+
+
+def non_finite_paths(value: JsonValue, path: str) -> Iterator[str]:
+    """Yield the pointer of each NaN or infinite number, anywhere in `value`."""
+    if isinstance(value, float) and not math.isfinite(value):
+        yield path
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            yield from non_finite_paths(child, _pointer(path, key))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            yield from non_finite_paths(child, _pointer(path, str(index)))

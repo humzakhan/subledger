@@ -1,10 +1,8 @@
 """Operations on predictions (SPEC-013 section 1.7)."""
 
 import json
-from collections.abc import Callable, Iterable, Iterator
-from typing import Protocol, cast
+from collections.abc import Iterable
 
-from jsonschema import Draft202012Validator, validators
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
@@ -15,6 +13,7 @@ from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, OpFailure
 from subledger.core.ids import random_id
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
+from subledger.taskspec.schemas import strict_validator
 
 __all__ = ["run_predict"]
 
@@ -57,36 +56,12 @@ def _property_names(schema: JsonValue) -> Iterable[str]:
             yield from _property_names(value)
 
 
-class _SchemaError(Protocol):
-    @property
-    def validator(self) -> object: ...
-    @property
-    def absolute_path(self) -> Iterable[str | int]: ...
-
-
-class _SchemaValidator(Protocol):
-    def iter_errors(self, instance: object) -> Iterator[_SchemaError]: ...
-
-
-def _is_int(_: object, value: object) -> bool:
-    """A float is never an integer here: money is integer minor units (ADR-004)."""
-    return type(value) is int
-
-
-_Validator = cast(
-    "Callable[[dict[str, JsonValue]], _SchemaValidator]",
-    validators.extend(  # pyright: ignore[reportUnknownMemberType] - untyped in the stubs
-        Draft202012Validator,
-        type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", _is_int),
-    ),
-)
-
-
 def _validate(items: list[dict[str, JsonValue]], schema: dict[str, JsonValue]) -> None:
     known = set(_property_names(schema))
-    validator = _Validator(schema)
+    validator = strict_validator(schema)  # a float is never integer money (ADR-004)
     for index, item in enumerate(items):
-        error = next(validator.iter_errors(item), None)
+        # The stubs leave one `iter_errors` overload untyped.
+        error = next(validator.iter_errors(item), None)  # pyright: ignore[reportUnknownMemberType]
         if error is None:
             continue
         # A key that the schema does not name came from the caller, so it is masked.
