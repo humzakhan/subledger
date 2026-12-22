@@ -1,0 +1,123 @@
+# Subledger
+
+Subledger trains small local models for accounting tasks, using your own data.
+The models are at most 9B parameters and run on your machine.
+
+> The big model designs, the small model works, and code decides.
+
+Status: **planning (v0.x)**, revised after two design reviews (R-01, R-02). This repository holds the plan, the specifications
+and the decisions. There is no application code yet. Code starts with milestone
+M0 ([plans/roadmap.md](plans/roadmap.md)).
+
+## Why
+
+Large models can do accounting tasks such as categorising a transaction or
+reading a bank statement. They have four problems for this work:
+
+- They cost money on every call.
+- They are slow.
+- They send financial data off your machine.
+- They can change underneath you.
+
+Small models fix all four, but a small model out of the box is bad at these
+tasks. Subledger makes "small, local, and measurably better than simple
+baselines on this narrow task" a repeatable process, and it proves the result
+with numbers from real data (OUT-01). Matching a big model is a goal it
+measures only where the big model may see the data. It is never assumed.
+
+## The 60-second picture
+
+```
+ You / your accounting data                     A big model (optional)
+        |                                         "the ML engineer"
+        v                                                |
+  +-------------+   task spec    +---------+             | drafts specs, plans,
+  |  pick a     |--------------->| planner |<------------+ diagnoses failures
+  |  preset or  |                +----+----+
+  |  describe a |                     | plan + cost estimate
+  |  task       |                     v
+  +-------------+              you approve the plan and the budget
+                                      |
+                  label + verify -> train -> score on a locked holdout
+                       |             |              |
+                    checks        backend        scorer (code, not the big model)
+                    (code)    (local or cloud)        |
+                                      |               v
+                                      |       gate passed? -> you approve promotion
+                                      v               |
+                              small local model <-----+
+                              does the daily work
+                              on your machine
+```
+
+Three roles, kept apart:
+
+- **Big model designs.** Claude, or a coding agent such as Claude Code or Codex,
+  acts as the ML engineer: it drafts task specs, picks recipes and models, runs
+  experiments and diagnoses failures. It is optional. The common tasks ship as
+  presets that need no engineer.
+- **Small model works.** A model of 9B parameters or fewer does the daily work
+  locally.
+- **Code decides.** Deterministic checks, a locked holdout and a scorer that the
+  big model cannot change decide whether a model is good enough. A human
+  promotes, at a terminal or a confirmation dialog. How strong the protection is
+  depends on the isolation tier, and every report states it (T0 convention, T1
+  sealed, T2 isolated).
+
+Two rules shape everything else:
+
+- **Local first.** Real client data never leaves the machine unless you opt in,
+  task by task. The code enforces this.
+- **Real data decides.** Scores on synthetic data are smoke tests. A model is
+  done only on a real holdout, and it must beat simple baselines, with a
+  confidence interval.
+
+## Who it is for
+
+| User | Surface | When |
+|---|---|---|
+| Coding agents (Claude Code, Codex) | CLI `subledger <noun> <verb> --json` first, then the MCP server | M0 (CLI), M1 (MCP `research`), M2 (MCP `use`) |
+| Developers | CLI and Python library | M0 |
+| Accountants, bookkeepers, small businesses | Subledger Desktop: pick a preset, import your history, verify labels, train, use | M4 |
+
+All surfaces call one core API. There is no logic in a surface. See
+[docs/architecture/surfaces.md](docs/architecture/surfaces.md).
+
+## Doc map
+
+Read in this order.
+
+| Path | What it is |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Permanent rules for every agent. Start here if you are an agent. |
+| [docs/00-vision.md](docs/00-vision.md) | The 2-3 year picture and what Subledger will never be. |
+| [docs/01-outcomes.md](docs/01-outcomes.md) | OUT-01 to OUT-08: what success means and how it is measured. |
+| [docs/architecture/](docs/architecture/) | `overview.md` (layers, components), `data-flow.md` (task lifecycle, improve loop), `surfaces.md`, `training-backends.md`, `security-privacy.md`. |
+| `docs/spec/` | SPEC-001 to SPEC-014. Contracts, requirements (REQ), acceptance criteria (AC). |
+| [docs/adr/](docs/adr/README.md) | ADR-001 to ADR-015. Why each decision was made. |
+| [docs/risks.md](docs/risks.md) | RISK-01 to RISK-14, with mitigations and owners. |
+| [docs/glossary.md](docs/glossary.md) | Every term, defined once. |
+| [docs/templates/](docs/templates/) | Templates for specs, slices, ADRs and reviews. |
+| [plans/planning-brief.md](plans/planning-brief.md) | The decisions made with the owner. Source of truth for this planning run. |
+| [plans/roadmap.md](plans/roadmap.md) | M0 to M7 with exit criteria. |
+| `plans/M0-foundation/` | The M0 slices (S-M0-01 to S-M0-11). Only M0 is planned to slice level. |
+| [reviews/](reviews/README.md) | Review process and review files (R-nn). |
+| [skills/](skills/README.md) | Planned agent skills (listed only). |
+| [backends/](backends/README.md) | Training backend packages (planned). |
+| [presets/](presets/README.md) | Preset packages (planned). |
+
+## How agents should start
+
+1. Read [AGENTS.md](AGENTS.md) and follow it.
+2. Read `plans/planning-brief.md` and [docs/glossary.md](docs/glossary.md).
+3. Open the slice file you were assigned in `plans/M0-foundation/`. It lists the
+   REQ IDs you build, the paths you own and what must be merged first.
+4. Read the SPECs and ADRs the slice cites.
+5. Write tests named `test_req_<spec>_<req>_<what>`, then the code.
+6. Never read or write the holdout or the scorer from an engineer role. Never
+   put real data in this repo.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE). No AGPL dependencies are allowed
+([ADR-011](docs/adr/ADR-011-apache-2-no-agpl.md)).
