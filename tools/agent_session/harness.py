@@ -34,6 +34,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from subledger.api.catalog import COMMANDS
+
 __all__ = ["LogLine", "main", "validate_log"]
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -42,20 +44,18 @@ _SCRATCH_TASK = "tasks/classify-expense/task.yaml"
 _LOG_NAME = "session.jsonl"
 _GENERATOR = "python -m tools.synth_classify --out PATH --rows N --seed S [--ambiguous-pct P]"
 
-# The M0 `commands` table (SPEC-013 section 1.3; REQ-013-02 holds the CLI to it).
-_COMMANDS: tuple[tuple[str, ...], ...] = (
+# The M0 `commands` table, as the CLI is generated from it (SPEC-013 section 1.3).
+_COMMANDS: tuple[tuple[str, ...], ...] = tuple(tuple(command.path) for command in COMMANDS)
+_FLOW: tuple[tuple[str, ...], ...] = (
     ("project", "init"),
     ("data", "carve"),
     ("run", "start"),
     ("eval", "run"),
-    ("model", "promote"),
     ("predict", "run"),
-    ("commands",),
-    ("schema",),
-    ("doctor",),
+    ("model", "promote"),
 )
-_FLOW: tuple[tuple[str, ...], ...] = (*_COMMANDS[:4], ("predict", "run"), ("model", "promote"))
 _EXIT_CODES: Mapping[tuple[str, ...], frozenset[int]] = {
+    ("eval", "run"): frozenset({0, 4}),  # 4: E_GATE_FAILED, and the report is still returned
     ("predict", "run"): frozenset({0, 6}),  # 6: an item needs review (REQ-013-19)
     ("model", "promote"): frozenset({4}),  # E_GATE_EVIDENCE_NOT_REAL
 }
@@ -102,6 +102,8 @@ def _agent_problems(line: LogLine) -> list[str]:
     problems: list[str] = []
     if line.exit_code not in _EXIT_CODES.get(path, frozenset({0})):
         problems.append(f"line {line.seq}: unexpected exit code {line.exit_code}")
+    if path == ("eval", "run") and line.exit_code != 0 and "report_id" not in line.ids_out:
+        problems.append(f"line {line.seq}: eval run failed without a report")
     if path == ("data", "carve") and not _synthetic(line.argv):
         problems.append(f"line {line.seq}: an agent may carve synthetic data only")
     return problems
