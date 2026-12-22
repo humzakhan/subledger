@@ -8,7 +8,7 @@ A request field name is the destination of its CLI argument: `--budget-usd` is `
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, JsonValue, RootModel
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel
 
 from subledger.scoring.models import Report
 
@@ -64,10 +64,13 @@ class DataCarveRequest(_Request):
 
 class RunStartRequest(_Request):
     task: str
-    dataset: list[str]  # dataset ids
+    # The second name of each list is the MCP input field of SPEC-013 section 1.9.
+    dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
     backend: str = "local-cpu"
     seed: int = 1337
-    param: list[str] = []  # each "KEY=VALUE"
+    param: list[str] = Field(  # each "KEY=VALUE"
+        default_factory=list, validation_alias=AliasChoices("param", "params")
+    )
 
 
 class EvalRunRequest(_Request):

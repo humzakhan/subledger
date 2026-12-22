@@ -63,6 +63,19 @@ def _flag(name: str, help_: str) -> ArgSpec:
     )
 
 
+# SPEC-013 section 1.9. `model.promote` has no tool: promotion is a human step (ADR-017).
+_MCP_TOOLS = {
+    "project.init": "project_init",
+    "data.carve": "data_carve",
+    "run.start": "task_run",
+    "eval.run": "eval_run",
+    "predict.run": "predict",
+    "meta.commands": "commands",
+    "meta.schema": "schema",
+    "meta.doctor": "doctor",
+}
+
+
 def _command(  # noqa: PLR0913 - one parameter per CommandSpec column of SPEC-013 1.3
     path: str,
     operation: str,
@@ -86,7 +99,7 @@ def _command(  # noqa: PLR0913 - one parameter per CommandSpec column of SPEC-01
         interactive_only=interactive_only,
         output_type=output_type,
         exit_codes=sorted({0, 1, 2, *errors}),
-        mcp_tool=None,  # the MCP manifest is not built in M0 (ADR-016)
+        mcp_tool=_MCP_TOOLS.get(operation),
     )
 
 
