@@ -7,6 +7,7 @@ It lives in `api` so that `meta.commands` can return it (`api` must not import `
 from typing import Final, Literal
 
 from subledger.api.models import ArgSpec, CommandSpec
+from subledger.api.schemas import SCHEMA_NAMES
 
 __all__ = ["COMMANDS", "MONEY_HINT", "arg_dest"]
 
@@ -240,9 +241,7 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
             _argument(
                 "TYPE",
                 "str",
-                "One of: envelope, error-item, task-spec, job-spec, report, import-result, "
-                "capabilities, artifact-manifest, project-config, predict-result, command-catalog, "
-                "run-start-result, doctor-report, money.",
+                f"One of: {', '.join(SCHEMA_NAMES)}.",
             ),
         ),
     ),
