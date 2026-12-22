@@ -1,14 +1,27 @@
 """The protected store: the only module that opens paths under the protected home (REQ-001-28)."""
 
+import json
+import os
+import secrets
+import shutil
 import sqlite3
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-from subledger.core.types import JsonValue
+from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.fsio import atomic_write_bytes
+from subledger.core.ids import canonical_json, content_id, sha256_file
+from subledger.core.types import JsonValue, utc_now_iso
 from subledger.storage.binding import StoreBinding
+from subledger.storage.bucket import bucket
+from subledger.storage.fsperm import private_mkdir, safe_segment
 from subledger.storage.records import (
     CarveRecord,
+    Evidence,
     FrozenControls,
     HoldoutRow,
     HoldoutState,
@@ -47,6 +60,40 @@ CREATE TABLE champions(
   report_id TEXT NOT NULL, spec_hash TEXT NOT NULL, promoted_at TEXT NOT NULL);
 """
 
+_DB_NAME: Final = "protected.sqlite"
+_TABLES: Final = frozenset(
+    {"meta", "controls", "frozen", "carves", "holdout_evals", "champions"}
+)
+
+
+def _now() -> str:
+    return utc_now_iso(lambda: datetime.now(UTC))
+
+
+def _invalid(message: str) -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def _locked_error() -> SubledgerError:
+    return SubledgerError(ErrorCode.E_HOLDOUT_LOCKED, "The holdout of this task is locked.")
+
+
+def _connect(db: Path, mode: str) -> sqlite3.Connection:
+    """Connect without ever creating the file."""
+    return sqlite3.connect(f"{db.as_uri()}?mode={mode}", uri=True)
+
+
+def _write_jsonl(path: Path, rows: Sequence[dict[str, JsonValue]]) -> None:
+    private_mkdir(path.parent)
+    atomic_write_bytes(path, b"".join(canonical_json(row) + b"\n" for row in rows), mode=0o600)
+
+
+def _read_rows(path: Path) -> list[HoldoutRow]:
+    if not path.is_file():
+        return []
+    lines = path.read_bytes().split(b"\n")
+    return [HoldoutRow.model_validate_json(line) for line in lines if line]
+
 
 class ProtectedStore:
     """`<protected_home>/<project_id>/`, mode 0700, files 0600."""
@@ -65,19 +112,129 @@ class ProtectedStore:
         project_root: Path,
     ) -> "ProtectedStore":
         """Create the store and its schema. `project init` only."""
-        raise NotImplementedError
+        root = protected_home.resolve() / safe_segment(project_id)
+        private_mkdir(root.parent)
+        root.mkdir(mode=0o700)
+        root.chmod(0o700)
+        db = root / _DB_NAME
+        os.close(os.open(db, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        db.chmod(0o600)
+        meta = {
+            "schema_version": "1",
+            "project_id": project_id,
+            "protected_path": str(root),
+            "root": str(project_root.resolve()),
+            "salt": secrets.token_hex(16),
+        }
+        store = cls(root)
+        with store._transaction() as con:
+            for statement in PROTECTED_DDL.split(";"):
+                if statement.strip():
+                    con.execute(statement)
+            con.executemany("INSERT INTO meta VALUES (?, ?)", sorted(meta.items()))
+            con.executemany(
+                "INSERT INTO controls VALUES (?, ?)", sorted(controls.model_dump().items())
+            )
+        return store
 
     @classmethod
     def open(cls, binding: StoreBinding) -> "ProtectedStore":
         """Open an existing store. It never creates. `E_VALIDATION` on any missing or wrong part."""
-        raise NotImplementedError
+        root = Path(binding.protected_path)
+        db = root / _DB_NAME
+        if not db.is_file():
+            raise _invalid("The protected store of this project is missing.")
+        try:
+            con = _connect(db, "ro")
+            try:
+                tables = {
+                    name
+                    for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                }
+                if not _TABLES <= tables:
+                    raise _invalid("The protected store schema is incomplete.")
+                meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+            finally:
+                con.close()
+        except sqlite3.DatabaseError as err:
+            raise _invalid("The protected store cannot be read.") from err
+        expected = {
+            "schema_version": "1",
+            "project_id": binding.project_id,
+            "protected_path": binding.protected_path,
+            "root": binding.root,
+        }
+        if any(meta.get(key) != value for key, value in expected.items()) or "salt" not in meta:
+            raise _invalid("The protected store does not belong to this project.")
+        return cls(root)
 
     def connect(self) -> sqlite3.Connection:
         """Return a new connection to `protected.sqlite`. The caller closes it."""
-        raise NotImplementedError
+        return _connect(self.root / _DB_NAME, "rw")
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        con = self.connect()
+        try:
+            with con:
+                yield con
+        finally:
+            con.close()
+
+    def _meta(self, key: str) -> str | None:
+        with self._transaction() as con:
+            row = con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return None if row is None else str(row[0])
+
+    def _task_dir(self, area: str, task: str) -> Path:
+        return self.root / area / safe_segment(task)
+
+    def _holdout_file(self, task: str) -> Path:
+        return self._task_dir("holdout", task) / "rows.jsonl"
+
+    def _staged_file(self, task: str) -> Path:
+        return self._task_dir("staging", task) / "rows.jsonl"
+
+    def _frozen(self, task: str) -> tuple[FrozenControls, str] | None:
+        with self._transaction() as con:
+            row = con.execute(
+                "SELECT gate_json, metric_json, split_json, spec_hash, scorer_hash, "
+                "privacy_class, project_id, dataset_id, locked_at FROM frozen WHERE task = ?",
+                (task,),
+            ).fetchone()
+        if row is None:
+            return None
+        gate, metric, split, spec_hash, scorer_hash, privacy, project_id, ds_id, locked_at = row
+        frozen = FrozenControls(
+            gate=json.loads(gate),
+            metric=json.loads(metric),
+            split=json.loads(split),
+            spec_hash=spec_hash,
+            scorer_hash=scorer_hash,
+            project_id=project_id,
+            task=task,
+            privacy_class=privacy,
+            dataset_id=ds_id,
+        )
+        return frozen, str(locked_at)
 
     def holdout_state(self, task: str) -> HoldoutState:
-        raise NotImplementedError
+        rows = _read_rows(self._holdout_file(task))
+        locked = self._frozen(task)
+        record = self.carve_record(task)
+        evidence: Evidence = "empty"
+        if rows:
+            evidence = "smoke" if any(row.provenance == "synthetic" for row in rows) else "real"
+        return HoldoutState(
+            task=task,
+            locked=locked is not None,
+            n_rows=len(rows),
+            holdout_hash=content_id("hh", sorted(row.row_id for row in rows)) if rows else None,
+            evidence=evidence,
+            locked_at=None if locked is None else locked[1],
+            frozen=None if locked is None else locked[0],
+            carve_state="none" if record is None else record.state,
+        )
 
     def check_binding(
         self, task: str, *, privacy_class: str, dataset_id: str | None = None
@@ -87,51 +244,118 @@ class ProtectedStore:
         `E_HOLDOUT_NOT_LOCKED` with no completed carve, `E_PRIVACY_REFUSED` when the privacy
         class differs from the frozen one, `E_VALIDATION` when the task, project or dataset does.
         """
-        raise NotImplementedError
+        locked = self._frozen(task)
+        record = self.carve_record(task)
+        if locked is None or (record is not None and record.state != "complete"):
+            raise SubledgerError(
+                ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout of this task is not locked."
+            )
+        frozen = locked[0]
+        if privacy_class != frozen.privacy_class:
+            raise SubledgerError(
+                ErrorCode.E_PRIVACY_REFUSED,
+                "The privacy class differs from the one frozen at the carve.",
+                "Restore the privacy class in task.yaml.",
+            )
+        if frozen.project_id != self._meta("project_id"):
+            raise _invalid("The project differs from the one bound at the carve.")
+        if dataset_id is not None and dataset_id != frozen.dataset_id:
+            raise _invalid("The dataset differs from the one bound at the carve.")
 
     def controls(self) -> ProtectedControls:
-        raise NotImplementedError
+        with self._transaction() as con:
+            rows = con.execute("SELECT key, value FROM controls").fetchall()
+        return ProtectedControls.model_validate(dict(rows))
 
     def bucket(self, key: str) -> int:
         """Return `bucket(salt, key)`. The salt itself is never returned."""
-        raise NotImplementedError
+        salt = self._meta("salt")
+        if salt is None:
+            raise _invalid("The protected store has no salt.")
+        return bucket(salt, key)
 
     def freeze(self, task: str, frozen: FrozenControls) -> None:
         """Write the `frozen` row (the lock) and complete a pending carve. Once per task."""
-        raise NotImplementedError
+        if frozen.task != task or frozen.project_id != self._meta("project_id"):
+            raise _invalid("The frozen controls name another task or project.")
+        values = (
+            task,
+            canonical_json(frozen.gate).decode(),
+            canonical_json(frozen.metric).decode(),
+            canonical_json(frozen.split).decode(),
+            frozen.spec_hash,
+            frozen.scorer_hash,
+            frozen.privacy_class,
+            frozen.project_id,
+            frozen.dataset_id,
+            _now(),
+        )
+        try:
+            with self._transaction() as con:
+                con.execute("INSERT INTO frozen VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)
+                con.execute("UPDATE carves SET state = 'complete' WHERE task = ?", (task,))
+        except sqlite3.IntegrityError as err:
+            raise _locked_error() from err
 
     def holdout_label_counts(self, task: str, label_field: str) -> dict[str, int]:
-        raise NotImplementedError
+        rows = _read_rows(self._holdout_file(task))
+        return dict(sorted(Counter(str(row.label.get(label_field)) for row in rows).items()))
 
     def holdout_append(self, task: str, rows: Sequence[HoldoutRow]) -> None:
         """Append rows. `E_HOLDOUT_LOCKED` once the task is locked."""
-        raise NotImplementedError
+        if self._frozen(task) is not None:
+            raise _locked_error()
+        path = self._holdout_file(task)
+        everything = [*_read_rows(path), *rows]
+        _write_jsonl(path, [row.model_dump(mode="json") for row in everything])
 
     def holdout_lock(self, task: str, frozen: FrozenControls) -> HoldoutState:
-        raise NotImplementedError
+        self.freeze(task, frozen)
+        return self.holdout_state(task)
 
     def holdout_read(self, task: str) -> list[HoldoutRow]:
         """Return the holdout rows. ONLY `subledger.scoring` may call this (SPEC-007)."""
-        raise NotImplementedError
+        return _read_rows(self._holdout_file(task))
 
     def holdout_write_predictions(
         self, task: str, run_id: str, rows: Sequence[dict[str, JsonValue]]
     ) -> None:
         """Write `holdout/<task>/predictions/<run_id>.jsonl`."""
-        raise NotImplementedError
+        directory = self._task_dir("holdout", task) / "predictions"
+        _write_jsonl(directory / f"{safe_segment(run_id)}.jsonl", rows)
 
     def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None:
         """Write `outputs/<task>/<ref>.jsonl`: raw `predict run` items (REQ-013-35)."""
-        raise NotImplementedError
+        _write_jsonl(self._task_dir("outputs", task) / f"{safe_segment(ref)}.jsonl", rows)
 
     # Carve staging (SPEC-006 section 1.6). Only `subledger.data.holdout` calls these.
 
     def carve_record(self, task: str) -> CarveRecord | None:
-        raise NotImplementedError
+        with self._transaction() as con:
+            row = con.execute(
+                "SELECT state, source_name, source_sha256, ds_id, started_at "
+                "FROM carves WHERE task = ?",
+                (task,),
+            ).fetchone()
+        if row is None:
+            return None
+        state, source_name, source_sha256, ds_id, started_at = row
+        return CarveRecord(
+            task=task,
+            state=state,
+            source_name=source_name,
+            source_sha256=source_sha256,
+            ds_id=ds_id,
+            started_at=started_at,
+        )
 
     def carve_context(self, task: str) -> dict[str, JsonValue]:
         """Return what `begin_carve` stored for a resume."""
-        raise NotImplementedError
+        text = self._meta(f"carve:{task}")
+        if text is None:
+            raise _invalid("The pending carve has no resume record.")
+        context: dict[str, JsonValue] = json.loads(text)
+        return context
 
     def begin_carve(
         self,
@@ -143,23 +367,60 @@ class ProtectedStore:
         context: dict[str, JsonValue],
     ) -> None:
         """Insert the `carves` row `pending`."""
-        raise NotImplementedError
+        safe_segment(task)
+        safe_segment(source_name)
+        with self._transaction() as con:
+            con.execute(
+                "INSERT INTO carves VALUES (?, 'pending', ?, ?, ?, ?)",
+                (task, source_name, source_sha256, ds_id, _now()),
+            )
+            con.execute(
+                "INSERT INTO meta VALUES (?, ?)",
+                (f"carve:{task}", canonical_json(context).decode()),
+            )
 
     def stage_holdout(self, task: str, rows: Sequence[HoldoutRow]) -> None:
-        raise NotImplementedError
+        if self._frozen(task) is not None:
+            raise _locked_error()
+        _write_jsonl(self._staged_file(task), [row.model_dump(mode="json") for row in rows])
 
     def has_holdout_rows(self, task: str) -> bool:
         """True when holdout rows are staged or already in place."""
-        raise NotImplementedError
+        return self._staged_file(task).is_file() or self._holdout_file(task).is_file()
 
     def seal_source(self, task: str, source: Path, sha256: str) -> None:
         """Copy `source` into `sealed/<task>/` and verify the digest before the final name."""
-        raise NotImplementedError
+        directory = self._task_dir("sealed", task)
+        private_mkdir(directory)
+        name = safe_segment(source.name)
+        partial = directory / f"{name}.partial"
+        partial.unlink(missing_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        with source.open("rb") as reader, os.fdopen(os.open(partial, flags, 0o600), "wb") as writer:
+            shutil.copyfileobj(reader, writer)
+            writer.flush()
+            os.fsync(writer.fileno())
+        partial.chmod(0o600)
+        if sha256_file(partial) != sha256:
+            partial.unlink()
+            raise _invalid("source_digest_mismatch: the copy does not match the source file.")
+        partial.replace(directory / name)
 
     def sealed_source(self, task: str) -> Path | None:
         """Return the sealed copy, or None when there is none. It does not check the digest."""
-        raise NotImplementedError
+        record = self.carve_record(task)
+        if record is None:
+            return None
+        path = self._task_dir("sealed", task) / safe_segment(record.source_name)
+        return path if path.is_file() else None
 
     def promote_holdout(self, task: str) -> None:
         """Move staged rows to `holdout/<task>/rows.jsonl` and remove the staging directory."""
-        raise NotImplementedError
+        staged = self._staged_file(task)
+        final = self._holdout_file(task)
+        if staged.is_file():
+            private_mkdir(final.parent)
+            staged.replace(final)
+        elif not final.is_file():
+            raise _invalid("The staged holdout rows are missing.")
+        shutil.rmtree(staged.parent, ignore_errors=True)
