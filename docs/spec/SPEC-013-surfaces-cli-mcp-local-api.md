@@ -3,15 +3,16 @@
 - ID: SPEC-013
 - Status: accepted
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-07](../01-outcomes.md#out-07)
-- Milestone: M0 (about ten CLI commands); M1 (MCP manifest and server); M4 (local API)
-- Built by: S-M0-10 (M0 items)
+- Milestone: M0 (about ten CLI commands, the MCP manifest and the stdio server); M1 (more commands and tools); M4 (local API)
+- Built by: S-M0-10 (API and CLI), S-M0-15 (MCP manifest and server)
 
 All surfaces call one core API. There is no logic in a surface. This spec fixes
 the CLI contract and the MCP tool list, and outlines the local API for the desktop.
 
 Decisions behind this spec: [ADR-008](../adr/ADR-008-mcp-server-profiles.md),
 [ADR-013](../adr/ADR-013-cli-framework.md), [ADR-014](../adr/ADR-014-local-api-protocol.md),
-[ADR-016](../adr/ADR-016-proof-first-m0.md) (no MCP manifest in M0; agent-nativeness is proved by a CLI test),
+[ADR-016](../adr/ADR-016-proof-first-m0.md) (proof-first M0; the gate proves agent-nativeness with a CLI test),
+[ADR-020](../adr/ADR-020-mcp-server-in-m0.md) (the MCP server is in M0; every operation an agent may call is a tool),
 [ADR-017](../adr/ADR-017-isolation-tiers.md) (CLI output redaction for `local_only`).
 Overview: [surfaces](../architecture/surfaces.md).
 
@@ -19,11 +20,13 @@ Overview: [surfaces](../architecture/surfaces.md).
 
 Code: `src/subledger/api/` (core API: one module per noun, plus `registry.py`
 that holds `OPERATIONS`), `src/subledger/cli/` (`main.py`, `commands.py`,
-`render.py`), `src/subledger/__main__.py`. `src/subledger/surfaces/mcp_manifest.py` is M1.
+`render.py`), `src/subledger/__main__.py`, and `src/subledger/surfaces/` (`mcp_manifest.py`,
+`mcp_server.py`, and `launcher.py`, the script entry point of section 1.9).
 
 ### 1.1 Layers
 
 ```
+surfaces/   MCP manifest and server, launcher; calls api.<operation>. imports: mcp, subledger.api, subledger.core; launcher.py also subledger.cli.main
 cli/        parses argv, calls api.<operation>, prints the Envelope. imports: typer, click, json, sys, subledger.api, subledger.core
 api/        one function per operation; wires services (data, jobs, scoring, ...) into OperationSpecs; no click, no printing
 services    data/, scoring/, taskspec/, backends/, storage/   (M1 adds jobs/, checks/, registry/, hardware/)
@@ -32,7 +35,10 @@ core/       envelope, errors, privacy, money, ids
 
 `api/registry.py` exports `OPERATIONS: dict[str, Operation]` where
 `Operation = (OperationSpec, handler)`. The CLI and the MCP server both look
-operations up there.
+operations up there. The `local_only` projection (REQ-013-35) is applied by the handler in
+`OPERATIONS`, not by the CLI, so every surface that calls an operation gets it. The in-process
+functions that return `PredictResult` or a full `Report` for a `local_only` task are not in
+`OPERATIONS`.
 
 ### 1.2 Global behaviour
 
@@ -69,6 +75,9 @@ All commands accept `--json` and `--project`. `Out` is the Pydantic type of `dat
 `data carve` is the human step of ADR-017: its help text says it must be run by a person before
 any agent has seen the source file (an agent rehearses with `--provenance synthetic` only, REQ-006-25), and it prints the tier. M0 has no `--expose-to-host` flag: exposing client rows or labels to the host needs a protected human consent that does not exist until M1 (R-03 F-03-02). `model promote` has no
 `--approval-token`: no token exists, and the human step is built in M1 on `/dev/tty`.
+
+`subledger mcp serve` is not a command in this table or in `COMMANDS`. It starts a server, writes no
+envelope and has no operation, so `commands --json` does not list it (section 1.9).
 
 Deferred commands (M1), each with its trigger:
 
@@ -111,6 +120,9 @@ class DoctorReport(BaseModel):  ok: bool; checks: list[DoctorCheck]
  "dataset_hash": "dh_...", "backend": "local-cpu", "rungs": ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"],
  "serving_rung": "tfidf_logreg", "candidate": "tfidf_logreg", "privacy_class": "local_only", "params": {}, "seed": 1337, "recipe_id": "classify/v1"}
 ```
+
+`CommandSpec.mcp_tool` is the name of the section 1.9 tool that has the command's operation, and null
+for `model promote`.
 
 `schema TYPE` names (kebab-case of the class name): `envelope`, `error-item`, `task-spec`, `job-spec`,
 `report`, `import-result`, `capabilities`, `artifact-manifest`, `project-config`, `predict-result`,
@@ -157,38 +169,78 @@ abstention is routed to review. The envelope `data` still holds the `PredictSumm
 
 `doctor` is `ok` when no check is `fail`. Otherwise it returns `E_CHECK_FAILED` (exit 3).
 
-### 1.9 MCP tool manifest and server (M1)
+### 1.9 MCP tool manifest and server
 
-The manifest is **not built in M0** (decision D9, ADR-016): it had no consumer. M0 proves
-agent-nativeness with the agent-driven CLI test of REQ-004-23. The `research` profile is built in
-M1 and the `use` profile arrives with the runtime. Trigger for REQ-013-25 to REQ-013-28: the first
-MCP server. The design below is kept so M1 does not start from nothing.
+The manifest and the stdio server are built in M0 by S-M0-15 (ADR-020). Every M0 operation is one
+tool, except the excluded ones.
 
-`surfaces/mcp_manifest.py` will hold `TOOLS: tuple[McpTool, ...]` and `FORBIDDEN_WORDS`. It does not import the MCP SDK.
+`surfaces/mcp_manifest.py` holds `TOOLS: tuple[McpTool, ...]`, `EXCLUDED_OPERATIONS` and
+`FORBIDDEN_WORDS`. It does not import the MCP SDK.
 
 ```python
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
-| Tool | Profile | Operation | Input | Output | Milestone |
+M0 tools:
+
+| Tool | Profile | Operation | CLI path | Input | Output (`data`) |
 |---|---|---|---|---|---|
-| `predict` | use | `predict.run` | `{task, input}` | `PredictResult` | M1 |
-| `submit_correction` | use | `data.correct` | `{task, input, correct_output}` | `CorrectionResult` | M1 |
-| `task_plan` | research | `task.plan` | `{task}` | `Plan` (SPEC-011) | M1 |
-| `task_run` | research | `run.start` | `{task, datasets, backend?}` | `RunStartResult` | M1 |
-| `eval_report` | research | `eval.report` | `{run}` | `Report` | M1 |
-| `job_status` | research | `job.status` | `{job}` | `JobRecord` | M1 |
-| `job_wait` | research | `job.wait` | `{job, timeout_s?}` | `JobRecord` | M1 |
-| `job_events` | research | `job.events` | `{job, since?}` | `list[Event]` | M1 |
-| `job_cancel` | research | `job.cancel` | `{job}` | `JobRecord` | M1 |
-| `job_list` | research | `job.list` | `{run?}` | `list[JobRecord]` | M1 |
+| `predict` | use | `predict.run` | `predict run` | `{task, run, input?, file?, project?}` | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
+| `project_init` | research | `project.init` | `project init` | `{path, name?}` | `ProjectInfo` |
+| `data_carve` | research | `data.carve` | `data carve` | `{task, file?, provenance, mapping_file?, resume?, project?}` | `ImportResult` |
+| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, params?, project?}` | `RunStartResult` |
+| `eval_run` | research | `eval.run` | `eval run` | `{task, run, project?}` | `ReportRef` for a `local_only` task, `Report` otherwise |
+| `commands` | research | `meta.commands` | `commands` | `{}` | `CommandCatalog` |
+| `schema` | research | `meta.schema` | `schema` | `{type}` | JSON Schema object |
+| `doctor` | research | `meta.doctor` | `doctor` | `{project?}` | `DoctorReport` |
 
-The server never exposes holdout rows or labels, promotion, approval or budget changes. Server rules (M1):
+A field with `?` is optional. `predict` takes exactly one of `input` and `file`, as the CLI does.
 
-- stdio first; one server with `--profile use` (default) or `--profile research`.
+Excluded operations:
+
+| Operation or action | Why it has no tool |
+|---|---|
+| `model.promote` (M0: refusal only) | Model promotion is a human step (ADR-017) |
+| `approval.issue` (never built) | Approval issue (ADR-017) |
+| `ledger.show` (M1) | The budget ledger |
+| Any operation that returns holdout rows or labels (none exists) | The holdout boundary (AGENTS.md section 7) |
+| Any operation that changes a budget or the ledger (none exists in M0) | The budget is a human control (REQ-001-32) |
+
+`project_init` takes no `budget_usd`, `eval_quota` or `min_cell_size`: they are protected controls
+(REQ-001-32). The server passes none of them, so the defaults of `project.init` apply (Q-013-4).
+
+M1 tools, built with their operations:
+
+| Tool | Profile | Operation | Input | Output |
+|---|---|---|---|---|
+| `submit_correction` | use | `data.correct` | `{task, input, correct_output}` | `CorrectionResult` |
+| `task_plan` | research | `task.plan` | `{task}` | `Plan` (SPEC-011) |
+| `eval_report` | research | `eval.report` | `{run}` | `Report` |
+| `job_status` | research | `job.status` | `{job}` | `JobRecord` |
+| `job_wait` | research | `job.wait` | `{job, timeout_s?}` | `JobRecord` |
+| `job_events` | research | `job.events` | `{job, since?}` | `list[Event]` |
+| `job_cancel` | research | `job.cancel` | `{job}` | `JobRecord` |
+| `job_list` | research | `job.list` | `{run?}` | `list[JobRecord]` |
+
+Any other operation that a later milestone adds to `OPERATIONS` also gets a tool, unless it is on the
+excluded list.
+
+The server never exposes holdout rows or labels, promotion, approval or budget changes. Server rules:
+
+- stdio first; one server with `--profile use` (default) or `--profile research`. The profile is fixed
+  for the life of the process, so a host that needs both starts two servers.
+- Every tool call runs its operation through `run_operation` and returns the same `Envelope` as the
+  CLI. The server does not use SDK input validation or SDK exception text, which can repeat argument
+  values.
+- The server is an agent session: it sets `SUBLEDGER_AGENT=1` for its own process.
+- The project of a call is its `project` field, resolved in the order of section 1.2 (field, env
+  `SUBLEDGER_PROJECT`, upward search).
+- Tool descriptions are static text in `TOOLS`. They never hold document or project data.
+- Only protocol messages go to stdout. Logs and library output go to stderr.
 - Resources: JSON Schemas of the output types, and `report.json` of runs.
 - Document text and any row text in a result is wrapped in a delimited data field:
 
@@ -198,8 +250,15 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
 <<<END_SUBLEDGER_DATA id=NONCE>>>
 ```
 
-  `NONCE` is 16 random hex digits per response and is regenerated until the text does not contain the end marker. Instructions never contain document text.
+  `NONCE` is 16 random hex digits per response and is regenerated until the text does not contain the end marker. Instructions never contain document text. No M0 tool result holds row text; the wrapper is
+  built in M0 so that a later tool cannot skip it.
 - For a `local_only` task, a tool result contains no row text except the caller's own input echoed back inside the delimited field. The CLI follows the same rule (REQ-013-35).
+
+**Launcher.** The `subledger` script points to `subledger.surfaces.launcher:main`. For
+`mcp serve [--profile use|research]` it starts the server. For every other argument list it calls
+`subledger.cli.main:main` unchanged. It imports the server, and the `mcp` package, only for
+`mcp serve`, so a core-only install runs every CLI command. Without the `mcp` extra, `mcp serve` exits
+non-zero and names the extra on stderr.
 
 ### 1.10 Local API (M4; outline)
 
@@ -235,17 +294,17 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-22** `[M1]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-23** `[M1]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-24** `[M1]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-25** `[M1]` `TOOLS` in `mcp_manifest.py` MUST list exactly the ten tools in section 1.9, with exactly `predict` and `submit_correction` in profile `use` and the other eight in profile `research`. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
-- **REQ-013-26** `[M1]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
-- **REQ-013-27** `[M1]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
-- **REQ-013-28** `[M1]` `mcp_manifest.py` MUST NOT import the `mcp` package. Trigger: the first MCP server (`mcp serve`, ADR-016: the manifest is not built in M0).
-- **REQ-013-29** `[M1]` `subledger mcp serve` MUST serve the manifest tools of the chosen profile over stdio with the official MCP Python SDK, default profile `use`.
-- **REQ-013-30** `[M1]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response.
-- **REQ-013-31** `[M1]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input.
-- **REQ-013-32** `[M1]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files.
+- **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold exactly one tool for each operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`.
+- **REQ-013-26** `[M0 · S-M0-15]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
+- **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation.
+- **REQ-013-28** `[M0 · S-M0-15]` `mcp_manifest.py` MUST NOT import the `mcp` package.
+- **REQ-013-29** `[M0 · S-M0-15]` `subledger mcp serve --profile use|research` MUST serve the manifest tools of the chosen profile, and no other tool, over stdio with the official MCP Python SDK (`mcp`, MIT licence), default profile `use`, and MUST set `SUBLEDGER_AGENT=1` for its process, so that `data_carve` with provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25).
+- **REQ-013-30** `[M0 · S-M0-15]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response.
+- **REQ-013-31** `[M0 · S-M0-15]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input, and no MCP result, on success or failure, MUST contain an exception message, a traceback or an input value taken from an error.
+- **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files.
 - **REQ-013-33** `[M4]` The local API MUST bind to `127.0.0.1` only and MUST reject a request without the per-session bearer token.
 - **REQ-013-34** `[M4]` The local API MUST return `Envelope` bodies for every route and MUST NOT offer a route for approval.
-- **REQ-013-35** `[M0 · S-M0-10]` For a `local_only` task, no output of any M0 command on stdout or stderr, in `--json` or human mode, on success or failure, MUST contain row content, a label value or a class name (visible or holdout), or an exception message or traceback: results are counts and references (`PredictSummary`, `ReportRef`), validation errors carry a JSON pointer and keyword only, and an unexpected exception prints its class name only (`E_INTERNAL`, exit 1). M0 has no flag that relaxes this; exposure to the host needs the M1 human consent. Raw predictions and the full report stay under the protected `outputs/` and `runs/` directories. The MCP resources and tools of M1 use the same projection. Where a later command prints row text (M1), it MUST sit in a delimited untrusted field with a fresh nonce (section 1.9). Tests MUST plant sentinels in labels, headers, invalid inputs and exception text and scan both streams and every hand-back file.
+- **REQ-013-35** `[M0 · S-M0-10]` For a `local_only` task, no output of any M0 command on stdout or stderr, in `--json` or human mode, on success or failure, MUST contain row content, a label value or a class name (visible or holdout), or an exception message or traceback: results are counts and references (`PredictSummary`, `ReportRef`), validation errors carry a JSON pointer and keyword only, and an unexpected exception prints its class name only (`E_INTERNAL`, exit 1). M0 has no flag that relaxes this; exposure to the host needs the M1 human consent. Raw predictions and the full report stay under the protected `outputs/` and `runs/` directories. The MCP resources and tools (S-M0-15) use the same projection. Where a later command prints row text (M1), it MUST sit in a delimited untrusted field with a fresh nonce (section 1.9). Tests MUST plant sentinels in labels, headers, invalid inputs and exception text and scan both streams and every hand-back file.
 - **REQ-013-36** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST call `ProtectedStore.check_binding` before they read, train on, score, print or write any data, and MUST refuse with `E_PRIVACY_REFUSED` (exit 8) when the task's privacy class differs from the frozen class (a `local_only` carve followed by an edited class, relaxed or tightened), and with `E_VALIDATION` for a mismatched task, project, dataset or run, with no file written and no output before the refusal.
 
 ## 3 Acceptance
@@ -286,19 +345,20 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 
 ## 4 Failure modes
 
-- [RISK-04](../risks.md#risk-04) Real data leaks through an MCP host transcript. The CLI transcript is as exposed as the MCP host: the CLI redacts row content for `local_only` tasks (REQ-013-35). In M1 the server does the same (REQ-013-31) and its manifest forbids holdout, approval and budget tools (REQ-013-26). Any MCP tool result can end up in a cloud model's transcript, so tools return aggregates and IDs by default.
+- [RISK-04](../risks.md#risk-04) Real data leaks through an MCP host transcript. The CLI transcript is as exposed as the MCP host: the CLI redacts row content for `local_only` tasks (REQ-013-35). The MCP server does the same (REQ-013-31) and its manifest forbids holdout, approval and budget tools (REQ-013-26). Any MCP tool result can end up in a cloud model's transcript, so tools return aggregates and IDs by default.
 - [RISK-05](../risks.md#risk-05) Prompt injection through document content. Document text goes only into the delimited data field with a per-response nonce (REQ-013-30). Tool descriptions and system text never include document text. The delimiter reduces the risk and does not remove it: a host model can still be talked into following text it was told is data. The model that reads documents in this project is the small local model, which has no tools.
 - [RISK-02](../risks.md#risk-02) Holdout leakage through any surface. REQ-013-21 runs a sentinel test across the whole command table.
-- [RISK-06](../risks.md#risk-06) Scope sprawl. M0 ships the CLI only: no manifest, no MCP server, no API (M1, M4).
+- [RISK-06](../risks.md#risk-06) Scope sprawl. M0 ships the CLI and a thin stdio MCP server over the same operations. No new operation, no network transport and no local API (M4).
 - [RISK-09](../risks.md#risk-09) Desktop sidecar fragility. The local API is the same `OPERATIONS` table behind HTTP, so the desktop does not need a second code path (REQ-013-34).
-- Flag drift between CLI and MCP. Both are generated from `OPERATIONS` and `COMMANDS` (REQ-013-01, REQ-013-27).
+- Flag drift between CLI and MCP. Both use `OPERATIONS`, and tests compare `TOOLS` with `OPERATIONS` and `COMMANDS` (REQ-013-25, REQ-013-27).
 - An agent allocates a pty to reach the M1 promote step. Accepted risk at T0 and T1, closed at T2 (ADR-017, SPEC-007).
 - Stdout polluted by a library. Output is checked per command (REQ-013-03) and the CLI redirects `sys.stdout` for the duration of the operation, writing the envelope to the real stdout at the end.
 - `--dry-run` that writes. Built with the first command that has a dry run (REQ-013-06, M1); the test hashes both trees.
 
 ## 5 Out of scope
 
-- The MCP manifest, the MCP server, `mcp serve`, `data correct` and `task plan` (M1).
+- `data correct`, `task plan` and the other M1 operations, and therefore their tools (M1).
+- An MCP transport other than stdio.
 - The local API and the desktop shell (M4).
 - Shell completion, a TUI and colour themes.
 - Authentication for multi-user setups.
@@ -307,4 +367,5 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 ## 6 Open questions
 
 - **Q-013-2** Should `task_run` in the `research` profile be able to start paid backends, or only after a human sets a budget? M1 proposal: budgets are set by the human in the protected store (REQ-001-32), never by a tool. Owner: coordinator. Due: M1 planning.
+- **Q-013-4** `project init` has no stated default for `--budget-usd`, and the `project_init` tool never passes one. M0 spends nothing, so a default of 0 is proposed. Owner: coordinator. Due: M0, before S-M0-15 builds.
 - **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Owner: S-M0-10 builder. Due: at build.
