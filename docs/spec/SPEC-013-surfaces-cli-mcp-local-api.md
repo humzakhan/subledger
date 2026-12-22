@@ -245,7 +245,9 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
 - Resources: `subledger://schema/<TypeName>`, the JSON Schema of an output type, in both profiles; and
   `subledger://runs/<run_id>/report`, the `report.json` of a run, in `research` only. A report is read from
   the project that section 1.2 resolves when the server starts (`SUBLEDGER_PROJECT`, then upward search).
-  A `run_id` that names no run directory under `runs/` is refused. No other file is served and no directory
+  A `run_id` that names no run directory under `runs/` is refused. For a `local_only` task the report
+  resource is refused with `E_PRIVACY_REFUSED`: the host gets the `ReportRef` from `eval_run`, as the CLI
+  does, and the full report stays under `runs/` (REQ-013-35). No other file is served and no directory
   outside `runs/` is listed.
 - Document text and any row text in a result is wrapped in a delimited data field:
 
@@ -308,7 +310,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-29** `[M0 · S-M0-15]` `subledger mcp serve --profile use|research` MUST serve the manifest tools of the chosen profile, and no other tool, over stdio with the official MCP Python SDK (`mcp`, MIT licence), default profile `use`, and MUST set `SUBLEDGER_AGENT=1` for its process, so that `data_carve` with provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25).
 - **REQ-013-30** `[M0 · S-M0-15]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response, including each `PredictItem.label` of a `predict` result.
 - **REQ-013-31** `[M0 · S-M0-15]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input, and no MCP result, on success or failure, MUST contain an exception message, a traceback or an input value taken from an error.
-- **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files, as section 1.9 states them.
+- **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files, as section 1.9 states them, and MUST refuse a `report.json` resource for a `local_only` task with `E_PRIVACY_REFUSED`.
 - **REQ-013-33** `[M4]` The local API MUST bind to `127.0.0.1` only and MUST reject a request without the per-session bearer token.
 - **REQ-013-34** `[M4]` The local API MUST return `Envelope` bodies for every route and MUST NOT offer a route for approval.
 - **REQ-013-35** `[M0 · S-M0-10]` For a `local_only` task, no output of any M0 command on stdout or stderr, in `--json` or human mode, on success or failure, MUST contain row content, a label value or a class name (visible or holdout), or an exception message or traceback: results are counts and references (`PredictSummary`, `ReportRef`), validation errors carry a JSON pointer and keyword only, and an unexpected exception prints its class name only (`E_INTERNAL`, exit 1). M0 has no flag that relaxes this; exposure to the host needs the M1 human consent. Raw predictions and the full report stay under the protected `outputs/` and `runs/` directories. The MCP resources and tools (S-M0-15) use the same projection. Where a later command prints row text (M1), it MUST sit in a delimited untrusted field with a fresh nonce (section 1.9). Tests MUST plant sentinels in labels, headers, invalid inputs and exception text and scan both streams and every hand-back file.
