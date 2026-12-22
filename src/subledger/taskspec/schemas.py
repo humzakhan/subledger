@@ -2,13 +2,20 @@
 
 import re
 from collections.abc import Iterator
-from typing import Final
+from typing import Final, cast
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, validators
 from jsonschema.exceptions import SchemaError
 from pydantic import JsonValue
 
-__all__ = ["MONEY_REF", "inject_money", "money_field_paths", "money_schema", "schema_is_valid"]
+__all__ = [
+    "MONEY_REF",
+    "inject_money",
+    "money_field_paths",
+    "money_schema",
+    "schema_is_valid",
+    "strict_validator",
+]
 
 MONEY_REF: Final = "#/$defs/money"
 
@@ -49,6 +56,26 @@ def inject_money(schema: dict[str, JsonValue]) -> dict[str, JsonValue]:
     defs = schema.get("$defs")
     others = defs if isinstance(defs, dict) else {}
     return {**schema, "$defs": {**others, "money": money_schema()}}
+
+
+def _is_int(_checker: object, value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+_extend = validators.extend  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] - jsonschema stubs leave `extend` untyped
+# Draft 2020-12 counts 450.0 as an "integer". Money must not (REQ-003-08, ADR-004).
+_StrictValidator: Final = cast(  # cast: `extend` returns a validator class
+    "type[Draft202012Validator]",
+    _extend(
+        Draft202012Validator,
+        type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", _is_int),
+    ),
+)
+
+
+def strict_validator(schema: dict[str, JsonValue]) -> Draft202012Validator:
+    """Return the validator for documents of a task schema: a float is never an integer."""
+    return _StrictValidator(schema)
 
 
 def schema_is_valid(schema: dict[str, JsonValue]) -> bool:
