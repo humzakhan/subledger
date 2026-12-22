@@ -139,7 +139,7 @@ def fit_tfidf(
     )
 
     model: Probabilistic = linear_model.LogisticRegression(
-        solver="lbfgs", C=params.c_milli / 1000, max_iter=params.max_iter, random_state=seed
+        solver="lbfgs", alpha=1000 / params.c_milli, max_iter=params.max_iter, random_state=seed
     )
     model.fit(matrix, np.array([label for _, label in rows]))
     classes = [str(label) for label in model.classes_]
