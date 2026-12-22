@@ -10,6 +10,7 @@ import pytest
 
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.ids import content_id
 from subledger.storage import (
     FrozenControls,
     HoldoutRow,
@@ -70,7 +71,7 @@ def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     )
     store.stage_holdout(TASK, [_row(1)])
     store.seal_source(TASK, source, digest)
-    store.promote_holdout(TASK)
+    store.promote_holdout(TASK, content_id("hh", [_row(1).row_id]))
     store.holdout_append(TASK, [_row(2)])
     store.holdout_write_predictions(TASK, "run_0", [{"label": "meals"}])
     store.write_outputs(TASK, "ref_0", [{"label": "meals"}])
@@ -169,6 +170,15 @@ def test_req_001_31_binding_record_reopen_and_exchanged_ids(
     _raises(ErrorCode.E_VALIDATION, lambda: Project.open(second.root))
     first_toml.write_text(first_text, encoding="utf-8")
     second_toml.write_text(second_text, encoding="utf-8")
+
+    outer = tmp_path / "outer"
+    _raises(ErrorCode.E_VALIDATION, lambda: Project.init(outer / "in", "in", protected_home=outer))
+    assert not outer.exists()
+    third = Project.init(tmp_path / "third", "third")
+    con = third.protected().connect()
+    con.execute("DROP TABLE frozen")
+    con.close()
+    _raises(ErrorCode.E_VALIDATION, lambda: Project.open(third.root))
 
     shutil.rmtree(first.protected().root)
     _raises(ErrorCode.E_VALIDATION, lambda: Project.open(first.root))
