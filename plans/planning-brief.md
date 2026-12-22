@@ -459,6 +459,8 @@ ADR-016..019 record them.
   is built first, then Extract. The set closes at M3 (amends ADR-005).
 - **D9 MCP stays in M1** (F-01-12, F-02-14). The M0 tool manifest is dropped.
   M0 proves agent-nativeness through the gate's agent-driven CLI test.
+  Amended 2026-12-22 by the owner (ADR-020): the MCP server is in M0, with a tool for every
+  operation an agent may call. The gate keeps the CLI test.
 - **D10 Agent transcript is a remote log** (F-02-08). For `local_only` tasks,
   CLI `--json` output redacts row content by default (CLI and MCP alike). A
   human sets `expose_to_host` in protected config. Document text always goes
