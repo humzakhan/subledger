@@ -130,7 +130,7 @@ The gate has four parts. All four must hold for M0 to close ([ADR-016](../../doc
    `requires_network = true` exits 8 and leaves nothing under `runs/`. `subledger.testing.leakscan` finds no
    holdout sentinel in the project directory or in any command output. Two runs in two directories give the
    same `dataset_hash`, metric counts, `holdout_hash`, artifact manifest hash and `report_id`.
-   Also: `pytest -m "not e2e and not slow"`, `ruff`, `pyright` (strict), `python -m tools.spec_check` and
+   Also: `pytest -m "not e2e and not slow"`, `ruff`, `pyright` (strict), `lint-imports`, `python -m tools.spec_check` and
    `python -m tools.licence_scan` pass.
 2. **Owner-run real number (not in CI).** The owner exports a real categorisation history from their own
    books, runs `data carve` themselves (a human step, never an agent) with a time-based holdout, then `run start` and

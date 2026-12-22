@@ -61,7 +61,12 @@ reports it to the coordinator.
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
 | extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
-| dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `types-PyYAML`, `types-jsonschema` |
+| dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `hypothesis>=6`, `types-PyYAML`, `types-jsonschema` |
+
+Licences of the two additions: `import-linter` is BSD-2-Clause and `hypothesis` is MPL-2.0 (a file-level
+copyleft licence that is not GPL or AGPL, so the scan in REQ-001-30 does not deny it). The S-M0-01 builder
+verifies both at the source on the day it locks them (AGENTS.md section 10). Both are dev-only and never
+ship in the wheel.
 
 The extras `mcp` (M1), `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
 that first uses it, so the M0 lock holds no platform-specific package that the licence scan (REQ-001-30)
@@ -83,10 +88,160 @@ subledger = "subledger.cli.main:main"
 # Trigger: the second backend (M1) adds `subledger.backends` and `subledger.predictors`.
 ```
 
-Tool configuration lives in `pyproject.toml`: `[tool.ruff]` (line length 100,
-rules `E,F,I,UP,B,SIM,RUF`), `[tool.pyright]` (`typeCheckingMode = "strict"`,
-include `src`, `tools`), `[tool.pytest.ini_options]` (markers `e2e`, `slow`; `-ra`;
-`testpaths = ["tests"]`).
+Tool configuration lives in `pyproject.toml`. Three tools enforce the code rules, so that a rule is
+checked by a program and not only written in prose: `ruff` (style, bug patterns, banned APIs), `pyright`
+(types) and `import-linter` (package layers). `[tool.pytest.ini_options]` sets markers `e2e` and `slow`,
+`-ra` and `testpaths = ["tests"]`. The table gives the rule and the reason; the TOML after it is the
+starting configuration. The S-M0-01 builder checks the key names against the locked tool versions.
+If a key does not exist, the builder keeps the rule, changes the key and lists the change in the
+hand-back.
+
+**ruff.**
+
+| Setting | Value | Why |
+|---|---|---|
+| `line-length` | 100 | One width for code and review diffs |
+| `select` | `E, W, F, I, N, UP, B, A, C4, DTZ, T20, SIM, RET, PTH, PT, PL, PERF, RUF, S, BLE, TID` | Bug patterns (B, F, PL), naive datetimes (DTZ), stray `print` (T20), blind `except` (BLE), security smells (S), unused `noqa` (RUF100), banned imports (TID) |
+| `ban-relative-imports` | `"all"` | Absolute imports only, so a module path is its import path and `import-linter` sees every edge |
+| `banned-api` | `pickle`, `marshal`, `shelve`, `pandas`, `decimal.Decimal.from_float`, and the module-level functions of `random` and `numpy.random.seed` | No pickle in artifacts (REQ-009-13); no pandas (not a dependency); no float to `Decimal` for money (ADR-004) |
+| per-file ignores for `tests/**` | `S101`, `PLR2004` | A test uses `assert` and literal expected values |
+
+The `random` ban names functions, not the module: `random.random`, `random.randint`, `random.randrange`,
+`random.choice`, `random.choices`, `random.sample`, `random.shuffle`, `random.uniform` and `random.seed`.
+`random.Random(seed)` stays allowed, so the S-M0-10 generator may build one from its seed. Code takes an
+injected `random.Random` or a numpy `default_rng(seed)` as a parameter. It never reads global random state.
+
+"No float money" is **not** a ruff rule. It stays enforced by the money lint test (REQ-002-21), because
+metrics may be floats (AGENTS.md section 9) and a linter cannot tell a money field from a metric.
+
+```toml
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RET", "PTH", "PT", "PL", "PERF", "RUF", "S", "BLE", "TID"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pickle".msg = "No pickle (REQ-009-13). Use JSON, Parquet or safetensors."
+"marshal".msg = "No marshal. Use JSON, Parquet or safetensors."
+"shelve".msg = "No shelve (it uses pickle)."
+"pandas".msg = "pandas is not a dependency. Use DuckDB or Arrow."
+"decimal.Decimal.from_float".msg = "No float to Decimal. Parse a string (ADR-004)."
+"random.random".msg = "Pass in a random.Random(seed) or numpy default_rng(seed)."
+"random.randint".msg = "Pass in a random.Random(seed)."
+"random.randrange".msg = "Pass in a random.Random(seed)."
+"random.choice".msg = "Pass in a random.Random(seed)."
+"random.choices".msg = "Pass in a random.Random(seed)."
+"random.sample".msg = "Pass in a random.Random(seed)."
+"random.shuffle".msg = "Pass in a random.Random(seed)."
+"random.uniform".msg = "Pass in a random.Random(seed)."
+"random.seed".msg = "No global seed. Pass in a random.Random(seed)."
+"numpy.random.seed".msg = "No global seed. Pass in numpy default_rng(seed)."
+```
+
+**pyright.** `typeCheckingMode = "strict"`, `include = ["src", "tools"]`, `pythonVersion = "3.12"`, and these
+rules set to `"error"` on top of strict: `reportUnnecessaryTypeIgnoreComment` (a `type: ignore` that no
+longer hides an error fails), `reportImplicitOverride` (an override says `@override`),
+`reportImportCycles`, `reportUninitializedInstanceVariable` and `reportPropertyTypeMismatch`.
+
+**import-linter.** Root package `subledger`, `include_external_packages = true` (needed so a contract can
+name `duckdb`, `sklearn` and the other external modules). The layer order below is derived from the
+`Depends` and `Reads` of the slices and from the facts that follow it. A higher layer may import a lower
+one. A lower layer must never import a higher one.
+
+```
+subledger.cli                          S-M0-10   thin surface
+subledger.api                          S-M0-10   operations that wire services together
+subledger.scoring                      S-M0-07   evaluator, metrics, report, gate
+subledger.backends | subledger.data    S-M0-09 | S-M0-04   independent siblings
+subledger.storage                      S-M0-04   project, run store, protected store
+subledger.taskspec                     S-M0-03
+subledger.shapes                       S-M0-03
+subledger.jobs                         S-M0-01   budget.py only in M0
+subledger.core                         S-M0-01   envelope, errors, money, ids, privacy
+```
+
+Facts behind the order:
+
+- `S-M0-04` and `S-M0-09` build in the same wave and must not import each other, so `backends` and `data` are
+  independent siblings.
+- `shapes` must not import `taskspec` (S-M0-03): `taskspec` converts the issues of `shapes`.
+- `storage`, `data`, `backends` and `scoring` import `shapes.payee_key`. `scoring` imports `backends`
+  (`threshold.decide`, the predictors) and `storage` (`ProtectedStore`). Nothing below `scoring` imports it.
+- `core.run_operation` receives its handlers as arguments and imports no service module.
+- `subledger.testing` is test support and sits outside the layers. It may import any package.
+  No other package under `src/` may import it (tests may).
+
+Contracts:
+
+| Name | Type | Rule |
+|---|---|---|
+| `layers` | layers | The order above, nothing else listed |
+| `cli_surface` | forbidden | `subledger.cli` imports no `subledger` package except `subledger.api` and `subledger.core` |
+| `core_is_pure` | forbidden | `subledger.core` imports none of `duckdb`, `pyarrow`, `sqlite3`, `typer`, `sklearn` |
+| `sklearn_only_in_backends` | forbidden | Only `subledger.backends` imports `sklearn`. There it is imported lazily (REQ-001-01 and its import test check that) |
+| `testing_is_test_only` | forbidden | No package under `src/subledger` except `subledger.testing` imports `subledger.testing` |
+
+```toml
+[tool.importlinter]
+root_package = "subledger"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "layers"
+type = "layers"
+layers = [
+    "subledger.cli",
+    "subledger.api",
+    "subledger.scoring",
+    "subledger.backends | subledger.data",
+    "subledger.storage",
+    "subledger.taskspec",
+    "subledger.shapes",
+    "subledger.jobs",
+    "subledger.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "core_is_pure"
+type = "forbidden"
+source_modules = ["subledger.core"]
+forbidden_modules = ["duckdb", "pyarrow", "sqlite3", "typer", "sklearn"]
+
+[[tool.importlinter.contracts]]
+name = "sklearn_only_in_backends"
+type = "forbidden"
+source_modules = ["subledger"]
+forbidden_modules = ["sklearn"]
+allow_indirect_imports = true
+ignore_imports = ["subledger.backends.** -> sklearn"]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "testing_is_test_only"
+type = "forbidden"
+source_modules = ["subledger"]
+forbidden_modules = ["subledger.testing"]
+allow_indirect_imports = true
+ignore_imports = ["subledger.testing.** -> subledger.testing.**"]
+unmatched_ignore_imports_alerting = "none"
+```
+
+`import-linter` fails on a module that does not exist yet, and the later slices create `cli`, `api`,
+`scoring`, `backends`, `data`, `storage`, `taskspec` and `shapes`. The S-M0-01 builder therefore marks the
+layers that do not exist at its merge as optional (the parenthesis syntax of the locked version, for
+example `"(subledger.cli)"`), omits `cli_surface`, and lists both in the hand-back. The coordinator removes
+the parentheses and adds `cli_surface` (`source_modules = ["subledger.cli"]`, `forbidden_modules` = every
+other `subledger` package except `subledger.api` and `subledger.core`, with `allow_indirect_imports =
+true`) in the commit that merges S-M0-10. `pyproject.toml` stays the one file S-M0-01 owns; the coordinator
+amendment is recorded in that merge commit.
 
 ### 1.3 `tools/spec_check`
 
@@ -124,7 +279,12 @@ Parse formats the tool relies on (every spec and slice file MUST follow them):
 Matrix: `ubuntu-latest` and `macos-latest`, Python 3.12, `uv sync --group dev --extra train --locked`.
 Jobs: `lint` (`ruff check .`, `ruff format --check .`), `types` (`pyright`),
 `test` (`pytest -m "not e2e and not slow"`), `slow` (`pytest -m slow`; exit code 5, "no tests collected", is accepted only until S-M0-09 lands its first `slow` test, the TF-IDF fit, and the workflow carries a comment saying so),
-`spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`, REQ-001-30, run after the full `uv sync` so every locked M0 package is installed), `e2e` (`pytest -m e2e`: the synthetic flow, labelled smoke; exit code 5, "no tests collected", is accepted only until S-M0-10 lands, and the workflow carries a comment saying so), `core-only` (`uv sync --locked --group dev`: test tooling but no `train` extra, then `python -c "import subledger"` and `pytest tests/repo`). No job uses secrets or network services other than the package index.
+`boundaries` (`lint-imports`, the contracts in section 1.2), `spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`, REQ-001-30, run after the full `uv sync` so every locked M0 package is installed), `e2e` (`pytest -m e2e`: the synthetic flow, labelled smoke; exit code 5, "no tests collected", is accepted only until S-M0-10 lands, and the workflow carries a comment saying so), `core-only` (`uv sync --locked --group dev`: test tooling but no `train` extra, then `python -c "import subledger"` and `pytest tests/repo`). No job uses secrets or network services other than the package index.
+
+The `boundaries` job fails on a broken layer or forbidden import. Hypothesis: `tests/conftest.py` (owned by
+S-M0-01) registers a profile `ci` with `derandomize=True` and `database=None` and loads it when the `CI`
+environment variable is set, so a property test gives the same result on every CI run and writes no
+example database.
 
 ### 1.5 Project directory (the user's data directory)
 
