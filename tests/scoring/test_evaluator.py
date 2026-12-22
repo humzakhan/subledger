@@ -49,7 +49,7 @@ def test_req_007_03_quota_enforced_and_recorded(make_bench: Callable[..., Bench]
 
     (bench.run_dir / "report.json").unlink()  # a lost report is a new evaluation
     assert _refused(bench).code is ErrorCode.E_HOLDOUT_QUOTA
-    assert _wrote_nothing(bench) or not (bench.run_dir / "report.json").exists()
+    assert not (bench.run_dir / "report.json").exists()
     assert len(bench.evaluations()) == 1
 
 
