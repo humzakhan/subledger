@@ -108,7 +108,7 @@ def format_amount(amount_minor: int, currency: str) -> str:
     return f"{sign}{whole}.{fraction:0{exponent}d}"
 
 
-def _is_float(value: object) -> bool:
+def _is_inexact(value: object) -> bool:
     return isinstance(value, float)
 
 
@@ -118,7 +118,7 @@ def _is_bool(value: object) -> bool:
 
 def parse_usd_micro(value: int | str) -> int:
     """Return micro-USD. A string such as "5.00" or an int of whole USD is accepted."""
-    if _is_float(value):
+    if _is_inexact(value):
         raise SubledgerError(
             ErrorCode.E_MONEY_FLOAT, "A floating point number was given where USD is required."
         )

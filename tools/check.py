@@ -121,7 +121,9 @@ def default_jobs() -> list[Job]:
     e2e_exits = frozenset({0, _PYTEST_NO_TESTS}) if E2E_NO_TESTS_OK else frozenset({0})
     py = sys.executable
     return [
-        command_job("lint", [[py, "-m", "ruff", "check", "."], [py, "-m", "ruff", "format", "--check", "."]]),
+        command_job(
+            "lint", [[py, "-m", "ruff", "check", "."], [py, "-m", "ruff", "format", "--check", "."]]
+        ),
         command_job("types", [[py, "-m", "pyright"]]),
         command_job("boundaries", [["lint-imports"]]),
         command_job("test", [[py, "-m", "pytest", "-m", "not e2e and not slow"]]),

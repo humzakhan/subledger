@@ -44,6 +44,8 @@ def test_req_001_04_check_runner_jobs_order_and_no_secrets() -> None:
     assert SECRET_WORDS.search((ROOT / "tools" / "check.py").read_text(encoding="utf-8")) is None
     assert not (ROOT / ".github" / "workflows").exists()
 
-    pyright = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pyright"]
+    pyright = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "pyright"
+    ]
     assert pyright["typeCheckingMode"] == "strict"
     assert pyright["include"] == ["src", "tools"]

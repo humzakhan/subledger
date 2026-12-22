@@ -1,4 +1,4 @@
-"""REQ-001-06: spec_check reports SC-01 for a REQ that no AC names, and passes on this repository."""
+"""REQ-001-06: spec_check reports SC-01 for a REQ that no AC names."""
 
 import json
 import subprocess

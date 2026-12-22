@@ -19,7 +19,7 @@ def test_req_002_15_content_id_vectors() -> None:
         {"outer": [{"v": float("inf")}]},
         {"path": "/home/user/x"},
         {"input_path": "C:\\data\\x"},
-        {"nested": {"run_path": "/tmp/x"}},
+        {"nested": {"run_path": "/var/run/x"}},
     ]
     for value in bad_values:
         with pytest.raises(SubledgerError) as raised:

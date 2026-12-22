@@ -7,7 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def banned_in_lock(lock_text: str, banned: set[str]) -> list[str]:
-    names = {entry["name"].lower().replace("_", "-") for entry in tomllib.loads(lock_text)["package"]}
+    names = {
+        entry["name"].lower().replace("_", "-") for entry in tomllib.loads(lock_text)["package"]
+    }
     return sorted(names & banned)
 
 
