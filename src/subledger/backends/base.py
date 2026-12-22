@@ -4,9 +4,25 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final, Literal, Protocol, Self, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    ValidationError,
+    model_validator,
+)
 
-from subledger.core import JsonValue, PrivacyClass
+from subledger.core import (
+    ErrorCode,
+    JsonValue,
+    PrivacyClass,
+    SubledgerError,
+    content_id,
+    sha256_file,
+)
 
 __all__ = [
     "DECISION_FILE",
@@ -148,9 +164,26 @@ class Predictor(Protocol):
 
 def job_spec_id(spec: JobSpec) -> str:
     """Return `content_id("js", spec dump)`."""
-    raise NotImplementedError
+    return content_id("js", spec.model_dump(mode="json"))
+
+
+def _mismatch() -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch")
 
 
 def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
     """Recompute every sha256. Raise `E_VALIDATION` `artifact_hash_mismatch` on any difference."""
-    raise NotImplementedError
+    try:
+        manifest = ArtifactManifest.model_validate_json((artifact_dir / MANIFEST_FILE).read_bytes())
+    except (OSError, ValidationError) as err:
+        raise _mismatch() from err
+    for entry in manifest.files:
+        # A listed path is a plain file name, so a manifest cannot point outside its directory.
+        if entry.path != Path(entry.path).name or entry.path in ("", ".", ".."):
+            raise _mismatch()
+        target = artifact_dir / entry.path
+        if target.is_symlink() or not target.is_file():
+            raise _mismatch()
+        if target.stat().st_size != entry.bytes or sha256_file(target) != entry.sha256:
+            raise _mismatch()
+    return manifest

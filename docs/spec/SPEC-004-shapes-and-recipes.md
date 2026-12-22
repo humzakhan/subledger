@@ -86,7 +86,7 @@ a model is added to the registry with a check of its name, size and licence.
 | Shape | Rungs (kind: model_ref, min_milestone) |
 |---|---|
 | Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 → `lora`: qwen3.5-9b, M1 |
-| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `payee_lookup` (recurring-payee rule): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
+| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `rules` (recurring-payee rule, method `payee_lookup`): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
 | Match | `rules`: None, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `reranker`: gte-reranker-modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `reranker`: qwen3-reranker-4b, M3 |
 | Detect | `rules`: None, M3 → `gradient_boosting`: classical-lightgbm, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `lora`: qwen3.5-2b, M3 |
 | Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
@@ -222,8 +222,10 @@ The validator is a function in the harness module and the REQ-004-23 test calls 
 - every `agent` line that starts with `subledger` names a command path in the `commands` table, and the only other
   `agent` command allowed is the generator command;
 - every value in `ids_in` equals the value of the same key in `ids_out` of an earlier line;
-- every `exit_code` is the flow's expected one: 0, 6 for `predict run` when an item needs review (REQ-013-19), and
-  4 for the refused `model promote` (`E_GATE_EVIDENCE_NOT_REAL`);
+- every `exit_code` is the flow's expected one: 0; 0 or 4 (`E_GATE_FAILED`, envelope `data` holds the report) for
+  `eval run`, because section 1.6 does not fix the verdict on synthetic data (SPEC-007 section 1.5); 6 for
+  `predict run` when an item needs review (REQ-013-19); and 4 for the refused `model promote`
+  (`E_GATE_EVIDENCE_NOT_REAL`);
 - no string in `argv`, `ids_out` or `ids_in` is an absolute path, so no path under the protected home appears.
 
 The test is skipped, with the reason "agent_session.jsonl not recorded yet", when the fixture is absent. A skipped

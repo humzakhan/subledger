@@ -4,7 +4,7 @@
 - Status: accepted
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04), [OUT-05](../01-outcomes.md#out-05)
 - Milestone: M0
-- Built by: S-M0-01 (repository, tooling), S-M0-04 (project storage, protected store, leak-scan helper)
+- Built by: S-M0-01 (repository, tooling), S-M0-04 (project storage, protected store, leak-scan helper), S-M0-15 (the `mcp` extra and the script entry point)
 
 Decisions behind this spec: [ADR-001](../adr/ADR-001-python-3-12-uv-core.md),
 [ADR-003](../adr/ADR-003-project-dir-storage.md),
@@ -22,7 +22,7 @@ milestone carries a `Trigger:` note that names the event that starts it.
 ### 1.1 Repository layout (the code repo)
 
 ```
-pyproject.toml            S-M0-01   all dependencies for M0 are declared here, once
+pyproject.toml            S-M0-01   all dependencies for M0 are declared here, once (S-M0-15 adds the `mcp` extra)
 uv.lock                   S-M0-01
 .python-version           S-M0-01   3.12
 tools/check.py            S-M0-01   the check runner, section 1.4 (no GitHub Actions workflow)
@@ -42,7 +42,8 @@ src/subledger/backends/   S-M0-09   SPEC-009 (in-process train and predict, base
 src/subledger/scoring/    S-M0-07   SPEC-007
 src/subledger/api/        S-M0-10   SPEC-013 (core API: operations that wire services together)
 src/subledger/cli/        S-M0-10   SPEC-013
-src/subledger/checks/, registry/, hardware/, surfaces/    M1 (see the Trigger notes in SPEC-005, SPEC-010, SPEC-013)
+src/subledger/surfaces/   S-M0-15   SPEC-013 section 1.9 (MCP manifest, stdio server, launcher)
+src/subledger/checks/, registry/, hardware/    M1 (see the Trigger notes in SPEC-005, SPEC-010)
 tools/spec_check/         S-M0-01   section 1.3
 tools/banned_deps.txt, tools/licence_allowlist.txt, tools/licence_scan.py   S-M0-01
 tools/synth_classify/     S-M0-13   synthetic data generator for the example
@@ -63,12 +64,18 @@ reports it to the coordinator.
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
 | extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
+| extra `mcp` | `mcp>=1` (the MCP server, SPEC-013 section 1.9; added by S-M0-15) |
 | dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `types-PyYAML`, `types-jsonschema` |
 
 Licence of the addition: `import-linter` is BSD-2-Clause. The S-M0-01 builder verifies it at the source on the day it
 locks it (AGENTS.md section 10). It is dev-only and never ships in the wheel.
 
-The extras `mcp` (M1), `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
+The extra `mcp` is declared in M0 ([ADR-020](../adr/ADR-020-mcp-server-in-m0.md)). S-M0-15 adds it to
+`pyproject.toml` and `uv.lock`; until that slice merges, both hold only what S-M0-01 declared. `mcp` is the
+official MCP Python SDK (MIT). The S-M0-15 builder verifies the licence at the source on the day it locks it
+(AGENTS.md section 10). The environment for the checks is `uv sync --group dev --extra train --extra mcp`.
+
+The extras `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
 that first uses it, so the M0 lock holds no platform-specific package that the licence scan (REQ-001-30)
 could not read (R-03 F-03-12). Test tooling is a dependency group so that the `core-only` job can install
 it without the `train` extra.
@@ -81,7 +88,7 @@ Entry points declared in `pyproject.toml`:
 
 ```toml
 [project.scripts]
-subledger = "subledger.cli.main:main"
+subledger = "subledger.cli.main:main"   # S-M0-15 changes this to "subledger.surfaces.launcher:main"
 
 # Entry-point groups (subledger.backends, subledger.predictors, subledger.checks, subledger.shapes)
 # are NOT declared in M0. The M0 backend registry is a plain dict in code (SPEC-009).
@@ -157,6 +164,7 @@ name `duckdb`, `sklearn` and the other external modules). The layer order below 
 one. A lower layer must never import a higher one.
 
 ```
+subledger.surfaces                     S-M0-15   MCP manifest, server, launcher
 subledger.cli                          S-M0-10   thin surface
 subledger.api                          S-M0-10   operations that wire services together
 subledger.scoring                      S-M0-07   evaluator, metrics, report, gate
@@ -180,6 +188,9 @@ Facts behind the order:
   No other package under `src/` may import it (tests may).
 
 Contracts:
+
+`subledger.surfaces` is not in the starting configuration below, because S-M0-01 has no such package. The
+integration task after S-M0-15 adds it as the top layer.
 
 | Name | Type | Rule |
 |---|---|---|
@@ -281,7 +292,8 @@ repository means the check runner, run on a fresh Linux VM on Boat, where the me
 before merge (`plans/M0-foundation/PLAN.md`, "When a slice fails"). M0 supports Linux only: macOS is untested
 (`plans/M0-foundation/PLAN.md`, "Open items").
 
-Invocation: `python -m tools.check`, after `uv sync --group dev --extra train --locked` with Python 3.12. The runner is
+Invocation: `python -m tools.check`, after `uv sync --group dev --extra train --extra mcp --locked` with Python 3.12
+(without `--extra mcp` until S-M0-15 has added the extra). The runner is
 `tools/check.py` (S-M0-01). It runs these jobs in this order, each in its own subprocess:
 
 | Job | Command |
@@ -386,7 +398,8 @@ budget, no evaluation quota, no `min_cell_size`, no approval timeout and no gate
 an agent can edit this file, so a value read from it cannot protect anything.
 `project init` takes `--budget-usd`, `--eval-quota` and `--min-cell-size` flags and
 writes them into the protected store (`controls` table, REQ-001-32). Defaults:
-evaluation quota 20 (a placeholder, see Q-007-2) and `min_cell_size` 10.
+budget 0, evaluation quota 20 (a placeholder, see Q-007-2) and `min_cell_size` 10. A budget of 0 means
+"no spend allowed", not "no limit".
 
 Unknown keys are rejected, so a budget or quota key in this file is an error.
 
@@ -405,7 +418,10 @@ class Project:
     root: Path
     config: ProjectConfig
     @classmethod
-    def init(cls, path: Path, name: str, *, protected_home: Path | None = None) -> "Project": ...
+    def init(cls, path: Path, name: str, *, protected_home: Path | None = None,
+             controls: ProtectedControls | None = None,                 # from `project init` flags
+             default_privacy_class: PrivacyClassName = "local_only") -> "Project": ...
+             # E_PROJECT_EXISTS when project.toml exists, or a binding record still points at an existing store
     @classmethod
     def open(cls, path: Path | None = None) -> "Project": ...   # upward search for project.toml
     def paths(self) -> "ProjectPaths": ...   # task_dir(name), dataset_dir(task, ds_id), run_dir(run_id), job_dir(job_id)
@@ -421,6 +437,7 @@ class RunStore:
     def create(self, task: str, config: dict[str, JsonValue], idempotency_key: str | None) -> "RunRecord": ...
     def get(self, run_id: str) -> "RunRecord": ...
     def list(self, task: str | None = None) -> list["RunRecord"]: ...
+    # Each run's record is `runs/<run_id>/record.json` (canonical JSON).
 
 # storage/index.py
 class Index:   # SQLite wrapper; WAL; foreign_keys=ON
@@ -437,7 +454,7 @@ class HoldoutState(BaseModel):
     carve_state: Literal["none", "pending", "complete"]   # REQ-006-23, REQ-006-25
 
 class FrozenControls(BaseModel):
-    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by}
+    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by, evaluation_kind}
     spec_hash: str; scorer_hash: str
     project_id: str; task: str; privacy_class: str; dataset_id: str   # the carve binding: later calls are checked against it (REQ-001-32)
 
@@ -447,7 +464,7 @@ class ProtectedControls(BaseModel):        # initial values come from `project i
 class ProtectedStore:
     root: Path
     @classmethod
-    def create(cls, protected_home: Path, project_id: str, controls: ProtectedControls) -> "ProtectedStore"   # project init only; creates the schema
+    def create(cls, protected_home: Path, project_id: str, controls: ProtectedControls, *, project_root: Path) -> "ProtectedStore"   # project init only; creates the schema
     @classmethod
     def open(cls, binding: "StoreBinding") -> "ProtectedStore"        # never creates; E_VALIDATION when the store, schema or meta is missing or differs
     def connect(self) -> sqlite3.Connection                    # protected.sqlite
@@ -461,6 +478,18 @@ class ProtectedStore:
     def holdout_lock(self, task: str, frozen: FrozenControls) -> HoldoutState
     def holdout_read(self, task: str) -> list[HoldoutRow]      # ONLY subledger.scoring may call this (SPEC-007)
     def holdout_write_predictions(self, task: str, run_id: str, rows: Sequence[dict[str, JsonValue]]) -> None
+    def bucket(self, key: str) -> int                          # bucket(salt, key); the salt never leaves the store (SPEC-006 section 1.4)
+    def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None   # outputs/<task>/<ref>.jsonl (REQ-013-35)
+    # Carve staging (SPEC-006 section 1.6). Only subledger.data.holdout calls these. No method returns a protected path (REQ-001-28).
+    def carve_record(self, task: str) -> "CarveRecord | None"   # the `carves` row
+    def carve_context(self, task: str) -> dict[str, JsonValue]  # meta key `carve:<task>`: provenance, mapping, split, privacy class, source path, summary
+    def begin_carve(self, task: str, *, source_name: str, source_sha256: str, ds_id: str, context: dict[str, JsonValue]) -> None   # a second pending row: E_HOLDOUT_NOT_LOCKED
+    def stage_holdout(self, task: str, rows: Sequence[HoldoutRow]) -> None
+    def has_holdout_rows(self, task: str) -> bool
+    def seal_source(self, task: str, source: Path, sha256: str) -> None
+    def sealed_matches(self, task: str) -> bool | None          # None: no sealed copy; False: digest differs
+    def verify_holdout_rows(self, task: str, holdout_hash: str) -> None   # E_VALIDATION unless the staged or final rows have this hash
+    def promote_holdout(self, task: str, holdout_hash: str) -> None       # verifies, then moves staging to holdout/<task>/rows.jsonl
 ```
 
 ### 1.7b `protected.sqlite` schema (version 1)
@@ -469,7 +498,7 @@ S-M0-04 owns this DDL. Other slices read and write these tables through their
 own services (SPEC-007) and never alter the DDL.
 
 ```sql
-CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, root, salt (hex, random at init)
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, root, salt (hex, random at init), carve:<task> (carve context while pending)
 CREATE TABLE controls(key TEXT PRIMARY KEY, value INTEGER NOT NULL CHECK (typeof(value) = 'integer'));   -- budget_total_micro_usd, holdout_eval_quota, min_cell_size
 CREATE TABLE frozen(task TEXT PRIMARY KEY, gate_json TEXT NOT NULL, metric_json TEXT NOT NULL, split_json TEXT NOT NULL,
   spec_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL, privacy_class TEXT NOT NULL, project_id TEXT NOT NULL,
