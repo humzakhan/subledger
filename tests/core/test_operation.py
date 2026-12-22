@@ -13,7 +13,7 @@ from subledger.core import (
     run_operation,
 )
 
-SECRET_TEXT = "ACME-INVOICE-4711 row text"
+ROW_TEXT = "ACME-INVOICE-4711 row text"
 
 
 class _Request(BaseModel):
@@ -80,14 +80,14 @@ def test_req_002_08_handler_errors_become_envelope() -> None:
     assert len(calls) == 1
 
     calls.clear()
-    envelope = _run(handler, {"name": SECRET_TEXT, "count": SECRET_TEXT, "bogus": SECRET_TEXT})
+    envelope = _run(handler, {"name": ROW_TEXT, "count": ROW_TEXT, "bogus": ROW_TEXT})
     assert calls == []
     assert envelope.ok is False
     assert envelope.errors[0].code is ErrorCode.E_VALIDATION
     message = envelope.errors[0].message
     assert "/count" in message
     assert "/bogus" in message
-    assert SECRET_TEXT not in message
+    assert ROW_TEXT not in message
     assert "ACME" not in envelope.to_json_line()
 
 
@@ -95,13 +95,13 @@ def test_req_002_09_unexpected_exception_is_internal() -> None:
     """REQ-002-09: any other exception is E_INTERNAL with a fixed message and no text leak."""
 
     def explodes(_request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
-        msg = SECRET_TEXT
+        msg = ROW_TEXT
         raise RuntimeError(msg)
 
     first = _run(explodes)
     assert first.ok is False
     assert [e.code for e in first.errors] == [ErrorCode.E_INTERNAL]
-    assert SECRET_TEXT not in first.to_json_line()
+    assert ROW_TEXT not in first.to_json_line()
     assert "Traceback" not in first.to_json_line()
     assert "RuntimeError" not in first.to_json_line()
 

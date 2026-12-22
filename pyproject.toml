@@ -54,6 +54,7 @@ environments = ["sys_platform == 'linux'"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
+pythonpath = ["."]
 testpaths = ["tests"]
 markers = [
     "e2e: end-to-end synthetic flow, labelled smoke",
@@ -133,8 +134,8 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["sklearn"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.backends.** -> sklearn"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.backends.** -> sklearn"]
+unmatched_ignored_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 name = "testing_is_test_only"
@@ -142,5 +143,5 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["subledger.testing"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.testing.** -> subledger.testing.**"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.testing.** -> subledger.testing.**"]
+unmatched_ignored_imports_alerting = "none"

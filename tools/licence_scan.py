@@ -91,8 +91,12 @@ def scan(
     """Return one finding per failing locked package."""
     findings: list[Finding] = []
     for name, version in _locked_packages(lock_text):
-        kwargs = {} if search_path is None else {"path": search_path}
-        dist = next(iter(Distribution.discover(name=name, **kwargs)), None)
+        found = (
+            Distribution.discover(name=name)
+            if search_path is None
+            else Distribution.discover(name=name, path=search_path)
+        )
+        dist = next(iter(found), None)
         if dist is None or dist.version != version:
             installed = "not installed" if dist is None else f"installed {dist.version}"
             findings.append(Finding("licence_metadata_missing", name, version, installed))
