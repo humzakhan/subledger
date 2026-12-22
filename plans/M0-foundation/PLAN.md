@@ -13,7 +13,7 @@ refusal (exit 8), integer money, the reservation arithmetic with its 30% buffer,
 at task load, and a holdout that is carved by a human with a secret salt into a sealed store. The report
 judges the candidate (TF-IDF with logistic regression) against three comparators (majority class, keyword rules and a train-only recurring-payee lookup), shows confidence intervals and accuracy at one frozen dev threshold, and states its isolation tier and scorer hash. Its headline number is the **incremental automation over the payee lookup**: reviews saved and accepted errors per 100 transactions (D16). A negative result completes M0.
 
-The synthetic flow in CI is a smoke test, labelled so, and promotion is refused for it
+The synthetic flow in the check run is a smoke test, labelled so, and promotion is refused for it
 ([RISK-01](../../docs/risks.md#risk-01)). The real number comes from the owner's own categorisation
 export, with a time-based holdout (gate part 2).
 
@@ -27,7 +27,7 @@ Outcomes advanced: [OUT-01](../../docs/01-outcomes.md#out-01) (first real number
 In scope: 105 requirements in 8 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
 SPEC-013 and one requirement of SPEC-008):
 
-1. Skeleton and contracts: repository, CI with a licence scan, `spec_check` limited to REQ to AC links,
+1. Skeleton and contracts: repository, the check runner `tools/check.py` with a licence scan, `spec_check` limited to REQ to AC links,
    envelope, error and exit codes, money and micro-USD types, the privacy refusal, `reserve_amount`.
 2. Task-spec loader for Classify. Every shape name is validated; only Classify is implemented; no plugin hook.
 3. Human-run, staged and resumable `data carve` (secret salt, sealed source file, lock written last, frozen gate and privacy binding), the protected store
@@ -110,7 +110,7 @@ Only wave 3 builds two slices at once (S-M0-04, S-M0-09). They share no file and
 
 | Slice | Owned paths |
 |---|---|
-| S-M0-01 | `pyproject.toml`, `uv.lock`, `.python-version`, `.github/workflows/ci.yml`, `src/subledger/__init__.py`, `src/subledger/py.typed`, `src/subledger/testing/__init__.py`, `src/subledger/core/**`, `src/subledger/jobs/__init__.py`, `src/subledger/jobs/budget.py`, `tools/__init__.py`, `tools/spec_check/**`, `tools/banned_deps.txt`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tests/conftest.py`, `tests/repo/**`, `tests/tools/**`, `tests/core/**`, `tests/jobs/test_budget.py` |
+| S-M0-01 | `pyproject.toml`, `uv.lock`, `.python-version`, `tools/check.py`, `src/subledger/__init__.py`, `src/subledger/py.typed`, `src/subledger/testing/__init__.py`, `src/subledger/core/**`, `src/subledger/jobs/__init__.py`, `src/subledger/jobs/budget.py`, `tools/__init__.py`, `tools/spec_check/**`, `tools/banned_deps.txt`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tests/conftest.py`, `tests/repo/**`, `tests/tools/**`, `tests/core/**`, `tests/jobs/test_budget.py` |
 | S-M0-03 | `src/subledger/taskspec/**`, `src/subledger/shapes/**`, `tests/taskspec/**`, `tests/shapes/**` |
 | S-M0-04 | `src/subledger/storage/**`, `src/subledger/data/**`, `src/subledger/testing/project.py`, `src/subledger/testing/leakscan.py`, `tests/storage/**`, `tests/data/**` |
 | S-M0-07 | `src/subledger/scoring/**`, `tests/scoring/**` |
@@ -128,8 +128,8 @@ not own stops and reports. A pair is merged one at a time, the one with fewer de
 
 The gate has four parts. All four must hold for M0 to close ([ADR-016](../../docs/adr/ADR-016-proof-first-m0.md)).
 
-1. **Synthetic flow in CI, labelled smoke.** On a clean checkout (Linux and macOS, Python 3.12,
-   `uv sync --group dev --extra train --locked`): `pytest -m e2e` runs the real CLI as a subprocess through
+1. **Synthetic flow in the check run, labelled smoke.** On a fresh Linux VM on Boat (Python 3.12,
+   `uv sync --group dev --extra train --locked`; macOS is untested, see Open items): `pytest -m e2e` runs the real CLI as a subprocess through
    the flow in SPEC-004 section 1.6. The report has `evidence` `smoke`, `promotable` false, the tier and
    scorer hash, the candidate and comparator rows and the incremental-automation block; the verdict equals the
    one `replay_gate` recomputes from the report, and the gate rules are tested with predetermined win, loss, tie and
@@ -138,9 +138,10 @@ The gate has four parts. All four must hold for M0 to close ([ADR-016](../../doc
    `requires_network = true` exits 8 and leaves nothing under `runs/`. `subledger.testing.leakscan` finds no
    holdout sentinel in the project directory or in any command output. Two runs in two directories give the
    same `dataset_hash`, metric counts, `holdout_hash`, artifact manifest hash and `report_id`.
-   Also: `pytest -m "not e2e and not slow"`, `ruff`, `pyright` (strict), `lint-imports`, `python -m tools.spec_check` and
-   `python -m tools.licence_scan` pass.
-2. **Owner-run real number (not in CI).** The owner exports a real categorisation history from their own
+   Also: `python -m tools.check` passes. Its jobs are `lint` (`ruff`), `types` (`pyright`, strict), `boundaries` (`lint-imports`),
+   `test` (`pytest -m "not e2e and not slow"`), `slow`, `spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`),
+   `e2e` and `core-only` (SPEC-001 section 1.4). GitHub Actions is disabled by owner decision.
+2. **Owner-run real number (not in the check run).** The owner exports a real categorisation history from their own
    books, runs `data carve` themselves (a human step, never an agent) with a time-based holdout, then `run start` and
    `eval run` by the runbook `docs/exercises/real-export-runbook.md` (REQ-004-22). The report shows the candidate against
    the three comparators with intervals, evidence `real`, the tier, and the **reviews saved and accepted errors per
@@ -256,4 +257,10 @@ Each is also in the spec named.
 
 ## Open items
 
-None block the first slice. Minor and nit findings of the gate review are added here as open questions, each with an owner, when that review closes. The owner's choice of export, and where the sealed source file goes, is recorded in the runbook (REQ-004-22) when the owner runs gate part 2.
+None block the first slice.
+
+- **macOS is untested.** M0 is checked on Linux only, on Boat VMs. GitHub Actions is disabled by owner decision, so the earlier
+  ubuntu and macos matrix is gone. Nothing in M0 is known to depend on macOS, but a macOS result for any M0 command is not known.
+  Owner: project owner. Due: M1, before the `local-mlx` backend work starts (it is macOS only).
+- The owner's choice of export, and where the sealed source file goes, is recorded in the runbook (REQ-004-22) when the owner runs gate part 2.
+- Minor and nit findings of the gate review are added here as open questions, each with an owner, when that review closes.
