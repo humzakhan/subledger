@@ -17,6 +17,8 @@ from subledger.testing.project import make_project
 
 TASK = "tag-memo"
 N_ROWS = 400
+# Payee names without digits: the holdout needs `gate.min_units` distinct payees.
+_SHOPS = ("ash", "birch", "cedar", "dune", "elm", "fir", "gale", "holm", "iris", "jade", "kelp")
 FIRST_HOLDOUT_ROW = 340  # a time split of 70/15/15 puts the newest 15 percent in the holdout
 
 
@@ -143,7 +145,7 @@ def write_csv(
             label = labels[i % len(labels)]
             marker = holdout_marker if i >= FIRST_HOLDOUT_ROW else ""
             day = (start + dt.timedelta(days=i)).isoformat()
-            row = [day, f"{label} memo {i} {marker}".strip(), label]
+            row = [day, f"{label} {_SHOPS[i % len(_SHOPS)]} memo {marker}".strip(), label]
             writer.writerow([*row, "x"] if extra_header else row)
 
 
