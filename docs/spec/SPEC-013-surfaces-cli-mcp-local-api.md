@@ -326,7 +326,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-36** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST call `ProtectedStore.check_binding` before they read, train on, score, print or write any data, and MUST refuse with `E_PRIVACY_REFUSED` (exit 8) when the task's privacy class differs from the frozen class (a `local_only` carve followed by an edited class, relaxed or tightened), and with `E_VALIDATION` for a mismatched task, project, dataset or run, with no file written and no output before the refusal.
 - **REQ-013-37** `[M0 · S-M0-15]` The MCP server MUST reject a tool call that holds an argument not in the tool's input fields in `TOOLS` with `E_VALIDATION`, naming the argument only, and MUST NOT call the operation.
 - **REQ-013-38** `[M0 · S-M0-15]` With the `mcp` package unimportable, `subledger.surfaces.launcher.main` MUST pass every argument list that does not start with `mcp serve` to `subledger.cli.main.main` unchanged, and `mcp serve` MUST exit 2 with a stderr line that names the `mcp` extra.
-- **REQ-013-39** `[M0 · S-M0-INT-C]` `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the hint of an `E_VALIDATION` error whose pointer names a field declared as `$ref: "#/$defs/money"` MUST name `subledger schema money`. The hint is fixed text; it carries no input value (REQ-013-35). Found by the first agent-session recording: the subject could not learn the money shape from the command list.
+- **REQ-013-39** `[M0 · S-M0-INT-C]` `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the hint of an `E_VALIDATION` error whose pointer names a field declared as `$ref: "#/$defs/money"` MUST name `subledger schema money`, and so MUST the help of the `--input` argument of `predict run` in the `commands` table. The hint is fixed text; it carries no input value (REQ-013-35). Found by the first agent-session recording: the subject could not learn the money shape from the command list.
 
 ## 3 Acceptance
 
@@ -365,7 +365,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-36** `[REQ-013-36]` `tests/cli/test_binding.py::test_req_013_36_binding_checked_before_any_output`
 - **AC-013-37** `[REQ-013-37]` `tests/surfaces/test_mcp_server.py::test_req_013_37_unknown_arguments_rejected` sends `budget_usd`, `eval_quota` and `min_cell_size` to `project_init`; each call returns `E_VALIDATION` and no project is created.
 - **AC-013-38** `[REQ-013-38]` `tests/surfaces/test_launcher.py::test_req_013_38_cli_runs_without_mcp_extra` blocks the `mcp` import in a subprocess, as `tests/repo/test_core_only.py` does.
-- **AC-013-39** `[REQ-013-39]` `tests/cli/test_meta.py::test_req_013_39_money_schema_and_hint` reads `schema money`, then sends `predict run` an input whose money field is the string `"42.50"` and checks the hint.
+- **AC-013-39** `[REQ-013-39]` `tests/cli/test_meta.py::test_req_013_39_money_schema_and_hint` reads `schema money`, then sends `predict run` an input whose money field is the string `"42.50"` and checks the hint, and checks the `--input` help in `commands --json`.
 
 ## 4 Failure modes
 
