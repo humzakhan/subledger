@@ -1,0 +1,45 @@
+"""The types that `schema` serves. The operation and its help read the same names."""
+
+from typing import Final
+
+from pydantic import BaseModel
+
+from subledger.api.models import (
+    CommandCatalog,
+    DoctorReport,
+    PredictResult,
+    PredictSummary,
+    ProjectInfo,
+    ReportRef,
+    RunStartResult,
+)
+from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
+from subledger.core.envelope import Envelope
+from subledger.core.errors import ErrorItem
+from subledger.data.models import ImportResult
+from subledger.scoring.models import Report
+from subledger.storage.project import ProjectConfig
+from subledger.taskspec.models import TaskSpec
+
+__all__ = ["MONEY_SCHEMA", "SCHEMA_MODELS", "SCHEMA_NAMES"]
+
+SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
+    "envelope": Envelope,
+    "error-item": ErrorItem,
+    "task-spec": TaskSpec,
+    "job-spec": JobSpec,
+    "report": Report,
+    "import-result": ImportResult,
+    "capabilities": Capabilities,
+    "artifact-manifest": ArtifactManifest,
+    "project-config": ProjectConfig,
+    "predict-result": PredictResult,
+    "command-catalog": CommandCatalog,
+    "run-start-result": RunStartResult,
+    "doctor-report": DoctorReport,
+    "project-info": ProjectInfo,
+    "predict-summary": PredictSummary,
+    "report-ref": ReportRef,
+}
+MONEY_SCHEMA: Final = "money"  # `$defs/money`, a definition with no model (REQ-013-39)
+SCHEMA_NAMES: Final = (*SCHEMA_MODELS, MONEY_SCHEMA)
