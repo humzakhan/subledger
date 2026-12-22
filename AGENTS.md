@@ -241,8 +241,11 @@ every ID you cite exists, every relative link resolves, and no placeholder text
 
 ## 12. Git and review
 
-- One slice per branch. Small commits. A message says what changed and which
-  IDs it serves (for example `S-M0-04: add run store (REQ-001-07)`).
+- One slice per branch. Small commits, in Conventional Commits form:
+  `<type>(<scope>): <summary>`. Types: `feat`, `fix`, `docs`, `test`, `refactor`,
+  `chore`, `ci`, `build`, `perf`. The scope is the slice ID (`S-M0-04`) or an area
+  (`spec`, `skills`, `plan`). The IDs a commit serves go in the subject or the body
+  (for example `feat(S-M0-04): add run store (REQ-001-07)`).
 - Do not rewrite shared history. Do not commit secrets, `.env` files, models,
   datasets or run directories.
 - Reviews are files under `reviews/` (see [reviews/README.md](reviews/README.md)).
@@ -261,3 +264,19 @@ every ID you cite exists, every relative link resolves, and no placeholder text
 - An unresolved point goes under "Open questions" with an owner and a due
   milestone. It is never hidden in prose.
 - Use the glossary terms exactly.
+
+## 14. Skills
+
+Project skills live in `.claude/skills/`. That folder is the one home for every
+harness. The coordinator owns the skills, not any slice. A skill explains how to
+do the work well and links to this file. It never overrides it. If a skill and
+this file disagree, this file wins and the skill is a bug to report.
+
+| Skill | Use it when |
+|---|---|
+| `subledger-build-slice` | You pick up a slice: order of work, checks, commits, hand-back |
+| `subledger-python` | You write Python: types, models, errors, money, safe edits |
+| `subledger-structure` | You decide where code goes: layers, module size, tests |
+| `subledger-efficiency` | You touch data or need repeatable output: DuckDB, ordering, seeds |
+| `subledger-course-correct` | Work drifts or surprises you: stop triggers, lessons log |
+| `subledger-review` | You review a slice: checklist, findings, approval |
