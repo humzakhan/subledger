@@ -18,9 +18,11 @@ from subledger.api.models import (
     DataCarveRequest,
     DoctorReport,
     DoctorRequest,
+    EvalOutput,
     EvalRunRequest,
     JsonSchemaDocument,
     ModelPromoteRequest,
+    PredictOutput,
     PredictRunRequest,
     ProjectInfo,
     ProjectInitRequest,
@@ -35,12 +37,17 @@ from subledger.core.errors import (
     ErrorItem,
     OpFailure,
     SubledgerError,
+    WarningItem,
 )
 from subledger.core.operation import OperationSpec, OpResult, run_operation
+from subledger.data.models import ImportResult
+from subledger.scoring.models import Champion, ScoringFailure
 
 __all__ = ["COMMANDS", "OPERATIONS", "Operation", "invoke"]
 
 _UNEXPECTED: ContextVar[Exception | None] = ContextVar("unexpected", default=None)
+# `OpFailure` has no warnings field, so a failed evaluation hands its warnings over here.
+_FAILURE_WARNINGS: ContextVar[tuple[WarningItem, ...]] = ContextVar("warnings", default=())
 
 
 class Operation(NamedTuple):
@@ -58,7 +65,15 @@ def _operation[Q: BaseModel](
 ) -> tuple[str, Operation]:
     def call(request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
         try:
-            return handler(request_model.model_validate(request))
+            result = handler(request_model.model_validate(request))
+            data = result.data
+            if data is not None and not isinstance(data, response_model):
+                # A union response: wrap the value in its root model.
+                result = result.model_copy(update={"data": response_model.model_validate(data)})
+            return result
+        except ScoringFailure as failure:
+            _FAILURE_WARNINGS.set(tuple(failure.warnings))
+            raise
         except (SubledgerError, OpFailure):
             raise
         except Exception as err:
@@ -82,13 +97,15 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
         _operation(
             "project.init", ProjectInitRequest, ProjectInfo, project.init_project, mutating=True
         ),
-        _operation("data.carve", DataCarveRequest, BaseModel, data.carve_data, mutating=True),
+        _operation("data.carve", DataCarveRequest, ImportResult, data.carve_data, mutating=True),
         _operation("run.start", RunStartRequest, RunStartResult, run.start_run, mutating=True),
-        _operation("eval.run", EvalRunRequest, BaseModel, evaluation.run_eval, mutating=True),
+        _operation("eval.run", EvalRunRequest, EvalOutput, evaluation.run_eval, mutating=True),
         _operation(
-            "model.promote", ModelPromoteRequest, BaseModel, model.promote_model, mutating=True
+            "model.promote", ModelPromoteRequest, Champion, model.promote_model, mutating=True
         ),
-        _operation("predict.run", PredictRunRequest, BaseModel, predict.run_predict, mutating=True),
+        _operation(
+            "predict.run", PredictRunRequest, PredictOutput, predict.run_predict, mutating=True
+        ),
         _operation("meta.commands", CommandsRequest, CommandCatalog, meta.list_commands),
         _operation("meta.schema", SchemaRequest, JsonSchemaDocument, meta.show_schema),
         _operation("meta.doctor", DoctorRequest, DoctorReport, meta.run_doctor),
@@ -127,6 +144,7 @@ def invoke(
     """
     found = OPERATIONS[operation]
     _UNEXPECTED.set(None)
+    _FAILURE_WARNINGS.set(())
     if not isinstance(request, BaseModel):
         try:
             request = found.spec.request_model.model_validate(request)
@@ -136,4 +154,5 @@ def invoke(
     error = _UNEXPECTED.get()
     if error is not None and on_unexpected is not None:
         on_unexpected(error)
-    return envelope
+    warnings = _FAILURE_WARNINGS.get()
+    return envelope.model_copy(update={"warnings": list(warnings)}) if warnings else envelope

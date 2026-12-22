@@ -1,18 +1,292 @@
-"""`eval.run`: the only module that reads the locked holdout (SPEC-007 section 1.1)."""
+"""`eval.run`: the only module that reads the locked holdout (SPEC-007 section 1.1).
 
+Order: run and lock checks, privacy binding, frozen spec hash, artifacts, quota charge, holdout
+read, score, files. Nothing is released before the charge.
+"""
+
+import json
 from collections.abc import Callable
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
+from subledger.backends.registry import load_predictor
+from subledger.backends.threshold import load_decision
+from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
+from subledger.core.ids import sha256_file
 from subledger.core.operation import OpResult
-from subledger.scoring.models import Report
+from subledger.core.types import utc_now_iso
+from subledger.data.split import EVALUATION_KIND
+from subledger.scoring.gate import replay_gate
+from subledger.scoring.metrics import (
+    Scored,
+    bootstrap_seed,
+    count_unscored_classes,
+    increment,
+    score_rung,
+    with_macro_intervals,
+)
+from subledger.scoring.models import (
+    CANDIDATE,
+    COMPARATORS,
+    RUNGS,
+    SCORER_VERSION,
+    GateInputs,
+    Report,
+    ScoringFailure,
+)
+from subledger.scoring.quota import Charge, charge_quota, record_report_id, recorded_report_id
+from subledger.scoring.report import (
+    load_report,
+    report_id_for,
+    report_warnings,
+    scorer_hash,
+    write_report,
+)
+from subledger.shapes.classify import payee_key
+from subledger.storage.runs import RunRecord, RunStore
+from subledger.taskspec.loader import load_task_file, spec_hash
+from subledger.taskspec.models import GateSpec, TaskSpec
 
 if TYPE_CHECKING:
     from subledger.backends.base import Predictor
     from subledger.storage.project import Project
+    from subledger.storage.protected import ProtectedStore
+    from subledger.storage.records import FrozenControls, HoldoutRow, HoldoutState
 
 __all__ = ["eval_run"]
+
+
+class _RunConfig(BaseModel):
+    """The keys of `config.json` that the scorer reads (SPEC-013 section 1.4)."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    task_version: int
+    task_spec_hash: str
+    dataset_ids: list[str]
+    dataset_hash: str
+    backend: str
+    recipe_id: str
+
+
+class _Shape(BaseModel):
+    """The `shape_config` keys of a Classify task; the loader has validated them."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    label_field: str
+    labels: list[str]
+    payee_field: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Rung:
+    name: str
+    predictor: "Predictor"
+    threshold: float | None
+    manifest: ArtifactManifest
+
+
+@dataclass(frozen=True, slots=True)
+class _Inputs:
+    """Everything resolved before the holdout is read."""
+
+    record: RunRecord
+    config: _RunConfig
+    shape: _Shape
+    frozen: "FrozenControls"
+    state: "HoldoutState"
+    charge: Charge
+    rungs: list[_Rung]
+    train_keys: frozenset[str]
+
+
+def _task_spec(project: "Project", task: str) -> TaskSpec:
+    path = project.paths().task_dir(task) / "task.yaml"
+    if not path.is_file():
+        raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "The task does not exist.")
+    return load_task_file(path)
+
+
+def _load_rungs(run_dir: Path, load: "Callable[[Path], Predictor]") -> list[_Rung]:
+    """Verify each rung's manifest, then read its frozen threshold and predictor."""
+    rungs: list[_Rung] = []
+    for name in RUNGS:
+        directory = run_dir / "artifacts" / name
+        manifest = verify_manifest(directory)
+        threshold = load_decision(directory).threshold
+        rungs.append(_Rung(name, load(directory), threshold, manifest))
+    return rungs
+
+
+def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
+    """Return the payee keys seen in train, to split the increment into repeat and new."""
+    import duckdb  # noqa: PLC0415 - heavy, loaded only when needed
+
+    path = run_dir / "inputs" / "train.parquet"
+    if not path.is_file():
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The run has no train file.")
+    with duckdb.connect() as db:
+        rows = db.execute(
+            "SELECT input_json FROM read_parquet(?) ORDER BY row_id", [str(path)]
+        ).fetchall()
+    keys = (_key(json.loads(str(value)), payee_field) for (value,) in rows)
+    return frozenset(key for key in keys if key)
+
+
+def _key(values: dict[str, JsonValue], payee_field: str) -> str:
+    text = values.get(payee_field)
+    return payee_key(text) if isinstance(text, str) else ""
+
+
+def _predict(
+    rung: _Rung, inputs: list[dict[str, JsonValue]]
+) -> tuple[list[str | None], list[float | None]]:
+    """Project each output onto its label and confidence. A missing value stays `None`."""
+    outputs = rung.predictor.predict(inputs)
+    if len(outputs) != len(inputs):
+        raise SubledgerError(ErrorCode.E_INTERNAL, "A predictor returned the wrong row count.")
+    labels: list[str | None] = []
+    confidences: list[float | None] = []
+    for output in outputs:
+        label, confidence = output.get("label"), output.get("confidence")
+        labels.append(label if isinstance(label, str) else None)
+        if isinstance(confidence, bool) or not isinstance(confidence, int | float):
+            confidences.append(None)
+        else:
+            confidences.append(float(confidence))
+    return labels, confidences
+
+
+def _score(
+    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str
+) -> tuple[Report, list[dict[str, JsonValue]]]:
+    """Return the report and the per-row predictions, which stay in the protected store."""
+    shape, frozen = inputs.shape, inputs.frozen
+    gate = GateSpec.model_validate(frozen.gate)
+    truths = [str(row.label.get(shape.label_field)) for row in rows]
+    keys = [_key(row.input, shape.payee_field) for row in rows]
+    # An empty key is its own unit; keys hold no ":" so the two kinds cannot collide.
+    units = [key or f"row:{row.row_id}" for key, row in zip(keys, rows, strict=True)]
+    repeat = [key in inputs.train_keys for key in keys]
+    n_units = len(set(units))
+    seed = bootstrap_seed(inputs.charge.holdout_hash)
+
+    scored: dict[str, Scored] = {}
+    for rung in inputs.rungs:
+        labels, confidences = _predict(rung, [row.input for row in rows])
+        scored[rung.name] = Scored.at_threshold(rung.name, labels, confidences, rung.threshold)
+    table = [score_rung(truths, scored[name], shape.labels) for name in RUNGS]
+    if n_units >= gate.min_units:
+        predictions = [scored[name].predicted for name in RUNGS]
+        table = with_macro_intervals(table, truths, predictions, shape.labels, units, seed)
+    by_rung = {row.rung: row for row in table}
+    candidate = by_rung[CANDIDATE]
+    baselines = [by_rung[name] for name in COMPARATORS]
+
+    gate_inputs = GateInputs(
+        primary=str(frozen.metric["primary"]),
+        floors=gate.floors,
+        baseline_margin=gate.baseline_margin,
+        coverage=gate.coverage,
+        max_accepted_error=gate.max_accepted_error,
+        min_holdout_rows=gate.min_holdout_rows,
+        min_units=gate.min_units,
+        candidate=CANDIDATE,
+        comparators=list(COMPARATORS),
+    )
+    verdict = replay_gate(gate_inputs, candidate, baselines, len(rows), n_units)
+    smoke = any(row.provenance == "synthetic" for row in rows)
+    split = dict(frozen.split)
+    for method, kind in EVALUATION_KIND.items():
+        if split.get("method") == method:
+            split["evaluation_kind"] = kind
+    served = next(rung for rung in inputs.rungs if rung.name == CANDIDATE)
+    manifest_path = inputs.record.run_dir / "artifacts" / CANDIDATE / MANIFEST_FILE
+    report = Report.model_validate(
+        {
+            "report_id": "",
+            "run_id": inputs.charge.run_id,
+            "generated_at": generated_at,
+            "task": inputs.charge.task,
+            "scorer_version": SCORER_VERSION,
+            "tier": "T1" if inputs.state.carve_state == "complete" else "T0",
+            "scorer_hash": inputs.charge.scorer_hash,
+            "evidence": "smoke" if smoke else "real",
+            "evidence_note": "synthetic holdout; smoke test only" if smoke else "real holdout",
+            "split": split,
+            "n_holdout": len(rows),
+            "holdout_hash": inputs.charge.holdout_hash,
+            "sampling_unit": "payee_key",
+            "n_units": n_units,
+            "candidate": candidate,
+            "baselines": baselines,
+            "increment": increment(
+                truths,
+                scored[CANDIDATE],
+                scored["payee_lookup"],
+                units,
+                repeat,
+                seed=seed,
+                min_units=gate.min_units,
+            ),
+            "n_unscored_classes": count_unscored_classes(truths, shape.labels),
+            "gate_inputs": gate_inputs,
+            "gate": verdict,
+            "promotable": verdict.passed and not smoke,
+            "teacher_margin": None,
+            "lineage": {
+                "task": inputs.charge.task,
+                "task_version": inputs.config.task_version,
+                "task_spec_hash": inputs.config.task_spec_hash,
+                "dataset_hash": inputs.config.dataset_hash,
+                "recipe_id": inputs.config.recipe_id,
+                "backend": inputs.config.backend,
+                "method": served.manifest.method,
+                "artifact_manifest_sha256": sha256_file(manifest_path),
+            },
+        }
+    )
+    report = report.model_copy(update={"report_id": report_id_for(report)})
+    per_row: list[dict[str, JsonValue]] = [
+        {
+            "row_id": row.row_id,
+            "rung": name,
+            "label": scored[name].predicted[i],
+            "accepted": scored[name].accepted[i],
+        }
+        for name in RUNGS
+        for i, row in enumerate(rows)
+    ]
+    return report, per_row
+
+
+def _stored(project: "Project", charge: Charge, report_id: str) -> Report | None:
+    """Return the stored report only if it is still the one that was charged."""
+    try:
+        report = load_report(project, charge.run_id)
+    except SubledgerError:
+        return None
+    same = report.report_id == report_id == report_id_for(report)
+    return report if same and report.run_id == charge.run_id else None
+
+
+def _outcome(report: Report) -> OpResult[Report]:
+    warnings = report_warnings(report)
+    if report.gate.passed:
+        return OpResult[Report](data=report, warnings=warnings, run_id=report.run_id)
+    codes = ", ".join(sorted({reason.code for reason in report.gate.reasons}))
+    error = ErrorItem(
+        code=ErrorCode.E_GATE_FAILED,
+        message=f"The gate failed: {codes}.",
+        hint=DEFAULT_HINTS[ErrorCode.E_GATE_FAILED],
+    )
+    raise ScoringFailure([error], data=report, run_id=report.run_id, warnings=warnings)
 
 
 def eval_run(
@@ -29,4 +303,51 @@ def eval_run(
     with `E_GATE_FAILED`, the report as `data` and the same warnings. Other refusals raise
     `SubledgerError`.
     """
-    raise NotImplementedError
+    record = RunStore(project).get(run_id)
+    store = project.protected()
+    state = store.holdout_state(task)
+    frozen, holdout_hash = state.frozen, state.holdout_hash
+    if not state.locked or frozen is None or holdout_hash is None:
+        raise SubledgerError(ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout is not locked.")
+    if record.task != task:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The run belongs to another task.")
+    spec = _task_spec(project, task)
+    config = _RunConfig.model_validate(record.config)
+    for dataset_id in config.dataset_ids:
+        store.check_binding(
+            task, privacy_class=spec.privacy.privacy_class.value, dataset_id=dataset_id
+        )
+    if spec_hash(spec) != frozen.spec_hash:
+        raise SubledgerError(ErrorCode.E_GATE_FAILED, "gate changed since lock")
+
+    charge = Charge(task, run_id, frozen.spec_hash, holdout_hash, scorer_hash())
+    recorded = recorded_report_id(store, charge)
+    if recorded is not None:
+        stored = _stored(project, charge, recorded)
+        if stored is not None:
+            return _outcome(stored)
+
+    shape = _Shape.model_validate(spec.shape_config)
+    inputs = _Inputs(
+        record=record,
+        config=config,
+        shape=shape,
+        frozen=frozen,
+        state=state,
+        charge=charge,
+        rungs=_load_rungs(record.run_dir, load or load_predictor),
+        train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
+    )
+    now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
+    seq = charge_quota(store, charge, now)
+    try:
+        rows = sorted(store.holdout_read(task), key=lambda row: row.row_id)
+        report, per_row = _score(inputs, rows, now)
+    except Exception:  # noqa: BLE001 - an error after the read must not carry row text out
+        raise SubledgerError(
+            ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
+        ) from None
+    record_report_id(store, seq, report.report_id)
+    store.holdout_write_predictions(task, run_id, per_row)
+    write_report(record.run_dir, report)
+    return _outcome(report)
