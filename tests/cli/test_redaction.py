@@ -1,11 +1,13 @@
 """A `local_only` task shows counts and references, never row content."""
 
 import logging
+import sys
 import warnings
 
 import pytest
 
 from subledger.api import predict as predict_module
+from subledger.storage.project import Project
 from subledger.testing import leakscan
 from tests.cli.conftest import TASK, carve_project, write_task
 
@@ -85,6 +87,15 @@ def test_req_013_35_local_only_output_has_no_row_content(
 
     assert "E_INTERNAL" in out[-2]
     assert "RuntimeError" in err[-2]
+    # The traceback is kept in the protected store only, one file per failed call.
+    logs = list((Project.open(project.root).protected().root / "logs").iterdir())
+    assert len(logs) == 2
+    for log in logs:
+        text = log.read_text(encoding="utf-8")
+        assert "Traceback" in text
+        assert _ERROR in text
+        if sys.platform != "win32":  # Windows has no POSIX mode bits
+            assert log.stat().st_mode & 0o777 == 0o600
     empty = tmp_path / "empty"
     empty.mkdir()
     hits = leakscan.scan(

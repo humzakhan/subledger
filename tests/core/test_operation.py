@@ -10,6 +10,7 @@ from subledger.core import (
     OpFailure,
     OpResult,
     SubledgerError,
+    WarningItem,
     run_operation,
 )
 
@@ -62,12 +63,16 @@ def test_req_002_08_handler_errors_become_envelope() -> None:
             ErrorItem(code=ErrorCode.E_GATE_FAILED, message="Gate failed.", hint="Improve it."),
             ErrorItem(code=ErrorCode.E_CHECK_FAILED, message="Check failed.", hint="Fix it."),
         ]
-        raise OpFailure(errors, _Response(echo="summary"), run_id="run_1", job_id="job_1")
+        warnings = [WarningItem(code="smoke_evidence", message="Smoke only.")]
+        raise OpFailure(
+            errors, _Response(echo="summary"), run_id="run_1", job_id="job_1", warnings=warnings
+        )
 
     envelope = _run(raises_failure)
     assert envelope.ok is False
     assert [e.code for e in envelope.errors] == [ErrorCode.E_GATE_FAILED, ErrorCode.E_CHECK_FAILED]
     assert envelope.data == {"echo": "summary"}
+    assert [w.code for w in envelope.warnings] == ["smoke_evidence"]
     assert (envelope.run_id, envelope.job_id) == ("run_1", "job_1")
 
     calls: list[object] = []

@@ -14,7 +14,7 @@ from typing import Final
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
-from subledger.core.ids import canonical_json, content_id, sha256_file
+from subledger.core.ids import canonical_json, content_id, random_id, sha256_file
 from subledger.core.types import JsonValue, utc_now_iso
 from subledger.storage.binding import StoreBinding
 from subledger.storage.bucket import bucket
@@ -325,6 +325,16 @@ class ProtectedStore:
     def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None:
         """Write `outputs/<task>/<ref>.jsonl`: raw `predict run` items (REQ-013-35)."""
         _write_jsonl(self._task_dir("outputs", task) / f"{safe_segment(ref)}.jsonl", rows)
+
+    def write_traceback(self, text: str) -> None:
+        """Write `logs/<id>.log`: the traceback of an `E_INTERNAL` (SPEC-002 section 1.3).
+
+        A traceback can hold row text, so this is the only place it is written.
+        """
+        directory = self.root / "logs"
+        private_mkdir(directory)
+        data = text.encode("utf-8", errors="backslashreplace")
+        atomic_write_bytes(directory / f"{random_id('err')}.log", data, mode=0o600)
 
     # Carve staging (SPEC-006 section 1.6). Only `subledger.data.holdout` calls these.
 
