@@ -5,9 +5,30 @@ The models are at most 9B parameters and run on your machine.
 
 > The big model designs, the small model works, and code decides.
 
-Status: **planning (v0.x)**, revised after two design reviews (R-01, R-02). This repository holds the plan, the specifications
-and the decisions. There is no application code yet. Code starts with milestone
-M0 ([plans/roadmap.md](plans/roadmap.md)).
+Status: **M0 built (v0.x)**. The M0 foundation is in: the CLI, the core API,
+storage, the synthetic task flow, scoring, and the MCP server (`research` and
+`use` profiles). It is ready to try on synthetic data and on a real export
+following the runbook. M1 and later are planned only
+([plans/roadmap.md](plans/roadmap.md)).
+
+## Install and try it
+
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+```
+uv sync --group dev --extra train --extra mcp --locked
+uv run subledger doctor
+uv run subledger commands
+```
+
+Extras:
+
+- `train`: scikit-learn, for the baseline recipes.
+- `mcp`: the MCP server (`subledger mcp serve --profile research` or `use`).
+  It never exposes holdout rows, approval, promotion or budget changes.
+
+Try a real export with [docs/exercises/real-export-runbook.md](docs/exercises/real-export-runbook.md).
+Real client data stays on your machine and never goes in this repo.
 
 ## Why
 
@@ -100,7 +121,7 @@ Read in this order.
 | [docs/templates/](docs/templates/) | Templates for specs, slices, ADRs and reviews. |
 | [plans/planning-brief.md](plans/planning-brief.md) | The decisions made with the owner. Source of truth for this planning run. |
 | [plans/roadmap.md](plans/roadmap.md) | M0 to M7 with exit criteria. |
-| `plans/M0-foundation/` | The M0 slices (S-M0-01 to S-M0-11). Only M0 is planned to slice level. |
+| `plans/M0-foundation/` | The M0 plan and slices (`PLAN.md`, `slices/`). Only M0 is planned to slice level. |
 | [reviews/](reviews/README.md) | Review process and review files (R-nn). |
 | [skills/](skills/README.md) | Planned agent skills (listed only). |
 | [backends/](backends/README.md) | Training backend packages (planned). |
