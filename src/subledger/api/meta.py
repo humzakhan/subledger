@@ -32,7 +32,6 @@ from subledger.core.errors import (
     OpFailure,
     SubledgerError,
 )
-from subledger.core.ids import sha256_file
 from subledger.core.operation import OpResult
 from subledger.data.models import ImportResult
 from subledger.scoring.models import Report
@@ -115,10 +114,9 @@ def _tier(project: Project, task: str) -> str:
     if state == "pending":
         return "pending"
     record = store.carve_record(task)
-    sealed = store.sealed_source(task)
-    if state == "complete" and record is not None and sealed is not None and sealed.is_file():
-        return "T1" if sha256_file(sealed) == record.source_sha256 else "T0"
-    return "T0"
+    return (
+        "T1" if state == "complete" and record is not None and store.sealed_matches(task) else "T0"
+    )
 
 
 def _project_checks(flag: Path | None) -> list[DoctorCheck]:
