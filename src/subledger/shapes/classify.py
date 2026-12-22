@@ -83,12 +83,14 @@ def validate_config(
 ) -> list[ConfigIssue]:
     """Return every problem in a Classify `shape_config`; [] means valid (REQ-004-05)."""
     issues = [
-        _issue(f"/{key}", "Unknown shape_config key.")
+        _issue("/" + key.replace("~", "~0").replace("/", "~1"), "Unknown shape_config key.")
         for key in sorted(shape_config.keys() - _CONFIG_KEYS)
     ]
     label_prop = _string_property(output_schema, shape_config.get("label_field"))
     if label_prop is None:
         issues.append(_issue("/label_field", "label_field must be a string property of output."))
+    if any(name != shape_config.get("label_field") for name in _properties(output_schema)):
+        issues.append(_issue("/label_field", "The output must hold only the label field."))
     issues += _label_issues(shape_config.get("labels"), label_prop)
     text_fields = _strings(shape_config.get("text_fields"))
     if not text_fields or any(_string_property(input_schema, f) is None for f in text_fields):
