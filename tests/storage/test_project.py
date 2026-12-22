@@ -18,7 +18,6 @@ def _snapshot(root: Path) -> dict[str, bytes]:
     }
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_req_001_15_init_creates_layout(tmp_path: Path) -> None:
     """REQ-001-15: init MUST create exactly the layout and a 0700 protected store, and open
     MUST reject any other key in project.toml."""
@@ -32,7 +31,8 @@ def test_req_001_15_init_creates_layout(tmp_path: Path) -> None:
         "tasks",
     ]
     assert project.protected().root == (tmp_path / "protected" / project.config.project_id)
-    assert project.protected().root.stat().st_mode & 0o777 == 0o700
+    if sys.platform != "win32":  # Windows has no POSIX mode bits
+        assert project.protected().root.stat().st_mode & 0o777 == 0o700
     toml_path = project.root / "project.toml"
     text = toml_path.read_text(encoding="utf-8")
     parsed = tomllib.loads(text)
