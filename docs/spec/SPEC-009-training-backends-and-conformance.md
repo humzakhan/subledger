@@ -177,7 +177,7 @@ Baselines (`baselines.py`, no sklearn, integer counting):
 
 **Decision threshold** (`backends/threshold.py`, no sklearn). `select_threshold(dev, max_accepted_error)` takes the dev rows as `(confidence, correct)` pairs and returns `float | None`: sort the distinct confidences ascending; for each `c`, accepted = rows with `confidence >= c`; return the first (lowest) `c` for which `accepted > 0` and `errors/accepted <= max_accepted_error` (compared as `Fraction`); return `None` when there is no such `c` or no dev row. `decide(confidence, threshold)` returns `threshold is not None and confidence >= threshold`. Both are written to `decision.json` at `fetch_artifacts` and are the only decision code that `predict run` and `eval run` use.
 
-Dev metrics for each rung are computed by `scoring.metrics` (SPEC-007) from `dev_predictions.parquet` and never read the holdout.
+Dev metrics for each rung are computed by `scoring.metrics` (SPEC-007) from `dev_predictions.parquet` and never read the holdout. The run operation in `subledger.api` (S-M0-10) calls `scoring.metrics`; `subledger.backends` writes `dev_predictions.parquet` and never imports `subledger.scoring` (SPEC-001 section 1.2 layers).
 
 `LocalCpuBackend.submit` trains in the calling process (the detached worker is M1, ADR-015)
 and returns `JobHandle(handle_id="lc_" + job_spec_id(spec)[3:])`; `status` then reports `succeeded` or
