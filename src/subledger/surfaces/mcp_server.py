@@ -23,7 +23,7 @@ from mcp.server.stdio import stdio_server
 from mcp.shared.exceptions import MCPError
 
 from subledger.api.context import open_project
-from subledger.core.errors import SubledgerError
+from subledger.core.errors import ErrorItem, OpFailure, SubledgerError
 from subledger.surfaces import mcp_calls
 from subledger.surfaces.mcp_manifest import TOOLS
 
@@ -35,6 +35,12 @@ type Context = ServerRequestContext[dict[str, object]]
 _REPORT_PREFIX, _REPORT_SUFFIX = mcp_calls.REPORT_TEMPLATE.split("{run_id}")
 
 
+def _refused(item: ErrorItem) -> MCPError:
+    """The protocol error for one operation error: its code and message."""
+    message = f"{item.code}: {item.message}"
+    return MCPError(code=types.INVALID_PARAMS, message=message, data={"code": str(item.code)})
+
+
 def _guarded[T](work: Callable[[], T], report: Callable[[str], None]) -> T:
     """Run a handler body. No exception text reaches the client or a log."""
     try:
@@ -42,9 +48,9 @@ def _guarded[T](work: Callable[[], T], report: Callable[[str], None]) -> T:
     except MCPError:
         raise
     except SubledgerError as error:
-        message = f"{error.code.value}: {error.message}"
-        data = {"code": error.code.value}
-        raise MCPError(code=types.INVALID_PARAMS, message=message, data=data) from None
+        raise _refused(error.to_item()) from None
+    except OpFailure as failure:
+        raise _refused(failure.errors[0]) from None
     except Exception as error:  # noqa: BLE001 - re-raised as an error without the text
         report(type(error).__name__)
         raise MCPError(code=types.INTERNAL_ERROR, message="Internal error.") from None

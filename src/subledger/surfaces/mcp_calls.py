@@ -132,17 +132,21 @@ def _no_run() -> SubledgerError:
     return SubledgerError(ErrorCode.E_RUN_NOT_FOUND, "No report for a run with that id.")
 
 
-def _json_object(path: Path, inside: Path) -> dict[str, JsonValue]:
-    """Read a JSON file that really lies in `inside`: no link may lead out of the run."""
+def _json_object(path: Path, inside: Path) -> tuple[str, dict[str, JsonValue]]:
+    """Read a JSON file that really lies in `inside`, and return its text and object.
+
+    No link may lead out of the run.
+    """
     if not path.is_file() or path.resolve().parent != inside:
         raise _no_run()
     try:
-        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        value: JsonValue = json.loads(text)
     except (OSError, ValueError):
         raise _no_run() from None
     if not isinstance(value, dict):
         raise _no_run()
-    return value
+    return text, value
 
 
 def read_report(root: Path | None, run_id: str) -> str:
@@ -155,14 +159,14 @@ def read_report(root: Path | None, run_id: str) -> str:
     run_dir = project.root.resolve() / "runs" / run_id
     if not run_dir.is_dir() or run_dir.resolve() != run_dir:
         raise _no_run()
-    config = _json_object(run_dir / "config.json", run_dir)
+    _, config = _json_object(run_dir / "config.json", run_dir)
     task = str(config.get("task"))
     frozen = bound_controls(project, load_task(project, task))  # also checks the binding
     run_of_task(project, task, run_id)
     if "local_only" in (frozen.privacy_class, config.get("privacy_class")):
         message = "The report of a local_only task stays under runs/. Use eval_run for a reference."
         raise SubledgerError(ErrorCode.E_PRIVACY_REFUSED, message)
-    report = _json_object(run_dir / "report.json", run_dir)
+    text, report = _json_object(run_dir / "report.json", run_dir)
     if report.get("task") != task or report.get("run_id") != run_id:
         raise _no_run()
-    return (run_dir / "report.json").read_text(encoding="utf-8")
+    return text
