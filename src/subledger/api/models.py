@@ -1,0 +1,217 @@
+"""Request and result models of the M0 operations (SPEC-013 section 1.4).
+
+A request field name is the destination of its CLI argument: `--budget-usd` is `budget_usd` and
+`PATH` is `path`. A surface can therefore build every request from `COMMANDS` alone.
+`project` is the global `--project` option.
+"""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel
+
+from subledger.scoring.models import Report
+
+__all__ = [
+    "ArgSpec",
+    "CommandCatalog",
+    "CommandSpec",
+    "CommandsRequest",
+    "DataCarveRequest",
+    "DoctorCheck",
+    "DoctorReport",
+    "DoctorRequest",
+    "EvalOutput",
+    "EvalRunRequest",
+    "JsonSchemaDocument",
+    "ModelPromoteRequest",
+    "PredictItem",
+    "PredictOutput",
+    "PredictResult",
+    "PredictRunRequest",
+    "PredictSummary",
+    "ProjectInfo",
+    "ProjectInitRequest",
+    "ReportRef",
+    "RunStartRequest",
+    "RunStartResult",
+    "RungDev",
+    "SchemaRequest",
+]
+
+
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    project: Path | None = None
+
+
+class ProjectInitRequest(_Request):
+    path: Path
+    name: str | None = None  # default: the directory name
+    budget_usd: str | None = None  # decimal string; never a float
+    eval_quota: int | None = None
+    min_cell_size: int | None = None
+
+
+class DataCarveRequest(_Request):
+    task: str
+    file: Path | None = None  # omitted with `resume`
+    provenance: Literal["real", "synthetic"]
+    mapping_file: Path | None = None
+    resume: bool = False
+
+
+class RunStartRequest(_Request):
+    task: str
+    # The second name of each list is the MCP input field of SPEC-013 section 1.9.
+    dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
+    backend: str = "local-cpu"
+    seed: int = 1337
+    param: list[str] = Field(  # each "KEY=VALUE"
+        default_factory=list, validation_alias=AliasChoices("param", "params")
+    )
+
+
+class EvalRunRequest(_Request):
+    task: str
+    run: str
+
+
+class ModelPromoteRequest(_Request):
+    task: str
+    run: str
+
+
+class PredictRunRequest(_Request):
+    task: str
+    run: str
+    input: str | None = None  # JSON text
+    file: Path | None = None  # JSON object, JSON array or JSON Lines
+
+
+class CommandsRequest(_Request):
+    pass
+
+
+class SchemaRequest(_Request):
+    type: str
+
+
+class DoctorRequest(_Request):
+    pass
+
+
+class ProjectInfo(BaseModel):
+    project_id: str
+    name: str
+    path: str
+    schema_version: int
+    created_at: str
+    default_privacy_class: str
+
+
+class RungDev(BaseModel):
+    rung: str
+    dev_correct: int
+    n_dev: int
+    threshold: float | None  # the frozen dev threshold of REQ-009-31; a metric, not money
+
+
+class RunStartResult(BaseModel):
+    run_id: str
+    backend: str
+    task: str
+    dataset_ids: list[str]
+    dataset_hash: str
+    n_train: int
+    n_dev: int
+    rungs: list[RungDev]  # dev results only, never the holdout
+
+
+class PredictItem(BaseModel):
+    label: str
+    confidence: float
+    needs_review: bool
+
+
+class PredictResult(BaseModel):
+    run_id: str
+    rung: str
+    items: list[PredictItem]
+
+
+class PredictSummary(BaseModel):
+    run_id: str
+    rung: str
+    n_items: int
+    n_needs_review: int
+    result_ref: str
+
+
+class ReportRef(BaseModel):
+    report_id: str
+    run_id: str
+    evidence: Literal["real", "smoke"]
+    tier: str
+    gate_passed: bool
+    reason_codes: list[str]
+    report_path: str  # relative to the project
+
+
+class EvalOutput(RootModel[Report | ReportRef]):
+    """The `data` of `eval.run`: `ReportRef` for a `local_only` task."""
+
+
+class PredictOutput(RootModel[PredictSummary | PredictResult]):
+    """The `data` of `predict.run`: `PredictSummary` for a `local_only` task."""
+
+
+class DoctorCheck(BaseModel):
+    id: str
+    status: Literal["ok", "warn", "fail"]
+    message: str
+    hint: str | None
+
+
+class DoctorReport(BaseModel):
+    ok: bool
+    checks: list[DoctorCheck]
+
+
+class ArgSpec(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: str  # "PATH" for an argument, "--task" for an option or flag
+    kind: Literal["argument", "option", "flag"]
+    type: Literal["str", "int", "path", "bool", "choice"]
+    required: bool
+    choices: list[str] | None
+    repeatable: bool
+    help: str
+
+
+class CommandSpec(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    path: list[str]
+    summary: str
+    operation: str  # key in OPERATIONS
+    args: list[ArgSpec]
+    mutating: bool
+    costly: bool
+    supports_dry_run: bool
+    supports_idempotency: bool
+    interactive_only: bool
+    output_type: str
+    exit_codes: list[int]
+    mcp_tool: str | None
+
+
+class CommandCatalog(BaseModel):
+    catalog_version: Literal[1]
+    commands: list[CommandSpec]
+
+
+class JsonSchemaDocument(RootModel[dict[str, JsonValue]]):
+    """The `data` of `schema TYPE`: the JSON Schema itself."""
