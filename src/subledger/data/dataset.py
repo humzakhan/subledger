@@ -4,18 +4,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
-
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, content_id, sha256_bytes
 from subledger.core.types import JsonValue
+from subledger.storage.parquet import parquet_bytes
 
 __all__ = [
     "DatasetRecord",
     "Quarantined",
     "make_record",
-    "parquet_bytes",
     "write_dataset_files",
 ]
 
@@ -69,15 +66,6 @@ def make_record(
     )
 
 
-def parquet_bytes(columns: dict[str, pa.DataType], rows: Sequence[dict[str, object]]) -> bytes:
-    """Return a Parquet file with exactly these columns, in this order."""
-    schema = pa.schema(list(columns.items()))
-    table = pa.Table.from_pylist(list(rows), schema=schema)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    sink = pa.BufferOutputStream()
-    pq.write_table(table, sink)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    return sink.getvalue().to_pybytes()
-
-
 def _json_text(value: dict[str, JsonValue]) -> str:
     return canonical_json(value).decode("utf-8")
 
@@ -97,17 +85,16 @@ def write_dataset_files(
         msg = "only train and dev rows may be written to the project"
         raise ValueError(msg)
     ordered = sorted(records, key=lambda record: record.row_id)
-    text = pa.string()
     rows = parquet_bytes(
         {
-            "row_id": text,
-            "split": text,
-            "input_json": text,
-            "label_json": text,
-            "input_hash": text,
-            "label_hash": text,
-            "group_key": text,
-            "source_row": pa.int64(),
+            "row_id": "string",
+            "split": "string",
+            "input_json": "string",
+            "label_json": "string",
+            "input_hash": "string",
+            "label_hash": "string",
+            "group_key": "string",
+            "source_row": "int64",
         },
         [
             {
@@ -124,7 +111,7 @@ def write_dataset_files(
         ],
     )
     rejected = parquet_bytes(
-        {"source_row": pa.int64(), "reason_code": text, "field": text},
+        {"source_row": "int64", "reason_code": "string", "field": "string"},
         [
             {"source_row": q.source_row, "reason_code": q.reason_code, "field": q.field}
             for q in sorted(quarantine, key=lambda q: q.source_row)
@@ -134,7 +121,11 @@ def write_dataset_files(
         name: content_id("ph", [r.row_id for r in ordered if r.split == name])
         for name in ("train", "dev")
     }
-    full = {**manifest, "rows_sha256": sha256_bytes(rows), "partition_hashes": hashes}
+    full: dict[str, JsonValue] = {
+        **manifest,
+        "rows_sha256": sha256_bytes(rows),
+        "partition_hashes": hashes,
+    }
     directory.mkdir(parents=True, exist_ok=True)
     atomic_write_bytes(directory / "rows.parquet", rows)
     atomic_write_bytes(directory / "quarantine.parquet", rejected)

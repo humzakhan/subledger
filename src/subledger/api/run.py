@@ -78,6 +78,8 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     spec = load_task(project, request.task)  # 1
     descriptor = require_implemented(spec.shape)  # 2
+    if descriptor.recipe is None:
+        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, "This shape has no recipe.")
     frozen = bound_controls(project, spec, request.dataset)  # 3 and 4
     for dataset_id in request.dataset:  # 5
         if (
@@ -98,8 +100,6 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         ),
     )
     selection = select_rows(project, spec.name, request.dataset)  # 8
-    if descriptor.recipe is None:
-        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, "This shape has no recipe.")
     rungs = list(descriptor.recipe.training_methods)
     candidate = rungs[-1]
     spec_id = spec_hash(spec)
@@ -177,7 +177,7 @@ def _jobs(  # noqa: PLR0913, PLR0917 - the inputs of one JobSpec, already valida
             seed=request.seed,
             budget_cap_micro_usd=0,
         )
-        for method, rung in zip(methods, descriptor.ladder, strict=False)
+        for method, rung in zip(methods, descriptor.ladder, strict=True)
     ]
 
 

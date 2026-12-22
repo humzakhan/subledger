@@ -1,8 +1,6 @@
 """Read a source file and run the per-row pipeline (SPEC-006 section 1.3)."""
 
 import re
-import shutil
-import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -11,8 +9,6 @@ from pathlib import Path
 from typing import Final
 
 import duckdb
-import pyarrow as pa
-import pyarrow.parquet as pq
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError as SchemaError
 
@@ -22,10 +18,13 @@ from subledger.core.types import JsonValue
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
 from subledger.data.mapping import check_mapping, default_mapping, properties_of
 from subledger.data.models import ImportMapping, MoneySource
+from subledger.storage.parquet import ParquetError, read_parquet
 from subledger.taskspec.models import TaskSpec
+from subledger.taskspec.schemas import strict_validator
 
 __all__ = ["SourceTable", "Validated", "read_source", "validate_rows"]
 
+_GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _INTEGER: Final = re.compile(r"-?\d+")
 _DECIMAL: Final = re.compile(r"-?\d+(\.\d+)?")
@@ -55,38 +54,31 @@ def _invalid(message: str) -> SubledgerError:
 def _read_csv(path: Path) -> SourceTable:
     if not path.read_bytes().removeprefix(b"\xef\xbb\xbf").strip():
         raise _invalid("The CSV file has no header row.")
-    with tempfile.TemporaryDirectory() as scratch:
-        # DuckDB reads a path as a glob pattern, so a name with `*?[` needs a plain copy.
-        if any(mark in str(path) for mark in "*?["):
-            path = Path(shutil.copyfile(path, Path(scratch) / "source.csv"))
-        con = duckdb.connect()
-        try:
-            cursor = con.execute(
-                "SELECT * FROM read_csv(?, header = true, all_varchar = true, delim = ',', "
-                "quote = '\"', escape = '\"')",
-                [str(path)],
-            )
-            columns = [str(item[0]) for item in cursor.description or []]
-            values = cursor.fetchall()
-        except duckdb.Error as err:
-            # DuckDB's message quotes the offending line, so it is not passed on.
-            raise _invalid("The file is not a readable UTF-8 CSV with a header row.") from err
-        finally:
-            con.close()
+    # DuckDB reads a path as a glob pattern, even when a file has that exact name.
+    con = duckdb.connect()
+    try:
+        cursor = con.execute(
+            "SELECT * FROM read_csv(?, header = true, all_varchar = true, delim = ',', "
+            "quote = '\"', escape = '\"')",
+            [str(path).translate(_GLOB_ESCAPES)],
+        )
+        columns = [str(item[0]) for item in cursor.description or []]
+        values = cursor.fetchall()
+    except duckdb.Error as err:
+        # DuckDB's message quotes the offending line, so it is not passed on.
+        raise _invalid("The file is not a readable UTF-8 CSV with a header row.") from err
+    finally:
+        con.close()
     rows = [dict(zip(columns, row, strict=True)) for row in values]
     return SourceTable(columns, frozenset(), rows)
 
 
 def _read_parquet(path: Path) -> SourceTable:
     try:
-        table = pq.read_table(path)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    except (pa.ArrowException, OSError) as err:
+        table = read_parquet(path)
+    except ParquetError as err:
         raise _invalid("The file is not a readable Parquet file.") from err
-    floats = frozenset(
-        field.name for field in table.schema if pa.types.is_floating(field.type)
-    )
-    rows: list[dict[str, object]] = table.to_pylist()
-    return SourceTable(list(table.column_names), floats, rows)
+    return SourceTable(table.columns, table.float_columns, table.rows)
 
 
 def read_source(path: Path) -> SourceTable:
@@ -101,6 +93,16 @@ def read_source(path: Path) -> SourceTable:
     raise _invalid("The source file must be .csv or .parquet.")
 
 
+def _from_text(value: str, kind: JsonValue) -> JsonValue:
+    if kind == "integer" and _INTEGER.fullmatch(value):
+        return int(value)
+    if kind == "number" and _DECIMAL.fullmatch(value):
+        return float(value)
+    if kind == "boolean" and value in {"true", "false"}:
+        return value == "true"
+    return value
+
+
 def _coerce(value: object, schema: dict[str, JsonValue]) -> JsonValue:
     """Turn a source cell into the JSON type the schema names. A misfit stays as it is."""
     kind = schema.get("type")
@@ -109,13 +111,7 @@ def _coerce(value: object, schema: dict[str, JsonValue]) -> JsonValue:
     if isinstance(value, Decimal):
         value = str(value)
     if isinstance(value, str):
-        if kind == "integer" and _INTEGER.fullmatch(value):
-            return int(value)
-        if kind == "number" and _DECIMAL.fullmatch(value):
-            return float(value)
-        if kind == "boolean" and value in {"true", "false"}:
-            return value == "true"
-        return value
+        return _from_text(value, kind)
     if isinstance(value, int) and not isinstance(value, bool) and kind == "string":
         return str(value)
     if isinstance(value, bool | int | float):
@@ -147,8 +143,13 @@ def _failed_property(error: SchemaError) -> str | None:
     required = error.validator_value
     instance = error.instance
     if error.validator == "required" and isinstance(required, list) and isinstance(instance, dict):
-        return next((str(name) for name in required if name not in instance), None)
+        return next((str(name) for name in required if name not in instance), None)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType] - untyped jsonschema data
     return None
+
+
+def _validator(schema: dict[str, JsonValue]) -> Draft202012Validator:
+    """The strict validator (a float is never an integer) with format checks on."""
+    return type(strict_validator(schema))(schema, format_checker=FormatChecker())
 
 
 def _first_failure(validator: Draft202012Validator, value: JsonValue) -> str | None:
@@ -168,17 +169,42 @@ def _date_is_valid(value: JsonValue) -> bool:
     return True
 
 
+def _float_money(column: str) -> SubledgerError:
+    return SubledgerError(ErrorCode.E_MONEY_FLOAT, f"Column '{column}' has a float type.")
+
+
 def _check_float_money(table: SourceTable, mapping: ImportMapping) -> None:
     for source in mapping.inputs.values():
         if isinstance(source, MoneySource) and source.amount_column in table.float_columns:
-            raise SubledgerError(
-                ErrorCode.E_MONEY_FLOAT, f"Column '{source.amount_column}' has a float type."
-            )
+            raise _float_money(source.amount_column)
 
 
-def validate_rows(
-    spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None
-) -> Validated:
+def _inputs(
+    row: dict[str, object],
+    mapping: ImportMapping,
+    properties: dict[str, dict[str, JsonValue]],
+    required: list[JsonValue],
+) -> tuple[dict[str, JsonValue], str | None]:
+    """Build the input object. The second value names a money field that could not be parsed."""
+    found: dict[str, JsonValue] = {}
+    unparsable: str | None = None
+    for name, source in mapping.inputs.items():
+        if isinstance(source, MoneySource):
+            if _is_empty(row[source.amount_column]) and name not in required:
+                continue
+            # The column type can hide a float, so the cell is checked too.
+            if isinstance(row[source.amount_column], float):
+                raise _float_money(source.amount_column)
+            try:
+                found[name] = _money(row, source)
+            except SubledgerError:
+                unparsable = name
+        elif not _is_empty(row[source]):
+            found[name] = _coerce(row[source], properties.get(name, {}))
+    return found, unparsable
+
+
+def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
     """Map, parse, validate and identify every row. A repeated `row_id` is kept once."""
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     unmapped = check_mapping(chosen, spec.input_schema, table.columns)
@@ -187,8 +213,8 @@ def validate_rows(
     output_properties = properties_of(spec.output_schema)
     required = spec.input_schema.get("required")
     required_names = required if isinstance(required, list) else []
-    input_validator = Draft202012Validator(spec.input_schema, format_checker=FormatChecker())
-    output_validator = Draft202012Validator(spec.output_schema, format_checker=FormatChecker())
+    input_validator = _validator(spec.input_schema)
+    output_validator = _validator(spec.output_schema)
     time_field = spec.split.time_field if spec.split.method == "time" else None
     label_field = spec.shape_config.get("label_field")
     labels = spec.shape_config.get("labels")
@@ -196,18 +222,7 @@ def validate_rows(
     records: dict[str, DatasetRecord] = {}
     quarantine: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
-        input_obj: dict[str, JsonValue] = {}
-        unparsable: str | None = None
-        for name, source in chosen.inputs.items():
-            if isinstance(source, MoneySource):
-                if _is_empty(row[source.amount_column]) and name not in required_names:
-                    continue
-                try:
-                    input_obj[name] = _money(row, source)
-                except SubledgerError:
-                    unparsable = name
-            elif not _is_empty(row[source]):
-                input_obj[name] = _coerce(row[source], input_properties.get(name, {}))
+        input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
         if unparsable is not None:
             quarantine.append(Quarantined(number, "amount_unparsable", unparsable))
             continue

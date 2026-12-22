@@ -7,7 +7,8 @@ import pytest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import sha256_file
 from subledger.data import CarveRequest, CarveStep, carve
-from subledger.storage import Project
+from subledger.storage import HoldoutRow, Project
+from subledger.taskspec.loader import load_task_file, spec_hash
 from subledger.testing.leakscan import scan
 from subledger.testing.project import (
     make_project,
@@ -19,16 +20,27 @@ from subledger.testing.project import (
 TASK = "classify-expense"
 
 
-class Interrupted(Exception):
+class InterruptedCarveError(Exception):
     """Stands for a crash between two carve steps."""
 
 
 def _stop_at(step: CarveStep):
     def checkpoint(reached: CarveStep) -> None:
         if reached == step:
-            raise Interrupted
+            raise InterruptedCarveError
 
     return checkpoint
+
+
+def _stray_row() -> HoldoutRow:
+    return HoldoutRow(
+        row_id="row_0000000000000000",
+        input_hash="in_0000000000000000",
+        group_key="in_0000000000000000",
+        input={"description": "fictional"},
+        label={"category": "meals"},
+        provenance="synthetic",
+    )
 
 
 def _setup(tmp_path: Path, name: str) -> tuple[Project, Path, CarveRequest]:
@@ -43,7 +55,7 @@ def _setup(tmp_path: Path, name: str) -> tuple[Project, Path, CarveRequest]:
 
 
 def _interrupt(project: Project, request: CarveRequest, step: CarveStep) -> None:
-    with pytest.raises(Interrupted):
+    with pytest.raises(InterruptedCarveError):
         carve(project, request, scorer_hash="sc_stub", checkpoint=_stop_at(step))
 
 
@@ -51,6 +63,56 @@ def _code(project: Project, request: CarveRequest, environ: dict[str, str] | Non
     with pytest.raises(SubledgerError) as caught:
         carve(project, request, scorer_hash="sc_stub", environ=environ)
     return caught.value
+
+
+def _assert_stray_rows_refused(tmp_path: Path) -> None:
+    # Rows that are already in the protected store are never locked unchecked.
+    project, source, request = _setup(tmp_path, "stray")
+    store = project.protected()
+    store.holdout_append(TASK, [_stray_row()])
+    assert _code(project, request).code is ErrorCode.E_VALIDATION
+    assert store.carve_record(TASK) is None
+    assert source.is_file()
+
+    project, source, request = _setup(tmp_path, "appended")
+    store = project.protected()
+    _interrupt(project, request, "recorded")
+    store.holdout_append(TASK, [_stray_row()])
+    resumed = _code(project, request.model_copy(update={"resume": True}))
+    assert resumed.code is ErrorCode.E_VALIDATION
+    assert source.is_file()
+    assert not store.holdout_state(TASK).locked
+
+
+def _assert_resume_refusals(tmp_path: Path) -> None:
+    """A second pending record, an agent resume of real data, an unknown provenance."""
+    project, source, request = _setup(tmp_path, "twice")
+    _interrupt(project, request, "recorded")
+    with pytest.raises(SubledgerError) as second:
+        project.protected().begin_carve(
+            TASK, source_name=source.name, source_sha256="0" * 64, ds_id="ds_0", context={}
+        )
+    assert second.value.code is ErrorCode.E_HOLDOUT_NOT_LOCKED
+
+    project, source, request = _setup(tmp_path, "agent-resume")
+    _interrupt(project, request.model_copy(update={"provenance": "real"}), "recorded")
+    resume = request.model_copy(update={"provenance": "real", "resume": True})
+    refusal = _code(project, resume, {"SUBLEDGER_AGENT": "1"})
+    assert refusal.code is ErrorCode.E_APPROVAL_REQUIRED
+    assert source.is_file()
+    assert not project.protected().holdout_state(TASK).locked
+
+    con = project.protected().connect()
+    with con:
+        con.execute(
+            "UPDATE meta SET value = replace(value, '\"real\"', '\"other\"') WHERE key = ?",
+            (f"carve:{TASK}",),
+        )
+    con.close()
+    unknown = _code(project, resume, {"SUBLEDGER_AGENT": "1"})
+    assert unknown.code is ErrorCode.E_VALIDATION
+    assert "unknown provenance" in unknown.message
+    assert source.is_file()
 
 
 def test_req_006_23_carve_seals_source_and_keeps_holdout_protected(tmp_path: Path) -> None:
@@ -67,6 +129,12 @@ def test_req_006_23_carve_seals_source_and_keeps_holdout_protected(tmp_path: Pat
         assert record.source_sha256 == sha256_file(source)
         assert not store.holdout_state(TASK).locked
 
+    with pytest.raises(SubledgerError) as wrong:
+        store.seal_source(TASK, source, "0" * 64)
+    assert "source_digest_mismatch" in wrong.value.message
+
+    _assert_stray_rows_refused(tmp_path)
+
     project, source, request = _setup(tmp_path, "full")
     store = project.protected()
     digest = sha256_file(source)
@@ -80,15 +148,20 @@ def test_req_006_23_carve_seals_source_and_keeps_holdout_protected(tmp_path: Pat
 
     assert seen == [(s, False) for s in ("recorded", "staged", "sealed", "deleted", "moved")]
     assert not source.exists()
-    sealed = store.sealed_source(TASK)
-    assert sealed is not None
-    assert sha256_file(sealed) == digest
+    assert store.sealed_matches(TASK) is True
+    assert sha256_file(store.root / "sealed" / TASK / source.name) == digest
     assert len(store.holdout_read(TASK)) == 6
     assert scan(project.root, ["HOLDOUTONLY"]) == []
     state = store.holdout_state(TASK)
     assert state.locked
     assert state.frozen is not None
     assert state.frozen.scorer_hash == "sc_stub"
+    assert outcome.data is not None
+    spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
+    assert state.frozen.privacy_class == "local_only"
+    assert state.frozen.spec_hash == spec_hash(spec)
+    assert state.frozen.project_id == project.config.project_id
+    assert state.frozen.dataset_id == outcome.data.ds_id
     assert state.frozen.split["cutoff"] == {"dev_cut": "2026-01-29", "holdout_cut": "2026-02-04"}
     con = store.connect()
     (salt,) = con.execute("SELECT value FROM meta WHERE key = 'salt'").fetchone()
@@ -111,9 +184,7 @@ def test_req_006_25_carve_resume_and_agent_real_refused(tmp_path: Path) -> None:
         assert refused.value.code is ErrorCode.E_HOLDOUT_NOT_LOCKED
         assert _code(project, request).code is ErrorCode.E_HOLDOUT_NOT_LOCKED
 
-        outcome = carve(
-            project, request.model_copy(update={"resume": True}), scorer_hash="sc_stub"
-        )
+        outcome = carve(project, request.model_copy(update={"resume": True}), scorer_hash="sc_stub")
 
         assert outcome.data is not None
         assert outcome.data.n_holdout == 6
@@ -131,6 +202,8 @@ def test_req_006_25_carve_resume_and_agent_real_refused(tmp_path: Path) -> None:
     assert "source_digest_mismatch" in error.message
     assert source.is_file()
     assert not project.protected().holdout_state(TASK).locked
+
+    _assert_resume_refusals(tmp_path)
 
     project, source, request = _setup(tmp_path, "agent")
     real = request.model_copy(update={"provenance": "real"})

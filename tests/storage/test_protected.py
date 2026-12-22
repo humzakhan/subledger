@@ -10,6 +10,7 @@ import pytest
 
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.ids import content_id
 from subledger.storage import (
     FrozenControls,
     HoldoutRow,
@@ -65,10 +66,12 @@ def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     source.chmod(0o644)
     digest = __import__("hashlib").sha256(source.read_bytes()).hexdigest()
 
-    store.begin_carve(TASK, source_name="source.csv", source_sha256=digest, ds_id="ds_0", context={})
+    store.begin_carve(
+        TASK, source_name="source.csv", source_sha256=digest, ds_id="ds_0", context={}
+    )
     store.stage_holdout(TASK, [_row(1)])
     store.seal_source(TASK, source, digest)
-    store.promote_holdout(TASK)
+    store.promote_holdout(TASK, content_id("hh", [_row(1).row_id]))
     store.holdout_append(TASK, [_row(2)])
     store.holdout_write_predictions(TASK, "run_0", [{"label": "meals"}])
     store.write_outputs(TASK, "ref_0", [{"label": "meals"}])
@@ -80,7 +83,9 @@ def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     }
     assert f"sealed/{TASK}/source.csv" in modes
     assert f"outputs/{TASK}/ref_0.jsonl" in modes
-    assert {name: mode for name, (is_dir, mode) in modes.items() if mode != 0o600 and not is_dir} == {}
+    assert {
+        name: mode for name, (is_dir, mode) in modes.items() if mode != 0o600 and not is_dir
+    } == {}
     assert {name: mode for name, (is_dir, mode) in modes.items() if mode != 0o700 and is_dir} == {}
 
 
@@ -118,7 +123,7 @@ def test_req_001_28_only_storage_touches_protected_paths() -> None:
     offenders = [
         (path.relative_to(package).as_posix(), needle)
         for path in sorted(package.rglob("*.py"))
-        # `storage` owns the paths; `testing` passes `protected_home` to `Project.init` (tests only).
+        # `storage` owns the paths; `testing` (test-only) passes `protected_home` to init.
         if path.relative_to(package).parts[0] not in {"storage", "testing"}
         for needle in ("protected_home", "holdout/", "sealed/", "platformdirs")
         if needle in path.read_text(encoding="utf-8")
@@ -165,6 +170,15 @@ def test_req_001_31_binding_record_reopen_and_exchanged_ids(
     _raises(ErrorCode.E_VALIDATION, lambda: Project.open(second.root))
     first_toml.write_text(first_text, encoding="utf-8")
     second_toml.write_text(second_text, encoding="utf-8")
+
+    outer = tmp_path / "outer"
+    _raises(ErrorCode.E_VALIDATION, lambda: Project.init(outer / "in", "in", protected_home=outer))
+    assert not outer.exists()
+    third = Project.init(tmp_path / "third", "third")
+    con = third.protected().connect()
+    con.execute("DROP TABLE frozen")
+    con.close()
+    _raises(ErrorCode.E_VALIDATION, lambda: Project.open(third.root))
 
     shutil.rmtree(first.protected().root)
     _raises(ErrorCode.E_VALIDATION, lambda: Project.open(first.root))

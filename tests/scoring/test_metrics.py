@@ -47,6 +47,7 @@ def test_req_007_06_worked_vector_and_rounding() -> None:
     # Per class: a tp 3, fn 1, fp 0; b tp 2, fn 1, fp 1; c tp 3, fn 0, fp 1.
     assert round(row.metrics["macro_f1"].value, 7) == 0.7936508
     assert abs(row.metrics["macro_f1"].value - 50 / 63) < 1e-12
+    assert (row.metrics["macro_f1"].num, row.metrics["macro_f1"].den) == (50, 63)
     accuracy = row.metrics["accuracy"]
     assert (accuracy.num, accuracy.den, accuracy.value) == (8, 10, 0.8)
 
@@ -61,9 +62,11 @@ def test_req_007_06_worked_vector_and_rounding() -> None:
 
     # macro_f1 averages the classes with support; the others are counted.
     only_a = score_rung(
-        ["a", "a"], Scored.at_threshold("majority", ["a", "a"], [1, 1], 0.0), LABELS
+        ["a", "a"], Scored.at_threshold("majority", ["a", "b"], [1, 1], 0.0), ["a", "b"]
     )
-    assert only_a.metrics["macro_f1"].value == 0.0  # no labelled class has support here
+    macro = only_a.metrics["macro_f1"]
+    assert (macro.num, macro.den) == (2, 3)  # 1/3 if the unsupported class were averaged in
+    assert count_unscored_classes(["a", "a"], ["a", "b"]) == 1
     assert count_unscored_classes(truths, ["a", "b", "c", "d"]) == 1
 
 
@@ -72,7 +75,7 @@ def test_req_007_31_accuracy_at_frozen_threshold(tmp_path: Path) -> None:
     artifact = tmp_path / "artifacts" / "tfidf_logreg"
     write_artifact(artifact, "tfidf_logreg", 0.6, LABELS)
     dev = tmp_path / "dev.parquet"
-    truth = ["meals", "meals", "software", "travel"]
+    truth = ["meals", "meals", "software", "travel", "meals"]
     with duckdb.connect() as db:
         db.execute("CREATE TABLE dev(row_id VARCHAR, label_json VARCHAR)")
         db.executemany(
@@ -87,16 +90,19 @@ def test_req_007_31_accuracy_at_frozen_threshold(tmp_path: Path) -> None:
             DevPrediction("r1", "travel", 0.6),  # equal to the threshold: accepted, and wrong
             DevPrediction("r2", "software", 0.59),  # to review, though right
             DevPrediction("r3", "travel", 0.8),
+            DevPrediction("r4", "travel", 0.5),  # to review and wrong: not an accepted error
         ],
     )
 
     result = dev_metrics("tfidf_logreg", artifact, dev)
 
-    assert (result.n_dev, result.dev_correct, result.threshold) == (4, 3, 0.6)
+    assert (result.n_dev, result.dev_correct, result.threshold) == (5, 3, 0.6)
+    automation = result.automation
+    assert (automation.n_accepted, automation.n_review, automation.accepted_errors) == (3, 2, 1)
     at_threshold = result.metrics["accuracy_at_coverage"]
     assert (at_threshold.num, at_threshold.den) == (2, 3)
     coverage = result.automation.achieved_coverage
-    assert (coverage.num, coverage.den) == (3, 4)
+    assert (coverage.num, coverage.den) == (3, 5)
     (artifact / "decision.json").write_text("{}", "utf-8")
     with pytest.raises(SubledgerError):
         dev_metrics("tfidf_logreg", artifact, dev)

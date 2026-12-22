@@ -48,6 +48,7 @@ class LockedProject:
     root: Path
     dataset_id: str
     cli: Cli
+    carve: Result  # the `data carve` that locked the holdout
 
     def run(self, *args: str) -> Result:
         return self.cli(*args, "--project", str(self.root), "--json")
@@ -149,26 +150,52 @@ def write_csv(
             writer.writerow([*row, "x"] if extra_header else row)
 
 
+def carve_project(  # noqa: PLR0913 - one keyword per setting a test varies
+    cli: Cli,
+    tmp_path: Path,
+    mode: Sequence[str],
+    *,
+    name: str = "demo",
+    labels: Sequence[str] = ("alpha", "bravo"),
+    privacy_class: str = "local_only",
+    holdout_marker: str = "",
+    extra_header: str = "",
+) -> tuple[Path, Result]:
+    """Make a project with one task and carve it. `mode` is `("--json",)` or `()`."""
+    root = make_project(tmp_path, name=name).root
+    write_task(root, labels, privacy_class)
+    source = tmp_path / "rows.csv"
+    write_csv(source, labels, holdout_marker, extra_header)
+    result = cli(
+        "data", "carve", "--task", TASK, str(source), "--provenance", "synthetic",
+        "--project", str(root), *mode,
+    )  # fmt: skip
+    assert result.code == 0, result.stdout
+    return root, result
+
+
 @pytest.fixture
 def locked(tmp_path: Path, cli: Cli) -> Callable[..., LockedProject]:
     """Make a project with one task whose holdout is carved and locked."""
 
     def build(
         *,
+        name: str = "demo",
         labels: Sequence[str] = ("alpha", "bravo"),
         privacy_class: str = "local_only",
         holdout_marker: str = "",
         extra_header: str = "",
     ) -> LockedProject:
-        root = make_project(tmp_path, name="demo").root
-        write_task(root, labels, privacy_class)
-        source = tmp_path / "rows.csv"
-        write_csv(source, labels, holdout_marker, extra_header)
-        result = cli(
-            "data", "carve", "--task", TASK, str(source), "--provenance", "synthetic",
-            "--project", str(root), "--json",
-        )  # fmt: skip
-        assert result.code == 0, result.stdout
-        return LockedProject(root, result.envelope["data"]["ds_id"], cli)
+        root, result = carve_project(
+            cli,
+            tmp_path,
+            ("--json",),
+            name=name,
+            labels=labels,
+            privacy_class=privacy_class,
+            holdout_marker=holdout_marker,
+            extra_header=extra_header,
+        )
+        return LockedProject(root, result.envelope["data"]["ds_id"], cli, result)
 
     return build

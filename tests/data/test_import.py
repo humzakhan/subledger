@@ -11,7 +11,9 @@ from pydantic import ValidationError
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.operation import OpResult
 from subledger.data import CarveRequest, ImportMapping, ImportResult, MoneySource, carve
+from subledger.data.importer import SourceTable, validate_rows
 from subledger.storage import Project
+from subledger.taskspec.loader import load_task_file
 from subledger.testing.project import (
     make_project,
     synthetic_rows,
@@ -20,7 +22,9 @@ from subledger.testing.project import (
 )
 
 
-def _carve(project: Project, path: Path, mapping: ImportMapping | None = None) -> OpResult[ImportResult]:
+def _carve(
+    project: Project, path: Path, mapping: ImportMapping | None = None
+) -> OpResult[ImportResult]:
     request = CarveRequest(
         task="classify-expense", file=path, provenance="synthetic", mapping=mapping
     )
@@ -50,6 +54,8 @@ def test_req_006_01_formats(tmp_path: Path) -> None:
     rows = synthetic_rows(40)
     bom = write_csv(tmp_path / "bom [1].csv", rows)
     bom.write_bytes(b"\xef\xbb\xbf" + bom.read_bytes())
+    # Read as a glob pattern, "bom [1].csv" names this other file.
+    write_csv(tmp_path / "bom 1.csv", synthetic_rows(30))
     assert _result(_carve(_project(tmp_path, "a"), bom)).n_accepted == 40
 
     parquet = tmp_path / "rows.parquet"
@@ -145,6 +151,23 @@ def test_req_006_04_money_parse_and_float_parquet(tmp_path: Path) -> None:
     other = _project(tmp_path, "b")
     assert _fails(other, floats).code is ErrorCode.E_MONEY_FLOAT
     assert floats.is_file()
+
+    table = pa.Table.from_pylist(synthetic_rows(40))
+    encoded = tmp_path / "dictionary.parquet"
+    pq.write_table(
+        table.set_column(
+            table.column_names.index("amount"), "amount", pa.array([1.5] * 40).dictionary_encode()
+        ),
+        encoded,
+    )
+    assert _fails(other, encoded).code is ErrorCode.E_MONEY_FLOAT
+
+    # A float cell under a column type that does not say float.
+    spec = load_task_file(other.paths().task_dir("classify-expense") / "task.yaml")
+    row: dict[str, object] = {**synthetic_rows(1)[0], "amount": 1.5}
+    with pytest.raises(SubledgerError) as hidden:
+        validate_rows(spec, SourceTable(list(row), frozenset(), [row]), None)
+    assert hidden.value.code is ErrorCode.E_MONEY_FLOAT
 
 
 def test_req_006_08_provenance_required_and_recorded(tmp_path: Path) -> None:

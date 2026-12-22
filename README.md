@@ -76,7 +76,7 @@ Two rules shape everything else:
 
 | User | Surface | When |
 |---|---|---|
-| Coding agents (Claude Code, Codex) | CLI `subledger <noun> <verb> --json` first, then the MCP server | M0 (CLI), M1 (MCP `research`), M2 (MCP `use`) |
+| Coding agents (Claude Code, Codex) | CLI `subledger <noun> <verb> --json` first, then the MCP server | M0 (CLI and MCP `research` and `use`), more tools from M1 |
 | Developers | CLI and Python library | M0 |
 | Accountants, bookkeepers, small businesses | Subledger Desktop: pick a preset, import your history, verify labels, train, use | M4 |
 
