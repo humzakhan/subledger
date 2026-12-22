@@ -78,7 +78,11 @@ class TfidfFit:
 
 
 def require_sklearn() -> None:
-    """Raise `E_BACKEND_UNAVAILABLE` with the install hint when sklearn cannot be imported."""
+    """Import sklearn, or raise `E_BACKEND_UNAVAILABLE` with the install hint.
+
+    Single-thread math is set first, before the numeric libraries load (REQ-009-12).
+    """
+    os.environ.update(dict.fromkeys(_THREAD_VARIABLES, "1"))
     try:
         importlib.import_module("sklearn")
         importlib.import_module("sklearn.linear_model")
@@ -98,8 +102,6 @@ def fit_tfidf(
     seed: int,
 ) -> TfidfFit:
     """Fit TF-IDF and logistic regression; write `weights.safetensors` and `featurizer.json`."""
-    # Single-thread math, set before the numeric libraries load (REQ-009-12).
-    os.environ.update(dict.fromkeys(_THREAD_VARIABLES, "1"))
     require_sklearn()
     np = importlib.import_module("numpy")
     sparse = importlib.import_module("scipy.sparse")
