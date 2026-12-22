@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, override
 
 import pytest
 
-from subledger.backends import Capabilities, register_backend
-from subledger.backends.local_cpu import LocalCpuBackend
+from subledger.backends import Capabilities, register_backend, registry
+from subledger.backends.local_cpu import BACKEND_NAME, LocalCpuBackend
 from subledger.cli.main import main
 from subledger.core.envelope import Envelope
 from subledger.scoring.gate import replay_gate
@@ -114,6 +114,13 @@ class _FlaggedBackend(LocalCpuBackend):
         return super().capabilities().model_copy(update=self._flags)
 
 
+@pytest.fixture
+def restored_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give the test its own backend registry. pytest puts the real one back afterwards."""
+    monkeypatch.setattr(registry, "_BACKENDS", {BACKEND_NAME: LocalCpuBackend})
+
+
+@pytest.mark.usefixtures("restored_registry")
 def test_req_004_16_privacy_refusal_exit_8_and_no_side_effects(
     workspace: "Workspace",
     monkeypatch: pytest.MonkeyPatch,
@@ -150,21 +157,25 @@ def test_req_004_16_privacy_refusal_exit_8_and_no_side_effects(
         assert not [path for path in (workspace.project / "runs").rglob("*") if path.is_file()]
 
 
-def _plant_sentinels(workspace: "Workspace") -> None:
+def _plant_sentinels(workspace: "Workspace") -> int:
     """Mark the rows of the last month (all in the holdout of a 70/15/15 time split) with a text
     and a label sentinel, and the rows of the first month (train) with another text sentinel.
+    Return the number of rows marked for the holdout.
     """
     source = workspace.generate()
     header, *lines = source.read_text(encoding="utf-8").splitlines()
     planted = [header]
+    n_holdout_marked = 0
     for line in lines:
         day, description, amount, currency, label = line.split(",")
         if day >= "2025-12-01":
             description, label = f"{description} zzholdouttext", "zzholdoutlabel"
+            n_holdout_marked += 1
         elif day < "2025-02-01":
             description = f"{description} zztraintext"
         planted.append(",".join((day, description, amount, currency, label)))
     source.write_text("".join(f"{line}\n" for line in planted), encoding="utf-8")
+    return n_holdout_marked
 
 
 @_needs_sklearn
@@ -183,11 +194,23 @@ def test_req_004_17_holdout_rows_absent_from_project_dir(
         text.replace("bank_fees]", "bank_fees, zzholdoutlabel]"), encoding="utf-8"
     )
     workspace = replace(workspace, task_file=task_with_sentinel)
-    _plant_sentinels(workspace)
+    n_marked = _plant_sentinels(workspace)
     flow = workspace.run_flow()
+    # Every row was accepted, and the time split holds out the latest rows, so a holdout at least
+    # as large as the marked month holds all of it. Counts only.
+    assert flow.carve.data["n_quarantined"] == 0
+    assert flow.carve.data["n_accepted"] == flow.carve.data["n_source_rows"]
+    n_holdout = flow.carve.data["n_holdout"]
+    assert isinstance(n_holdout, int)
+    assert n_holdout >= n_marked > 0
+    # A command that crashed prints no row, so check that each one ran before the scan.
+    flow.evaluation.expect(0, 4)
+    flow.predict.expect(0, 6)
+    flow.promote.expect(4)
+    doctor = workspace.cli("doctor").expect(0)
     _, report_path = _report(workspace, flow)
     assert report_path.with_name("report.md").is_file()
-    commands = [*flow.commands, workspace.cli("doctor")]
+    commands = [*flow.commands, doctor]
 
     hits = scan(
         workspace.project,  # holds report.json and report.md
@@ -252,17 +275,14 @@ def test_req_004_19_two_runs_same_numbers(make_workspace: "Callable[[str], Works
 
 @_needs_sklearn
 def test_req_004_20_doctor_ok_and_tier_t1(workspace: "Workspace") -> None:
-    """REQ-004-20: After the flow, `subledger doctor --json` MUST return `ok` and its `tier`
-    field MUST be `T1`.
+    """REQ-004-20: After the flow, `subledger doctor --json` MUST return `ok`, and the message of
+    its check with id `tier` (SPEC-013 section 1.8) MUST name `T1`.
     """
     workspace.run_flow()
     doctor = workspace.cli("doctor").expect(0)
     assert doctor.envelope.ok
     assert doctor.data["ok"] is True
-    # `DoctorReport` has no tier field: the `tier` check's message names each task's tier.
     checks = doctor.data["checks"]
     assert isinstance(checks, list)
     by_id = {check["id"]: check for check in checks if isinstance(check, dict)}
-    message = str(by_id["tier"]["message"])
-    assert _TASK in message
-    assert "T1" in message
+    assert "T1" in str(by_id["tier"]["message"])
