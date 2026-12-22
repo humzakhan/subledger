@@ -1,0 +1,113 @@
+"""REQ-002-08 and REQ-002-09: run_operation turns every outcome into an envelope."""
+
+from pydantic import BaseModel
+
+from subledger.core import (
+    Envelope,
+    ErrorCode,
+    ErrorItem,
+    OpFailure,
+    OperationSpec,
+    OpResult,
+    SubledgerError,
+    run_operation,
+)
+
+SECRET_TEXT = "ACME-INVOICE-4711 row text"
+
+
+class _Request(BaseModel):
+    name: str
+    count: int
+
+
+class _Response(BaseModel):
+    echo: str
+
+
+_SPEC = OperationSpec(
+    name="check.run",
+    mutating=False,
+    costly=False,
+    supports_dry_run=False,
+    supports_idempotency=False,
+    request_model=_Request,
+    response_model=_Response,
+)
+
+
+def _run(handler: object, raw: dict[str, object] | None = None) -> Envelope:
+    request = raw if raw is not None else {"name": "n", "count": 1}
+    return run_operation(_SPEC, handler, request)  # type: ignore[arg-type]
+
+
+def test_req_002_08_handler_errors_become_envelope() -> None:
+    """REQ-002-08: SubledgerError, OpFailure and invalid requests become envelopes."""
+
+    def raises_error(_request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "A check failed.")
+
+    envelope = _run(raises_error)
+    assert envelope.ok is False
+    assert envelope.data is None
+    assert len(envelope.errors) == 1
+    assert envelope.errors[0].code is ErrorCode.E_CHECK_FAILED
+    assert envelope.errors[0].message == "A check failed."
+    assert envelope.errors[0].hint
+
+    def raises_failure(_request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
+        errors = [
+            ErrorItem(code=ErrorCode.E_GATE_FAILED, message="Gate failed.", hint="Improve it."),
+            ErrorItem(code=ErrorCode.E_CHECK_FAILED, message="Check failed.", hint="Fix it."),
+        ]
+        raise OpFailure(errors, _Response(echo="summary"), run_id="run_1", job_id="job_1")
+
+    envelope = _run(raises_failure)
+    assert envelope.ok is False
+    assert [e.code for e in envelope.errors] == [ErrorCode.E_GATE_FAILED, ErrorCode.E_CHECK_FAILED]
+    assert envelope.data == {"echo": "summary"}
+    assert (envelope.run_id, envelope.job_id) == ("run_1", "job_1")
+
+    calls: list[object] = []
+
+    def handler(request: BaseModel, dry_run: bool) -> OpResult[BaseModel]:
+        calls.append((request, dry_run))
+        return OpResult(data=_Response(echo="done"))
+
+    envelope = _run(handler)
+    assert envelope.ok is True
+    assert envelope.data == {"echo": "done"}
+    assert len(calls) == 1
+
+    calls.clear()
+    envelope = _run(handler, {"name": SECRET_TEXT, "count": SECRET_TEXT, "bogus": SECRET_TEXT})
+    assert calls == []
+    assert envelope.ok is False
+    assert envelope.errors[0].code is ErrorCode.E_VALIDATION
+    message = envelope.errors[0].message
+    assert "/count" in message
+    assert "/bogus" in message
+    assert SECRET_TEXT not in message
+    assert "ACME" not in envelope.to_json_line()
+
+
+def test_req_002_09_unexpected_exception_is_internal() -> None:
+    """REQ-002-09: any other exception is E_INTERNAL with a fixed message and no text leak."""
+
+    def explodes(_request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
+        msg = SECRET_TEXT
+        raise RuntimeError(msg)
+
+    first = _run(explodes)
+    assert first.ok is False
+    assert [e.code for e in first.errors] == [ErrorCode.E_INTERNAL]
+    assert SECRET_TEXT not in first.to_json_line()
+    assert "Traceback" not in first.to_json_line()
+    assert "RuntimeError" not in first.to_json_line()
+
+    def explodes_differently(_request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
+        msg = "another text"
+        raise ValueError(msg)
+
+    second = _run(explodes_differently)
+    assert second.errors[0].message == first.errors[0].message
