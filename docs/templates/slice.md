@@ -34,6 +34,10 @@ Slices that must be merged first.
 
 S or M. Split anything larger.
 
+Budget: N agent minutes
+
+The time one builder session gets. At 1.5 times N the builder stops and reports its progress, the blocker and a revised estimate. The coordinator then re-plans (`plans/M0-foundation/PLAN.md`, "When a slice fails").
+
 ## Team
 
 - Build: Sonnet 5.5

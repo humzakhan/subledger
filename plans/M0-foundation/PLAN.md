@@ -154,8 +154,9 @@ The gate has four parts. All four must hold for M0 to close ([ADR-016](../../doc
 4. **Paper exercise.** The statement-to-transactions task is written against the M0 contracts, with every gap
    listed and each gap citing a SPEC or REQ ID (REQ-004-24). The gaps feed the M1 specs.
 
-The Opus gate review of the whole M0 diff records no open finding of severity minor or above (severities:
-blocker, major, minor, nit; see `reviews/README.md`).
+One Opus gate review of the whole M0 diff closes the milestone (severities: blocker, major, minor, nit; see
+`reviews/README.md`). Each blocker and major finding is fixed and confirmed once. Each minor and nit finding is recorded
+as an open question with an owner (see "Open items"). Minor and nit findings do not block M0 from closing.
 
 ### Closing steps (coordinator)
 
@@ -189,9 +190,44 @@ Gate parts 2 and 3 are not in the done-when list of any slice. The coordinator r
 1. Before a slice starts: the specs it cites have status `accepted`, its open questions are answered or deferred in writing, and its dependencies are merged.
 2. Builder (Sonnet 5.5) gets the slice file and the specs it cites. It writes tests from the ACs first, then the code.
 3. Slice review (Sonnet) checks the diff against the slice file only: REQs covered, ACs present, owned paths only, no spec edits.
-4. The coordinator merges, runs the full suite and `spec_check`, and starts the next wave.
-5. Fixes go back to the same builder by message. A fix that touches a path the slice does not own goes to the owner's slice instead.
-6. After S-M0-14 and the closing steps: Opus gate review of the full M0 diff against the specs and the brief's hard constraints.
+4. The coordinator verifies the merge candidate on a fresh Boat verify VM with `python -m tools.check` and merges only on green (see "When a slice fails"). It then starts the next wave.
+5. Fixes go back to the same builder by message. A fix that touches a path the slice does not own is an integration task, or goes to the owner's slice.
+6. When a slice fails, the coordinator follows "When a slice fails". The run halts for the owner only in the cases listed there.
+7. After S-M0-14 and the closing steps: Opus gate review of the full M0 diff against the specs and the brief's hard constraints.
+
+### When a slice fails
+
+The M0 build is automatic: Opus coordinates, Sonnet builders run on Boat cloud VMs, and a fresh Boat VM verifies each
+merge candidate. The run must not stop for the owner over a minor issue. The steps below say what happens instead.
+
+1. **The builder corrects itself.** The builder follows the `subledger-course-correct` skill: it stops on a stop trigger
+   and reports, and it does not patch a third time on a guess.
+2. **One diagnosis.** After two failed attempts on the same subtask, the coordinator sends it to one Fable diagnosis (model-routing).
+   The builder then gets one more attempt with the diagnosis.
+3. **The coordinator re-plans.** If that attempt also fails, the coordinator re-plans without the owner. It may split the
+   slice, re-brief the builder, move a fix to the slice that owns the file, or clarify spec wording. It records each step in
+   the run ledger (the coordinator's record of every launch, attempt and decision of this build) and in a review finding.
+4. **Owner halt.** The run stops and waits for the owner in these cases only:
+   - a change to an [AGENTS.md section 3](../../AGENTS.md#3-hard-constraints) hard constraint, to a MUST in a REQ, to a golden vector, to a gate threshold, to the scorer, to the privacy rules or to the holdout boundary;
+   - the owner-only gate steps: gate part 2 (the real export, `data carve`, the real run and the decision record).
+
+   For everything else the run continues. The coordinator decides and writes the decision in the run ledger.
+5. **Nothing is weakened to get green.** No test, check, threshold, gate or scorer is loosened, skipped or deleted to pass
+   ([AGENTS.md section 6](../../AGENTS.md#6-tests-are-named-by-requirement) and [section 7](../../AGENTS.md#7-never-touch-the-holdout-or-the-scorer)).
+   A change to a requirement goes through the spec process and, if it touches step 4, to the owner.
+
+**Merge check.** The tests run on the merge candidate before merge, on a fresh Boat verify VM, with `python -m tools.check`
+(SPEC-001 section 1.4). The coordinator merges only on green. If main breaks after a merge, the coordinator reverts that merge
+and sends the slice back to its builder.
+
+**Integration tasks.** An edit that a later slice makes necessary in another slice's files is not made by the coordinator and
+not by the slice that needs it. It goes to a small integration task that the coordinator briefs, with the exact paths and
+the change. A Sonnet worker does it. It is checked like a slice: a review, then the merge check. Two known examples: completing the
+import-linter layers and adding `cli_surface` in `pyproject.toml` once S-M0-10 has merged, and removing the exit-5 allowances of
+the `slow` and `e2e` jobs from `tools/check.py` once S-M0-09 and S-M0-13 have merged.
+
+**Minute budgets.** Every slice file has a "Budget: N agent minutes" line. A builder that reaches 1.5 times that budget stops and
+reports its progress, the blocker and a revised estimate. The coordinator then re-plans as in step 3. It does not wait for the owner.
 
 ## Risks watched
 
@@ -220,4 +256,4 @@ Each is also in the spec named.
 
 ## Open items
 
-None block the first slice. The owner's choice of export, and where the sealed source file goes, is recorded in the runbook (REQ-004-22) when the owner runs gate part 2.
+None block the first slice. Minor and nit findings of the gate review are added here as open questions, each with an owner, when that review closes. The owner's choice of export, and where the sealed source file goes, is recorded in the runbook (REQ-004-22) when the owner runs gate part 2.
