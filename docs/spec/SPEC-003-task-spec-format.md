@@ -1,7 +1,7 @@
 # SPEC-003 Task spec format
 
 - ID: SPEC-003
-- Status: draft
+- Status: accepted
 - Serves: [OUT-02](../01-outcomes.md#out-02), [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M0
 - Built by: S-M0-03

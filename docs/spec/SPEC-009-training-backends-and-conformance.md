@@ -1,7 +1,7 @@
 # SPEC-009 Training backends and conformance
 
 - ID: SPEC-009
-- Status: draft
+- Status: accepted
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-06](../01-outcomes.md#out-06), [OUT-08](../01-outcomes.md#out-08)
 - Milestone: M0 (in-process training and baselines; M1 items are marked)
 - Built by: S-M0-09
@@ -116,8 +116,8 @@ Backends return artifacts as safetensors plus a manifest. For `local-cpu`:
 
 ```
 <dest>/manifest.json          ArtifactManifest
-<dest>/weights.safetensors    (tfidf_logreg) tensors "coef" (float32, [n_classes, n_features]) and "intercept" (float32, [n_classes])
-<dest>/featurizer.json        (tfidf_logreg) {"n_features_log2": int, "ngram_max": int, "text_fields": [str], "classes": [str]}
+<dest>/weights.safetensors    (tfidf_logreg) tensors "coef" (float32, [n_classes, n_features]), "intercept" (float32, [n_classes]) and "idf" (float32, [n_features])
+<dest>/featurizer.json        (tfidf_logreg) {"n_features_log2": int, "ngram_max": int, "text_fields": [str], "classes": [str]}   # classes: the fitted class order
 <dest>/majority.json          (majority) {"label": str, "share_num": int, "share_den": int}
 <dest>/rules.json             (keyword_rules) {"rules": [{"token": str, "label": str, "num": int, "den": int}], "fallback": str}
 <dest>/payee.json             (payee_lookup) {"entries": {payee_key: {"label": str, "num": int, "den": int}}, "fallback": str, "fallback_share_num": int, "fallback_share_den": int}
@@ -126,9 +126,6 @@ Backends return artifacts as safetensors plus a manifest. For `local-cpu`:
 ```
 
 A run holds one directory per rung: `runs/<run_id>/artifacts/{majority,keyword_rules,payee_lookup,tfidf_logreg}/`.
-
-```
-```
 
 No pickle, joblib or `.npy` with pickled objects are allowed anywhere in an artifact directory.
 
@@ -151,11 +148,23 @@ Methods `majority`, `keyword_rules`, `payee_lookup` and `tfidf_logreg`. Common `
 Featurizer (`featurizer.py`, no sklearn): lowercase the text (fields joined with a
 space), take tokens matching `[a-z0-9]+`, build n-grams joined by one space, map each
 n-gram to `int.from_bytes(hashlib.blake2b(gram.encode("utf-8"), digest_size=4).digest(), "big") % 2**n_features_log2`,
-count occurrences (raw counts, no log scaling), then L2-normalise the vector.
+count occurrences (raw counts, no log scaling), then L2-normalise the vector. This is the hashed count vector.
 Vectors (`n_features_log2 = 16`): `"coffee" -> 38947`, `"coffee shop" -> 56178`, `"uber" -> 24835`.
 
+The candidate is TF-IDF, so training also fits inverse document frequency (R-03 F-03-17, planning brief D16, simpler option):
+fit a smooth IDF on the **train split only**, over the hashed features, with `n_docs` the train row count and `df` the number of
+train rows in which the feature is non-zero: `idf = ln((1 + n_docs) / (1 + df)) + 1`. The model input is the normalised hashed
+count vector multiplied element-wise by `idf` and then L2-normalised again. Training and the predictor apply this one function.
+`idf` is stored as the float32 tensor `"idf"` of shape `[n_features]`. Dev and holdout rows never enter `df`. An empty text gives
+the zero vector at every stage, so its prediction comes from the intercept alone.
+
 Training (`train.py`, imports `sklearn` lazily): `LogisticRegression(solver="lbfgs", C=c_milli/1000, max_iter=max_iter, random_state=seed)`
-on the train file; for two classes store `coef = [-w, +w]` and `intercept = [-b, +b]` so inference is always `argmax`. Set
+on the IDF-weighted train vectors. The classes are those present in the train file, sorted, in the order sklearn fits them, and
+`featurizer.json` `classes` records that order. A configured label that is absent from training is never predicted: the predictor
+scores only the fitted classes, and `manifest.labels` still lists every configured label. For two fitted classes sklearn fits one
+weight vector `w` and one bias `b`; export `coef = [0-row, w]` and `intercept = [0, b]` (a zero row, then `w`), so the predictor's softmax
+over two rows equals `sigmoid(z)` for `z = w.x + b` and is not `sigmoid(2z)`. For more than two classes export sklearn's
+`coef_` and `intercept_` unchanged. Inference is `argmax` of `coef @ x + intercept` over the fitted classes. Set
 `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and `MKL_NUM_THREADS=1` before the fit. Write the artifacts and `dev_predictions.parquet`.
 `dev_correct` is an integer count. `confidence` is the largest class probability of the softmax over `coef @ x + intercept`.
 
@@ -228,15 +237,15 @@ replay only, no network); first paid backends; `local-mlx`.
 - **REQ-009-04** `[M1]` `JobSpec` MUST reject extra fields, a float anywhere in `params`, a float or negative `budget_cap_micro_usd`, and a missing `privacy_class`. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-05** `[M1]` `job_spec_id` MUST be unchanged by `params` key order and MUST change when any field changes. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-06** `[withdrawn]` Withdrawn, merged into REQ-009-15. The ID stays so links and tests keep resolving.
-- **REQ-009-07** `[M0 · S-M0-09]` `LocalCpuBackend.capabilities()` MUST report `data_leaves_machine = False`, `requires_network = False`, `methods = ["majority", "keyword_rules", "tfidf_logreg"]`, `hardware = ["cpu"]` and `max_params` at or below 9,000,000,000, and `submit` for `tfidf_logreg` without `sklearn` MUST raise `E_BACKEND_UNAVAILABLE` with the install hint.
+- **REQ-009-07** `[M0 · S-M0-09]` `LocalCpuBackend.capabilities()` MUST report `data_leaves_machine = False`, `requires_network = False`, `methods = ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]`, `hardware = ["cpu"]` and `max_params` at or below 9,000,000,000, and `submit` for `tfidf_logreg` without `sklearn` MUST raise `E_BACKEND_UNAVAILABLE` with the install hint.
 - **REQ-009-08** `[M1]` When `sklearn` is not installed, `LocalCpuBackend.capabilities()` MUST report `ready = False` with a `not_ready_reason` naming `subledger[train]`, `submit` MUST raise `E_BACKEND_UNAVAILABLE`, and `sklearn` MUST NOT be imported by `capabilities`, `estimate`, `status`, `logs`, `cancel` or `fetch_artifacts`. Trigger: the first backend that needs more than CPU (readiness reporting).
 - **REQ-009-09** `[M1]` `LocalCpuBackend.estimate` MUST return `quote_micro_usd = 0` with confidence `exact` and MUST NOT create a file. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-10** `[M0 · S-M0-09]` Each of the four methods MUST end `succeeded` on a small labelled fixture, `fetch_artifacts` MUST produce exactly the files listed in section 1.3 for that method plus `decision.json` and `manifest.json`, and `dev_predictions.parquet` MUST hold one row per dev row with a `confidence` in [0, 1]. The TF-IDF fit is the first test marked `slow` (SPEC-001 section 1.4).
 - **REQ-009-11** `[M1]` The `local-cpu` worker MUST verify `train_sha256` and `dev_sha256` against the files before training and MUST end `failed` with message `dataset_hash_mismatch` and no artifacts when either differs. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-12** `[M0 · S-M0-09]` Two jobs with identical `JobSpec` values and identical data MUST give identical `dev_predictions.parquet` content (row by row, confidence equal to 12 decimal places) and an identical `manifest.json` hash, on the same machine and library versions.
 - **REQ-009-13** `[M0 · S-M0-09]` An artifact directory MUST contain no pickle: no `.pkl`, `.pickle`, `.joblib` or `.npy` file, and `featurizer.json` MUST parse as plain JSON.
-- **REQ-009-14** `[M0 · S-M0-09]` The featurizer MUST return the token-to-index vectors in section 1.4, MUST NOT use Python's `hash()`, and MUST give an L2-normalised vector (norm 1 within 1e-9) for a non-empty text and the zero vector for an empty one.
-- **REQ-009-15** `[M0 · S-M0-09]` `load_predictor` MUST run `verify_manifest` first (a changed file raises `E_VALIDATION` with message `artifact_hash_mismatch`), and the predictor MUST load and predict with `sklearn` made unimportable; its labels and confidences for the dev inputs MUST equal those in `dev_predictions.parquet`, and each output MUST hold `label` (a member of `labels`) and `confidence` in [0, 1].
+- **REQ-009-14** `[M0 · S-M0-09]` The featurizer MUST return the token-to-index vectors in section 1.4, MUST NOT use Python's `hash()`, and MUST give an L2-normalised vector (norm 1 within 1e-9) for a non-empty text and the zero vector for an empty one (the hashed count vector, before IDF).
+- **REQ-009-15** `[M0 · S-M0-09]` `load_predictor` MUST run `verify_manifest` first (a changed file raises `E_VALIDATION` with message `artifact_hash_mismatch`), and the predictor MUST load and predict with `sklearn` made unimportable; its labels and confidences for the dev inputs MUST equal those in `dev_predictions.parquet`, and each output MUST hold `label` (a member of `labels`) and `confidence` in [0, 1]. For `tfidf_logreg` the predictor MUST also: apply the stored `idf` after the normalised hashed counts and normalise again, with `idf` fitted on the train split only; give the same probabilities as the fitted sklearn model before and after reload (within the tolerance fixed in Q-009-3), including for two classes (`coef = [0-row, w]`, `intercept = [0, b]`, so the softmax equals `sigmoid(z)`); never return a configured label that is absent from the train file (`featurizer.json` `classes` records the fitted order); and give the intercept-only prediction for an empty text.
 - **REQ-009-16** `[withdrawn]` Withdrawn, merged into REQ-009-15. The ID stays so links and tests keep resolving.
 - **REQ-009-17** `[M1]` `LocalCpuBackend.cancel` MUST end the worker process group, leave the job `cancelled`, and be safe to call twice. Trigger: the first detached worker (cancel and worker death).
 - **REQ-009-18** `[M1]` When the worker process dies without writing a terminal state, `status` MUST report `failed` with message `worker_died`. Trigger: the first detached worker (cancel and worker death).
@@ -268,7 +277,7 @@ replay only, no network); first paid backends; `local-mlx`.
 - **AC-009-12** `[REQ-009-12]` `tests/backends/test_local_cpu.py::test_req_009_12_deterministic_training`
 - **AC-009-13** `[REQ-009-13]` `tests/backends/test_local_cpu.py::test_req_009_13_no_pickle_in_artifacts`
 - **AC-009-14** `[REQ-009-14]` `tests/backends/test_featurizer.py::test_req_009_14_vectors_and_normalisation`
-- **AC-009-15** `[REQ-009-15]` `tests/backends/test_predictor.py::test_req_009_15_predictor_needs_no_sklearn`
+- **AC-009-15** `[REQ-009-15]` `tests/backends/test_predictor.py::test_req_009_15_predictor_needs_no_sklearn`, `tests/backends/test_predictor.py::test_req_009_15_probabilities_match_after_reload`, `tests/backends/test_predictor.py::test_req_009_15_idf_train_only_and_missing_class`
 - **AC-009-17** `[REQ-009-17]` `tests/backends/test_local_cpu.py::test_req_009_17_cancel_ends_process_group`
 - **AC-009-18** `[REQ-009-18]` `tests/backends/test_local_cpu.py::test_req_009_18_worker_death_reported`
 - **AC-009-19** `[REQ-009-19]` `tests/backends/test_local_cpu.py::test_req_009_19_works_offline`
@@ -306,4 +315,4 @@ replay only, no network); first paid backends; `local-mlx`.
 
 ## 6 Open questions
 
-- **Q-009-3** Is `1e-6` the right tolerance for the unit-norm test (float32 weights are not used in the featurizer, so float64 is fine)? Owner: S-M0-09 builder. Due: at build.
+- **Q-009-3** Is `1e-6` the right tolerance for the unit-norm test (float32 weights are not used in the featurizer, so float64 is fine) and for the probability parity test after reload (REQ-009-15, exported weights are float32)? Owner: S-M0-09 builder. Due: at build.

@@ -5,6 +5,7 @@
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-06](../01-outcomes.md#out-06)
 - Milestone: M1 (deferred from M0 by ADR-016). M0 keeps only REQ-008-04, the reservation arithmetic.
 - Built by: S-M0-01 (REQ-008-04 only); the rest has no slice until M1
+- M0 scope accepted: REQ-008-04 (2026-12-22)
 
 **Status of this spec in M0.** M0 trains in process and spends nothing, so the detached
 runner, the ledger, the hash chain, the event stream and the reservation checks wait for

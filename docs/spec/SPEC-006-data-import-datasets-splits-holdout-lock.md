@@ -1,7 +1,7 @@
 # SPEC-006 Data carve, import, datasets, splits
 
 - ID: SPEC-006
-- Status: draft
+- Status: accepted
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M0
 - Built by: S-M0-04
