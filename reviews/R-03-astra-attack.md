@@ -155,7 +155,7 @@ Personalisation is plausible where descriptions encode a client's recurring choi
 - Claim: The baseline name misstates the features, and the binary export changes confidence.
 - Evidence: SPEC-009 §1.4 computes normalized hashed counts with no inverse document frequency. For binary logit z, softmax of [-z, z] gives sigmoid(2z), while logistic regression gives sigmoid(z). At z = log(3) that changes 0.75 to 0.90. No behavior is defined for a configured class absent from training.
 - Fix: Backend owner should either name the count model accurately or fit and serialize training-only IDF. Export [0, z] or symmetric half-logits, record fitted class order and test probability parity before and after reload, including missing training classes and empty text.
-- Status: open
+- Status: fixed — SPEC-009 section 1.4 and REQ-009-15 (train-only IDF, `[0-row, w]` binary export, fitted class order); coordinator chose the simpler option of D16 (planning brief section 15)
 
 ### F-03-18 Repeating the generator does not prove replay from lineage
 

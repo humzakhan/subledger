@@ -1,7 +1,7 @@
 # M0 Foundation plan
 
 - Milestone: M0
-- Status: planned (specs are `draft`; slices start after the plan review accepts them)
+- Status: ready to build (the M0 specs are `accepted` on 2026-12-22; slices may start, wave 1 first)
 - Roadmap row: [M0](../roadmap.md)
 - Scope decision: [ADR-016](../../docs/adr/ADR-016-proof-first-m0.md) (proof-first M0, decisions D1 to D15 of the planning brief section 14)
 

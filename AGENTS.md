@@ -29,10 +29,9 @@ Read [README.md](README.md) for the short picture, then
    interchangeable).
 
 Precedence when documents disagree: ADR (accepted) over SPEC over the planning
-brief over everything else. Section 14 of the brief (decisions D1 to D15) overrides
-its earlier sections. The hard constraints in section 3 can only be changed by a new
-accepted ADR, except that the hard constraints in section 3 can
-only be changed by a new accepted ADR. If you find a conflict, stop and report
+brief over everything else. Section 14 of the brief (decisions D1 to D15) and
+section 15 (D16) override its earlier sections. The hard constraints in section 3
+can only be changed by a new accepted ADR. If you find a conflict, stop and report
 it as a review finding. Do not pick a side silently.
 
 ## 3. Hard constraints

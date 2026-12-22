@@ -1,7 +1,7 @@
 # SPEC-002 Core API, error envelope, exit codes
 
 - ID: SPEC-002
-- Status: draft
+- Status: accepted
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-06](../01-outcomes.md#out-06)
 - Milestone: M0
 - Built by: S-M0-01
