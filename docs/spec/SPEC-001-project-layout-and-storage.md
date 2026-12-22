@@ -311,9 +311,8 @@ Invocation: `python -m tools.check`, after `uv sync --group dev --extra train --
 The runner prints one line per job (its name and `pass` or `fail`), then exits non-zero if any job failed. It runs every job
 even after a failure, so one run shows all of them. It uses no secret and no network service other than the package index.
 
-- **Exit 5.** pytest exits 5 when it collects no tests. The runner accepts exit 5 for `slow` until S-M0-09 lands its first
-  `slow` test (the TF-IDF fit), and for `e2e` until S-M0-13 lands. Each allowance is a constant in `tools/check.py` with a comment
-  that names the slice. The integration task (`plans/M0-foundation/PLAN.md`, "When a slice fails") removes it once that slice has merged.
+- **Exit 5.** pytest exits 5 when it collects no tests. Every job treats exit 5 as a failure. (Until S-M0-09 and S-M0-13
+  merged, `slow` and `e2e` accepted it; M0 integration part B2 removed that allowance.)
 - **`core-only`.** It creates a separate environment with `uv sync --locked --group dev`, with the environment variable
   `UV_PROJECT_ENVIRONMENT` set to a new temporary directory, so there is no `train` extra in it. In that environment it runs
   `python -c "import subledger"` and `pytest tests/repo`. It then deletes the temporary directory.
