@@ -104,7 +104,7 @@ hand-back.
 | `select` | `E, W, F, I, N, UP, B, A, C4, DTZ, T20, SIM, RET, PTH, PT, PL, PERF, RUF, S, BLE, TID` | Bug patterns (B, F, PL), naive datetimes (DTZ), stray `print` (T20), blind `except` (BLE), security smells (S), unused `noqa` (RUF100), banned imports (TID) |
 | `ban-relative-imports` | `"all"` | Absolute imports only, so a module path is its import path and `import-linter` sees every edge |
 | `banned-api` | `pickle`, `marshal`, `shelve`, `pandas`, `decimal.Decimal.from_float`, and the module-level functions of `random` and `numpy.random.seed` | No pickle in artifacts (REQ-009-13); no pandas (not a dependency); no float to `Decimal` for money (ADR-004) |
-| per-file ignores for `tests/**` | `S101`, `PLR2004` | A test uses `assert` and literal expected values |
+| per-file ignores for `tests/**` | `S101`, `PLR2004`, `S603`, `S607` | A test uses `assert` and literal expected values, and the CLI and e2e tests run `subledger` as a subprocess |
 
 The `random` ban names functions, not the module: `random.random`, `random.randint`, `random.randrange`,
 `random.choice`, `random.choices`, `random.sample`, `random.shuffle`, `random.uniform` and `random.seed`.
@@ -123,7 +123,7 @@ target-version = "py312"
 select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RET", "PTH", "PT", "PL", "PERF", "RUF", "S", "BLE", "TID"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004"]
+"tests/**" = ["S101", "PLR2004", "S603", "S607"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
