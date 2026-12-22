@@ -25,7 +25,7 @@ milestone carries a `Trigger:` note that names the event that starts it.
 pyproject.toml            S-M0-01   all dependencies for M0 are declared here, once
 uv.lock                   S-M0-01
 .python-version           S-M0-01   3.12
-.github/workflows/ci.yml  S-M0-01
+tools/check.py            S-M0-01   the check runner, section 1.4 (no GitHub Actions workflow)
 LICENSE                   (exists; Apache-2.0)
 src/subledger/__init__.py S-M0-01   defines __version__ = "0.1.0.dev0"
 src/subledger/py.typed    S-M0-01
@@ -275,17 +275,37 @@ Parse formats the tool relies on (every spec and slice file MUST follow them):
 - Slice sections `## Builds`, `## Owns`, `## Depends`, each a bullet list. `Builds` bullets start with a REQ ID. `Owns` bullets are backticked paths or globs.
 - Risks: `docs/risks.md` has one `## RISK-nn <title>` heading per risk, and each risk section has a bullet that contains `**Mitigation:**` (or a line starting `Mitigation:`) followed by text on the same line or in the bullets under it.
 
-### 1.4 CI (`.github/workflows/ci.yml`)
+### 1.4 The check runner (`tools/check.py`)
 
-Matrix: `ubuntu-latest` and `macos-latest`, Python 3.12, `uv sync --group dev --extra train --locked`.
-Jobs: `lint` (`ruff check .`, `ruff format --check .`), `types` (`pyright`),
-`test` (`pytest -m "not e2e and not slow"`), `slow` (`pytest -m slow`; exit code 5, "no tests collected", is accepted only until S-M0-09 lands its first `slow` test, the TF-IDF fit, and the workflow carries a comment saying so),
-`boundaries` (`lint-imports`, the contracts in section 1.2), `spec` (`python -m tools.spec_check`), `licence` (`python -m tools.licence_scan`, REQ-001-30, run after the full `uv sync` so every locked M0 package is installed), `e2e` (`pytest -m e2e`: the synthetic flow, labelled smoke; exit code 5, "no tests collected", is accepted only until S-M0-10 lands, and the workflow carries a comment saying so), `core-only` (`uv sync --locked --group dev`: test tooling but no `train` extra, then `python -c "import subledger"` and `pytest tests/repo`). No job uses secrets or network services other than the package index.
+GitHub Actions is disabled by owner decision. No `.github/workflows/` file exists or is created. "CI" in this
+repository means the check runner, run on a fresh Linux VM on Boat, where the merge candidate of each slice is verified
+before merge (`plans/M0-foundation/PLAN.md`, "When a slice fails"). M0 supports Linux only: macOS is untested
+(`plans/M0-foundation/PLAN.md`, "Open items").
 
-The `boundaries` job fails on a broken layer or forbidden import. Hypothesis: `tests/conftest.py` (owned by
-S-M0-01) registers a profile `ci` with `derandomize=True` and `database=None` and loads it when the `CI`
-environment variable is set, so a property test gives the same result on every CI run and writes no
-example database.
+Invocation: `python -m tools.check`, after `uv sync --group dev --extra train --locked` with Python 3.12. The runner is
+`tools/check.py` (S-M0-01). It runs these jobs in this order, each in its own subprocess:
+
+| Job | Command |
+|---|---|
+| `lint` | `ruff check .`, then `ruff format --check .` |
+| `types` | `pyright` |
+| `boundaries` | `lint-imports` (the contracts in section 1.2) |
+| `test` | `pytest -m "not e2e and not slow"` |
+| `slow` | `pytest -m slow` |
+| `spec` | `python -m tools.spec_check` |
+| `licence` | `python -m tools.licence_scan` (REQ-001-30), run after the full sync so every locked M0 package is installed |
+| `e2e` | `pytest -m e2e`: the synthetic flow, labelled smoke |
+| `core-only` | see below |
+
+The runner prints one line per job (its name and `pass` or `fail`), then exits non-zero if any job failed. It runs every job
+even after a failure, so one run shows all of them. It uses no secret and no network service other than the package index.
+
+- **Exit 5.** pytest exits 5 when it collects no tests. The runner accepts exit 5 for `slow` until S-M0-09 lands its first
+  `slow` test (the TF-IDF fit), and for `e2e` until S-M0-13 lands. Each allowance is a constant in `tools/check.py` with a comment
+  that names the slice. The integration task (`plans/M0-foundation/PLAN.md`, "When a slice fails") removes it once that slice has merged.
+- **`core-only`.** It creates a separate environment with `uv sync --locked --group dev`, with the environment variable
+  `UV_PROJECT_ENVIRONMENT` set to a new temporary directory, so there is no `train` extra in it. In that environment it runs
+  `python -c "import subledger"` and `pytest tests/repo`. It then deletes the temporary directory.
 
 ### 1.5 Project directory (the user's data directory)
 
@@ -498,7 +518,7 @@ Repository and tooling (S-M0-01). SC-02 to SC-09 and the other `[M1]` items are 
 - **REQ-001-01** `[M0 · S-M0-01]` A core-only install (no extras) MUST import `subledger` successfully when `torch`, `transformers`, `mlx` and `sklearn` are made unimportable, `pyproject.toml` MUST declare exactly the groups and packages in section 1.2, and `dependencies` MUST NOT contain `torch`, `transformers`, `mlx` or `sentence-transformers`.
 - **REQ-001-02** `[withdrawn]` Withdrawn, merged into REQ-001-01. The ID stays so links and tests keep resolving.
 - **REQ-001-03** `[M0 · S-M0-01]` No package named in `tools/banned_deps.txt` (it MUST list `pymupdf`, `fitz`, `mupdf`) MAY appear in `uv.lock`, and the test MUST fail if one is added.
-- **REQ-001-04** `[M0 · S-M0-01]` The CI workflow MUST define the jobs listed in section 1.4 and MUST NOT reference any secret, and `pyright` in strict mode MUST report zero errors on `src/` and `tools/`.
+- **REQ-001-04** `[M0 · S-M0-01]` `tools/check.py`, run as `python -m tools.check`, MUST run the jobs `lint`, `types`, `boundaries`, `test`, `slow`, `spec`, `licence`, `e2e` and `core-only` in that order, each in its own subprocess, MUST print one line per job and MUST exit non-zero when any job failed; its source MUST NOT reference a token, key or secret; the repository MUST contain no `.github/workflows/` file; and `pyright` in strict mode MUST report zero errors on `src/` and `tools/`.
 - **REQ-001-05** `[withdrawn]` Withdrawn, merged into REQ-001-04. The ID stays so links and tests keep resolving.
 - **REQ-001-06** `[M0 · S-M0-01]` `spec_check` MUST report SC-01 for a REQ that no AC names (a `[withdrawn]` REQ is exempt), and `python -m tools.spec_check --json` MUST exit 0 and print `{"ok": true, ...}` on this repository's `docs/` and `plans/` at the commit that adds it.
 - **REQ-001-07** `[M1]` `spec_check` MUST report SC-02 for an AC whose test function does not exist, only when the spec status is `built`. Trigger: a second author edits `docs/`, or the first spec reaches status `built`.
@@ -509,7 +529,7 @@ Repository and tooling (S-M0-01). SC-02 to SC-09 and the other `[M1]` items are 
 - **REQ-001-12** `[M1]` `spec_check` MUST report SC-07, SC-08 and SC-09 as defined in section 1.3. Trigger: a second author edits `docs/`, or the first spec reaches status `built`.
 - **REQ-001-13** `[withdrawn]` Withdrawn, merged into REQ-001-06. The ID stays so links and tests keep resolving.
 - **REQ-001-14** `[withdrawn]` Withdrawn, merged into REQ-001-30. The ID stays so links and tests keep resolving.
-- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` CI job (`tools/licence_scan.py`) MUST read every `name==version` pair in `uv.lock` and the licence metadata of the installed distribution of exactly that version (`importlib.metadata`), MUST fail with `licence_metadata_missing` for a locked package that is not installed or whose installed version differs (so an uninstalled dependency is a failure, never a skip), and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata. `tools/licence_allowlist.txt` MAY exempt a package with a review note, but it MUST NOT exempt an AGPL package (AGENTS.md section 10). The name list in REQ-001-03 stays.
+- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` job of the check runner (`tools/licence_scan.py`) MUST read every `name==version` pair in `uv.lock` and the licence metadata of the installed distribution of exactly that version (`importlib.metadata`), MUST fail with `licence_metadata_missing` for a locked package that is not installed or whose installed version differs (so an uninstalled dependency is a failure, never a skip), and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata. `tools/licence_allowlist.txt` MAY exempt a package with a review note, but it MUST NOT exempt an AGPL package (AGENTS.md section 10). The name list in REQ-001-03 stays.
 
 Project directory and protected store (S-M0-04):
 
@@ -536,7 +556,7 @@ Project directory and protected store (S-M0-04):
 
 - **AC-001-01** `[REQ-001-01]` `tests/repo/test_core_only.py::test_req_001_01_import_without_ml_packages`
 - **AC-001-03** `[REQ-001-03]` `tests/repo/test_pyproject.py::test_req_001_03_lock_has_no_banned_packages`
-- **AC-001-04** `[REQ-001-04]` `tests/repo/test_ci.py::test_req_001_04_ci_jobs_and_no_secrets`
+- **AC-001-04** `[REQ-001-04]` `tests/repo/test_check_runner.py::test_req_001_04_check_runner_jobs_order_and_no_secrets`
 - **AC-001-06** `[REQ-001-06]` `tests/tools/test_spec_check.py::test_req_001_06_req_without_ac`
 - **AC-001-07** `[REQ-001-07]` `tests/tools/test_spec_check.py::test_req_001_07_ac_without_test_when_built`
 - **AC-001-08** `[REQ-001-08]` `tests/tools/test_spec_check.py::test_req_001_08_slice_without_req`
