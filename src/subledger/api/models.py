@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue, RootModel
 
+from subledger.scoring.models import Report
+
 __all__ = [
     "ArgSpec",
     "CommandCatalog",
@@ -19,10 +21,12 @@ __all__ = [
     "DoctorCheck",
     "DoctorReport",
     "DoctorRequest",
+    "EvalOutput",
     "EvalRunRequest",
     "JsonSchemaDocument",
     "ModelPromoteRequest",
     "PredictItem",
+    "PredictOutput",
     "PredictResult",
     "PredictRunRequest",
     "PredictSummary",
@@ -53,7 +57,7 @@ class ProjectInitRequest(_Request):
 class DataCarveRequest(_Request):
     task: str
     file: Path | None = None  # omitted with `resume`
-    provenance: Literal["real", "synthetic"] | None = None
+    provenance: Literal["real", "synthetic"]
     mapping_file: Path | None = None
     resume: bool = False
 
@@ -150,6 +154,14 @@ class ReportRef(BaseModel):
     gate_passed: bool
     reason_codes: list[str]
     report_path: str  # relative to the project
+
+
+class EvalOutput(RootModel[Report | ReportRef]):
+    """The `data` of `eval.run`: `ReportRef` for a `local_only` task."""
+
+
+class PredictOutput(RootModel[PredictSummary | PredictResult]):
+    """The `data` of `predict.run`: `PredictSummary` for a `local_only` task."""
 
 
 class DoctorCheck(BaseModel):
