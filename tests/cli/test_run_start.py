@@ -1,10 +1,12 @@
 """`run start`: the order of its checks and the locked holdout (SPEC-013 section 1.5)."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from subledger.api import run as run_module
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data import holdout
 from subledger.data.models import CarveRequest
 from subledger.storage.protected import ProtectedStore
@@ -56,12 +58,33 @@ def test_req_013_14_step_order_and_codes(locked, monkeypatch: pytest.MonkeyPatch
         assert result.error_code == code, result.stdout
         assert not _runs(project.root), code
 
+    real = run_module.require_implemented
+    with monkeypatch.context() as patch:  # 2: a shape with no M0 recipe
+        patch.setattr(
+            run_module,
+            "require_implemented",
+            lambda shape: real(shape).model_copy(update={"recipe": None}),
+        )
+        result = project.run("run", "start", *good)
+        assert result.error_code == "E_SHAPE_NOT_IMPLEMENTED", result.stdout
+        assert not _runs(project.root)
+
     calls: list[str] = []
     for owner, name in _STEPS:
         _spy(monkeypatch, owner, name, calls)
     run_id = project.start()
     assert calls == [name for _, name in _STEPS]
     assert [p.name for p in (project.root / "runs").iterdir() if p.is_dir()] == [run_id]
+
+    def fail(*_: object, **__: object) -> None:
+        raise SubledgerError(ErrorCode.E_JOB_FAILED, "The job did not succeed.")
+
+    monkeypatch.setattr(run_module, "materialize", fail)  # after `RunStore.create`
+    failed = project.run("run", "start", *good, "--seed", "7")
+    assert failed.error_code == "E_JOB_FAILED", failed.stdout
+    (marker,) = (project.root / "runs").glob("*/failed.json")
+    assert marker.parent.name != run_id
+    assert json.loads(marker.read_text(encoding="utf-8")) == {"code": "E_JOB_FAILED"}
 
 
 def test_req_013_16_requires_locked_holdout(
