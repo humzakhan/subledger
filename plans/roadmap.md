@@ -17,8 +17,8 @@ ends in one real number from the owner's own data, not in a synthetic smoke test
 
 ```
 M0 minimal core        M1 two presets        M2 batch predict       M3 five more presets
- CLI, Classify,   -->   Extract, MLX,    -->  runtime, `use`   -->   Match, Detect,
- real number            promotion, MCP,       MCP profile,          pipelines, first
+ CLI, MCP,        -->   Extract, MLX,    -->  runtime, full    -->   Match, Detect,
+ Classify, number       promotion, MCP,       `use` profile,        pipelines, first
  (4-part gate)          T2 isolation,         hot-swap is an        cloud backend,
                         design partners       experiment            shape set closes
                               |                                          |
@@ -41,7 +41,7 @@ M0 minimal core        M1 two presets        M2 batch predict       M3 five more
 | OUT-02 | New task needs no new core code | M0, M1 | M3 |
 | OUT-03 | Local first | M0 | M0 (re-checked M4, M7) |
 | OUT-04 | Reproducible lineage | M0 | M0 |
-| OUT-05 | Agent native | M0 (agent-driven CLI test) | M1 (MCP) |
+| OUT-05 | Agent native | M0 (agent-driven CLI test, MCP server) | M1 (MCP) |
 | OUT-06 | Controlled spend | M0 (arithmetic only) | M3 (first paid backend) |
 | OUT-07 | Non-technical user trains a preset | M1 (CLI-guided trial) | M4 |
 | OUT-08 | New backend is a package | M1 (second backend) | M3 |
@@ -70,6 +70,8 @@ that M0 can really exercise, and defers the rest with named triggers
    table, accuracy at coverage, the `evidence` field (`smoke` or `real`), the isolation tier
    and the scorer code hash ([ADR-019](../docs/adr/ADR-019-metrics-gates-splits.md)).
 6. About 9 CLI commands, all `--json`, plus `commands`, `schema` and `doctor`.
+7. An MCP server over stdio with `use` and `research` profiles: a tool for every M0 operation
+   except `model promote` ([ADR-020](../docs/adr/ADR-020-mcp-server-in-m0.md)).
 
 **The M0 gate has four parts.**
 
@@ -131,7 +133,7 @@ deleted. A trigger that fires and is ignored is a review finding.
 | Model registry and hardware profile | M1 | The first downloaded model |
 | Promotion and approval (`model promote` on `/dev/tty`) | M1 | The first real gate pass |
 | Isolation tier T2 (separate OS user, container or VM) | M1 | Before any autonomous engineer loop, and for the owner's own use |
-| MCP server (`research` profile) | M1 | M0 exit. The `use` profile arrives with the runtime (M2) |
+| MCP tools for M1 operations (`task_plan`, `eval_report`, `job_*`, `submit_correction`) | M1 | The operation each tool calls is built |
 | Extract shape and recipe | M1 | The statement-extraction preset |
 | Shape plugin hook | First task that does not fit | A task the built shapes cannot express |
 | Match, Detect, Transform and Explain recipes | M3 or later | A preset that needs the shape |
@@ -148,7 +150,7 @@ deleted. A trigger that fires and is ignored is a review finding.
 1. Transaction categorisation (Classify) on CPU.
 2. Statement to transactions (Extract) on MLX.
 
-Promotion, approval, the MCP `research` profile and tier T2 isolation are built here.
+Promotion, approval, the MCP tools for the M1 operations and tier T2 isolation are built here.
 
 **Exit criteria.**
 
@@ -167,7 +169,7 @@ Promotion, approval, the MCP `research` profile and tier T2 isolation are built 
    container or VM, for example a Boat sandbox), and a test shows an agent running outside it
    cannot read the store. The pty bypass test passes at T2. Only then is an autonomous engineer
    loop allowed.
-6. **MCP.** The `research` profile passes parity tests against the CLI for every tool. No
+6. **MCP.** Every tool, M0 and M1, passes parity tests against the CLI. No
    profile exposes holdout, promotion or budget increases. For `local_only` tasks, MCP and CLI
    output redact row content unless a human has set `expose_to_host`.
 7. The Backend entry points, the fake server and the conformance suite exist, and `local-cpu`
@@ -197,7 +199,7 @@ hot-swap on a shared base is a measured experiment, not a commitment.
    checks, and a failing output is routed to review (exit 6 `E_NEEDS_REVIEW`).
 2. Load time and memory are measured on named reference machines and recorded. Targets are
    set in SPEC-012 before measuring.
-3. The MCP `use` profile (`predict`, `submit_correction`) is built on this runtime, with the
+3. The MCP `use` profile (`predict` since M0, and `submit_correction`) runs on this runtime, with the
    same exposure rules.
 4. **Hot-swap experiment.** If a measured workflow needs it, a runtime serves one base with at
    least two adapters and records swap latency and memory. If no workflow needs it, the
