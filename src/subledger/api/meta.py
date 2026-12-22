@@ -20,6 +20,9 @@ from subledger.api.models import (
     DoctorRequest,
     JsonSchemaDocument,
     PredictResult,
+    PredictSummary,
+    ProjectInfo,
+    ReportRef,
     RunStartResult,
     SchemaRequest,
 )
@@ -54,6 +57,9 @@ _SCHEMAS: dict[str, type[BaseModel]] = {
     "command-catalog": CommandCatalog,
     "run-start-result": RunStartResult,
     "doctor-report": DoctorReport,
+    "project-info": ProjectInfo,
+    "predict-summary": PredictSummary,
+    "report-ref": ReportRef,
 }
 
 _TIERS = {
