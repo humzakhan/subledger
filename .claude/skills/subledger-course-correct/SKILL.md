@@ -13,11 +13,13 @@ correct result. A third patch on a guess is not.
 ## Stop triggers
 
 Stop work on the subtask when any of these happens. Then write a report (see the
-end) and wait for the coordinator.
+end) and wait for the coordinator. The coordinator re-plans and decides. It halts
+for the owner only in the cases listed in the PLAN.
 
 1. **The same subtask failed twice.** Do not make a third attempt. Re-read the
    REQ and its AC. Write down what you assumed, what you saw and what you tried.
-   The report goes to a diagnosis step. Why: two failures mean your model of the
+   The report goes to a diagnosis step. After the diagnosis you get one more
+   attempt, and no more (PLAN.md, "When a slice fails"). Why: two failures mean your model of the
    problem is wrong, and more patches build on it.
 2. **A surprising number.** A metric far better or worse than the baselines,
    a score of 1.0, an empty result. First test the measurement itself on known
@@ -30,8 +32,8 @@ end) and wait for the coordinator.
    and report. Do not pick a side silently.
 5. **A test seems wrong.** It may be. Do not change it to pass. Report the test,
    the REQ line and why you think they disagree.
-6. **1.5 times the slice budget.** Report progress, the blocker and a revised
-   estimate.
+6. **1.5 times the slice budget.** The budget is the "Budget: N agent minutes"
+   line in your slice file. Report progress, the blocker and a revised estimate.
 
 ## Never do these
 

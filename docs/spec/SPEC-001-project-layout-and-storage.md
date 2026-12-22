@@ -238,11 +238,11 @@ unmatched_ignore_imports_alerting = "none"
 `import-linter` fails on a module that does not exist yet, and the later slices create `cli`, `api`,
 `scoring`, `backends`, `data`, `storage`, `taskspec` and `shapes`. The S-M0-01 builder therefore marks the
 layers that do not exist at its merge as optional (the parenthesis syntax of the locked version, for
-example `"(subledger.cli)"`), omits `cli_surface`, and lists both in the hand-back. The coordinator removes
-the parentheses and adds `cli_surface` (`source_modules = ["subledger.cli"]`, `forbidden_modules` = every
-other `subledger` package except `subledger.api` and `subledger.core`, with `allow_indirect_imports =
-true`) in the commit that merges S-M0-10. `pyproject.toml` stays the one file S-M0-01 owns; the coordinator
-amendment is recorded in that merge commit.
+example `"(subledger.cli)"`), omits `cli_surface`, and lists both in the hand-back. After S-M0-10 merges, an
+integration task (`plans/M0-foundation/PLAN.md`, "When a slice fails") removes the parentheses and adds `cli_surface`
+(`source_modules = ["subledger.cli"]`, `forbidden_modules` = every other `subledger` package except `subledger.api` and
+`subledger.core`, with `allow_indirect_imports = true`). `pyproject.toml` stays the one file S-M0-01 owns; the integration
+task is briefed by the coordinator, done by a Sonnet worker and checked like a slice.
 
 ### 1.3 `tools/spec_check`
 

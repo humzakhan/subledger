@@ -48,8 +48,15 @@ file in this directory, named `R-nn-<name>.md`, written from
 | accepted risk | The problem is real and will stay | A RISK entry in [docs/risks.md](../docs/risks.md) cites the finding, with mitigation and owner. `spec_check` fails a RISK without a mitigation |
 | rejected | The claim is wrong or out of scope | A written reason. A rejection without a reason is invalid |
 
-A review is **closed** when no finding is `open`. A slice does not merge, and a spec
+A review is **closed** when no finding is `open`, except at a milestone gate (see below). A slice does not merge, and a spec
 does not move to `reviewed`, while a `blocker` or `major` finding is `open`.
+
+## Milestone gate exit
+
+A milestone exit has one independent gate review. Each blocker and major finding is fixed, and the reviewer confirms the
+fix once. Each minor and nit finding is recorded as an open question with an owner, in the plan's open items. Minor and nit
+findings do not block the milestone from closing. This is the only case where a review closes with findings still open. A
+slice review and a spec review keep the rule above.
 
 ## Severity
 

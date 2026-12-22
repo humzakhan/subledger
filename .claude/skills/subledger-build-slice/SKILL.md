@@ -13,8 +13,9 @@ requirement), section 11 (checks) and section 12 (git). This file adds the how.
 ## Steps
 
 1. **Start the clock.** Run `date` and note the time. The hand-back reports actual
-   elapsed minutes. Your slice file has a size (S, M, L). At 1.5 times that
-   budget, stop and report (see the `subledger-course-correct` skill).
+   elapsed minutes. Your slice file has a "Budget: N agent minutes" line. At 1.5
+   times N, stop and report (see the `subledger-course-correct` skill). The
+   coordinator then re-plans. It does not wait for the owner.
 2. **Check `Depends`.** Every slice under "Depends" in the slice file must be
    merged (`git log --oneline` shows it). If not, stop. Why: building on an
    unmerged slice means building on a contract that may still change.
