@@ -1,0 +1,156 @@
+"""Backend types, the Backend and Predictor protocols and artifact verification (SPEC-009 1.1)."""
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Final, Literal, Protocol, Self, runtime_checkable
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, model_validator
+
+from subledger.core import JsonValue, PrivacyClass
+
+__all__ = [
+    "DECISION_FILE",
+    "MANIFEST_FILE",
+    "MAX_PARAMS",
+    "ArtifactFile",
+    "ArtifactManifest",
+    "BackendProtocol",
+    "Capabilities",
+    "CostEstimate",
+    "JobHandle",
+    "JobSpec",
+    "JobStatus",
+    "LogChunk",
+    "Predictor",
+    "job_spec_id",
+    "verify_manifest",
+]
+
+MAX_PARAMS: Final = 9_000_000_000
+MANIFEST_FILE: Final = "manifest.json"
+DECISION_FILE: Final = "decision.json"
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Capabilities(_Frozen):
+    name: str
+    version: str
+    data_leaves_machine: bool  # required, no default (REQ-009-01)
+    requires_network: bool
+    methods: list[str]
+    hardware: list[Literal["cpu", "mlx", "cuda"]]
+    max_params: int = Field(le=MAX_PARAMS)
+    supports_cancel: bool
+    supports_logs: bool
+    supports_vendor_cap: bool = False
+    ready: bool
+    not_ready_reason: str | None
+
+    @model_validator(mode="after")
+    def _reason_when_not_ready(self) -> Self:
+        if not self.ready and not self.not_ready_reason:
+            msg = "not_ready_reason is required when ready is false"
+            raise ValueError(msg)
+        return self
+
+
+class JobSpec(_Frozen):
+    """One training job. Every path is relative to the project root (D11)."""
+
+    schema_version: Literal[1]
+    run_id: str
+    task: str
+    task_version: int
+    task_spec_hash: str
+    privacy_class: PrivacyClass
+    backend: str
+    base_model: str
+    method: str
+    params: dict[str, StrictBool | StrictInt | StrictStr]
+    dataset_hash: str
+    train_path: str
+    dev_path: str
+    train_sha256: str
+    dev_sha256: str
+    output_dir: str
+    seed: int
+    budget_cap_micro_usd: int = Field(ge=0, strict=True)
+
+
+class CostEstimate(_Frozen):
+    quote_micro_usd: int
+    confidence: Literal["exact", "vendor_quote", "heuristic"]
+    basis: str
+
+
+class JobHandle(_Frozen):
+    backend: str
+    handle_id: str
+
+
+class JobStatus(_Frozen):
+    state: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    progress: tuple[int, int | None] | None
+    cost_micro_usd: int | None
+    message: str | None
+
+
+class LogChunk(_Frozen):
+    lines: list[str]
+    next_offset: int
+
+
+class ArtifactFile(_Frozen):
+    path: str  # file name inside the artifact directory
+    sha256: str
+    bytes: int
+
+
+class ArtifactManifest(_Frozen):
+    format_version: Literal[1]
+    files: list[ArtifactFile]  # every file except manifest.json itself
+    base_model: str
+    method: str
+    adapter_format: Literal["safetensors", "json"]
+    predictor: str
+    label_field: str
+    labels: list[str]
+    trained_on: dict[str, int | str]  # dataset_hash, n_train, n_dev, dev_correct
+
+
+@runtime_checkable
+class BackendProtocol(Protocol):
+    def capabilities(self) -> Capabilities: ...
+
+    def estimate(self, job: JobSpec) -> CostEstimate: ...
+
+    def submit(self, job: JobSpec) -> JobHandle: ...
+
+    def status(self, handle: JobHandle) -> JobStatus: ...
+
+    def logs(self, handle: JobHandle, offset: int = 0) -> LogChunk: ...
+
+    def cancel(self, handle: JobHandle) -> None: ...
+
+    def fetch_artifacts(self, handle: JobHandle, dest: Path) -> ArtifactManifest: ...
+
+
+class Predictor(Protocol):
+    """A loaded artifact. Each output holds `label` (str) and `confidence` (float, 0 to 1)."""
+
+    manifest: ArtifactManifest
+
+    def predict(self, inputs: Sequence[Mapping[str, JsonValue]]) -> list[dict[str, JsonValue]]: ...
+
+
+def job_spec_id(spec: JobSpec) -> str:
+    """Return `content_id("js", spec dump)`."""
+    raise NotImplementedError
+
+
+def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
+    """Recompute every sha256. Raise `E_VALIDATION` `artifact_hash_mismatch` on any difference."""
+    raise NotImplementedError
