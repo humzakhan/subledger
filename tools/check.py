@@ -16,9 +16,7 @@ from pathlib import Path
 from typing import Protocol, TextIO
 
 __all__ = [
-    "E2E_NO_TESTS_OK",
     "JOB_NAMES",
-    "SLOW_NO_TESTS_OK",
     "Command",
     "Job",
     "Log",
@@ -42,14 +40,6 @@ JOB_NAMES: tuple[str, ...] = (
     "core-only",
 )
 
-# pytest exits 5 when it collects no tests. Until S-M0-09 lands its first `slow` test (the TF-IDF
-# fit), the `slow` job accepts exit 5. The integration task removes this allowance after S-M0-09.
-SLOW_NO_TESTS_OK = True
-# Until S-M0-13 lands its first `e2e` test (the synthetic flow), the `e2e` job accepts exit 5. The
-# integration task removes this allowance after S-M0-13.
-E2E_NO_TESTS_OK = True
-
-_PYTEST_NO_TESTS = 5
 _ROOT = Path(__file__).resolve().parent.parent
 _FAILURE_TAIL_LINES = 400
 
@@ -86,14 +76,12 @@ def _run_command(command: Command, log: Log, env: Mapping[str, str] | None = Non
     return done.returncode
 
 
-def command_job(
-    name: str, commands: Sequence[Command], accepted_exits: frozenset[int] = frozenset({0})
-) -> Job:
-    """A job that runs each command in its own subprocess. All of them must exit as accepted."""
+def command_job(name: str, commands: Sequence[Command]) -> Job:
+    """A job that runs each command in its own subprocess. All of them must exit 0."""
 
     def run(log: Log) -> bool:
         codes = [_run_command(command, log) for command in commands]
-        return all(code in accepted_exits for code in codes)
+        return all(code == 0 for code in codes)
 
     return Job(name, run)
 
@@ -117,8 +105,6 @@ def _core_only(log: Log) -> bool:
 
 def default_jobs() -> list[Job]:
     """The nine jobs of SPEC-001 section 1.4, in order."""
-    slow_exits = frozenset({0, _PYTEST_NO_TESTS}) if SLOW_NO_TESTS_OK else frozenset({0})
-    e2e_exits = frozenset({0, _PYTEST_NO_TESTS}) if E2E_NO_TESTS_OK else frozenset({0})
     py = sys.executable
     return [
         command_job(
@@ -127,10 +113,10 @@ def default_jobs() -> list[Job]:
         command_job("types", [[py, "-m", "pyright"]]),
         command_job("boundaries", [["lint-imports"]]),
         command_job("test", [[py, "-m", "pytest", "-m", "not e2e and not slow"]]),
-        command_job("slow", [[py, "-m", "pytest", "-m", "slow"]], slow_exits),
+        command_job("slow", [[py, "-m", "pytest", "-m", "slow"]]),
         command_job("spec", [[py, "-m", "tools.spec_check"]]),
         command_job("licence", [[py, "-m", "tools.licence_scan"]]),
-        command_job("e2e", [[py, "-m", "pytest", "-m", "e2e"]], e2e_exits),
+        command_job("e2e", [[py, "-m", "pytest", "-m", "e2e"]]),
         Job("core-only", _core_only),
     ]
 
