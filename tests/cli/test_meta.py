@@ -12,8 +12,9 @@ from subledger.data.models import ImportResult
 from subledger.scoring.models import Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
+from subledger.taskspec.schemas import money_schema
 from subledger.testing.project import make_project
-from tests.cli.conftest import TASK, write_task
+from tests.cli.conftest import TASK, write_csv, write_task
 
 # The names of SPEC-013 section 1.4.
 _SCHEMAS = {
@@ -88,3 +89,39 @@ def test_req_013_11_doctor_checks_and_exit(
     assert checks(failed)["banned_packages"]["status"] == "fail"
     assert failed.error_code == "E_CHECK_FAILED"
     assert failed.code == 3
+
+
+def test_req_013_39_money_schema_and_hint(cli, tmp_path: Path) -> None:
+    """REQ-013-39: `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the
+    hint of an `E_VALIDATION` error whose pointer names a field declared as
+    `$ref: "#/$defs/money"` MUST name `subledger schema money`."""
+    served = cli("schema", "money", "--json")
+    assert served.code == 0, served.stdout
+    assert served.envelope["data"] == money_schema()
+
+    labels = ("alpha", "bravo")
+    root = make_project(tmp_path, name="money").root
+    write_task(root, labels, "local_only")
+    task_file = root / "tasks" / TASK / "task.yaml"
+    before = "    description: {type: string, minLength: 1}\n"
+    text = task_file.read_text(encoding="utf-8")
+    assert before in text
+    money = '    amount: {$ref: "#/$defs/money"}\n'
+    task_file.write_text(text.replace(before, before + money), encoding="utf-8", newline="\n")
+    source = tmp_path / "rows.csv"
+    write_csv(source, labels)
+    header, *rows = source.read_text(encoding="utf-8").splitlines()
+    lines = [f"{header},amount,currency", *(f"{row},1.00,USD" for row in rows)]
+    source.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")
+    at_project = ("--task", TASK, "--project", str(root), "--json")
+    carve = cli("data", "carve", str(source), "--provenance", "synthetic", *at_project)
+    assert carve.code == 0, carve.stdout
+    started = cli("run", "start", "--dataset", carve.envelope["data"]["ds_id"], *at_project)
+    assert started.code == 0, started.stdout
+
+    item = '{"date": "2025-01-01", "description": "alpha ash memo", "amount": "42.50"}'
+    run_id = started.envelope["data"]["run_id"]
+    refused = cli("predict", "run", "--run", run_id, "--input", item, *at_project)
+    assert refused.error_code == "E_VALIDATION"
+    assert "`subledger schema money`" in refused.envelope["errors"][0]["hint"]
+    assert "42.50" not in refused.stdout + refused.stderr

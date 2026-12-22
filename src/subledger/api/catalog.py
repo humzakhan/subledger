@@ -231,7 +231,7 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
                 "str",
                 "One of: envelope, error-item, task-spec, job-spec, report, import-result, "
                 "capabilities, artifact-manifest, project-config, predict-result, command-catalog, "
-                "run-start-result, doctor-report.",
+                "run-start-result, doctor-report, money.",
             ),
         ),
     ),

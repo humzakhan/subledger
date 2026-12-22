@@ -40,6 +40,7 @@ from subledger.data.models import ImportResult
 from subledger.scoring.models import Report
 from subledger.storage.project import Project, ProjectConfig
 from subledger.taskspec.models import TaskSpec
+from subledger.taskspec.schemas import money_schema
 
 __all__ = ["list_commands", "run_doctor", "show_schema"]
 
@@ -77,6 +78,8 @@ def list_commands(request: CommandsRequest) -> OpResult[BaseModel]:
 
 def show_schema(request: SchemaRequest) -> OpResult[BaseModel]:
     """`meta.schema`: returns a JSON Schema object."""
+    if request.type == "money":  # `$defs/money`, a definition with no model (REQ-013-39)
+        return OpResult[BaseModel](data=JsonSchemaDocument(money_schema()))
     model = _SCHEMAS.get(request.type)
     if model is None:
         raise SubledgerError(ErrorCode.E_SCHEMA_UNKNOWN, "There is no schema type with that name.")
