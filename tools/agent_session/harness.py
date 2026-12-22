@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
@@ -53,7 +54,7 @@ _COMMANDS: tuple[tuple[str, ...], ...] = (
     ("schema",),
     ("doctor",),
 )
-_FLOW: tuple[tuple[str, ...], ...] = _COMMANDS[:4] + (("predict", "run"), ("model", "promote"))
+_FLOW: tuple[tuple[str, ...], ...] = (*_COMMANDS[:4], ("predict", "run"), ("model", "promote"))
 _EXIT_CODES: Mapping[tuple[str, ...], frozenset[int]] = {
     ("predict", "run"): frozenset({0, 6}),  # 6: an item needs review (REQ-013-19)
     ("model", "promote"): frozenset({4}),  # E_GATE_EVIDENCE_NOT_REAL
@@ -89,8 +90,7 @@ def _is_generator(argv: Sequence[str]) -> bool:
 
 
 def _synthetic(argv: Sequence[str]) -> bool:
-    pairs = [*zip(argv, argv[1:], strict=False)]
-    return "--provenance=synthetic" in argv or ("--provenance", "synthetic") in pairs
+    return "--provenance=synthetic" in argv or ("--provenance", "synthetic") in pairwise(argv)
 
 
 def _agent_problems(line: LogLine) -> list[str]:
@@ -142,9 +142,13 @@ def validate_log(log: Path) -> list[str]:
             problems.append(f"line {number}: seq is {line.seq}, expected {number}")
         problems += _line_problems(line, seen)
         seen.update(line.ids_out.items())
-        if line.actor == "agent" and remaining and _command_path(line.argv) == remaining[0]:
-            if line.exit_code in _EXIT_CODES.get(remaining[0], frozenset({0})):
-                remaining.pop(0)
+        if (
+            line.actor == "agent"
+            and remaining
+            and _command_path(line.argv) == remaining[0]
+            and line.exit_code in _EXIT_CODES.get(remaining[0], frozenset({0}))
+        ):
+            remaining.pop(0)
     problems += [f"the flow is missing, in order: {' '.join(path)}" for path in remaining[:1]]
     return problems
 
