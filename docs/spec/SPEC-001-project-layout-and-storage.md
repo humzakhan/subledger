@@ -63,7 +63,7 @@ reports it to the coordinator.
 |---|---|
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
-| extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
+| extra `train` | `scikit-learn>=1.10` (CPU training for the local-cpu backend) |
 | extra `mcp` | `mcp>=1` (the MCP server, SPEC-013 section 1.9; added by S-M0-15) |
 | dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `types-PyYAML`, `types-jsonschema` |
 
@@ -232,8 +232,8 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["sklearn"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.backends.** -> sklearn"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.backends.** -> sklearn"]
+unmatched_ignored_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 name = "testing_is_test_only"
@@ -241,8 +241,8 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["subledger.testing"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.testing.** -> subledger.testing.**"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.testing.** -> subledger.testing.**"]
+unmatched_ignored_imports_alerting = "none"
 ```
 
 `import-linter` fails on a module that does not exist yet, and the later slices create `cli`, `api`,
