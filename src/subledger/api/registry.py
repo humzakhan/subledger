@@ -6,9 +6,9 @@ M0 surfaces offer neither: `CommandSpec.supports_*` are false (SPEC-013 REQ-013-
 
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, cast
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from subledger.api import data, evaluation, meta, model, predict, project, run
 from subledger.api.catalog import COMMANDS
@@ -32,14 +32,12 @@ from subledger.api.models import (
 )
 from subledger.core.envelope import Envelope
 from subledger.core.errors import (
-    DEFAULT_HINTS,
-    ErrorCode,
-    ErrorItem,
     OpFailure,
     SubledgerError,
     WarningItem,
 )
 from subledger.core.operation import OperationSpec, OpResult, run_operation
+from subledger.core.types import JsonValue
 from subledger.data.models import ImportResult
 from subledger.scoring.models import Champion, ScoringFailure
 
@@ -84,8 +82,8 @@ def _operation[Q: BaseModel](
         name=name,
         mutating=mutating,
         costly=False,
-        supports_dry_run=mutating,
-        supports_idempotency=mutating,
+        supports_dry_run=False,  # M1 (SPEC-002 section 1.4)
+        supports_idempotency=False,
         request_model=request_model,
         response_model=response_model,
     )
@@ -113,24 +111,6 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
 )
 
 
-def _invalid_request(err: ValidationError) -> Envelope:
-    fields = ", ".join(sorted({"/" + str(item["loc"][0]) for item in err.errors() if item["loc"]}))
-    item = ErrorItem(
-        code=ErrorCode.E_VALIDATION,
-        message=f"Request failed validation at: {fields or '(request)'}.",
-        hint=DEFAULT_HINTS[ErrorCode.E_VALIDATION],
-    )
-    return Envelope(
-        ok=False,
-        data=None,
-        warnings=[],
-        errors=[item],
-        run_id=None,
-        job_id=None,
-        cost_usd=None,
-    )
-
-
 def invoke(
     operation: str,
     request: Mapping[str, object] | BaseModel,
@@ -145,12 +125,8 @@ def invoke(
     found = OPERATIONS[operation]
     _UNEXPECTED.set(None)
     _FAILURE_WARNINGS.set(())
-    if not isinstance(request, BaseModel):
-        try:
-            request = found.spec.request_model.model_validate(request)
-        except ValidationError as err:
-            return _invalid_request(err)
-    envelope = run_operation(found.spec, found.handler, request)
+    # `run_operation` validates a mapping itself and reports field pointers only.
+    envelope = run_operation(found.spec, found.handler, cast("Mapping[str, JsonValue]", request))
     error = _UNEXPECTED.get()
     if error is not None and on_unexpected is not None:
         on_unexpected(error)
