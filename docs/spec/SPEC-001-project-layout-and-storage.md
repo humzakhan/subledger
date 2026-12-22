@@ -63,7 +63,7 @@ reports it to the coordinator.
 |---|---|
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
-| extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
+| extra `train` | `scikit-learn>=1.10` (CPU training for the local-cpu backend) |
 | extra `mcp` | `mcp>=1` (the MCP server, SPEC-013 section 1.9; added by S-M0-15) |
 | dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `types-PyYAML`, `types-jsonschema` |
 
@@ -232,8 +232,8 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["sklearn"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.backends.** -> sklearn"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.backends.** -> sklearn"]
+unmatched_ignored_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 name = "testing_is_test_only"
@@ -241,8 +241,8 @@ type = "forbidden"
 source_modules = ["subledger"]
 forbidden_modules = ["subledger.testing"]
 allow_indirect_imports = true
-ignore_imports = ["subledger.testing.** -> subledger.testing.**"]
-unmatched_ignore_imports_alerting = "none"
+ignored_imports = ["subledger.testing.** -> subledger.testing.**"]
+unmatched_ignored_imports_alerting = "none"
 ```
 
 `import-linter` fails on a module that does not exist yet, and the later slices create `cli`, `api`,
@@ -355,6 +355,7 @@ Protected store (outside the project directory):
   outputs/<task>/<ref>.jsonl            mode 0600: raw predictions of `predict run` for `local_only` tasks (REQ-013-35)
   staging/<task>/                       mode 0700: carve staging, removed at finalize (REQ-006-23)
   sealed/<task>/<source file>           mode 0600: the source file moved here by `data carve`
+  logs/<id>.log                         mode 0600: the traceback of an `E_INTERNAL` (SPEC-002 section 1.3)
 ```
 
 `<protected_home>` = `$SUBLEDGER_PROTECTED_HOME` if set, else
@@ -480,6 +481,7 @@ class ProtectedStore:
     def holdout_write_predictions(self, task: str, run_id: str, rows: Sequence[dict[str, JsonValue]]) -> None
     def bucket(self, key: str) -> int                          # bucket(salt, key); the salt never leaves the store (SPEC-006 section 1.4)
     def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None   # outputs/<task>/<ref>.jsonl (REQ-013-35)
+    def write_traceback(self, text: str) -> None               # logs/<id>.log (SPEC-002 section 1.3); called once, by api.registry.invoke
     # Carve staging (SPEC-006 section 1.6). Only subledger.data.holdout calls these. No method returns a protected path (REQ-001-28).
     def carve_record(self, task: str) -> "CarveRecord | None"   # the `carves` row
     def carve_context(self, task: str) -> dict[str, JsonValue]  # meta key `carve:<task>`: provenance, mapping, split, privacy class, source path, summary

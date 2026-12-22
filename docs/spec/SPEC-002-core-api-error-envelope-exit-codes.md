@@ -70,7 +70,7 @@ raised in M1.
 
 | ErrorCode | Exit | Retryable | Meaning |
 |---|---|---|---|
-| `E_INTERNAL` | 1 | no | unexpected exception; never in the envelope. For a `local_only` task stderr gets the exception class name only (REQ-013-35); the traceback is written, best effort, to a mode 0600 file under the protected `logs/` directory when the operation has an open project (it may hold row text, which the protected store allows); with no open project, or outside the handler, none is written |
+| `E_INTERNAL` | 1 | no | unexpected exception; the envelope carries a fixed message only, never the exception text or a traceback (REQ-002-09). For a `local_only` task stderr gets the exception class name only (REQ-013-35); the traceback is written, best effort, to a mode 0600 file under the protected `logs/` directory when the operation has an open project (it may hold row text, which the protected store allows); with no open project, or outside the handler, none is written |
 | `E_USAGE` | 2 | no | bad flags or arguments |
 | `E_VALIDATION` | 2 | no | request or file failed validation |
 | `E_TASK_SPEC_INVALID` | 2 | no | `task.yaml` failed validation (SPEC-003) |
