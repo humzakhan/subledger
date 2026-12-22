@@ -78,20 +78,27 @@ def test_req_006_24_time_default_group_and_random_flag(tmp_path: Path) -> None:
     split = SplitSpec(train=70, dev=15, holdout=15)
     assert split.method == "time"
     days = [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(100)]
+    # SPEC-006 section 1.4 gives the formula and no vectors; these follow it by hand.
     assert time_cutoffs(days, split) == (days[85], days[70])
+    assert time_cutoffs(days[:40], split) == (days[34], days[28])
+    assert time_cutoffs(days[:3], split) == (days[2], days[1])
+    assert time_cutoffs(["2026-03-01"] * 10, split) == ("2026-03-01", "2026-03-01")
+    with pytest.raises(SubledgerError) as short:
+        time_cutoffs(days[:1], split)
+    assert short.value.code is ErrorCode.E_HOLDOUT_TOO_SMALL
     assert EVALUATION_KIND == {
         "time": "future_transactions",
         "group": "unseen_groups",
         "random": "random_rows",
     }
 
-    # Date ties: rows 30 to 39 share one date, so all of them land in one partition.
+    # Date ties: rows 30 to 39 share one date, so all of them land in the holdout.
     rows = synthetic_rows(40)
     for row in rows[30:]:
         row["date"] = "2026-03-01"
     _, outcome = _carve(tmp_path, "ties", rows)
     assert outcome.data is not None
-    assert (outcome.data.n_holdout, outcome.data.n_dev, outcome.data.n_train) == (10, 6, 24)
+    assert (outcome.data.n_holdout, outcome.data.n_dev, outcome.data.n_train) == (10, 2, 28)
     assert outcome.warnings == []
 
     one_date = [{**row, "date": "2026-03-01"} for row in synthetic_rows(40)]

@@ -6,7 +6,7 @@ import secrets
 import shutil
 import sqlite3
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,9 +61,7 @@ CREATE TABLE champions(
 """
 
 _DB_NAME: Final = "protected.sqlite"
-_TABLES: Final = frozenset(
-    {"meta", "controls", "frozen", "carves", "holdout_evals", "champions"}
-)
+_TABLES: Final = frozenset({"meta", "controls", "frozen", "carves", "holdout_evals", "champions"})
 
 
 def _now() -> str:
@@ -151,7 +149,7 @@ class ProtectedStore:
                     name
                     for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
                 }
-                if not _TABLES <= tables:
+                if not tables >= _TABLES:
                     raise _invalid("The protected store schema is incomplete.")
                 meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
             finally:
@@ -173,7 +171,7 @@ class ProtectedStore:
         return _connect(self.root / _DB_NAME, "rw")
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def _transaction(self) -> Generator[sqlite3.Connection]:
         con = self.connect()
         try:
             with con:
@@ -229,7 +227,7 @@ class ProtectedStore:
             task=task,
             locked=locked is not None,
             n_rows=len(rows),
-            holdout_hash=content_id("hh", sorted(row.row_id for row in rows)) if rows else None,
+            holdout_hash=content_id("hh", [*sorted(row.row_id for row in rows)]) if rows else None,
             evidence=evidence,
             locked_at=None if locked is None else locked[1],
             frozen=None if locked is None else locked[0],
