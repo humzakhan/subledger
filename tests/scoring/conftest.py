@@ -129,8 +129,8 @@ class Bench:
     rows: list[HoldoutRow]
     predictors: dict[str, Stub] = field(default_factory=dict[str, Stub])
 
-    def evaluate(self) -> OpResult[Report]:
-        clock = datetime(2026, 1, 2, tzinfo=UTC)
+    def evaluate(self, day: int = 2) -> OpResult[Report]:
+        clock = datetime(2026, 1, day, tzinfo=UTC)
         return eval_run(
             self.project,
             TASK,
@@ -205,6 +205,8 @@ class Setup:
     gate: Mapping[str, JsonValue] = field(default_factory=lambda: dict(DEFAULT_GATE))
     quota: int = 20
     lock: bool = True
+    carved: bool = False  # record a carve, which the lock then completes (tier T1)
+    trained_spec_hash: str | None = None  # default: the frozen spec hash
 
 
 DEFAULT_GUESSES: Final[dict[str, Guess]] = {
@@ -258,6 +260,14 @@ def build_bench(root: Path, setup: Setup) -> Bench:
     )
     if setup.lock:
         store = project.protected()
+        if setup.carved:
+            store.begin_carve(
+                TASK,
+                source_name="synthetic.csv",
+                source_sha256="0" * 64,
+                ds_id=DATASET_ID,
+                context={},
+            )
         store.holdout_append(TASK, rows)
         store.holdout_lock(TASK, frozen)
 
@@ -265,7 +275,7 @@ def build_bench(root: Path, setup: Setup) -> Bench:
         TASK,
         {
             "task_version": 1,
-            "task_spec_hash": frozen.spec_hash,
+            "task_spec_hash": setup.trained_spec_hash or frozen.spec_hash,
             "dataset_ids": [DATASET_ID],
             "dataset_hash": content_id("dh", DATASET_ID),
             "backend": "local-cpu",
