@@ -138,6 +138,7 @@ class OpResult(BaseModel, Generic[R]):
 
 class OpFailure(Exception):                # raised by handlers to return errors AND data
     errors: list[ErrorItem]; data: BaseModel | None; run_id: str | None; job_id: str | None
+    warnings: list[WarningItem]            # default []; copied to the failed envelope (SPEC-007 section 1.5 smoke_evidence)
 
 class SubledgerError(Exception):           # one error
     code: ErrorCode; message: str; hint: str   # hint defaults from DEFAULT_HINTS[code]
