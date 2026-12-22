@@ -20,6 +20,7 @@ CORE = [
     "platformdirs>=4",
 ]
 TRAIN = ["scikit-learn>=1.5"]
+MCP = ["mcp>=1"]
 DEV = [
     "pytest>=8",
     "pytest-cov",
@@ -68,7 +69,7 @@ def test_req_001_01_import_without_ml_packages() -> None:
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["dependencies"] == CORE
-    assert project["project"]["optional-dependencies"] == {"train": TRAIN}
+    assert project["project"]["optional-dependencies"] == {"train": TRAIN, "mcp": MCP}
     assert project["dependency-groups"] == {"dev": DEV}
     names = {entry.split(">")[0].lower() for entry in project["project"]["dependencies"]}
     assert not names & {"torch", "transformers", "mlx", "sentence-transformers"}
