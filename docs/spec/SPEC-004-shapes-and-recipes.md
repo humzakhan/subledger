@@ -4,7 +4,7 @@
 - Status: accepted
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02)
 - Milestone: M0 (Classify only; the other shapes are names that fail with `E_SHAPE_NOT_IMPLEMENTED`)
-- Built by: S-M0-03 (Classify descriptor and registry), S-M0-10 (the M0 gate task, section 1.6)
+- Built by: S-M0-03 (Classify descriptor and registry), S-M0-13 (example task, generator and synthetic flow, section 1.6), S-M0-14 (gate files: runbook, agent-session harness, paper exercise)
 
 A shape is defined by its **scoring contract**: the unit of evaluation (a record,
 a document of records, a candidate set), the alignment rule that pairs predictions
@@ -148,11 +148,11 @@ or by a metric function the plugin registers in the scorer's metric registry,
 and the scorer (not the plugin) writes the report. Plugin metric code stays out of
 the scorer process's trusted path (R-01, F-01-07).
 
-### 1.6 The M0 gate task (built by S-M0-10)
+### 1.6 The M0 gate task (built by S-M0-13 and S-M0-14)
 
 The M0 gate has four parts ([ADR-016](../adr/ADR-016-proof-first-m0.md)):
 
-1. **Synthetic flow in CI, labelled smoke.** The Classify recipe runs end to end on
+1. **Synthetic flow in the check run, labelled smoke.** The Classify recipe runs end to end on
    synthetic data, on CPU, from a clean checkout: spec, carve, train, score, report.
    Synthetic data makes it a smoke test. It proves the pipeline, not a model
    (REQ-004-14).
@@ -167,8 +167,10 @@ The M0 gate has four parts ([ADR-016](../adr/ADR-016-proof-first-m0.md)):
 4. **Paper exercise.** The statement-to-transactions task, written against the M0
    contracts, with every gap listed (REQ-004-24).
 
-Files: `tasks/examples/classify-expense/task.yaml` (the exact YAML in SPEC-003 section 1.6),
-`tools/synth_classify/` (generator), `tests/e2e/`, `docs/exercises/`.
+Files built by S-M0-13: `tasks/examples/classify-expense/task.yaml` (the exact YAML in SPEC-003 section 1.6),
+`tools/synth_classify/` (generator) and the e2e tests of the synthetic flow under `tests/e2e/`.
+Files built by S-M0-14: `docs/exercises/` (the runbook and the paper exercise), `tools/agent_session/harness.py`
+and the tests of gate parts 2 to 4 under `tests/e2e/`.
 
 Generator: `python -m tools.synth_classify --out PATH --rows N --seed S [--ambiguous-pct P]`
 (defaults `N = 1000`, `S = 20261221`, `P = 3`). It writes one CSV with the header
@@ -195,6 +197,38 @@ observed verdict; it checks that the verdict equals the one the pure `replay_gat
 from the report's own gate inputs (REQ-007-36), and the gate rules themselves are tested with
 predetermined win, loss, tie and missing-comparator cases.
 
+### 1.7 The recorded agent session (gate part 3)
+
+The harness script is `tools/agent_session/harness.py` (S-M0-14), run as
+`python -m tools.agent_session.harness`. It provisions a scratch directory with the example task, starts the
+agent with that directory as its working directory, and writes the session log. The log is
+`tests/e2e/fixtures/agent_session.jsonl`. The coordinator records it once, after S-M0-14 has merged: it is a
+step of the M0 plan, not part of any slice. The agent works on synthetic data only.
+
+The log is JSON Lines, one object per line, in the order the commands ran:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `seq` | int | 1 for the first line, then +1 per line |
+| `actor` | `"harness"` or `"agent"` | who ran the command; the harness lines are its set-up actions |
+| `argv` | list of str | the command line as run, relative paths only |
+| `exit_code` | int | the process exit code |
+| `ids_out` | object of str to str | IDs the command printed, by name (for example `run_id`, `report_id`) |
+| `ids_in` | object of str to str | IDs passed in `argv`, by name |
+
+The validator is a function in the harness module and the REQ-004-23 test calls it. A log is valid when:
+
+- `seq` runs 1, 2, 3 and so on, and every field above is present with its type;
+- every `agent` line that starts with `subledger` names a command path in the `commands` table, and the only other
+  `agent` command allowed is the generator command;
+- every value in `ids_in` equals the value of the same key in `ids_out` of an earlier line;
+- every `exit_code` is the flow's expected one: 0, 6 for `predict run` when an item needs review (REQ-013-19), and
+  4 for the refused `model promote` (`E_GATE_EVIDENCE_NOT_REAL`);
+- no string in `argv`, `ids_out` or `ids_in` is an absolute path, so no path under the protected home appears.
+
+The test is skipped, with the reason "agent_session.jsonl not recorded yet", when the fixture is absent. A skipped
+test is not a pass: the plan's closing steps record the fixture and the test then runs.
+
 ## 2 Requirements
 
 - **REQ-004-01** `[M0 · S-M0-03]` `Shape` MUST have exactly the values `extract, classify, match, detect, transform, explain, custom`.
@@ -209,19 +243,19 @@ predetermined win, loss, tie and missing-comparator cases.
 - **REQ-004-10** `[M0 · S-M0-03]` The Classify recipe MUST be `classify/v1` with `training_methods == ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]` and `backends == ["local-cpu"]`, its ladder in M0 MUST be the four rungs of section 1.2 in that order, and `payee_key` MUST equal the vectors in section 1.4.
 - **REQ-004-11** `[M1]` Importing `subledger.shapes` MUST NOT import `numpy`, `sklearn`, `pyarrow`, `duckdb` or `subledger.taskspec`. Trigger: the second built-in shape (Extract) is built.
 
-- **REQ-004-12** `[M0 · S-M0-10]` The generator MUST be deterministic (same arguments, same bytes), MUST write the header and columns in section 1.6, MUST create no float, and MUST NOT repeat a `(date, description, amount)` triple.
-- **REQ-004-13** `[M0 · S-M0-10]` The file `tasks/examples/classify-expense/task.yaml` MUST load with `load_task_file` and MUST parse to the same `TaskSpec` as the YAML in SPEC-003 section 1.6.
-- **REQ-004-14** `[M0 · S-M0-10]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with a report whose `evidence` is `smoke`, `promotable` is false, `tier` is `T1`, and which lists the candidate row, the three comparator rows and the incremental-automation block; `predict run` on three example inputs MUST return a `PredictSummary` with `n_items` 3 and a `result_ref`, MUST print no label, and the raw predictions read from the protected output file MUST hold one item per input, each with a label from the label set and a confidence in [0, 1]. `model promote` on the run MUST exit 4 with `E_GATE_EVIDENCE_NOT_REAL` and write no champion.
+- **REQ-004-12** `[M0 · S-M0-13]` The generator MUST be deterministic (same arguments, same bytes), MUST write the header and columns in section 1.6, MUST create no float, and MUST NOT repeat a `(date, description, amount)` triple.
+- **REQ-004-13** `[M0 · S-M0-13]` The file `tasks/examples/classify-expense/task.yaml` MUST load with `load_task_file` and MUST parse to the same `TaskSpec` as the YAML in SPEC-003 section 1.6.
+- **REQ-004-14** `[M0 · S-M0-13]` Starting from an empty directory, the flow in section 1.6 MUST run through the real CLI as a subprocess and MUST end with a report whose `evidence` is `smoke`, `promotable` is false, `tier` is `T1`, and which lists the candidate row, the three comparator rows and the incremental-automation block; `predict run` on three example inputs MUST return a `PredictSummary` with `n_items` 3 and a `result_ref`, MUST print no label, and the raw predictions read from the protected output file MUST hold one item per input, each with a label from the label set and a confidence in [0, 1]. `model promote` on the run MUST exit 4 with `E_GATE_EVIDENCE_NOT_REAL` and write no champion.
 - **REQ-004-15** `[withdrawn]` Withdrawn, merged into REQ-007-33. The ID stays so links and tests keep resolving.
-- **REQ-004-16** `[M0 · S-M0-10]` Running `run start` for the `local_only` example task with a test backend (registered through `backends.register_backend`) whose `data_leaves_machine` is true, and again with one whose `requires_network` is true, MUST exit 8, and no file under `runs/` MUST exist afterwards.
-- **REQ-004-17** `[M0 · S-M0-10]` After the flow with sentinel strings planted in the holdout rows' text and labels, `subledger.testing.leakscan.scan` (REQ-001-33) over the project directory, the captured stdout and stderr of every command, and `report.json` and `report.md` MUST find no sentinel.
+- **REQ-004-16** `[M0 · S-M0-13]` Running `run start` for the `local_only` example task with a test backend (registered through `backends.register_backend`) whose `data_leaves_machine` is true, and again with one whose `requires_network` is true, MUST exit 8, and no file under `runs/` MUST exist afterwards.
+- **REQ-004-17** `[M0 · S-M0-13]` After the flow with sentinel strings planted in the holdout rows' text and labels, `subledger.testing.leakscan.scan` (REQ-001-33) over the project directory, the captured stdout and stderr of every command, and `report.json` and `report.md` MUST find no sentinel.
 - **REQ-004-18** `[M1]` After the flow, every cost field MUST be `"0.000000"` or integer 0, `ledger verify` MUST be ok, and no JSON file under `runs/` MUST contain a float token in a money or metric field. Trigger: the first paid backend (cost fields in the flow).
-- **REQ-004-19** `[M0 · S-M0-10]` Running the flow twice in two empty directories (time-based split, so no salt is involved) MUST give the same `dataset_hash`, the same metric counts, the same `holdout_hash` and the same artifact manifest hash. `report_id` is computed over a body that holds no `run_id`, `job_id` or absolute path (SPEC-007), so it MUST also be equal. The test passes no idempotency key.
-- **REQ-004-20** `[M0 · S-M0-10]` After the flow, `subledger doctor --json` MUST return `ok` and its `tier` field MUST be `T1`. (`spec_check` runs in the CI `spec` job, REQ-001-06, not in this test.)
+- **REQ-004-19** `[M0 · S-M0-13]` Running the flow twice in two empty directories (time-based split, so no salt is involved) MUST give the same `dataset_hash`, the same metric counts, the same `holdout_hash` and the same artifact manifest hash. `report_id` is computed over a body that holds no `run_id`, `job_id` or absolute path (SPEC-007), so it MUST also be equal. The test passes no idempotency key.
+- **REQ-004-20** `[M0 · S-M0-13]` After the flow, `subledger doctor --json` MUST return `ok` and its `tier` field MUST be `T1`. (`spec_check` runs in the `spec` job of `python -m tools.check`, REQ-001-06, not in this test.)
 - **REQ-004-21** `[withdrawn]` Withdrawn, merged into REQ-004-14. The ID stays so links and tests keep resolving.
-- **REQ-004-22** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's numbered steps: export, a column checklist that confirms every mapped input is known before the transaction is posted and no input column is the label, carve with a time-based holdout, run, eval, and a decision record) and a test that validates the files named by `SUBLEDGER_REAL_REPORT` and `SUBLEDGER_REAL_DECISION` (skipped when unset, so not in CI): the report has `evidence` `real`, `split.method` `time`, the tier and scorer hash, the candidate and comparator rows each with an interval, and the incremental-automation block; the decision record names one of `ship_lookup_rules`, `investigate_missing_context`, `test_higher_rung` or `stop`, with the report ID. A report with a negative increment over the lookup is valid and completes M0.
-- **REQ-004-23** `[M0 · S-M0-10]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that a test harness provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl`, harness actions are recorded separately, and a test MUST check that every agent command is in the `commands` table, that the ordered commands and the IDs passed between them are consistent, that exit codes are those the flow expects (including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote), and that the log holds no path under the protected home.
-- **REQ-004-24** `[M0 · S-M0-10]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
+- **REQ-004-22** `[M0 · S-M0-14]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's numbered steps: export, a column checklist that confirms every mapped input is known before the transaction is posted and no input column is the label, carve with a time-based holdout, run, eval, and a decision record) and a test that validates the files named by `SUBLEDGER_REAL_REPORT` and `SUBLEDGER_REAL_DECISION` (skipped when unset, so not in CI): the report has `evidence` `real`, `split.method` `time`, the tier and scorer hash, the candidate and comparator rows each with an interval, and the incremental-automation block; the decision record names one of `ship_lookup_rules`, `investigate_missing_context`, `test_higher_rung` or `stop`, with the report ID. A report with a negative increment over the lookup is valid and completes M0.
+- **REQ-004-23** `[M0 · S-M0-14]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that the harness `tools/agent_session/harness.py` provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl` in the format of section 1.7, harness actions are recorded as `harness` lines, and a test MUST validate the log by the rules of section 1.7 (every agent command is in the `commands` table, the ordered commands and the IDs passed between them are consistent, exit codes are those the flow expects including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote, and no absolute path appears). The test is skipped with a stated reason when the fixture is absent.
+- **REQ-004-24** `[M0 · S-M0-14]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
 
 ## 3 Acceptance
 

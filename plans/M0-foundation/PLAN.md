@@ -24,7 +24,7 @@ Outcomes advanced: [OUT-01](../../docs/01-outcomes.md#out-01) (first real number
 
 ## Scope
 
-In scope: 105 requirements in 6 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
+In scope: 105 requirements in 8 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
 SPEC-013 and one requirement of SPEC-008):
 
 1. Skeleton and contracts: repository, CI with a licence scan, `spec_check` limited to REQ to AC links,
@@ -34,7 +34,7 @@ SPEC-013 and one requirement of SPEC-008):
    outside the project, the leak-scan helper, time-based, group-based and (flagged) random splits.
 4. In-process train and predict behind the Backend method signatures: three comparators (majority, keyword rules, payee lookup), the TF-IDF candidate and the dev threshold each rung freezes.
 5. Scorer and report: intervals on payee units, accuracy at the frozen threshold, candidate and comparator rows, incremental automation, pure `replay_gate`, tier and scorer-hash stamp, frozen gate, and the refusals of `model promote` in one precedence order.
-6. Nine CLI commands (`project init`, `data carve`, `run start`, `eval run`, `model promote`, `predict run`, `commands`, `schema`, `doctor`) and the gate (see below).
+6. Nine CLI commands (`project init`, `data carve`, `run start`, `eval run`, `model promote`, `predict run`, `commands`, `schema`, `doctor`), then the example task, the synthetic generator and the end-to-end flow, then the gate files (see below).
 
 Deferred, not deleted (145 requirements re-tagged with a milestone and a `Trigger:` note in their spec; 42
 withdrawn into other requirements; all IDs stay). The triggers:
@@ -55,7 +55,7 @@ withdrawn into other requirements; all IDs stay). The triggers:
 
 ## Slices
 
-6 slices. Requirement counts come from the slice files. Slice IDs are never reused.
+8 slices. Requirement counts come from the slice files. Slice IDs are never reused.
 
 | Slice | Title | Size | Depends | Specs | M0 REQs |
 |---|---|---|---|---|---|
@@ -64,12 +64,14 @@ withdrawn into other requirements; all IDs stay). The triggers:
 | [S-M0-04](slices/S-M0-04.md) | Holdout carve, import, sealed store, splits | M | 01, 03 | SPEC-001, SPEC-006 | 22 |
 | [S-M0-07](slices/S-M0-07.md) | Scorer and report | M | 01, 03, 04, 09 | SPEC-007 | 18 |
 | [S-M0-09](slices/S-M0-09.md) | In-process train and predict, baselines | M | 01, 03 | SPEC-009 | 13 |
-| [S-M0-10](slices/S-M0-10.md) | CLI commands and the M0 gate | M | 01, 03, 04, 07, 09 | SPEC-004, SPEC-013 | 22 |
+| [S-M0-10](slices/S-M0-10.md) | API and CLI | M | 01, 03, 04, 07, 09 | SPEC-013 | 12 |
+| [S-M0-13](slices/S-M0-13.md) | Example task, synthetic generator and e2e | M | 10 | SPEC-004 | 7 |
+| [S-M0-14](slices/S-M0-14.md) | Gate files | S | 13 | SPEC-004 | 3 |
 | | **Total** | | | | **105** |
 
-Every M0 REQ is built by exactly one slice. `S-M0-04`, `S-M0-10` and `S-M0-07` carry the most requirements. If a
-slice review finds one over M, the coordinator splits it before more work lands (S-M0-10 at the
-`api`/`cli` boundary and the gate files).
+Every M0 REQ is built by exactly one slice. `S-M0-04` and `S-M0-07` carry the most requirements. S-M0-10 was split on 2026-12-22:
+the earlier slice held the API, every CLI command, the generator, the e2e tests and the gate files, which is too
+much for one builder session. If a slice review finds another one over M, the coordinator splits it before more work lands.
 
 ### Retired slice IDs
 
@@ -81,8 +83,10 @@ These IDs existed in plan v0.1. Their files are deleted and the IDs are never re
 | S-M0-05 | Checks library core | deferred to M1 (SPEC-005, trigger: first Extract task or output check) |
 | S-M0-06 | Data import, dataset versions, splits, holdout lock | merged into S-M0-04 (now with the carve step) |
 | S-M0-08 | Jobs, budget ledger, events | deferred to M1 (SPEC-008; `reserve_amount` moved to S-M0-01) |
-| S-M0-11 | End-to-end Classify example (the M0 gate) | merged into S-M0-10 (the gate has four parts) |
+| S-M0-11 | End-to-end Classify example (the M0 gate) | merged into S-M0-10 first, then split out on 2026-12-22; its content is now S-M0-13 (example task, generator, e2e) and S-M0-14 (gate files) |
 | S-M0-12 | Model registry and hardware profile | deferred to M1 (SPEC-010, trigger: first downloaded model) |
+
+S-M0-11 and S-M0-12 stay retired. The two slices split from S-M0-10 take the next free numbers, S-M0-13 and S-M0-14.
 
 ## Slice DAG
 
@@ -94,9 +98,11 @@ Wave 2   S-M0-03
 Wave 3   S-M0-04  ||  S-M0-09
 Wave 4   S-M0-07
 Wave 5   S-M0-10
+Wave 6   S-M0-13
+Wave 7   S-M0-14
 ```
 
-Edges, generated from the `Depends` section of each slice file: 01>03; 01, 03>04; 01, 03, 04, 09>07; 01, 03>09; 01, 03, 04, 07, 09>10.
+Edges, generated from the `Depends` section of each slice file: 01>03; 01, 03>04; 01, 03, 04, 09>07; 01, 03>09; 01, 03, 04, 07, 09>10; 10>13; 13>14.
 
 ## Parallel waves and disjoint ownership
 
@@ -109,9 +115,11 @@ Only wave 3 builds two slices at once (S-M0-04, S-M0-09). They share no file and
 | S-M0-04 | `src/subledger/storage/**`, `src/subledger/data/**`, `src/subledger/testing/project.py`, `src/subledger/testing/leakscan.py`, `tests/storage/**`, `tests/data/**` |
 | S-M0-07 | `src/subledger/scoring/**`, `tests/scoring/**` |
 | S-M0-09 | `src/subledger/backends/**`, `tests/backends/**` |
-| S-M0-10 | `src/subledger/api/**`, `src/subledger/cli/**`, `src/subledger/__main__.py`, `tests/cli/**`, `tasks/examples/classify-expense/**`, `tools/synth_classify/**`, `tests/e2e/**`, `docs/exercises/**` |
+| S-M0-10 | `src/subledger/api/**`, `src/subledger/cli/**`, `src/subledger/__main__.py`, `tests/cli/**` |
+| S-M0-13 | `tasks/examples/classify-expense/**`, `tools/synth_classify/**`, `tests/e2e/conftest.py`, `tests/e2e/test_generator.py`, `tests/e2e/test_example_task.py`, `tests/e2e/test_gate_flow.py` |
+| S-M0-14 | `docs/exercises/**`, `tools/agent_session/**`, `tests/e2e/test_real_report.py`, `tests/e2e/test_agent_session.py`, `tests/e2e/test_paper_exercise.py` |
 
-No path appears twice. `.claude/**`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `plans/` and `reviews/` are coordinator-owned: a builder does not edit them and reports a needed change in the hand-back. `src/subledger/testing/` is shared by directory only: each file has one owner
+No path appears twice. `.claude/**`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `plans/` and `reviews/` are coordinator-owned: a builder does not edit them and reports a needed change in the hand-back. The one exception is `docs/exercises/**`, which S-M0-14 owns although it sits under `docs/`. `tests/e2e/fixtures/agent_session.jsonl` belongs to no slice: the coordinator records it (see the closing steps). `src/subledger/testing/` is shared by directory only: each file has one owner
 (`__init__.py` S-M0-01, `project.py` and `leakscan.py` S-M0-04). `src/subledger/jobs/` holds only
 `__init__.py` and `budget.py` in M0, owned by S-M0-01. A slice that needs a change in a file it does
 not own stops and reports. A pair is merged one at a time, the one with fewer dependents first.
@@ -141,16 +149,31 @@ The gate has four parts. All four must hold for M0 to close ([ADR-016](../../doc
    whether more model investment is justified. The attached report is `report.json` (it holds no class name or row content).
 3. **Agent-driven CLI test.** A fresh coding agent, given only the output of `subledger commands --json` and
    the generator command, completes init, carve (synthetic data only), run, eval, predict and the refused promote in a
-   provisioned scratch directory. The recorded session is checked by a test (REQ-004-23) and is recorded before S-M0-10 is accepted.
+   provisioned scratch directory. The harness and the validating test are built by S-M0-14. The coordinator records the
+   session after S-M0-14 merges (closing step 2); the test of REQ-004-23 then checks it.
 4. **Paper exercise.** The statement-to-transactions task is written against the M0 contracts, with every gap
    listed and each gap citing a SPEC or REQ ID (REQ-004-24). The gaps feed the M1 specs.
 
 The Opus gate review of the whole M0 diff records no open finding of severity minor or above (severities:
 blocker, major, minor, nit; see `reviews/README.md`).
 
+### Closing steps (coordinator)
+
+Gate parts 2 and 3 are not in the done-when list of any slice. The coordinator runs them after the slices merge.
+
+1. **Slices.** All eight slices are merged and their reviews closed. S-M0-14 is last.
+2. **Record the agent session (gate part 3).** Run `python -m tools.agent_session.harness` with a fresh coding agent that
+   is given only the output of `subledger commands --json` and the generator command, on synthetic data. Save the log as
+   `tests/e2e/fixtures/agent_session.jsonl` (format: SPEC-004 section 1.7) and commit it. Run the REQ-004-23 test on a fresh
+   Boat verify VM. It must pass and must not be skipped.
+3. **Owner-run real number (gate part 2).** The owner follows `docs/exercises/real-export-runbook.md`. This step is
+   owner-only (see "When a slice fails", the owner halt). The owner attaches `report.json` and the decision record.
+4. **Integration tasks.** Any edit another slice's files need is done first, as in "When a slice fails".
+5. **Gate review.** One Opus gate review of the whole M0 diff (see below).
+
 ## Definition of done for M0
 
-- All 6 slices merged, each with its slice review closed.
+- All 8 slices merged, each with its slice review closed.
 - Every M0 REQ has an AC, and every AC test exists and passes. Spec statuses move from `draft` to `built`
   for the M0 requirements of SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009 and SPEC-013 in the commit that
   merges the last slice. The deferred specs (SPEC-005, SPEC-008 except REQ-008-04, SPEC-010) stay `draft`.
@@ -168,7 +191,7 @@ blocker, major, minor, nit; see `reviews/README.md`).
 3. Slice review (Sonnet) checks the diff against the slice file only: REQs covered, ACs present, owned paths only, no spec edits.
 4. The coordinator merges, runs the full suite and `spec_check`, and starts the next wave.
 5. Fixes go back to the same builder by message. A fix that touches a path the slice does not own goes to the owner's slice instead.
-6. After S-M0-10: Opus gate review of the full M0 diff against the specs and the brief's hard constraints.
+6. After S-M0-14 and the closing steps: Opus gate review of the full M0 diff against the specs and the brief's hard constraints.
 
 ## Risks watched
 
@@ -178,7 +201,7 @@ blocker, major, minor, nit; see `reviews/README.md`).
 | [RISK-02](../../docs/risks.md#risk-02) Holdout leakage | Carve with a secret salt, staged and resumable sealing, protected store outside the project found through an owner-controlled binding record, gate and privacy class frozen at lock, no post-lock import so no membership oracle, tier stamped on every report. Residual: same-OS-user reads at T0 and T1. | REQ-001-28, REQ-001-31, REQ-001-32, REQ-006-23, REQ-006-25, REQ-007-29, REQ-007-32 |
 | [RISK-03](../../docs/risks.md#risk-03) Budget overrun | Reservation arithmetic with the 30% buffer. Ledger and caps are M1. | REQ-008-04 |
 | [RISK-04](../../docs/risks.md#risk-04) Real data leaks | Privacy check before any run, fail closed, `requires_network` counts as leaving; CLI output is counts and references for `local_only`, with no exposure flag; privacy class bound at carve. | REQ-002-22, REQ-002-24, REQ-004-16, REQ-013-35, REQ-013-36 |
-| [RISK-06](../../docs/risks.md#risk-06) Scope sprawl | 6 slices, one backend, one shape, no daemon, no server. Every deferral has a trigger. | this plan |
+| [RISK-06](../../docs/risks.md#risk-06) Scope sprawl | 8 slices, one backend, one shape, no daemon, no server. Every deferral has a trigger. | this plan |
 | [RISK-08](../../docs/risks.md#risk-08) Hardware variance | `local-cpu` pins single-thread math. Byte equality is claimed only on the same machine. | REQ-009-12 |
 | [RISK-15](../../docs/risks.md#risk-15) Gates that do not predict production | Gate relative to the best comparator (never the candidate) on interval lower bounds, one frozen dev threshold for eval and predict, payee units; time-based split by default. | REQ-007-12, REQ-007-36, REQ-007-37, REQ-007-40, REQ-006-24 |
 
