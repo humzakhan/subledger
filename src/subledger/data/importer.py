@@ -1,8 +1,6 @@
 """Read a source file and run the per-row pipeline (SPEC-006 section 1.3)."""
 
 import re
-import shutil
-import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -26,6 +24,7 @@ from subledger.taskspec.schemas import strict_validator
 
 __all__ = ["SourceTable", "Validated", "read_source", "validate_rows"]
 
+_GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _INTEGER: Final = re.compile(r"-?\d+")
 _DECIMAL: Final = re.compile(r"-?\d+(\.\d+)?")
@@ -55,24 +54,21 @@ def _invalid(message: str) -> SubledgerError:
 def _read_csv(path: Path) -> SourceTable:
     if not path.read_bytes().removeprefix(b"\xef\xbb\xbf").strip():
         raise _invalid("The CSV file has no header row.")
-    with tempfile.TemporaryDirectory() as scratch:
-        # DuckDB reads a path as a glob pattern, so a name with `*?[` needs a plain copy.
-        if any(mark in str(path) for mark in "*?["):
-            path = Path(shutil.copyfile(path, Path(scratch) / "source.csv"))
-        con = duckdb.connect()
-        try:
-            cursor = con.execute(
-                "SELECT * FROM read_csv(?, header = true, all_varchar = true, delim = ',', "
-                "quote = '\"', escape = '\"')",
-                [str(path)],
-            )
-            columns = [str(item[0]) for item in cursor.description or []]
-            values = cursor.fetchall()
-        except duckdb.Error as err:
-            # DuckDB's message quotes the offending line, so it is not passed on.
-            raise _invalid("The file is not a readable UTF-8 CSV with a header row.") from err
-        finally:
-            con.close()
+    # DuckDB reads a path as a glob pattern, even when a file has that exact name.
+    con = duckdb.connect()
+    try:
+        cursor = con.execute(
+            "SELECT * FROM read_csv(?, header = true, all_varchar = true, delim = ',', "
+            "quote = '\"', escape = '\"')",
+            [str(path).translate(_GLOB_ESCAPES)],
+        )
+        columns = [str(item[0]) for item in cursor.description or []]
+        values = cursor.fetchall()
+    except duckdb.Error as err:
+        # DuckDB's message quotes the offending line, so it is not passed on.
+        raise _invalid("The file is not a readable UTF-8 CSV with a header row.") from err
+    finally:
+        con.close()
     rows = [dict(zip(columns, row, strict=True)) for row in values]
     return SourceTable(columns, frozenset(), rows)
 
@@ -173,12 +169,39 @@ def _date_is_valid(value: JsonValue) -> bool:
     return True
 
 
+def _float_money(column: str) -> SubledgerError:
+    return SubledgerError(ErrorCode.E_MONEY_FLOAT, f"Column '{column}' has a float type.")
+
+
 def _check_float_money(table: SourceTable, mapping: ImportMapping) -> None:
     for source in mapping.inputs.values():
         if isinstance(source, MoneySource) and source.amount_column in table.float_columns:
-            raise SubledgerError(
-                ErrorCode.E_MONEY_FLOAT, f"Column '{source.amount_column}' has a float type."
-            )
+            raise _float_money(source.amount_column)
+
+
+def _inputs(
+    row: dict[str, object],
+    mapping: ImportMapping,
+    properties: dict[str, dict[str, JsonValue]],
+    required: list[JsonValue],
+) -> tuple[dict[str, JsonValue], str | None]:
+    """Build the input object. The second value names a money field that could not be parsed."""
+    found: dict[str, JsonValue] = {}
+    unparsable: str | None = None
+    for name, source in mapping.inputs.items():
+        if isinstance(source, MoneySource):
+            if _is_empty(row[source.amount_column]) and name not in required:
+                continue
+            # The column type can hide a float, so the cell is checked too.
+            if isinstance(row[source.amount_column], float):
+                raise _float_money(source.amount_column)
+            try:
+                found[name] = _money(row, source)
+            except SubledgerError:
+                unparsable = name
+        elif not _is_empty(row[source]):
+            found[name] = _coerce(row[source], properties.get(name, {}))
+    return found, unparsable
 
 
 def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
@@ -199,18 +222,7 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
     records: dict[str, DatasetRecord] = {}
     quarantine: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
-        input_obj: dict[str, JsonValue] = {}
-        unparsable: str | None = None
-        for name, source in chosen.inputs.items():
-            if isinstance(source, MoneySource):
-                if _is_empty(row[source.amount_column]) and name not in required_names:
-                    continue
-                try:
-                    input_obj[name] = _money(row, source)
-                except SubledgerError:
-                    unparsable = name
-            elif not _is_empty(row[source]):
-                input_obj[name] = _coerce(row[source], input_properties.get(name, {}))
+        input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
         if unparsable is not None:
             quarantine.append(Quarantined(number, "amount_unparsable", unparsable))
             continue
