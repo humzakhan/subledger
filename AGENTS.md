@@ -231,12 +231,13 @@ off work, and fix what they report:
 
 ```
 uv sync
+uv run python -m tools.check        # the one-command full check: every job below, and more
 uv run ruff format --check
 uv run ruff check
-uv run pyright          # strict
-uv run lint-imports     # package layers and forbidden imports (SPEC-001 section 1.2)
+uv run pyright                      # strict
+uv run lint-imports                 # package layers and forbidden imports (SPEC-001 section 1.2)
 uv run pytest
-uv run spec_check       # docs-as-spec consistency (name set in S-M0-01)
+uv run python -m tools.spec_check   # docs-as-spec consistency
 ```
 
 `python -m tools.check` is the one-command full check. GitHub Actions is disabled by owner decision. "CI" in this

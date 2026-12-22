@@ -42,12 +42,13 @@ requirement), section 11 (checks) and section 12 (git). This file adds the how.
 
    ```
    uv sync
+   uv run python -m tools.check        # the one-command full check
    uv run ruff format --check
    uv run ruff check
    uv run pyright
    uv run lint-imports
    uv run pytest
-   uv run spec_check
+   uv run python -m tools.spec_check
    ```
 
    Quote the real commands and the real last lines of output in the hand-back.
