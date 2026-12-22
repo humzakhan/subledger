@@ -94,7 +94,13 @@ def test_req_013_11_doctor_checks_and_exit(
 def test_req_013_39_money_schema_and_hint(cli, tmp_path: Path) -> None:
     """REQ-013-39: `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the
     hint of an `E_VALIDATION` error whose pointer names a field declared as
-    `$ref: "#/$defs/money"` MUST name `subledger schema money`."""
+    `$ref: "#/$defs/money"` MUST name `subledger schema money`, and so MUST the help of the
+    `--input` argument of `predict run` in the `commands` table."""
+    listed = cli("commands", "--json").envelope["data"]["commands"]
+    predict = next(command for command in listed if command["path"] == ["predict", "run"])
+    help_ = next(arg["help"] for arg in predict["args"] if arg["name"] == "--input")
+    for name in ("amount_minor", "currency", "`subledger schema money`"):
+        assert name in help_
     served = cli("schema", "money", "--json")
     assert served.code == 0, served.stdout
     assert served.envelope["data"] == money_schema()

@@ -5,6 +5,7 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel
 
+from subledger.api.catalog import MONEY_HINT
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.models import PredictItem, PredictResult, PredictRunRequest, PredictSummary
 from subledger.backends.registry import load_predictor
@@ -16,12 +17,6 @@ from subledger.core.types import JsonValue
 from subledger.taskspec.schemas import MONEY_REF, strict_validator
 
 __all__ = ["run_predict"]
-
-# The field names are spelled out because an MCP `use` client cannot run the command.
-_MONEY_HINT = (
-    "Money is an object with amount_minor (integer minor units) and currency (3-letter code). "
-    "Run `subledger schema money`."
-)
 
 
 def _invalid(message: str, hint: str | None = None) -> SubledgerError:
@@ -88,7 +83,7 @@ def _validate(items: list[dict[str, JsonValue]], schema: dict[str, JsonValue]) -
             continue
         # A key that the schema does not name came from the caller, so it is masked.
         parts = [str(p) if isinstance(p, int) or p in known else "*" for p in error.absolute_path]
-        hint = _MONEY_HINT if _in_money_field(schema, error.absolute_schema_path) else None
+        hint = MONEY_HINT if _in_money_field(schema, error.absolute_schema_path) else None
         raise _invalid(f"Input {index} failed '{error.validator}' at /{'/'.join(parts)}.", hint)
 
 

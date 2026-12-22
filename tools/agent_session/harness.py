@@ -38,6 +38,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.api.catalog import COMMANDS
+from subledger.core.exitcodes import ExitCode
 
 if sys.platform != "win32":  # the module imports on Windows; a session needs POSIX `sh` wrappers
     import fcntl
@@ -100,23 +101,37 @@ def _synthetic(argv: Sequence[str]) -> bool:
     return "--provenance=synthetic" in argv or ("--provenance", "synthetic") in pairwise(argv)
 
 
-def _agent_problems(line: LogLine) -> list[str]:
+def _recovered(line: LogLine, following: LogLine | None) -> bool:
+    """True for an exit 2 (`E_VALIDATION`) that the next agent line puts right (section 1.7)."""
+    if line.exit_code != ExitCode.USAGE or following is None or line.argv[:1] != ["subledger"]:
+        return False
+    path = _command_path(line.argv)
+    return (
+        path is not None
+        and following.argv[:1] == ["subledger"]
+        and _command_path(following.argv) == path
+        and following.exit_code in _EXIT_CODES.get(path, frozenset({0}))
+    )
+
+
+def _agent_problems(line: LogLine, *, recovered: bool) -> list[str]:
     if _is_generator(line.argv):
         return [] if line.exit_code == 0 else [f"line {line.seq}: the generator failed"]
     path = _command_path(line.argv) if line.argv[:1] == ["subledger"] else None
     if path is None:
         return [f"line {line.seq}: not a command of the commands table or the generator"]
     problems: list[str] = []
-    if line.exit_code not in _EXIT_CODES.get(path, frozenset({0})):
+    if not recovered and line.exit_code not in _EXIT_CODES.get(path, frozenset({0})):
         problems.append(f"line {line.seq}: unexpected exit code {line.exit_code}")
-    if path == ("eval", "run") and line.exit_code != 0 and "report_id" not in line.ids_out:
+    failed = line.exit_code != 0 and not recovered
+    if path == ("eval", "run") and failed and "report_id" not in line.ids_out:
         problems.append(f"line {line.seq}: eval run failed without a report")
     if path == ("data", "carve") and not _synthetic(line.argv):
         problems.append(f"line {line.seq}: an agent may carve synthetic data only")
     return problems
 
 
-def _line_problems(line: LogLine, seen: set[tuple[str, str]]) -> list[str]:
+def _line_problems(line: LogLine, seen: set[tuple[str, str]], *, recovered: bool) -> list[str]:
     """Check one line; `seen` holds the `ids_out` pairs of the earlier lines."""
     problems = [
         f"line {line.seq}: {name} was not printed by an earlier command"
@@ -132,10 +147,17 @@ def _line_problems(line: LogLine, seen: set[tuple[str, str]]) -> list[str]:
     if any(_PARENT_RE.search(value) for value in strings):
         problems.append(f"line {line.seq}: holds a `..` path segment")
     if line.actor == "agent":
-        return problems + _agent_problems(line)
+        return problems + _agent_problems(line, recovered=recovered)
     if line.exit_code != 0:
         problems.append(f"line {line.seq}: a harness action failed")
     return problems
+
+
+def _parse(text: str) -> LogLine | None:
+    try:
+        return LogLine.model_validate_json(text)
+    except ValidationError:
+        return None
 
 
 def validate_log(log: Path) -> list[str]:
@@ -143,15 +165,17 @@ def validate_log(log: Path) -> list[str]:
     problems: list[str] = []
     seen: set[tuple[str, str]] = set()
     remaining = list(_FLOW)
-    for number, text in enumerate(log.read_text(encoding="utf-8").splitlines(), start=1):
-        try:
-            line = LogLine.model_validate_json(text)
-        except ValidationError:
+    lines = [_parse(text) for text in log.read_text(encoding="utf-8").splitlines()]
+    for number, line in enumerate(lines, start=1):
+        if line is None:
             problems.append(f"line {number}: a field is missing, extra or of the wrong type")
             continue
         if line.seq != number:
             problems.append(f"line {number}: seq is {line.seq}, expected {number}")
-        problems += _line_problems(line, seen)
+        following = next(
+            (later for later in lines[number:] if later and later.actor == "agent"), None
+        )
+        problems += _line_problems(line, seen, recovered=_recovered(line, following))
         seen.update(line.ids_out.items())
         if (
             line.actor == "agent"
