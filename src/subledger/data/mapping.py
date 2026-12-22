@@ -64,7 +64,10 @@ def check_mapping(
         if isinstance(source, MoneySource):
             if (source.currency_column is None) is (source.currency_const is None):
                 raise _invalid(f"Input '{name}' needs a currency column or a constant, not both.")
-            if source.currency_const is not None and source.currency_const not in CURRENCY_EXPONENTS:
+            if (
+                source.currency_const is not None
+                and source.currency_const not in CURRENCY_EXPONENTS
+            ):
                 raise _invalid(f"Input '{name}' has an unknown currency constant.")
     inputs = {column for source in mapping.inputs.values() for column in source_columns(source)}
     labels = set(mapping.labels.values())
