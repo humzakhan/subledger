@@ -7,18 +7,21 @@ Usage, from the repository root:
 `AGENT_COMMAND` must read its prompt on standard input and work in its current directory, for
 example `claude -p`. The harness makes a new scratch directory, copies the example task into it,
 puts `subledger` and `python` wrappers first on `PATH`, sends the prompt, writes the log to
-`PATH` and validates it. It exits 0 when the log is valid. The scratch directory is kept, and its
-path is printed on standard error. Synthetic data only.
+`PATH` and validates it. It exits 0 when the log is valid. Synthetic data only.
+
+The harness keeps its own files (the log, the wrappers, the protected home and the store binding)
+in a second temporary directory, so `..` from the agent's directory does not reach them. This
+stops accidents, not a determined agent: the wrappers hold the path. Both directories are kept,
+and their paths are printed on standard error.
 
 Only `subledger`, `python -m subledger` and `python -m tools.synth_classify` are recorded. A path
 inside the agent's directory is logged relative to it. Any other absolute path stays as it is, so
 the validator rejects it.
 
-The wrappers call `harness record ROOT PROGRAM [ARG ...]`, which is not for people.
+The wrappers call `harness record STATE WORK PROGRAM [ARG ...]`, which is not for people.
 """
 
 import argparse
-import fcntl
 import json
 import os
 import re
@@ -35,6 +38,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.api.catalog import COMMANDS
+
+if sys.platform != "win32":  # the module imports on Windows; a session needs POSIX `sh` wrappers
+    import fcntl
 
 __all__ = ["LogLine", "main", "validate_log"]
 
@@ -64,6 +70,7 @@ _ID_NAMES: Mapping[str, str] = {"ds": "ds_id", "run": "run_id", "rep": "report_i
 _OPTION_IDS: Mapping[str, str] = {"--run": "run_id", "--dataset": "ds_id"}
 _ID_RE = re.compile(r"\b(ds|run|rep)_[0-9a-f]{16}\b")
 _ABSOLUTE_RE = re.compile(r"(^|=)\s*(/|~|[A-Za-z]:\\)|[\"']\s*(/|~/)")
+_PARENT_RE = re.compile(r"""(^|[/\\=:,\s"'])\.\.($|[/\\=:,\s"'])""")  # a `..` path segment
 
 
 class LogLine(BaseModel):
@@ -122,6 +129,8 @@ def _line_problems(line: LogLine, seen: set[tuple[str, str]]) -> list[str]:
     strings = [*line.argv, *line.ids_in.values(), *line.ids_out.values()]
     if any(_ABSOLUTE_RE.search(value) for value in strings):
         problems.append(f"line {line.seq}: holds an absolute path")
+    if any(_PARENT_RE.search(value) for value in strings):
+        problems.append(f"line {line.seq}: holds a `..` path segment")
     if line.actor == "agent":
         return problems + _agent_problems(line)
     if line.exit_code != 0:
@@ -188,10 +197,11 @@ def _relative(arg: str, work: Path) -> str:
     return re.sub(rf"(^|=){re.escape(str(work))}$", r"\1.", text)
 
 
-def _append(root: Path, actor: str, argv: Sequence[str], exit_code: int, stdout: str) -> None:
-    log = root / _LOG_NAME
+def _append(state: Path, actor: str, argv: Sequence[str], exit_code: int, stdout: str) -> None:
+    log = state / _LOG_NAME
     with log.open("a+", encoding="utf-8") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)  # parallel commands get distinct seqs
+        if sys.platform != "win32":
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)  # parallel commands get distinct seqs
         handle.seek(0)
         line = LogLine.model_validate(
             {
@@ -206,33 +216,32 @@ def _append(root: Path, actor: str, argv: Sequence[str], exit_code: int, stdout:
         handle.write(json.dumps(line.model_dump(), ensure_ascii=False) + "\n")
 
 
-def _record(root: Path, actor: str, argv: Sequence[str]) -> tuple[int, str]:
+def _record(state: Path, work: Path, actor: str, argv: Sequence[str]) -> tuple[int, str]:
     """Run one `subledger` or `python` command line in the current directory and log it."""
-    work = root / "work"
     head = [sys.executable, "-m", "subledger"] if argv[0] == "subledger" else [sys.executable]
     env = dict(os.environ)
     env.pop("SUBLEDGER_PROJECT", None)
     env |= {
         "PYTHONPATH": str(_REPO),
         "SUBLEDGER_AGENT": "1",
-        "SUBLEDGER_PROTECTED_HOME": str(root / "protected"),
-        "XDG_DATA_HOME": str(root / "xdg"),  # holds the store binding, away from the owner's
+        "SUBLEDGER_PROTECTED_HOME": str(state / "protected"),
+        "XDG_DATA_HOME": str(state / "xdg"),  # holds the store binding, away from the owner's
     }
     done = subprocess.run(  # noqa: S603 - our interpreter, no shell
         [*head, *argv[1:]], env=env, stdout=subprocess.PIPE, check=False
     )
     stdout = done.stdout.decode("utf-8", errors="replace")
-    _append(root, actor, [_relative(arg, work) for arg in argv], done.returncode, stdout)
+    _append(state, actor, [_relative(arg, work) for arg in argv], done.returncode, stdout)
     return done.returncode, stdout
 
 
-def _write_wrappers(root: Path) -> Path:
-    bin_dir = root / "bin"
+def _write_wrappers(state: Path, work: Path) -> Path:
+    bin_dir = state / "bin"
     bin_dir.mkdir()
     python = shlex.quote(sys.executable)
     record = (
         f"PYTHONPATH={shlex.quote(str(_REPO))} exec {python} -m tools.agent_session.harness"
-        f" record {shlex.quote(str(root))}"
+        f" record {shlex.quote(str(state))} {shlex.quote(str(work))}"
     )
     scripts = {"subledger": f'#!/bin/sh\n{record} subledger "$@"\n'}
     scripts["python"] = scripts["python3"] = (
@@ -261,13 +270,14 @@ def _prompt(catalog: str) -> str:
 
 def _run_session(agent: Sequence[str], log: Path) -> int:
     root = Path(tempfile.mkdtemp(prefix="subledger-agent-")).resolve()
-    sys.stderr.write(f"scratch directory: {root}\n")
+    state = Path(tempfile.mkdtemp(prefix="subledger-harness-")).resolve()
+    sys.stderr.write(f"scratch directory: {root}\nharness directory: {state}\n")
     work = root / "work"
     (work / _SCRATCH_TASK).parent.mkdir(parents=True)
     shutil.copyfile(_REPO / _EXAMPLE_TASK, work / _SCRATCH_TASK)
-    _append(root, "harness", ["cp", _EXAMPLE_TASK, _SCRATCH_TASK], 0, "")
-    bin_dir = _write_wrappers(root)
-    status, catalog = _record(root, "harness", ["subledger", "commands", "--json"])
+    _append(state, "harness", ["cp", _EXAMPLE_TASK, _SCRATCH_TASK], 0, "")
+    bin_dir = _write_wrappers(state, work)
+    status, catalog = _record(state, work, "harness", ["subledger", "commands", "--json"])
     if status != 0:
         sys.stderr.write("`subledger commands --json` failed; the agent was not started\n")
         return 1
@@ -279,7 +289,7 @@ def _run_session(agent: Sequence[str], log: Path) -> int:
     )
     sys.stderr.write(f"agent exit code: {done.returncode}\n")
     log.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(root / _LOG_NAME, log)
+    shutil.copyfile(state / _LOG_NAME, log)
     problems = validate_log(log)
     sys.stderr.write("".join(f"invalid log: {problem}\n" for problem in problems))
     return 1 if problems else 0
@@ -289,7 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run a session, or record one wrapped command."""
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:1] == ["record"]:
-        status, stdout = _record(Path(args[1]), "agent", args[2:])
+        status, stdout = _record(Path(args[1]), Path(args[2]), "agent", args[3:])
         sys.stdout.write(stdout)
         return status
     parser = argparse.ArgumentParser(prog="python -m tools.agent_session.harness")
