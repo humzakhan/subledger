@@ -22,7 +22,8 @@ def test_req_013_36_binding_checked_before_any_output(locked, tmp_path: Path) ->
         ["eval", "run", *run],
         ["predict", "run", *run, "--input", '{"date":"2024-01-01","description":"alpha memo"}'],
     )
-    for edited in ("redacted", "cloud_ok"):
+    # The second half of the `privacy:` mapping: `cloud_allowed` needs an allow list.
+    for edited in ("cloud_allowed, allow: [local-cpu]", "public"):
         write_task(project.root, ("alpha", "bravo"), edited)
         for args in calls:
             before = _files(project.root), _files(tmp_path / "protected" / "outputs")
