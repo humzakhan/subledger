@@ -111,7 +111,7 @@ Only wave 3 builds two slices at once (S-M0-04, S-M0-09). They share no file and
 | S-M0-09 | `src/subledger/backends/**`, `tests/backends/**` |
 | S-M0-10 | `src/subledger/api/**`, `src/subledger/cli/**`, `src/subledger/__main__.py`, `tests/cli/**`, `tasks/examples/classify-expense/**`, `tools/synth_classify/**`, `tests/e2e/**`, `docs/exercises/**` |
 
-No path appears twice. `src/subledger/testing/` is shared by directory only: each file has one owner
+No path appears twice. `.claude/**`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `plans/` and `reviews/` are coordinator-owned: a builder does not edit them and reports a needed change in the hand-back. `src/subledger/testing/` is shared by directory only: each file has one owner
 (`__init__.py` S-M0-01, `project.py` and `leakscan.py` S-M0-04). `src/subledger/jobs/` holds only
 `__init__.py` and `budget.py` in M0, owned by S-M0-01. A slice that needs a change in a file it does
 not own stops and reports. A pair is merged one at a time, the one with fewer dependents first.

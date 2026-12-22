@@ -12,3 +12,4 @@ Quick reminders (full text in AGENTS.md):
   engineering or experiment role.
 - Money is integer minor units plus an ISO currency code. Never a float.
 - No real client data in this repo. No AGPL dependencies.
+- Project skills live in `.claude/skills/` (AGENTS.md section 14). Load the one that fits before you start.
