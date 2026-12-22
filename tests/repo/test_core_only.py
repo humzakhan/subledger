@@ -19,7 +19,7 @@ CORE = [
     "safetensors>=0.4",
     "platformdirs>=4",
 ]
-TRAIN = ["scikit-learn>=1.5"]
+TRAIN = ["scikit-learn>=1.10"]
 MCP = ["mcp>=1"]
 DEV = [
     "pytest>=8",
