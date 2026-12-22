@@ -132,17 +132,17 @@ tiers T0 and T1 and closed at T2. Design and limits:
 
 ## 4. MCP server
 
-Built in **M1** ([ADR-016](../adr/ADR-016-proof-first-m0.md)). There is no MCP tool manifest in
-M0. Until then, coding agents use the CLI, and M0 proves that with a test in which a fresh
-agent completes the flow from `subledger commands --json` alone.
+Built in **M0** ([ADR-020](../adr/ADR-020-mcp-server-in-m0.md)). Every operation an agent may call
+is one tool. The M0 gate still proves agent use with a test in which a fresh agent completes the
+flow from `subledger commands --json` alone.
 
 One server, launched with a profile. The official MCP Python SDK. Stdio
 transport first.
 
-| Profile | Tools (from the brief) | For |
-|---|---|---|
-| `research` (M1) | `task_plan`, `task_run`, `eval_report`, `job_*` (`job_status`, `job_wait`, `job_cancel`, `job_events`) | An engineer agent developing a model |
-| `use` (with the runtime, M2) | `predict`, `submit_correction` | An assistant doing daily work with a champion model |
+| Profile | M0 tools | Added from M1 | For |
+|---|---|---|---|
+| `research` | `project_init`, `data_carve`, `task_run`, `eval_run`, `commands`, `schema`, `doctor` | `task_plan`, `eval_report`, `job_*` | An agent developing a model |
+| `use` | `predict` | `submit_correction` | An assistant doing daily work with a trained model |
 
 Rules, from [ADR-008](../adr/ADR-008-mcp-server-profiles.md):
 
@@ -160,7 +160,8 @@ Rules, from [ADR-008](../adr/ADR-008-mcp-server-profiles.md):
   account names) are redacted by default on **both** surfaces, with row text only in a
   delimited untrusted field, unless a human has set `expose_to_host` in protected config.
   See [security-privacy.md](security-privacy.md) section 6.
-- Long-running tools return a `job_id`. They do not block the host session.
+- From M1, long-running tools return a `job_id` and do not block the host session. M0 has no jobs:
+  `task_run` returns when training has finished.
 
 ## 5. Local API and desktop
 

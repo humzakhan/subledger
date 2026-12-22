@@ -194,13 +194,13 @@ and `subledger doctor`.
 3. **A fresh coding agent completes the Classify flow from
    `subledger commands --json` alone**, with no prior notes and no human text
    parsing. This is part 3 of the M0 gate. From M1 a scripted agent session does the
-   same through the MCP server.
+   same through the MCP server, which exists from M0.
 4. For `local_only` tasks, CLI `--json` and MCP output redact row content by
    default (the agent transcript is a remote log).
 
-**Proven at.** M1. M0 delivers the CLI and the core API the MCP server wraps, and
-proves agent-nativeness through the agent-driven CLI test in the M0 gate. The MCP
-server is built in M1 ([ADR-016](adr/ADR-016-proof-first-m0.md)).
+**Proven at.** M1. M0 delivers the CLI and the MCP server over the same core API, and
+proves agent-nativeness through the agent-driven CLI test in the M0 gate
+([ADR-020](adr/ADR-020-mcp-server-in-m0.md)). The scripted MCP session is M1.
 
 **Counter-metric.** *Surface drift and agent footguns.* Track differences in
 behaviour between CLI and MCP for the same call (target zero), and the number
