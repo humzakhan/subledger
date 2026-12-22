@@ -19,14 +19,14 @@ from subledger.testing.project import (
 TASK = "classify-expense"
 
 
-class Interrupted(Exception):
+class InterruptedCarveError(Exception):
     """Stands for a crash between two carve steps."""
 
 
 def _stop_at(step: CarveStep):
     def checkpoint(reached: CarveStep) -> None:
         if reached == step:
-            raise Interrupted
+            raise InterruptedCarveError
 
     return checkpoint
 
@@ -43,7 +43,7 @@ def _setup(tmp_path: Path, name: str) -> tuple[Project, Path, CarveRequest]:
 
 
 def _interrupt(project: Project, request: CarveRequest, step: CarveStep) -> None:
-    with pytest.raises(Interrupted):
+    with pytest.raises(InterruptedCarveError):
         carve(project, request, scorer_hash="sc_stub", checkpoint=_stop_at(step))
 
 
@@ -111,9 +111,7 @@ def test_req_006_25_carve_resume_and_agent_real_refused(tmp_path: Path) -> None:
         assert refused.value.code is ErrorCode.E_HOLDOUT_NOT_LOCKED
         assert _code(project, request).code is ErrorCode.E_HOLDOUT_NOT_LOCKED
 
-        outcome = carve(
-            project, request.model_copy(update={"resume": True}), scorer_hash="sc_stub"
-        )
+        outcome = carve(project, request.model_copy(update={"resume": True}), scorer_hash="sc_stub")
 
         assert outcome.data is not None
         assert outcome.data.n_holdout == 6

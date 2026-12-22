@@ -8,8 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import pyarrow as pa
-import pyarrow.parquet as pq
+from subledger.storage.parquet import ParquetError, read_parquet
 
 __all__ = ["LeakHit", "scan"]
 
@@ -42,13 +41,14 @@ def _values(value: object) -> Iterator[str]:
 
 
 def _parquet_texts(path: Path) -> Iterator[tuple[str, str]]:
-    table = pq.read_table(path)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    metadata = table.schema.metadata or {}
-    for text in _values(metadata):
-        yield "metadata", text
-    for name in table.column_names:
+    table = read_parquet(path)
+    for key, item in table.metadata.items():
+        yield "metadata", key.decode("utf-8", errors="replace")
+        yield "metadata", item.decode("utf-8", errors="replace")
+    for name in table.columns:
         yield "column name", name
-        for value in table.column(name).to_pylist():
+    for row in table.rows:
+        for name, value in row.items():
             for text in _values(value):
                 yield f"column {name}", text
 
@@ -74,7 +74,7 @@ def _file_texts(path: Path) -> Iterator[tuple[str, str]]:
     if raw.startswith(_PARQUET_MAGIC):
         try:
             yield from list(_parquet_texts(path))
-        except (pa.ArrowException, OSError):
+        except ParquetError:
             yield "raw bytes", raw.decode("utf-8", errors="replace")
     elif raw.startswith(_SQLITE_MAGIC):
         yield from _sqlite_texts(path)
