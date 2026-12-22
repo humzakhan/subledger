@@ -1,7 +1,7 @@
 # SPEC-009 Training backends and conformance
 
 - ID: SPEC-009
-- Status: accepted
+- Status: built (M0 parts; later requirements stay tagged by milestone)
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-06](../01-outcomes.md#out-06), [OUT-08](../01-outcomes.md#out-08)
 - Milestone: M0 (in-process training and baselines; M1 items are marked)
 - Built by: S-M0-09

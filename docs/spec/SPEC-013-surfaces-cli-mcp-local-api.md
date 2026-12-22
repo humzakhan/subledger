@@ -1,7 +1,7 @@
 # SPEC-013 Surfaces: CLI, MCP, local API
 
 - ID: SPEC-013
-- Status: accepted
+- Status: built (M0 parts; later requirements stay tagged by milestone)
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-05](../01-outcomes.md#out-05), [OUT-07](../01-outcomes.md#out-07)
 - Milestone: M0 (about ten CLI commands, the MCP manifest and the stdio server); M1 (more commands and tools); M4 (local API)
 - Built by: S-M0-10 (API and CLI), S-M0-15 (MCP manifest and server)

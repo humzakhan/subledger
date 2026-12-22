@@ -1,7 +1,7 @@
 # SPEC-007 Scoring, gates, promotion
 
 - ID: SPEC-007
-- Status: accepted
+- Status: built (M0 parts; later requirements stay tagged by milestone)
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M0 (M1 items are marked; approval and promotion are M1)
 - Built by: S-M0-07

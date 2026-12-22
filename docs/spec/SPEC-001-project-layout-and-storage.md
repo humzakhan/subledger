@@ -1,7 +1,7 @@
 # SPEC-001 Project layout and storage
 
 - ID: SPEC-001
-- Status: accepted
+- Status: built (M0 parts; later requirements stay tagged by milestone)
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04), [OUT-05](../01-outcomes.md#out-05)
 - Milestone: M0
 - Built by: S-M0-01 (repository, tooling), S-M0-04 (project storage, protected store, leak-scan helper), S-M0-15 (the `mcp` extra and the script entry point)

@@ -1,7 +1,7 @@
 # M0 Foundation plan
 
 - Milestone: M0
-- Status: ready to build (the M0 specs are `accepted` on 2026-12-22; slices may start, wave 1 first)
+- Status: built (all 9 slices and the integration fixes are merged to main on 2026-12-22; gate reviews R-GATE-opus and R-GATE-fable passed with fixes, fixed in PR #14; gate part 2, the real-export number, is the owner's next step)
 - Roadmap row: [M0](../roadmap.md)
 - Scope decision: [ADR-016](../../docs/adr/ADR-016-proof-first-m0.md) (proof-first M0, decisions D1 to D15 of the planning brief section 14), amended by [ADR-020](../../docs/adr/ADR-020-mcp-server-in-m0.md) (the MCP server is in M0)
 

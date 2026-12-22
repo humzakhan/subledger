@@ -1,7 +1,7 @@
 # SPEC-004 Shapes and recipes
 
 - ID: SPEC-004
-- Status: accepted
+- Status: built (M0 parts; later requirements stay tagged by milestone)
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02)
 - Milestone: M0 (Classify only; the other shapes are names that fail with `E_SHAPE_NOT_IMPLEMENTED`)
 - Built by: S-M0-03 (Classify descriptor and registry), S-M0-13 (example task, generator and synthetic flow, section 1.6), S-M0-14 (gate files: runbook, agent-session harness, paper exercise)
