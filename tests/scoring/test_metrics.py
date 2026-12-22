@@ -24,6 +24,7 @@ from subledger.scoring.metrics import (
 )
 from subledger.scoring.models import Report, ScoringFailure
 from subledger.scoring.report import scorer_hash
+from subledger.taskspec.models import SplitSpec
 from tests.scoring.conftest import (
     DEFAULT_GATE,
     LABELS,
@@ -166,7 +167,8 @@ def test_req_007_40_unit_bootstrap_and_insufficient_evidence(
 
     # Date ties: each cutoff is a date, so rows of one date stay on one side of it.
     days = ["2026-01-01"] * 10 + ["2026-01-02"] * 6 + ["2026-01-03"] * 4
-    assert time_cutoffs(days, dev=15, holdout=15) == ("2026-01-03", "2026-01-02")
+    split = SplitSpec(method="time", train=70, dev=15, holdout=15, time_field="date")
+    assert time_cutoffs(days, split) == ("2026-01-03", "2026-01-02")
 
     # A holdout with one supported class is refused before lock (REQ-006-16).
     bench = make_bench(lock=False)
