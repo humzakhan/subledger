@@ -7,7 +7,7 @@ import pytest
 
 from subledger.api import predict as predict_module
 from subledger.testing import leakscan
-from tests.cli.conftest import TASK
+from tests.cli.conftest import TASK, carve_project, write_task
 
 _LABELS = ("zqclassone", "zqclasstwo")
 _HEADER = "zqheader"
@@ -27,6 +27,18 @@ def test_req_013_35_local_only_output_has_no_row_content(
     class name (visible or holdout), or an exception message or traceback."""
     caplog.set_level(logging.DEBUG)
     project = locked(labels=_LABELS, holdout_marker="zqholdout", extra_header=_HEADER)
+    # The successful carve is scanned in both modes: it warns about the unmapped header.
+    assert [w["code"] for w in project.carve.envelope["warnings"]] == ["unmapped_columns"]
+    _, human_carve = carve_project(
+        cli,
+        tmp_path,
+        (),
+        name="human",
+        labels=_LABELS,
+        holdout_marker="zqholdout",
+        extra_header=_HEADER,
+    )
+    assert "unmapped_columns" in human_carve.stdout + human_carve.stderr
     run_id = project.start()
     task = ["--task", TASK]
     predict = ["predict", "run", *task, "--run", run_id, "--input"]
@@ -43,14 +55,19 @@ def test_req_013_35_local_only_output_has_no_row_content(
         ["run", "start", *task, "--dataset", project.dataset_id, "--seed", _INPUT],
         ["doctor"],
     ]
-    out: list[str] = []
-    err: list[str] = []
+    out = [project.carve.stdout, human_carve.stdout]
+    err = [project.carve.stderr, human_carve.stderr]
 
     def every_mode(args: list[str]) -> None:
         for mode in (["--json"], []):
             result = cli(*args, "--project", str(project.root), *mode)
             out.append(result.stdout)
             err.append(result.stderr)
+            if mode and args[:2] == ["eval", "run"]:
+                assert result.code in (0, 4), result.stdout
+                assert result.envelope["data"] is not None
+            if args[-1] == good:
+                assert result.code in (0, 6), result.stdout
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -61,7 +78,10 @@ def test_req_013_35_local_only_output_has_no_row_content(
             raise RuntimeError(_ERROR)
 
         monkeypatch.setattr(predict_module, "load_predictor", explode)
-        every_mode([*predict, good])
+        for mode in (["--json"], []):
+            result = cli(*predict, good, "--project", str(project.root), *mode)
+            out.append(result.stdout)
+            err.append(result.stderr)
 
     assert "E_INTERNAL" in out[-2]
     assert "RuntimeError" in err[-2]
@@ -76,3 +96,12 @@ def test_req_013_35_local_only_output_has_no_row_content(
         warnings=caught,
     )
     assert hits == []
+
+    # `model promote` keeps the report warning as a code (REQ-007-33). The frozen class decides,
+    # so relaxing task.yaml does not bring the message back.
+    for privacy_class in ("local_only", "public"):
+        write_task(project.root, _LABELS, privacy_class)
+        promoted = project.run("model", "promote", *task, "--run", run_id)
+        assert promoted.envelope["warnings"] == [
+            {"code": "smoke_evidence", "message": "smoke_evidence"}
+        ], privacy_class
