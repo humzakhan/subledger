@@ -205,6 +205,11 @@ agent with that directory as its working directory, and writes the session log. 
 `tests/e2e/fixtures/agent_session.jsonl`. The coordinator records it once, after S-M0-14 has merged: it is a
 step of the M0 plan, not part of any slice. The agent works on synthetic data only.
 
+The subject is a fresh agent with the host's user and project customizations turned off (for Claude Code,
+`--safe-mode`). Ruling (coordinator, 2026-12-22, first recording): the harness does not sandbox file reads, so the
+subject can read the installed Subledger source. M0 accepts this. The log proves which commands ran and in what
+order; the spec gap that made the first subject read the source (the money shape) is fixed by REQ-013-39.
+
 The log is JSON Lines, one object per line, in the order the commands ran:
 
 | Field | Type | Meaning |
