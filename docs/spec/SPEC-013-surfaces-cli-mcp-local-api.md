@@ -114,8 +114,9 @@ class DoctorReport(BaseModel):  ok: bool; checks: list[DoctorCheck]
 class ProjectInfo(BaseModel):   project_id: str; name: str; path: str; schema_version: int; created_at: str; default_privacy_class: str   # project init / project show
 ```
 
-Schema names (REQ-013-10): `schema` serves the kebab-case name of every type in this block, including
-`project-info`, `predict-summary` and `report-ref`. `output_type` names the type a call returns for a task that is
+Schema names (REQ-013-10): `schema` serves the kebab-case name of every top-level output type in this block, including
+`project-info`, `predict-summary` and `report-ref`. The nested types (`ArgSpec`, `CommandSpec`, `RungDev`,
+`PredictItem`, `DoctorCheck`) appear inside their parent's schema and are not served on their own. `output_type` names the type a call returns for a task that is
 not `local_only`; for a `local_only` task `predict run` returns `predict-summary` and `eval run` returns
 `report-ref` (REQ-013-35). The `schema` command's own `output_type` is `json-schema`, which `schema` does not
 serve; REQ-013-12 (M1) exempts it. `champion` (`model promote`) is refused with `E_SCHEMA_UNKNOWN` until M1 defines
