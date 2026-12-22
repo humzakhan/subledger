@@ -224,8 +224,10 @@ The log is JSON Lines, one object per line, in the order the commands ran:
 The validator is a function in the harness module and the REQ-004-23 test calls it. A log is valid when:
 
 - `seq` runs 1, 2, 3 and so on, and every field above is present with its type;
-- every `agent` line that starts with `subledger` names a command path in the `commands` table, and the only other
-  `agent` command allowed is the generator command;
+- every `agent` line that starts with `subledger` (or `python -m subledger`, the same program) names a command path
+  in the `commands` table, and the only other `agent` command allowed is the generator command;
+- the `agent` lines complete the flow's commands in order, and a line whose `argv` holds `--help` never counts as a
+  completed step (R-GATE-fable F-GF-01);
 - every value in `ids_in` equals the value of the same key in `ids_out` of an earlier line;
 - every `exit_code` is the flow's expected one: 0; 0 or 4 (`E_GATE_FAILED`, envelope `data` holds the report) for
   `eval run`, because section 1.6 does not fix the verdict on synthetic data (SPEC-007 section 1.5); 6 for
