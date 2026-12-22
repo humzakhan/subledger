@@ -1,7 +1,0 @@
-# Long-term ambition is not evidence of supported bank/currency/format coverage.
-draft_version: "0.1"
-status: "scaffold"
-first_benchmark:
-  region: "Canada/Quebec"
-  languages: ["en", "fr"]
-observed_slices: []

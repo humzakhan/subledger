@@ -1,4 +1,0 @@
-interface:
-  display_name: "Data Collection"
-  short_description: "Public sources, provenance, and permission gates"
-  default_prompt: "Use $data-collection to handle this Finance Models Lab task within the repository scope and execution permissions."

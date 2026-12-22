@@ -1,4 +1,0 @@
-interface:
-  display_name: "Evaluation Review"
-  short_description: "Independent correctness and evaluation review"
-  default_prompt: "Use $evaluation-review to handle this Finance Models Lab task within the repository scope and execution permissions."
