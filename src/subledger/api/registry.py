@@ -4,14 +4,18 @@
 M0 surfaces offer neither: `CommandSpec.supports_*` are false (SPEC-013 REQ-013-02).
 """
 
+import contextlib
+import traceback
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
+from pathlib import Path
 from typing import Final, NamedTuple, cast
 
 from pydantic import BaseModel
 
 from subledger.api import data, evaluation, meta, model, predict, project, run
 from subledger.api.catalog import COMMANDS
+from subledger.api.context import open_project
 from subledger.api.models import (
     CommandCatalog,
     CommandsRequest,
@@ -102,6 +106,22 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
 )
 
 
+def _log_traceback(request: Mapping[str, object] | BaseModel, error: Exception) -> None:
+    """Keep the traceback of an `E_INTERNAL` in the protected store (SPEC-002 section 1.3).
+
+    Best effort: with no project or no usable store there is no safe place for it, and the
+    caller still gets the envelope.
+    """
+    flag = (
+        request.get("project")
+        if isinstance(request, Mapping)
+        else getattr(request, "project", None)
+    )
+    with contextlib.suppress(SubledgerError, OSError, ValueError):
+        store = open_project(Path(flag) if isinstance(flag, str | Path) else None).protected()
+        store.write_traceback("".join(traceback.format_exception(error)))
+
+
 def invoke(
     operation: str,
     request: Mapping[str, object] | BaseModel,
@@ -118,6 +138,8 @@ def invoke(
     # `run_operation` validates a mapping itself and reports field pointers only.
     envelope = run_operation(found.spec, found.handler, cast("Mapping[str, JsonValue]", request))
     error = _UNEXPECTED.get()
-    if error is not None and on_unexpected is not None:
-        on_unexpected(error)
+    if error is not None:
+        _log_traceback(request, error)
+        if on_unexpected is not None:
+            on_unexpected(error)
     return envelope
