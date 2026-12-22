@@ -133,7 +133,7 @@ DEFAULT_HINTS: Final[dict[ErrorCode, str]] = {
     ErrorCode.E_JOB_CANCELLED: "Submit a new job if the work is still needed.",
     ErrorCode.E_JOB_TIMEOUT: "The job is still running. Wait again with a longer timeout.",
     ErrorCode.E_PROJECT_LOCKED: "Another process holds the project lock. Wait and run again.",
-    ErrorCode.E_PRIVACY_REFUSED: "Change the privacy class, or choose a destination that stays local.",
+    ErrorCode.E_PRIVACY_REFUSED: "Change the privacy class, or choose a local destination.",
 }
 
 
