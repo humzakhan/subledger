@@ -1,6 +1,7 @@
 """REQ-001-21. All data is synthetic."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,8 @@ def test_req_001_21_config_written_once_read_only_and_key_rules(tmp_path: Path) 
     written = path.read_bytes()
 
     assert first.run_dir == project.paths().run_dir(first.run_id)
-    assert path.stat().st_mode & 0o777 == 0o444
+    if sys.platform != "win32":  # Windows has no POSIX mode bits
+        assert path.stat().st_mode & 0o777 == 0o444
     assert json.loads(written) == {"seed": 1, "dataset_ids": ["ds_a"]}
     again = store.create("classify-expense", {"dataset_ids": ["ds_a"], "seed": 1}, "key-1")
     assert again == first

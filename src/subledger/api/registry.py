@@ -4,14 +4,18 @@
 M0 surfaces offer neither: `CommandSpec.supports_*` are false (SPEC-013 REQ-013-02).
 """
 
+import contextlib
+import traceback
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
+from pathlib import Path
 from typing import Final, NamedTuple, cast
 
 from pydantic import BaseModel
 
 from subledger.api import data, evaluation, meta, model, predict, project, run
 from subledger.api.catalog import COMMANDS
+from subledger.api.context import open_project
 from subledger.api.models import (
     CommandCatalog,
     CommandsRequest,
@@ -31,21 +35,15 @@ from subledger.api.models import (
     SchemaRequest,
 )
 from subledger.core.envelope import Envelope
-from subledger.core.errors import (
-    OpFailure,
-    SubledgerError,
-    WarningItem,
-)
+from subledger.core.errors import OpFailure, SubledgerError
 from subledger.core.operation import OperationSpec, OpResult, run_operation
 from subledger.core.types import JsonValue
 from subledger.data.models import ImportResult
-from subledger.scoring.models import Champion, ScoringFailure
+from subledger.scoring.models import Champion
 
 __all__ = ["COMMANDS", "OPERATIONS", "Operation", "invoke"]
 
 _UNEXPECTED: ContextVar[Exception | None] = ContextVar("unexpected", default=None)
-# `OpFailure` has no warnings field, so a failed evaluation hands its warnings over here.
-_FAILURE_WARNINGS: ContextVar[tuple[WarningItem, ...]] = ContextVar("warnings", default=())
 
 
 class Operation(NamedTuple):
@@ -69,9 +67,6 @@ def _operation[Q: BaseModel](
                 # A union response: wrap the value in its root model.
                 result = result.model_copy(update={"data": response_model.model_validate(data)})
             return result
-        except ScoringFailure as failure:
-            _FAILURE_WARNINGS.set(tuple(failure.warnings))
-            raise
         except (SubledgerError, OpFailure):
             raise
         except Exception as err:
@@ -111,6 +106,22 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
 )
 
 
+def _log_traceback(request: Mapping[str, object] | BaseModel, error: Exception) -> None:
+    """Keep the traceback of an `E_INTERNAL` in the protected store (SPEC-002 section 1.3).
+
+    Best effort: with no project or no usable store there is no safe place for it, and the
+    caller still gets the envelope.
+    """
+    flag = (
+        request.get("project")
+        if isinstance(request, Mapping)
+        else getattr(request, "project", None)
+    )
+    with contextlib.suppress(Exception):  # logging must never replace the E_INTERNAL envelope
+        store = open_project(Path(flag) if isinstance(flag, str | Path) else None).protected()
+        store.write_traceback("".join(traceback.format_exception(error)))
+
+
 def invoke(
     operation: str,
     request: Mapping[str, object] | BaseModel,
@@ -124,11 +135,11 @@ def invoke(
     """
     found = OPERATIONS[operation]
     _UNEXPECTED.set(None)
-    _FAILURE_WARNINGS.set(())
     # `run_operation` validates a mapping itself and reports field pointers only.
     envelope = run_operation(found.spec, found.handler, cast("Mapping[str, JsonValue]", request))
     error = _UNEXPECTED.get()
-    if error is not None and on_unexpected is not None:
-        on_unexpected(error)
-    warnings = _FAILURE_WARNINGS.get()
-    return envelope.model_copy(update={"warnings": list(warnings)}) if warnings else envelope
+    if error is not None:
+        _log_traceback(request, error)
+        if on_unexpected is not None:
+            on_unexpected(error)
+    return envelope

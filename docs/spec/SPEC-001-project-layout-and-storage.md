@@ -355,6 +355,7 @@ Protected store (outside the project directory):
   outputs/<task>/<ref>.jsonl            mode 0600: raw predictions of `predict run` for `local_only` tasks (REQ-013-35)
   staging/<task>/                       mode 0700: carve staging, removed at finalize (REQ-006-23)
   sealed/<task>/<source file>           mode 0600: the source file moved here by `data carve`
+  logs/<id>.log                         mode 0600: the traceback of an `E_INTERNAL` (SPEC-002 section 1.3)
 ```
 
 `<protected_home>` = `$SUBLEDGER_PROTECTED_HOME` if set, else
@@ -480,6 +481,7 @@ class ProtectedStore:
     def holdout_write_predictions(self, task: str, run_id: str, rows: Sequence[dict[str, JsonValue]]) -> None
     def bucket(self, key: str) -> int                          # bucket(salt, key); the salt never leaves the store (SPEC-006 section 1.4)
     def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None   # outputs/<task>/<ref>.jsonl (REQ-013-35)
+    def write_traceback(self, text: str) -> None               # logs/<id>.log (SPEC-002 section 1.3); called once, by api.registry.invoke
     # Carve staging (SPEC-006 section 1.6). Only subledger.data.holdout calls these. No method returns a protected path (REQ-001-28).
     def carve_record(self, task: str) -> "CarveRecord | None"   # the `carves` row
     def carve_context(self, task: str) -> dict[str, JsonValue]  # meta key `carve:<task>`: provenance, mapping, split, privacy class, source path, summary
