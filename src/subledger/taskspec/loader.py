@@ -1,11 +1,27 @@
 """Read `task.yaml` into a `TaskSpec` and collect every issue (SPEC-003 sections 1.4 and 1.5)."""
 
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Final
 
-from pydantic import BaseModel, ConfigDict
+import yaml
+from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationError
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.taskspec.models import TaskSpec
+from subledger.core.ids import content_id
+from subledger.core.privacy import PrivacyClass, PrivacyPolicy
+from subledger.shapes.enums import Shape
+from subledger.shapes.registry import require_implemented
+from subledger.taskspec.models import (
+    MAX_PARAMS,
+    GateSpec,
+    LimitsSpec,
+    MetricSpec,
+    SplitSpec,
+    TaskSpec,
+)
+from subledger.taskspec.schemas import inject_money, money_field_paths, schema_is_valid
+from subledger.taskspec.yamlread import read_yaml
 
 __all__ = [
     "TaskSpecError",
@@ -15,6 +31,17 @@ __all__ = [
     "spec_hash",
     "validate_task_file",
 ]
+
+_DOCUMENT: Final = TypeAdapter(dict[str, JsonValue])
+_SCHEMA_KEYS: Final = ("input_schema", "output_schema")
+# Fields whose values are free JSON: pydantic's error location below them is not a pointer.
+_FREE_JSON: Final = ("shape_config", "input_schema", "output_schema")
+# Checked from high to low (SPEC-003 section 1.5).
+_CODE_ORDER: Final = (
+    ("cloud_teacher_on_local_only", ErrorCode.E_PRIVACY_REFUSED),
+    ("float_money", ErrorCode.E_MONEY_FLOAT),
+    ("model_too_large", ErrorCode.E_MODEL_TOO_LARGE),
+)
 
 
 class TaskSpecIssue(BaseModel):
@@ -44,16 +71,308 @@ class TaskSpecError(SubledgerError):
         self.issues = issues
 
 
+def _issue(path: str, code: str, message: str) -> TaskSpecIssue:
+    return TaskSpecIssue(path=path, code=code, message=message)
+
+
+def _pointer(parts: tuple[int | str, ...]) -> str:
+    return "".join("/" + str(part).replace("~", "~0").replace("/", "~1") for part in parts)
+
+
+def _model_issue(kind: str, loc: tuple[int | str, ...]) -> TaskSpecIssue:
+    """Turn one pydantic error into an issue. The message never holds the value."""
+    if loc[0] in _FREE_JSON:
+        loc = loc[:2]
+    path = _pointer(loc)
+    if kind == "extra_forbidden":
+        return _issue(path, "unknown_key", "Unknown key.")
+    if kind == "missing":
+        return _issue(path, "missing_key", "Required key is missing.")
+    if path == "/name" and kind == "string_pattern_mismatch":
+        return _issue(path, "bad_name", "name must match ^[a-z][a-z0-9-]{1,62}$.")
+    if path in {"/version", "/spec_version"}:
+        return _issue(path, "bad_version", "Version is not a supported whole number.")
+    if path == "/split/method":
+        return _issue(path, "bad_split", "method must be time, group or random.")
+    return _issue(path, "bad_type", "Value has the wrong type or form.")
+
+
+def _structure(raw: Mapping[str, JsonValue]) -> tuple[TaskSpec | None, list[TaskSpecIssue]]:
+    try:
+        return TaskSpec.model_validate(raw), []
+    except ValidationError as err:
+        issues = [
+            _model_issue(e["type"], e["loc"])
+            for e in err.errors(include_input=False, include_url=False)
+        ]
+        # One location can fail every branch of a union; report it once.
+        return None, list(dict.fromkeys(issues))
+
+
+def _section[M: BaseModel](model: type[M], value: JsonValue) -> M | None:
+    """Return one section as its model, or None. `_structure` has already reported why."""
+    try:
+        return model.model_validate(value)
+    except ValidationError:
+        return None
+
+
+def _mapping(value: JsonValue) -> dict[str, JsonValue]:
+    return value if isinstance(value, dict) else {}
+
+
+def _reserved(raw: dict[str, JsonValue]) -> list[TaskSpecIssue]:
+    """Report and remove the keys reserved in M0 (REQ-003-02)."""
+    issues: list[TaskSpecIssue] = []
+    nothing: list[JsonValue] = []
+    for key, empty in (("plugin", None), ("checks", nothing), ("context", nothing)):
+        if key in raw and raw[key] != empty:
+            issues.append(_issue(f"/{key}", "reserved_key", f"{key} is reserved in M0."))
+            del raw[key]
+    privacy = raw.get("privacy")
+    if isinstance(privacy, dict) and "privacy_class" in privacy:  # the YAML key is `class`
+        issues.append(_issue("/privacy/privacy_class", "unknown_key", "Unknown key."))
+    return issues
+
+
+def _float_money(value: JsonValue, parts: tuple[int | str, ...]) -> Iterator[TaskSpecIssue]:
+    """Find an `amount_minor` written as a float (only reachable through free JSON values)."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key == "amount_minor" and isinstance(child, float):
+                yield _issue(_pointer((*parts, key)), "float_money", "Money must be an integer.")
+            yield from _float_money(child, (*parts, key))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            yield from _float_money(child, (*parts, index))
+
+
+def _teacher_issues(raw: Mapping[str, JsonValue]) -> list[TaskSpecIssue]:
+    """Refuse a cloud teacher the privacy policy does not allow. An unreadable policy refuses."""
+    teacher = _mapping(raw.get("teacher"))
+    if teacher.get("kind") != "cloud":
+        return []
+    policy = _section(PrivacyPolicy, raw.get("privacy", {}))
+    if (
+        policy is not None
+        and policy.privacy_class is not PrivacyClass.LOCAL_ONLY
+        and teacher.get("name") in policy.allow
+    ):
+        return []
+    return [
+        _issue(
+            "/teacher",
+            "cloud_teacher_on_local_only",
+            "The privacy policy does not allow this cloud teacher.",
+        )
+    ]
+
+
+def _schema_issues(raw: dict[str, JsonValue]) -> list[TaskSpecIssue]:
+    """Check both schemas and inject `$defs/money` into them (REQ-003-08)."""
+    issues: list[TaskSpecIssue] = []
+    for key in _SCHEMA_KEYS:
+        schema = raw.get(key)
+        if not isinstance(schema, dict):
+            continue
+        issues += [
+            _issue(path, "money_field_not_money", "A money-named property must use $defs/money.")
+            for path in money_field_paths(schema, f"/{key}")
+        ]
+        raw[key] = injected = inject_money(schema)
+        if not schema_is_valid(injected):
+            issues.append(_issue(f"/{key}", "schema_invalid", "Not a valid JSON Schema."))
+    return issues
+
+
+def _gate_issues(
+    gate: GateSpec, metric: MetricSpec | None, allowed: list[str]
+) -> list[TaskSpecIssue]:
+    issues: list[TaskSpecIssue] = []
+    for name, floor in gate.floors.items():
+        path = _pointer(("gate", "floors", name))
+        if name not in allowed:
+            issues.append(_issue(path, "unknown_metric", "The shape does not allow this metric."))
+        if not 0.0 <= floor <= 1.0:
+            issues.append(_issue(path, "bad_threshold", "A floor must be from 0.0 to 1.0."))
+    if metric is not None and metric.primary not in gate.floors:
+        issues.append(_issue("/gate/floors", "bad_gate", "The primary metric needs a floor."))
+    ranges = (
+        ("coverage", 0.0 < gate.coverage <= 1.0, "above 0.0 and at most 1.0"),
+        ("max_accepted_error", 0.0 <= gate.max_accepted_error <= 1.0, "from 0.0 to 1.0"),
+        ("baseline_margin", 0.0 <= gate.baseline_margin <= 1.0, "from 0.0 to 1.0"),
+        ("min_holdout_rows", gate.min_holdout_rows >= 1, "at least 1"),
+        ("min_units", gate.min_units >= 1, "at least 1"),
+    )
+    issues += [
+        _issue(f"/gate/{field}", "bad_threshold", f"{field} must be {rule}.")
+        for field, ok, rule in ranges
+        if not ok
+    ]
+    return issues
+
+
+def _metric_issues(
+    metric: MetricSpec, label_field: JsonValue, allowed: list[str]
+) -> list[TaskSpecIssue]:
+    named = [("/metric/primary", metric.primary)] + [
+        (f"/metric/secondary/{index}", name) for index, name in enumerate(metric.secondary)
+    ]
+    issues = [
+        _issue(path, "unknown_metric", "The shape does not allow this metric.")
+        for path, name in named
+        if name not in allowed
+    ]
+    if metric.scored_fields != [label_field]:
+        issues.append(
+            _issue("/metric/scored_fields", "field_not_scored", "Score exactly the label field.")
+        )
+    if metric.ignore_fields:
+        issues.append(
+            _issue("/metric/ignore_fields", "field_not_scored", "Classify ignores no field.")
+        )
+    return issues
+
+
+def _split_issues(split: SplitSpec, input_schema: JsonValue) -> list[TaskSpecIssue]:
+    properties = _mapping(_mapping(input_schema).get("properties"))
+    issues: list[TaskSpecIssue] = []
+    percents = (split.train, split.dev, split.holdout)
+    if min(percents) < 1 or sum(percents) != 100:  # noqa: PLR2004 - whole percents
+        issues.append(_issue("/split", "bad_split", "Percents must be at least 1 and sum to 100."))
+    if split.method == "time":
+        field = _mapping(properties.get(split.time_field or ""))
+        if field.get("type") != "string" or field.get("format") != "date":
+            issues.append(
+                _issue(
+                    "/split/time_field",
+                    "time_field_missing",
+                    "Method time needs a date property of input_schema.",
+                )
+            )
+    if split.method == "group":
+        if not split.group_by or any(name not in properties for name in split.group_by):
+            issues.append(
+                _issue(
+                    "/split/group_by",
+                    "group_by_missing",
+                    "Method group needs group_by names that are input properties.",
+                )
+            )
+    elif split.group_by:
+        issues.append(_issue("/split/group_by", "bad_split", "group_by needs method group."))
+    if split.method == "random" and not split.allow_random:
+        issues.append(
+            _issue(
+                "/split/allow_random",
+                "random_split_not_allowed",
+                "Method random needs allow_random: true.",
+            )
+        )
+    return issues
+
+
+def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bool]:
+    """Return the shape-dependent issues, and True when the shape has no M0 code."""
+    name = raw.get("shape")
+    if name not in [shape.value for shape in Shape]:
+        return [], False  # a missing or unknown name is a structure issue
+    try:
+        descriptor = require_implemented(Shape(name))
+    except SubledgerError as err:
+        return [_issue("/shape", "shape_config_invalid", err.message)], True
+
+    allowed = descriptor.allowed_metrics
+    config = raw.get("shape_config")
+    metric = _section(MetricSpec, raw.get("metric"))
+    gate = _section(GateSpec, raw.get("gate"))
+    issues: list[TaskSpecIssue] = []
+    if isinstance(config, dict):
+        found = descriptor.validate_config(
+            config, _mapping(raw.get("input_schema")), _mapping(raw.get("output_schema"))
+        )
+        issues += [_issue(f"/shape_config{i.path}", i.code, i.message) for i in found]
+        if metric is not None:
+            issues += _metric_issues(metric, config.get("label_field"), allowed)
+    if gate is not None:
+        issues += _gate_issues(gate, metric, allowed)
+    return issues, False
+
+
+def _check(
+    raw: dict[str, JsonValue], directory: str
+) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
+    issues = _reserved(raw)
+    issues += _float_money(raw, ())
+    issues += _schema_issues(raw)
+    spec, structure = _structure(raw)
+    issues += structure
+
+    name = raw.get("name")
+    if isinstance(name, str) and name != directory:
+        issues.append(_issue("/name", "name_dir_mismatch", "name must equal the directory name."))
+    limits = _section(LimitsSpec, raw.get("limits", {}))
+    if limits is not None and limits.max_params > MAX_PARAMS:
+        issues.append(
+            _issue("/limits/max_params", "model_too_large", "max_params is above 9,000,000,000.")
+        )
+    issues += _teacher_issues(raw)
+    split = _section(SplitSpec, raw.get("split"))
+    if split is not None:
+        issues += _split_issues(split, raw.get("input_schema"))
+    shape_issues, unbuilt = _shape_issues(raw)
+    return spec, issues + shape_issues, unbuilt
+
+
+def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as err:
+        raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "task.yaml was not found.") from err
+    except UnicodeDecodeError:
+        return None, [_issue("", "yaml_syntax", "The file is not UTF-8 text.")], False
+    try:
+        document, duplicates = read_yaml(text)
+    except (yaml.YAMLError, ValueError, RecursionError):
+        return None, [_issue("", "yaml_syntax", "The file is not valid YAML.")], False
+    repeated = [_issue(pointer, "duplicate_key", "Key is repeated.") for pointer in duplicates]
+    try:
+        raw = _DOCUMENT.validate_python(document, strict=True)
+    except ValidationError as err:
+        # A date, a non-string key or a file that is not a mapping. Name the top key only:
+        # deeper locations hold pydantic union tags, not pointer tokens.
+        bad = [
+            _issue(_pointer(e["loc"][:1]), "bad_type", "Not a JSON value or mapping key.")
+            for e in err.errors(include_input=False, include_url=False)
+        ]
+        return None, [*repeated, *dict.fromkeys(bad)], False
+    spec, issues, unbuilt = _check(raw, path.absolute().parent.name)
+    return spec, repeated + issues, unbuilt
+
+
+def _error_code(issues: list[TaskSpecIssue], unbuilt_shape: bool) -> ErrorCode:
+    found = {issue.code for issue in issues}
+    for code, error in _CODE_ORDER:
+        if code in found:
+            return error
+    return ErrorCode.E_SHAPE_NOT_IMPLEMENTED if unbuilt_shape else ErrorCode.E_TASK_SPEC_INVALID
+
+
 def load_task_file(path: Path) -> TaskSpec:
     """Return the spec in `path`, or raise `TaskSpecError` with all issues."""
-    raise NotImplementedError
+    spec, issues, unbuilt = _load(path)
+    if spec is not None and not issues:
+        return spec
+    first = issues[0]
+    message = f"task.yaml has {len(issues)} issue(s). First: {first.path or '/'}: {first.message}"
+    raise TaskSpecError(_error_code(issues, unbuilt), message, issues)
 
 
 def validate_task_file(path: Path) -> list[TaskSpecIssue]:
     """Return every issue of the file; [] means valid. Never raises for content problems."""
-    raise NotImplementedError
+    return _load(path)[1]
 
 
 def spec_hash(spec: TaskSpec) -> str:
     """Return the content id (`ts_...`) of a spec."""
-    raise NotImplementedError
+    return content_id("ts", spec.model_dump(mode="json", by_alias=True))
