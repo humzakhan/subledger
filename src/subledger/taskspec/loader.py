@@ -20,7 +20,13 @@ from subledger.taskspec.models import (
     SplitSpec,
     TaskSpec,
 )
-from subledger.taskspec.schemas import inject_money, money_field_paths, schema_is_valid
+from subledger.taskspec.schemas import (
+    inject_money,
+    money_field_paths,
+    non_finite_paths,
+    schema_is_valid,
+    unsupported_keyword_paths,
+)
 from subledger.taskspec.yamlread import read_yaml
 
 __all__ = [
@@ -179,6 +185,14 @@ def _schema_issues(raw: dict[str, JsonValue]) -> list[TaskSpecIssue]:
             _issue(path, "money_field_not_money", "A money-named property must use $defs/money.")
             for path in money_field_paths(schema, f"/{key}")
         ]
+        issues += [
+            _issue(path, "schema_keyword_unsupported", "This keyword or $ref is not supported.")
+            for path in unsupported_keyword_paths(schema, f"/{key}")
+        ]
+        issues += [
+            _issue(path, "schema_invalid", "A number must be finite.")
+            for path in non_finite_paths(schema, f"/{key}")
+        ]
         raw[key] = injected = inject_money(schema)
         if not schema_is_valid(injected):
             issues.append(_issue(f"/{key}", "schema_invalid", "Not a valid JSON Schema."))
@@ -333,7 +347,15 @@ def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
         return None, [_issue("", "yaml_syntax", "The file is not UTF-8 text.")], False
     try:
         document, duplicates = read_yaml(text)
-    except (yaml.YAMLError, ValueError, RecursionError):
+    except (
+        yaml.YAMLError,
+        ValueError,
+        RecursionError,
+        # The safe constructor leaks these for a bad value behind an explicit tag.
+        KeyError,
+        IndexError,
+        AttributeError,
+    ):
         return None, [_issue("", "yaml_syntax", "The file is not valid YAML.")], False
     repeated = [_issue(pointer, "duplicate_key", "Key is repeated.") for pointer in duplicates]
     try:
