@@ -161,7 +161,7 @@ in M1 (ADR-015, amended). Processes are:
 |---|---|---|
 | `subledger` CLI | user or agent | one command |
 | Job worker (M1) | the core, via subprocess ([ADR-015](../adr/ADR-015-job-runner-model.md)) | one job; survives the CLI that started it |
-| MCP server (M1) | MCP host, over stdio | with the host session |
+| MCP server | MCP host, over stdio | with the host session |
 | Sidecar (local API) | desktop app, from M4 | with the app |
 | Scorer | the core. A separate process at T1 and above, under a separate OS user, container or VM at T2 | one scoring call |
 
@@ -185,7 +185,7 @@ described in [security-privacy.md](security-privacy.md).
 | Models | At most 9B total parameters, Qwen3.5 default generative family | [ADR-010](../adr/ADR-010-9b-parameter-cap-qwen35.md) |
 | Licence | Apache-2.0, no AGPL | [ADR-011](../adr/ADR-011-apache-2-no-agpl.md) |
 | Docs | Docs-as-spec, stable IDs, `spec_check` | [ADR-012](../adr/ADR-012-docs-as-spec-with-stable-ids.md) |
-| Scope and timing | Proof-first minimal M0, MCP in M1 | [ADR-016](../adr/ADR-016-proof-first-m0.md) |
+| Scope and timing | Proof-first minimal M0, with the MCP server | [ADR-016](../adr/ADR-016-proof-first-m0.md), [ADR-020](../adr/ADR-020-mcp-server-in-m0.md) |
 | Isolation | Tiers T0, T1, T2 and one human-only approval | [ADR-017](../adr/ADR-017-isolation-tiers.md) |
 | Entities | One project per bookkeeping entity | [ADR-018](../adr/ADR-018-one-project-per-entity.md) |
 | Metrics | Baseline-relative gates with intervals, accuracy at coverage, time-based splits | [ADR-019](../adr/ADR-019-metrics-gates-splits.md) |

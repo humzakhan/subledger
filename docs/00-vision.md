@@ -58,14 +58,14 @@ users do not write code and do not have an API key.
 
 The first release is Mac only. Windows, NVIDIA and CPU-only support follow in M5.
 
-## 2. Agents using Subledger through MCP (from M1)
+## 2. Agents using Subledger through MCP (from M0)
 
 Coding agents and desktop assistants are first-class users.
 
-- One MCP server with two profiles. The `research` profile (M1) lets an agent
-  plan, run and read reports for a task. The `use` profile (with the runtime in
-  M2) lets an agent run a trained model and submit corrections.
-- Before the MCP server exists, coding agents use the CLI. Every capability is a
+- One MCP server with two profiles. In M0 the `research` profile lets an agent
+  carve (synthetic data only), run and evaluate a task, and the `use` profile
+  lets it predict with a run's model. Planning, job and correction tools follow in M1.
+- Coding agents can also use the CLI. Every capability is a
   CLI command with `--json` output, stable error codes and exit codes, so a script
   and an agent behave the same way. M0 proves this by having a fresh agent drive the
   CLI from `subledger commands --json` alone.
