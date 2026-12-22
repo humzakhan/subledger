@@ -207,11 +207,7 @@ class Champion(BaseModel):
 
 
 class ScoringFailure(OpFailure):
-    """An `OpFailure` that also carries warnings (SPEC-007 sections 1.5 and 1.6).
-
-    `core.run_operation` does not copy `warnings` into a failed envelope (SPEC-002 section 1.4 gives
-    `OpFailure` no such field), so the `api` wrapper has to add them to the envelope.
-    """
+    """The `OpFailure` of an evaluation or a promotion (SPEC-007 sections 1.5 and 1.6)."""
 
     def __init__(
         self,
@@ -220,5 +216,4 @@ class ScoringFailure(OpFailure):
         run_id: str | None = None,
         warnings: Sequence[WarningItem] = (),
     ) -> None:
-        super().__init__(errors, data, run_id)
-        self.warnings: list[WarningItem] = list(warnings)
+        super().__init__(errors, data, run_id, warnings=warnings)
