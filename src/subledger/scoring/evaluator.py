@@ -346,11 +346,11 @@ def eval_run(
         report, per_row = _score(inputs, rows, now)
     except SubledgerError:
         raise  # a typed error has a message with no row text
-    except Exception as exc:
-        # The message holds no row text. `run_operation` never puts a cause in the envelope.
+    except Exception:  # noqa: BLE001 - an error after the read must not carry row text out
+        # from None: a chained cause can hold holdout row text (REQ-001-28).
         raise SubledgerError(
             ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
-        ) from exc
+        ) from None
     record_report_id(store, seq, report.report_id)
     store.holdout_write_predictions(task, run_id, per_row)
     write_report(record.run_dir, report)
