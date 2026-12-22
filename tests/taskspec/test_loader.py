@@ -53,6 +53,14 @@ def test_req_003_02_unknown_keys_rejected_with_pointer(
     path.write_text(text, encoding="utf-8", newline="\n")
     assert _found(path) == {("/gate/coverage", "duplicate_key")}
 
+    # The safe loader refuses a Python tag.
+    line = "description: Assign an expense category to a bank transaction."
+    text = EXAMPLE.read_text(encoding="utf-8")
+    assert text.count(line) == 1
+    tagged = text.replace(line, "description: !!python/tuple [a]")
+    path.write_text(tagged, encoding="utf-8", newline="\n")
+    assert _found(path) == {("", "yaml_syntax")}
+
 
 def test_req_003_03_name_rules_and_dir_match(example: Spec, write_task: WriteTask) -> None:
     """`name` matches the pattern and equals the directory name."""

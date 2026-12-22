@@ -97,10 +97,9 @@ def render_markdown(report: Report) -> str:
     head = f"Tier {report.tier} ({_TIERS[report.tier]})"
     if report.tier != "T2":
         head += ": an agent in the loop is not isolated from the holdout."
-    lines = [head, ""]
-    if report.evidence == "smoke":
-        lines += [_SMOKE_LINE, ""]
-    lines += [f"Gate: {'PASSED' if report.gate.passed else 'FAILED'}", ""]
+    # The smoke line is line two, so no blank line sits between it and the tier line.
+    lines = [head, _SMOKE_LINE] if report.evidence == "smoke" else [head]
+    lines += ["", f"Gate: {'PASSED' if report.gate.passed else 'FAILED'}", ""]
     for reason in report.gate.reasons:
         observed = "none" if reason.observed is None else f"{reason.observed:.4g}"
         lines.append(
