@@ -124,8 +124,8 @@ class OperationSpec(BaseModel):
     name: str                              # "data.import"; "<noun>.<verb>" with "-" allowed in verb
     mutating: bool
     costly: bool
-    supports_dry_run: bool                 # required True if mutating or costly
-    supports_idempotency: bool             # required True if mutating
+    supports_dry_run: bool                 # M1: required True if mutating or costly; M0: free (REQ-013-02)
+    supports_idempotency: bool             # M1: required True if mutating; M0: free (REQ-013-02)
     request_model: type[BaseModel]
     response_model: type[BaseModel]
 
@@ -150,8 +150,8 @@ def run_operation(
     spec: OperationSpec,
     handler: Callable[[BaseModel, bool], OpResult[BaseModel]],   # (request, dry_run)
     raw_request: Mapping[str, JsonValue] | BaseModel,
-    *, dry_run: bool = False, idempotency_key: str | None = None,
-    store: IdempotencyStore | None = None,
+    # M1 only: *, dry_run: bool = False, idempotency_key: str | None = None,
+    #          store: IdempotencyStore | None = None,
 ) -> Envelope: ...
 ```
 
