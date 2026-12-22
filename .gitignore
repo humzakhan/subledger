@@ -8,6 +8,7 @@ build/
 dist/
 .pytest_cache/
 .ruff_cache/
+.import_linter_cache/
 .mypy_cache/
 .pyright/
 .coverage
