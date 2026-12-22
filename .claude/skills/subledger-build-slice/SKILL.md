@@ -26,7 +26,8 @@ requirement), section 11 (checks) and section 12 (git). This file adds the how.
 4. **Map REQ to test names before any code.** Write the table in
    [references/hand-back-template.md](references/hand-back-template.md) first.
    One row per REQ, with the test name `test_req_<spec>_<req>_<what>` and the file
-   from the AC line. The test docstring quotes the REQ line. Why: a REQ without a
+   from the AC line. These are the tests you write, and no others (see "Write the
+   minimum" below). The test docstring quotes the REQ line. Why: a REQ without a
    named test is the commonest defect found in review.
 5. **Write the failing test first.** Run it and watch it fail for the right
    reason. Why: a test you never saw fail may test nothing. For anything with
@@ -74,6 +75,14 @@ You do not need to remember these. Run the checks and fix the report.
   `src`: enforced by `lint-imports`.
 - A REQ with no AC: enforced by `spec_check`.
 - Float money fields: enforced by the money lint test (REQ-002-21).
+
+## Write the minimum
+
+Write exactly the tests the AC lines name, and no others (AGENTS section 6). One test
+may hold several assertions for its REQ. Do not add property, fuzz, parametrised-matrix
+or "nice to have" tests. A test helper (a fixture or a builder function) is fine. A
+reviewer flags an extra test as a finding to remove. Why: every extra test is run on
+every merge check and has to be read in every review.
 
 ## Rules a tool cannot catch
 

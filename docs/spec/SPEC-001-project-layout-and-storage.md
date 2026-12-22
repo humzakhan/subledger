@@ -62,12 +62,10 @@ reports it to the coordinator.
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
 | extra `train` | `scikit-learn>=1.5` (CPU training for the local-cpu backend) |
-| dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `hypothesis>=6`, `types-PyYAML`, `types-jsonschema` |
+| dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `types-PyYAML`, `types-jsonschema` |
 
-Licences of the two additions: `import-linter` is BSD-2-Clause and `hypothesis` is MPL-2.0 (a file-level
-copyleft licence that is not GPL or AGPL, so the scan in REQ-001-30 does not deny it). The S-M0-01 builder
-verifies both at the source on the day it locks them (AGENTS.md section 10). Both are dev-only and never
-ship in the wheel.
+Licence of the addition: `import-linter` is BSD-2-Clause. The S-M0-01 builder verifies it at the source on the day it
+locks it (AGENTS.md section 10). It is dev-only and never ships in the wheel.
 
 The extras `mcp` (M1), `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
 that first uses it, so the M0 lock holds no platform-specific package that the licence scan (REQ-001-30)

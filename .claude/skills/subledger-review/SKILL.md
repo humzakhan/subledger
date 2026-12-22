@@ -31,9 +31,12 @@ Go in this order. Stop at the first blocker and report it.
 2. **Every REQ has a test.** For each REQ under Builds: find the test
    `test_req_<spec>_<req>_<what>`, read it, and ask: would it fail if the code were
    deleted? A test that only checks the function exists, or that asserts what it
-   just computed, is not a test (finding, major).
+   just computed, is not a test (finding, major). A REQ whose AC test is missing is
+   a blocker.
 3. **AC table matches.** Each `AC-nnn-nn` line names a test that exists at that
-   path with that name.
+   path with that name. The diff holds the tests the AC lines name and no others:
+   an extra test (property, fuzz, parametrised matrix or "nice to have") is a
+   finding (minor), and the fix is to remove it. A test helper is not an extra test.
 4. **No weakened check.** Search the diff for removed or changed asserts, a new
    `skip`, `xfail`, a loosened threshold, a widened tolerance, a changed golden
    value, a new `noqa`, `type: ignore`, `Any` or `cast` without a reason. Each is a
