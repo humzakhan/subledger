@@ -11,23 +11,12 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel
-
 from subledger.api import registry
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
-from subledger.api.models import (
-    CommandCatalog,
-    DoctorReport,
-    PredictResult,
-    PredictSummary,
-    ProjectInfo,
-    ReportRef,
-    RunStartResult,
-)
 from subledger.core.envelope import Envelope
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
 from subledger.core.types import JsonValue
-from subledger.surfaces.mcp_manifest import McpTool, input_fields
+from subledger.surfaces.mcp_manifest import TOOLS, McpTool, input_fields
 
 __all__ = [
     "REPORT_TEMPLATE",
@@ -46,15 +35,7 @@ _RUN_ID = re.compile(r"run_[0-9a-f]{16}")
 _ARGUMENT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # A tool input field that the operation request names differently (both are accepted).
 _REQUEST_FIELD: Final = {"datasets": "dataset", "params": "param"}
-_OUTPUT_MODELS: Final[tuple[type[BaseModel], ...]] = (
-    PredictSummary,
-    PredictResult,
-    ProjectInfo,
-    RunStartResult,
-    ReportRef,
-    CommandCatalog,
-    DoctorReport,
-)
+_WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 
 
 def input_schema(tool: McpTool) -> dict[str, JsonValue]:
@@ -133,23 +114,18 @@ def call_tool(
     return line, envelope.ok
 
 
-def schema_types() -> dict[str, type[BaseModel] | None]:
-    """The output type names with a schema resource. `Report` comes from the `schema` operation."""
-    imported = registry.OPERATIONS["data.carve"].spec.response_model
-    named: dict[str, type[BaseModel] | None] = {m.__name__: m for m in (*_OUTPUT_MODELS, imported)}
-    named["Report"] = None
-    return named
+def schema_types() -> list[str]:
+    """The output type names with a schema resource: those of the tools in `TOOLS`."""
+    names = (name for tool in TOOLS for name in tool.output_type.split(" | "))
+    return [name for name in names if name.isidentifier()]
 
 
 def read_schema(type_name: str) -> str:
-    """Return the JSON Schema of an output type."""
-    named = schema_types()
-    if type_name not in named:
+    """Return the JSON Schema of an output type, as the `schema` operation serves it."""
+    if type_name not in schema_types():
         raise SubledgerError(ErrorCode.E_SCHEMA_UNKNOWN, "There is no schema type with that name.")
-    model = named[type_name]
-    if model is None:
-        return json.dumps(registry.invoke("meta.schema", {"type": "report"}).data)
-    return json.dumps(model.model_json_schema())
+    kebab = _WORD_START.sub("-", type_name).lower()
+    return json.dumps(registry.invoke("meta.schema", {"type": kebab}).data)
 
 
 def _no_run() -> SubledgerError:
