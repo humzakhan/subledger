@@ -13,13 +13,19 @@ from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, OpFailure
 from subledger.core.ids import random_id
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
-from subledger.taskspec.schemas import strict_validator
+from subledger.taskspec.schemas import MONEY_REF, strict_validator
 
 __all__ = ["run_predict"]
 
+# The field names are spelled out because an MCP `use` client cannot run the command.
+_MONEY_HINT = (
+    "Money is an object with amount_minor (integer minor units) and currency (3-letter code). "
+    "Run `subledger schema money`."
+)
 
-def _invalid(message: str) -> SubledgerError:
-    return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+def _invalid(message: str, hint: str | None = None) -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, message, hint)
 
 
 def _parse(request: PredictRunRequest) -> list[dict[str, JsonValue]]:
@@ -56,6 +62,22 @@ def _property_names(schema: JsonValue) -> Iterable[str]:
             yield from _property_names(value)
 
 
+def _in_money_field(schema: JsonValue, schema_path: Iterable[str | int]) -> bool:
+    """Whether a `jsonschema` error path goes through a money `$ref` of `schema`.
+
+    The path leaves `$ref` out, so below a money property the next step is not a key of the node.
+    """
+    node = schema
+    for step in schema_path:
+        if isinstance(node, dict):
+            if node.get("$ref") == MONEY_REF and step not in node:
+                return True
+            node = node.get(str(step))
+        elif isinstance(node, list) and isinstance(step, int):
+            node = node[step]
+    return False
+
+
 def _validate(items: list[dict[str, JsonValue]], schema: dict[str, JsonValue]) -> None:
     known = set(_property_names(schema))
     validator = strict_validator(schema)  # a float is never integer money (ADR-004)
@@ -66,7 +88,8 @@ def _validate(items: list[dict[str, JsonValue]], schema: dict[str, JsonValue]) -
             continue
         # A key that the schema does not name came from the caller, so it is masked.
         parts = [str(p) if isinstance(p, int) or p in known else "*" for p in error.absolute_path]
-        raise _invalid(f"Input {index} failed '{error.validator}' at /{'/'.join(parts)}.")
+        hint = _MONEY_HINT if _in_money_field(schema, error.absolute_schema_path) else None
+        raise _invalid(f"Input {index} failed '{error.validator}' at /{'/'.join(parts)}.", hint)
 
 
 def run_predict(request: PredictRunRequest) -> OpResult[BaseModel]:
