@@ -1,0 +1,44 @@
+spec_version: 1
+name: classify-expense
+version: 1
+shape: classify
+description: Assign an expense category to a bank transaction.
+shape_config:
+  label_field: category
+  text_fields: [description]
+  labels: [meals, office_supplies, software, travel, utilities, rent, payroll, bank_fees]
+  payee_field: description       # input property the payee_lookup comparator keys on; must be in text_fields (SPEC-004)
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [date, description, amount]
+  properties:
+    date: {type: string, format: date}
+    description: {type: string, minLength: 1}
+    amount: {$ref: "#/$defs/money"}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [category]
+  properties:
+    category:
+      type: string
+      enum: [meals, office_supplies, software, travel, utilities, rent, payroll, bank_fees]
+context: []
+checks: []
+metric:
+  primary: macro_f1
+  secondary: [accuracy]
+  scored_fields: [category]
+  ignore_fields: []
+gate:
+  floors: {macro_f1: 0.5, accuracy_at_coverage: 0.5}
+  baseline_margin: 0.0
+  coverage: 0.5
+  max_accepted_error: 0.1
+  min_holdout_rows: 100
+  min_units: 20
+split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
+limits: {max_params: 9000000000, max_latency_ms: 500, max_memory_mb: 2048}
+privacy: {class: local_only}
+teacher: null
