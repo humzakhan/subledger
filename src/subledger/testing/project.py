@@ -21,10 +21,34 @@ __all__ = [
     "write_task",
 ]
 
-_WORDS: Final = (
-    "alder birch cedar dogwood elm fir ginkgo hazel ivy juniper kapok larch maple nutmeg oak "
-    "pine quince rowan spruce teak upas viburnum willow xylia yew zelkova"
-).split()
+_WORDS: Final = [
+    "alder",
+    "birch",
+    "cedar",
+    "dogwood",
+    "elm",
+    "fir",
+    "ginkgo",
+    "hazel",
+    "ivy",
+    "juniper",
+    "kapok",
+    "larch",
+    "maple",
+    "nutmeg",
+    "oak",
+    "pine",
+    "quince",
+    "rowan",
+    "spruce",
+    "teak",
+    "upas",
+    "viburnum",
+    "willow",
+    "xylia",
+    "yew",
+    "zelkova",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +65,7 @@ def make_project(tmp_path: Path, *, name: str = "test") -> Project:
     return Project.init(tmp_path / name, name, protected_home=tmp_path / "protected")
 
 
-def write_task(
+def write_task(  # noqa: PLR0913 - one keyword per setting a test varies
     project: Project,
     name: str = "classify-expense",
     *,
@@ -128,7 +152,8 @@ def write_dataset(project: Project, task: str, rows: Sequence[DatasetRow]) -> st
         for number, row in enumerate(rows, start=1)
     ]
     ds_id = content_id(
-        "ds", {"task": task, "provenance": "synthetic", "rows": sorted(r.row_id for r in records)}
+        "ds",
+        {"task": task, "provenance": "synthetic", "rows": [*sorted(r.row_id for r in records)]},
     )
     write_dataset_files(project.paths().dataset_dir(task, ds_id), records, [], {"ds_id": ds_id})
     return ds_id

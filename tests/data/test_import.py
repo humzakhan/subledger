@@ -20,7 +20,9 @@ from subledger.testing.project import (
 )
 
 
-def _carve(project: Project, path: Path, mapping: ImportMapping | None = None) -> OpResult[ImportResult]:
+def _carve(
+    project: Project, path: Path, mapping: ImportMapping | None = None
+) -> OpResult[ImportResult]:
     request = CarveRequest(
         task="classify-expense", file=path, provenance="synthetic", mapping=mapping
     )

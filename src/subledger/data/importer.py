@@ -11,8 +11,6 @@ from pathlib import Path
 from typing import Final
 
 import duckdb
-import pyarrow as pa
-import pyarrow.parquet as pq
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError as SchemaError
 
@@ -22,7 +20,9 @@ from subledger.core.types import JsonValue
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
 from subledger.data.mapping import check_mapping, default_mapping, properties_of
 from subledger.data.models import ImportMapping, MoneySource
+from subledger.storage.parquet import ParquetError, read_parquet
 from subledger.taskspec.models import TaskSpec
+from subledger.taskspec.schemas import strict_validator
 
 __all__ = ["SourceTable", "Validated", "read_source", "validate_rows"]
 
@@ -79,14 +79,10 @@ def _read_csv(path: Path) -> SourceTable:
 
 def _read_parquet(path: Path) -> SourceTable:
     try:
-        table = pq.read_table(path)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    except (pa.ArrowException, OSError) as err:
+        table = read_parquet(path)
+    except ParquetError as err:
         raise _invalid("The file is not a readable Parquet file.") from err
-    floats = frozenset(
-        field.name for field in table.schema if pa.types.is_floating(field.type)
-    )
-    rows: list[dict[str, object]] = table.to_pylist()
-    return SourceTable(list(table.column_names), floats, rows)
+    return SourceTable(table.columns, table.float_columns, table.rows)
 
 
 def read_source(path: Path) -> SourceTable:
@@ -101,6 +97,16 @@ def read_source(path: Path) -> SourceTable:
     raise _invalid("The source file must be .csv or .parquet.")
 
 
+def _from_text(value: str, kind: JsonValue) -> JsonValue:
+    if kind == "integer" and _INTEGER.fullmatch(value):
+        return int(value)
+    if kind == "number" and _DECIMAL.fullmatch(value):
+        return float(value)
+    if kind == "boolean" and value in {"true", "false"}:
+        return value == "true"
+    return value
+
+
 def _coerce(value: object, schema: dict[str, JsonValue]) -> JsonValue:
     """Turn a source cell into the JSON type the schema names. A misfit stays as it is."""
     kind = schema.get("type")
@@ -109,13 +115,7 @@ def _coerce(value: object, schema: dict[str, JsonValue]) -> JsonValue:
     if isinstance(value, Decimal):
         value = str(value)
     if isinstance(value, str):
-        if kind == "integer" and _INTEGER.fullmatch(value):
-            return int(value)
-        if kind == "number" and _DECIMAL.fullmatch(value):
-            return float(value)
-        if kind == "boolean" and value in {"true", "false"}:
-            return value == "true"
-        return value
+        return _from_text(value, kind)
     if isinstance(value, int) and not isinstance(value, bool) and kind == "string":
         return str(value)
     if isinstance(value, bool | int | float):
@@ -147,8 +147,13 @@ def _failed_property(error: SchemaError) -> str | None:
     required = error.validator_value
     instance = error.instance
     if error.validator == "required" and isinstance(required, list) and isinstance(instance, dict):
-        return next((str(name) for name in required if name not in instance), None)
+        return next((str(name) for name in required if name not in instance), None)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType] - untyped jsonschema data
     return None
+
+
+def _validator(schema: dict[str, JsonValue]) -> Draft202012Validator:
+    """The strict validator (a float is never an integer) with format checks on."""
+    return type(strict_validator(schema))(schema, format_checker=FormatChecker())
 
 
 def _first_failure(validator: Draft202012Validator, value: JsonValue) -> str | None:
@@ -176,9 +181,7 @@ def _check_float_money(table: SourceTable, mapping: ImportMapping) -> None:
             )
 
 
-def validate_rows(
-    spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None
-) -> Validated:
+def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
     """Map, parse, validate and identify every row. A repeated `row_id` is kept once."""
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     unmapped = check_mapping(chosen, spec.input_schema, table.columns)
@@ -187,8 +190,8 @@ def validate_rows(
     output_properties = properties_of(spec.output_schema)
     required = spec.input_schema.get("required")
     required_names = required if isinstance(required, list) else []
-    input_validator = Draft202012Validator(spec.input_schema, format_checker=FormatChecker())
-    output_validator = Draft202012Validator(spec.output_schema, format_checker=FormatChecker())
+    input_validator = _validator(spec.input_schema)
+    output_validator = _validator(spec.output_schema)
     time_field = spec.split.time_field if spec.split.method == "time" else None
     label_field = spec.shape_config.get("label_field")
     labels = spec.shape_config.get("labels")

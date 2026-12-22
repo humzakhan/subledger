@@ -80,6 +80,8 @@ class TeacherSpec(BaseModel):
     name: str                                 # backend or model id, or "human-review"
     # The teacher sees data only where the privacy class allows it (REQ-003-13). Its margin over a student is
     # reported only for such data (ADR-019).
+    # M0: `public` is not an exception. `allow` must be empty unless the class is `cloud_allowed` (REQ-002-24),
+    # so a cloud teacher on `public` data is refused, fail-closed (R-06 F-06-09; Q-003-3).
 
 class TaskSpec(BaseModel):                    # extra="forbid"
     spec_version: Literal[1]
@@ -290,4 +292,5 @@ teacher: null
 ## 6 Open questions
 
 - **Q-003-1** Should `gate.floors` allow a per-class floor (for example, recall on a rare class)? Owner: coordinator. Due: M1 planning.
-- **Q-003-2** Is `description` required to be non-empty? Proposal: yes. Owner: S-M0-03 builder. Due: at build.
+- **Q-003-2** Closed: `description` must be non-empty (`min_length=1`, S-M0-03).
+- **Q-003-3** Should a `public` task accept a cloud teacher without an `allow` entry? M0 answer: no, it is refused (fail-closed). Owner: coordinator. Due: M1, with the first cloud teacher.
