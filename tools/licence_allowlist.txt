@@ -1,0 +1,3 @@
+# Packages exempt from the GPL and unknown-licence checks, one per line: `name: review note`.
+# A note is required. An AGPL package can never be exempt (AGENTS.md section 10).
+# Empty in M0.

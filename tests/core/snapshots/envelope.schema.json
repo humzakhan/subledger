@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "ErrorCode": {
+      "description": "Every error code. A code is never renumbered, reused or removed.",
+      "enum": [
+        "E_INTERNAL",
+        "E_USAGE",
+        "E_VALIDATION",
+        "E_TASK_SPEC_INVALID",
+        "E_TASK_NOT_FOUND",
+        "E_PROJECT_NOT_FOUND",
+        "E_PROJECT_EXISTS",
+        "E_PROJECT_VERSION_UNSUPPORTED",
+        "E_HOLDOUT_LOCKED",
+        "E_HOLDOUT_NOT_LOCKED",
+        "E_HOLDOUT_TOO_SMALL",
+        "E_CHECK_UNKNOWN",
+        "E_MONEY_FLOAT",
+        "E_IDEMPOTENCY_CONFLICT",
+        "E_SCHEMA_UNKNOWN",
+        "E_DATASET_NOT_FOUND",
+        "E_RUN_NOT_FOUND",
+        "E_JOB_NOT_FOUND",
+        "E_MODEL_UNKNOWN",
+        "E_MODEL_UNVERIFIED",
+        "E_MODEL_TOO_LARGE",
+        "E_SHAPE_NOT_IMPLEMENTED",
+        "E_JOB_NOT_FINISHED",
+        "E_CHECK_FAILED",
+        "E_GATE_FAILED",
+        "E_GATE_EVIDENCE_NOT_REAL",
+        "E_HOLDOUT_QUOTA",
+        "E_BUDGET_EXCEEDED",
+        "E_BUDGET_WOULD_EXCEED",
+        "E_NEEDS_REVIEW",
+        "E_APPROVAL_REQUIRED",
+        "E_BACKEND_UNAVAILABLE",
+        "E_BACKEND_TRANSIENT",
+        "E_JOB_FAILED",
+        "E_JOB_CANCELLED",
+        "E_JOB_TIMEOUT",
+        "E_PROJECT_LOCKED",
+        "E_PRIVACY_REFUSED"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "ErrorItem": {
+      "additionalProperties": false,
+      "description": "One error in an envelope.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "hint": {
+          "title": "Hint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "hint"
+      ],
+      "title": "ErrorItem",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "WarningItem": {
+      "additionalProperties": false,
+      "description": "One warning in an envelope.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "WarningItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`ok` is true if and only if `errors` is empty. Warnings are allowed either way.",
+  "properties": {
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "data": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JsonValue"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/WarningItem"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "errors": {
+      "items": {
+        "$ref": "#/$defs/ErrorItem"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Run Id"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Job Id"
+    },
+    "cost_usd": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cost Usd"
+    }
+  },
+  "required": [
+    "ok",
+    "data",
+    "warnings",
+    "errors",
+    "run_id",
+    "job_id",
+    "cost_usd"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}
