@@ -17,7 +17,9 @@ requirement), section 11 (checks) and section 12 (git). This file adds the how.
    times N, stop and report (see the `subledger-course-correct` skill). The
    coordinator then re-plans. It does not wait for the owner.
 2. **Check `Depends`.** Every slice under "Depends" in the slice file must be
-   merged (`git log --oneline` shows it). If not, stop. Why: building on an
+   merged (`git log --oneline` shows it). If not, stop, unless the milestone plan records an
+   owner-authorised execution override. Then build against the pushed interface commits and the spec
+   contracts. Merges still follow dependency order, each with its own review and a green Linux verify. Why: building on an
    unmerged slice means building on a contract that may still change.
 3. **Read narrowly.** Read the slice file, then only the REQs under "Builds" and
    the Contract section of each SPEC it cites. Read the ADRs it names. Do not

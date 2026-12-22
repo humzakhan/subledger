@@ -15,6 +15,7 @@ check the boundaries. The contract is in
 Top to bottom. A higher layer may import a lower one. Never the reverse.
 
 ```
+surfaces             (MCP manifest, server, launcher; S-M0-15)
 cli
 api
 scoring
@@ -35,6 +36,8 @@ Enforced by `lint-imports` (SPEC-001 section 1.2). Why each rule exists:
 - `backends` and `data` are siblings so two slices can build in the same wave
   without touching each other.
 - `sklearn` appears only in `backends`, and only inside a function (lazy).
+- `surfaces` imports `api` and `core`, and its launcher imports `cli.main`. The `mcp`
+  package is imported only in `surfaces.mcp_server`, so the CLI runs without the extra.
 - `subledger.testing` is test support. Tests import it. No other `src` package does.
 
 If you need an import the layers forbid, the code is in the wrong package or a
