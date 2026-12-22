@@ -18,5 +18,5 @@ def _clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     protected.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("SUBLEDGER_PROTECTED_HOME", str(protected))
-    for name in ("SUBLEDGER_AGENT", "SUBLEDGER_PROJECT", "SUBLEDGER_JSON"):
+    for name in ("SUBLEDGER_AGENT", "SUBLEDGER_PROJECT", "SUBLEDGER_JSON", "XDG_DATA_HOME"):
         monkeypatch.delenv(name, raising=False)
