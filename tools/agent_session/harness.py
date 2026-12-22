@@ -69,7 +69,8 @@ _EXIT_CODES: Mapping[tuple[str, ...], frozenset[int]] = {
 _ID_NAMES: Mapping[str, str] = {"ds": "ds_id", "run": "run_id", "rep": "report_id"}
 _OPTION_IDS: Mapping[str, str] = {"--run": "run_id", "--dataset": "ds_id"}
 _ID_RE = re.compile(r"\b(ds|run|rep)_[0-9a-f]{16}\b")
-_ABSOLUTE_RE = re.compile(r"(^|=)\s*(/|~|[A-Za-z]:\\)|[\"']\s*(/|~/)")
+# A path at the start or after a separator, a quote, a space or `@`, or a UNC path.
+_ABSOLUTE_RE = re.compile(r"""(^|[=,:;\s"'@])\s*(/|~|[A-Za-z]:[\\/])|\\\\""")
 _PARENT_RE = re.compile(r"""(^|[/\\=:,\s"'])\.\.($|[/\\=:,\s"'])""")  # a `..` path segment
 
 
@@ -87,8 +88,16 @@ class LogLine(BaseModel):
 
 
 def _command_path(argv: Sequence[str]) -> tuple[str, ...] | None:
-    """Return the `commands` table path that a `subledger` command line names, if any."""
-    words = tuple(argv[1:])
+    """Return the `commands` table path that a `subledger` command line names, if any.
+
+    A leading `python -m subledger` is the same program as `subledger`.
+    """
+    if list(argv[:3]) == ["python", "-m", "subledger"]:
+        words = tuple(argv[3:])
+    elif list(argv[:1]) == ["subledger"]:
+        words = tuple(argv[1:])
+    else:
+        return None
     return next((path for path in _COMMANDS if words[: len(path)] == path), None)
 
 
@@ -103,7 +112,7 @@ def _synthetic(argv: Sequence[str]) -> bool:
 def _agent_problems(line: LogLine) -> list[str]:
     if _is_generator(line.argv):
         return [] if line.exit_code == 0 else [f"line {line.seq}: the generator failed"]
-    path = _command_path(line.argv) if line.argv[:1] == ["subledger"] else None
+    path = _command_path(line.argv)
     if path is None:
         return [f"line {line.seq}: not a command of the commands table or the generator"]
     problems: list[str] = []
@@ -156,6 +165,7 @@ def validate_log(log: Path) -> list[str]:
         if (
             line.actor == "agent"
             and remaining
+            and "--help" not in line.argv
             and _command_path(line.argv) == remaining[0]
             and line.exit_code in _EXIT_CODES.get(remaining[0], frozenset({0}))
         ):
