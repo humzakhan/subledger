@@ -21,7 +21,7 @@ Overview: [surfaces](../architecture/surfaces.md).
 Code: `src/subledger/api/` (core API: one module per noun, plus `registry.py`
 that holds `OPERATIONS`), `src/subledger/cli/` (`main.py`, `commands.py`,
 `render.py`), `src/subledger/__main__.py`, and `src/subledger/surfaces/` (`mcp_manifest.py`,
-`mcp_server.py`, and `launcher.py`, the script entry point of section 1.9).
+`mcp_server.py`, `mcp_calls.py` (the tool and resource call helpers), and `launcher.py`, the script entry point of section 1.9).
 
 ### 1.1 Layers
 
@@ -249,7 +249,7 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
 - The project of a call is its `project` field, resolved in the order of section 1.2 (field, env
   `SUBLEDGER_PROJECT`, upward search).
 - Tool descriptions are static text in `TOOLS`. They never hold document or project data.
-- Only protocol messages go to stdout. Logs and library output go to stderr.
+- Only protocol messages go to stdout. Library logs are dropped; for an unexpected error only its class name reaches stderr (R-15 F-15-01).
 - A call with an argument that is not in the tool's input fields is refused with `E_VALIDATION` (REQ-013-37).
 - Resources: `subledger://schema/<TypeName>`, the JSON Schema of an output type, in both profiles; and
   `subledger://runs/<run_id>/report`, the `report.json` of a run, in `research` only. A report is read from
@@ -318,7 +318,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-28** `[M0 · S-M0-15]` `mcp_manifest.py` MUST NOT import the `mcp` package.
 - **REQ-013-29** `[M0 · S-M0-15]` `subledger mcp serve --profile use|research` MUST serve the manifest tools of the chosen profile, and no other tool, over stdio with the official MCP Python SDK (`mcp`, MIT licence), default profile `use`, and MUST set `SUBLEDGER_AGENT=1` for its process, so that `data_carve` with provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25).
 - **REQ-013-30** `[M0 · S-M0-15]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response, including each `PredictItem.label` of a `predict` result.
-- **REQ-013-31** `[M0 · S-M0-15]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input, and no MCP result, on success or failure, MUST contain an exception message, a traceback or an input value taken from an error.
+- **REQ-013-31** `[M0 · S-M0-15]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input (the protocol `id`, `method` and `protocolVersion` the SDK echoes back count as the caller's input, R-15 F-15-02), and no MCP result, on success or failure, MUST contain an exception message, a traceback or an input value taken from an error.
 - **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files, as section 1.9 states them, and MUST refuse a `report.json` resource for a `local_only` task with `E_PRIVACY_REFUSED`.
 - **REQ-013-33** `[M4]` The local API MUST bind to `127.0.0.1` only and MUST reject a request without the per-session bearer token.
 - **REQ-013-34** `[M4]` The local API MUST return `Envelope` bodies for every route and MUST NOT offer a route for approval.
@@ -392,4 +392,5 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **Q-013-4** What is the default of `project init --budget-usd`? Resolved (2026-12-22, coordinator decision): 0, which means no spend is allowed (SPEC-001 section 1.5). Owner: coordinator. Due: M0, before S-M0-15 builds (done).
 - **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Resolved (2026-12-22, R-10): the redirect is at file-descriptor level, so children inherit it; no M0 operation needs a pipe.
 - **Q-013-5** The `E_INTERNAL` traceback file of SPEC-002 section 1.3 (mode 0600 under the protected `logs/`) is not built in S-M0-10. Owner: coordinator, M0 integration task (a `ProtectedStore` method plus one call in `registry.invoke`). Due: before the M0 gate. Resolved (2026-12-22, M0 integration): `ProtectedStore.write_traceback`, called from `registry.invoke`.
+- **Q-013-6** MCP tool calls run the operation synchronously on the server's event loop, so a long `task_run` blocks other requests. Should M1 run operations in a worker thread? Owner: coordinator. Due: M1 planning (R-15 F-15-04, accepted for M0).
 - Ruling (R-10 F-10-06): a source column name is schema metadata, not row content. It may appear in a `local_only` error message; a row value never may.
