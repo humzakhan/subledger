@@ -418,7 +418,10 @@ class Project:
     root: Path
     config: ProjectConfig
     @classmethod
-    def init(cls, path: Path, name: str, *, protected_home: Path | None = None) -> "Project": ...
+    def init(cls, path: Path, name: str, *, protected_home: Path | None = None,
+             controls: ProtectedControls | None = None,                 # from `project init` flags
+             default_privacy_class: PrivacyClassName = "local_only") -> "Project": ...
+             # E_PROJECT_EXISTS when project.toml exists, or a binding record still points at an existing store
     @classmethod
     def open(cls, path: Path | None = None) -> "Project": ...   # upward search for project.toml
     def paths(self) -> "ProjectPaths": ...   # task_dir(name), dataset_dir(task, ds_id), run_dir(run_id), job_dir(job_id)
@@ -434,6 +437,7 @@ class RunStore:
     def create(self, task: str, config: dict[str, JsonValue], idempotency_key: str | None) -> "RunRecord": ...
     def get(self, run_id: str) -> "RunRecord": ...
     def list(self, task: str | None = None) -> list["RunRecord"]: ...
+    # Each run's record is `runs/<run_id>/record.json` (canonical JSON).
 
 # storage/index.py
 class Index:   # SQLite wrapper; WAL; foreign_keys=ON
@@ -450,7 +454,7 @@ class HoldoutState(BaseModel):
     carve_state: Literal["none", "pending", "complete"]   # REQ-006-23, REQ-006-25
 
 class FrozenControls(BaseModel):
-    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by}
+    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by, evaluation_kind}
     spec_hash: str; scorer_hash: str
     project_id: str; task: str; privacy_class: str; dataset_id: str   # the carve binding: later calls are checked against it (REQ-001-32)
 
@@ -460,7 +464,7 @@ class ProtectedControls(BaseModel):        # initial values come from `project i
 class ProtectedStore:
     root: Path
     @classmethod
-    def create(cls, protected_home: Path, project_id: str, controls: ProtectedControls) -> "ProtectedStore"   # project init only; creates the schema
+    def create(cls, protected_home: Path, project_id: str, controls: ProtectedControls, *, project_root: Path) -> "ProtectedStore"   # project init only; creates the schema
     @classmethod
     def open(cls, binding: "StoreBinding") -> "ProtectedStore"        # never creates; E_VALIDATION when the store, schema or meta is missing or differs
     def connect(self) -> sqlite3.Connection                    # protected.sqlite
@@ -474,6 +478,18 @@ class ProtectedStore:
     def holdout_lock(self, task: str, frozen: FrozenControls) -> HoldoutState
     def holdout_read(self, task: str) -> list[HoldoutRow]      # ONLY subledger.scoring may call this (SPEC-007)
     def holdout_write_predictions(self, task: str, run_id: str, rows: Sequence[dict[str, JsonValue]]) -> None
+    def bucket(self, key: str) -> int                          # bucket(salt, key); the salt never leaves the store (SPEC-006 section 1.4)
+    def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None   # outputs/<task>/<ref>.jsonl (REQ-013-35)
+    # Carve staging (SPEC-006 section 1.6). Only subledger.data.holdout calls these. No method returns a protected path (REQ-001-28).
+    def carve_record(self, task: str) -> "CarveRecord | None"   # the `carves` row
+    def carve_context(self, task: str) -> dict[str, JsonValue]  # meta key `carve:<task>`: provenance, mapping, split, privacy class, source path, summary
+    def begin_carve(self, task: str, *, source_name: str, source_sha256: str, ds_id: str, context: dict[str, JsonValue]) -> None   # a second pending row: E_HOLDOUT_NOT_LOCKED
+    def stage_holdout(self, task: str, rows: Sequence[HoldoutRow]) -> None
+    def has_holdout_rows(self, task: str) -> bool
+    def seal_source(self, task: str, source: Path, sha256: str) -> None
+    def sealed_matches(self, task: str) -> bool | None          # None: no sealed copy; False: digest differs
+    def verify_holdout_rows(self, task: str, holdout_hash: str) -> None   # E_VALIDATION unless the staged or final rows have this hash
+    def promote_holdout(self, task: str, holdout_hash: str) -> None       # verifies, then moves staging to holdout/<task>/rows.jsonl
 ```
 
 ### 1.7b `protected.sqlite` schema (version 1)
@@ -482,7 +498,7 @@ S-M0-04 owns this DDL. Other slices read and write these tables through their
 own services (SPEC-007) and never alter the DDL.
 
 ```sql
-CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, root, salt (hex, random at init)
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);           -- schema_version, project_id, protected_path, root, salt (hex, random at init), carve:<task> (carve context while pending)
 CREATE TABLE controls(key TEXT PRIMARY KEY, value INTEGER NOT NULL CHECK (typeof(value) = 'integer'));   -- budget_total_micro_usd, holdout_eval_quota, min_cell_size
 CREATE TABLE frozen(task TEXT PRIMARY KEY, gate_json TEXT NOT NULL, metric_json TEXT NOT NULL, split_json TEXT NOT NULL,
   spec_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL, privacy_class TEXT NOT NULL, project_id TEXT NOT NULL,
