@@ -24,7 +24,7 @@ Outcomes advanced: [OUT-01](../../docs/01-outcomes.md#out-01) (first real number
 
 ## Scope
 
-In scope: 113 requirements in 9 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
+In scope: 115 requirements in 9 slices (specs: SPEC-001 to SPEC-004, SPEC-006, SPEC-007, SPEC-009,
 SPEC-013 and one requirement of SPEC-008):
 
 1. Skeleton and contracts: repository, the check runner `tools/check.py` with a licence scan, `spec_check` limited to REQ to AC links,
@@ -68,8 +68,8 @@ withdrawn into other requirements; all IDs stay). The triggers:
 | [S-M0-10](slices/S-M0-10.md) | API and CLI | M | 01, 03, 04, 07, 09 | SPEC-013 | 12 |
 | [S-M0-13](slices/S-M0-13.md) | Example task, synthetic generator and e2e | M | 10 | SPEC-004 | 7 |
 | [S-M0-14](slices/S-M0-14.md) | Gate files | S | 13 | SPEC-004 | 3 |
-| [S-M0-15](slices/S-M0-15.md) | MCP manifest and stdio server | M | 10 | SPEC-013 | 8 |
-| | **Total** | | | | **113** |
+| [S-M0-15](slices/S-M0-15.md) | MCP manifest and stdio server | M | 10 | SPEC-013 | 10 |
+| | **Total** | | | | **115** |
 
 Every M0 REQ is built by exactly one slice. `S-M0-04` and `S-M0-07` carry the most requirements. S-M0-10 was split on 2026-12-22:
 the earlier slice held the API, every CLI command, the generator, the e2e tests and the gate files, which is too
@@ -94,7 +94,7 @@ S-M0-11 and S-M0-12 stay retired. The two slices split from S-M0-10 take the nex
 
 The owner authorised maximum parallel lanes. It changes when a slice may start, not how it merges.
 
-- Slices build against the spec contracts from a base of `slice/S-M0-01`.
+- Slices build against the spec contracts from a base of `main`.
 - An upstream slice pushes its interface commits first, so that a downstream slice can build against them.
 - Merges stay in dependency order. Each needs a slice review and a green `python -m tools.check` on a fresh Linux Boat VM.
 
@@ -238,7 +238,7 @@ and sends the slice back to its builder.
 not by the slice that needs it. It goes to a small integration task that the coordinator briefs, with the exact paths and
 the change. A Sonnet worker does it. It is checked like a slice: a review, then the merge check. Two known examples: completing the
 import-linter layers and adding `cli_surface` in `pyproject.toml` once S-M0-10 has merged, and removing the exit-5 allowances of
-the `slow` and `e2e` jobs from `tools/check.py` once S-M0-09 and S-M0-13 have merged. A third follows S-M0-15: adding `--extra mcp` to the check environment in `tools/check.py`, and adding `subledger.surfaces` as the top import-linter layer in `pyproject.toml`.
+the `slow` and `e2e` jobs from `tools/check.py` once S-M0-09 and S-M0-13 have merged. A third follows S-M0-15: adding `subledger.surfaces` as the top import-linter layer in `pyproject.toml`. The core-only `uv sync` in `tools/check.py` stays without extras.
 
 **Minute budgets.** Every slice file has a "Budget: N agent minutes" line. A builder that reaches 1.5 times that budget stops and
 reports its progress, the blocker and a revised estimate. The coordinator then re-plans as in step 3. It does not wait for the owner. S-M0-15 has a budget of 45 agent minutes.

@@ -211,7 +211,7 @@ Excluded operations:
 | Any operation that changes a budget or the ledger (none exists in M0) | The budget is a human control (REQ-001-32) |
 
 `project_init` takes no `budget_usd`, `eval_quota` or `min_cell_size`: they are protected controls
-(REQ-001-32). The server passes none of them, so the defaults of `project.init` apply (Q-013-4).
+(REQ-001-32). The server passes none of them, so the defaults of `project.init` apply (SPEC-001 section 1.5: the budget is 0, so no spend is allowed).
 
 M1 tools, built with their operations:
 
@@ -241,7 +241,12 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
   `SUBLEDGER_PROJECT`, upward search).
 - Tool descriptions are static text in `TOOLS`. They never hold document or project data.
 - Only protocol messages go to stdout. Logs and library output go to stderr.
-- Resources: JSON Schemas of the output types, and `report.json` of runs.
+- A call with an argument that is not in the tool's input fields is refused with `E_VALIDATION` (REQ-013-37).
+- Resources: `subledger://schema/<TypeName>`, the JSON Schema of an output type, in both profiles; and
+  `subledger://runs/<run_id>/report`, the `report.json` of a run, in `research` only. A report is read from
+  the project that section 1.2 resolves when the server starts (`SUBLEDGER_PROJECT`, then upward search).
+  A `run_id` that names no run directory under `runs/` is refused. No other file is served and no directory
+  outside `runs/` is listed.
 - Document text and any row text in a result is wrapped in a delimited data field:
 
 ```
@@ -250,15 +255,17 @@ The server never exposes holdout rows or labels, promotion, approval or budget c
 <<<END_SUBLEDGER_DATA id=NONCE>>>
 ```
 
-  `NONCE` is 16 random hex digits per response and is regenerated until the text does not contain the end marker. Instructions never contain document text. No M0 tool result holds row text; the wrapper is
+  `NONCE` is 16 random hex digits per response and is regenerated until the text does not contain the end marker. Instructions never contain document text. The one row-derived value in an M0 tool result is
+  `PredictItem.label` of a non-`local_only` `predict` result, and the server wraps it. The wrapper is
   built in M0 so that a later tool cannot skip it.
 - For a `local_only` task, a tool result contains no row text except the caller's own input echoed back inside the delimited field. The CLI follows the same rule (REQ-013-35).
 
-**Launcher.** The `subledger` script points to `subledger.surfaces.launcher:main`. For
-`mcp serve [--profile use|research]` it starts the server. For every other argument list it calls
-`subledger.cli.main:main` unchanged. It imports the server, and the `mcp` package, only for
-`mcp serve`, so a core-only install runs every CLI command. Without the `mcp` extra, `mcp serve` exits
-non-zero and names the extra on stderr.
+**Launcher.** The `subledger` script points to `subledger.surfaces.launcher:main`. For `mcp serve [--profile
+use|research]` it starts the server. For every other argument list it calls `subledger.cli.main:main`
+unchanged. It imports the server, and the `mcp` package, only for `mcp serve`, so a core-only install runs
+every CLI command. Without the `mcp` extra, `mcp serve` exits 2 and names the extra on stderr (REQ-013-38).
+Only the `subledger` script serves MCP: `python -m subledger mcp serve` goes to the CLI, which has no such
+command.
 
 ### 1.10 Local API (M4; outline)
 
@@ -296,16 +303,18 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-24** `[M1]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold exactly one tool for each operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`.
 - **REQ-013-26** `[M0 · S-M0-15]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
-- **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation.
+- **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation, and that command's `mcp_tool` MUST equal the tool's name and MUST be null for a command with no tool.
 - **REQ-013-28** `[M0 · S-M0-15]` `mcp_manifest.py` MUST NOT import the `mcp` package.
 - **REQ-013-29** `[M0 · S-M0-15]` `subledger mcp serve --profile use|research` MUST serve the manifest tools of the chosen profile, and no other tool, over stdio with the official MCP Python SDK (`mcp`, MIT licence), default profile `use`, and MUST set `SUBLEDGER_AGENT=1` for its process, so that `data_carve` with provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25).
-- **REQ-013-30** `[M0 · S-M0-15]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response.
+- **REQ-013-30** `[M0 · S-M0-15]` The MCP server MUST wrap document and row text in the delimited data field of section 1.9 with a fresh nonce per response, including each `PredictItem.label` of a `predict` result.
 - **REQ-013-31** `[M0 · S-M0-15]` For a `local_only` task, MCP results MUST contain no row text other than the caller's own input, and no MCP result, on success or failure, MUST contain an exception message, a traceback or an input value taken from an error.
-- **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files.
+- **REQ-013-32** `[M0 · S-M0-15]` MCP resources MUST be limited to output-type JSON Schemas and `report.json` files, as section 1.9 states them.
 - **REQ-013-33** `[M4]` The local API MUST bind to `127.0.0.1` only and MUST reject a request without the per-session bearer token.
 - **REQ-013-34** `[M4]` The local API MUST return `Envelope` bodies for every route and MUST NOT offer a route for approval.
 - **REQ-013-35** `[M0 · S-M0-10]` For a `local_only` task, no output of any M0 command on stdout or stderr, in `--json` or human mode, on success or failure, MUST contain row content, a label value or a class name (visible or holdout), or an exception message or traceback: results are counts and references (`PredictSummary`, `ReportRef`), validation errors carry a JSON pointer and keyword only, and an unexpected exception prints its class name only (`E_INTERNAL`, exit 1). M0 has no flag that relaxes this; exposure to the host needs the M1 human consent. Raw predictions and the full report stay under the protected `outputs/` and `runs/` directories. The MCP resources and tools (S-M0-15) use the same projection. Where a later command prints row text (M1), it MUST sit in a delimited untrusted field with a fresh nonce (section 1.9). Tests MUST plant sentinels in labels, headers, invalid inputs and exception text and scan both streams and every hand-back file.
 - **REQ-013-36** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST call `ProtectedStore.check_binding` before they read, train on, score, print or write any data, and MUST refuse with `E_PRIVACY_REFUSED` (exit 8) when the task's privacy class differs from the frozen class (a `local_only` carve followed by an edited class, relaxed or tightened), and with `E_VALIDATION` for a mismatched task, project, dataset or run, with no file written and no output before the refusal.
+- **REQ-013-37** `[M0 · S-M0-15]` The MCP server MUST reject a tool call that holds an argument not in the tool's input fields in `TOOLS` with `E_VALIDATION`, naming the argument only, and MUST NOT call the operation.
+- **REQ-013-38** `[M0 · S-M0-15]` With the `mcp` package unimportable, `subledger.surfaces.launcher.main` MUST pass every argument list that does not start with `mcp serve` to `subledger.cli.main.main` unchanged, and `mcp serve` MUST exit 2 with a stderr line that names the `mcp` extra.
 
 ## 3 Acceptance
 
@@ -342,6 +351,8 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-34** `[REQ-013-34]` `tests/surfaces/test_local_api.py::test_req_013_34_envelope_bodies_no_approval_route`
 - **AC-013-35** `[REQ-013-35]` `tests/cli/test_redaction.py::test_req_013_35_local_only_output_has_no_row_content`
 - **AC-013-36** `[REQ-013-36]` `tests/cli/test_binding.py::test_req_013_36_binding_checked_before_any_output`
+- **AC-013-37** `[REQ-013-37]` `tests/surfaces/test_mcp_server.py::test_req_013_37_unknown_arguments_rejected` sends `budget_usd`, `eval_quota` and `min_cell_size` to `project_init`; each call returns `E_VALIDATION` and no project is created.
+- **AC-013-38** `[REQ-013-38]` `tests/surfaces/test_launcher.py::test_req_013_38_cli_runs_without_mcp_extra` blocks the `mcp` import in a subprocess, as `tests/repo/test_core_only.py` does.
 
 ## 4 Failure modes
 
@@ -367,5 +378,5 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 ## 6 Open questions
 
 - **Q-013-2** Should `task_run` in the `research` profile be able to start paid backends, or only after a human sets a budget? M1 proposal: budgets are set by the human in the protected store (REQ-001-32), never by a tool. Owner: coordinator. Due: M1 planning.
-- **Q-013-4** `project init` has no stated default for `--budget-usd`, and the `project_init` tool never passes one. M0 spends nothing, so a default of 0 is proposed. Owner: coordinator. Due: M0, before S-M0-15 builds.
+- **Q-013-4** What is the default of `project init --budget-usd`? Resolved (2026-12-22, coordinator decision): 0, which means no spend is allowed (SPEC-001 section 1.5). Owner: coordinator. Due: M0, before S-M0-15 builds (done).
 - **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Owner: S-M0-10 builder. Due: at build.
