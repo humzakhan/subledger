@@ -31,21 +31,15 @@ from subledger.api.models import (
     SchemaRequest,
 )
 from subledger.core.envelope import Envelope
-from subledger.core.errors import (
-    OpFailure,
-    SubledgerError,
-    WarningItem,
-)
+from subledger.core.errors import OpFailure, SubledgerError
 from subledger.core.operation import OperationSpec, OpResult, run_operation
 from subledger.core.types import JsonValue
 from subledger.data.models import ImportResult
-from subledger.scoring.models import Champion, ScoringFailure
+from subledger.scoring.models import Champion
 
 __all__ = ["COMMANDS", "OPERATIONS", "Operation", "invoke"]
 
 _UNEXPECTED: ContextVar[Exception | None] = ContextVar("unexpected", default=None)
-# `OpFailure` has no warnings field, so a failed evaluation hands its warnings over here.
-_FAILURE_WARNINGS: ContextVar[tuple[WarningItem, ...]] = ContextVar("warnings", default=())
 
 
 class Operation(NamedTuple):
@@ -69,9 +63,6 @@ def _operation[Q: BaseModel](
                 # A union response: wrap the value in its root model.
                 result = result.model_copy(update={"data": response_model.model_validate(data)})
             return result
-        except ScoringFailure as failure:
-            _FAILURE_WARNINGS.set(tuple(failure.warnings))
-            raise
         except (SubledgerError, OpFailure):
             raise
         except Exception as err:
@@ -124,11 +115,9 @@ def invoke(
     """
     found = OPERATIONS[operation]
     _UNEXPECTED.set(None)
-    _FAILURE_WARNINGS.set(())
     # `run_operation` validates a mapping itself and reports field pointers only.
     envelope = run_operation(found.spec, found.handler, cast("Mapping[str, JsonValue]", request))
     error = _UNEXPECTED.get()
     if error is not None and on_unexpected is not None:
         on_unexpected(error)
-    warnings = _FAILURE_WARNINGS.get()
-    return envelope.model_copy(update={"warnings": list(warnings)}) if warnings else envelope
+    return envelope

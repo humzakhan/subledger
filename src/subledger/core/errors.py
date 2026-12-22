@@ -195,6 +195,7 @@ class OpFailure(Exception):  # noqa: N818 - the name is fixed by SPEC-002 sectio
         data: BaseModel | None = None,
         run_id: str | None = None,
         job_id: str | None = None,
+        warnings: Sequence[WarningItem] = (),
     ) -> None:
         if not errors:
             msg = "OpFailure needs at least one error"
@@ -204,6 +205,7 @@ class OpFailure(Exception):  # noqa: N818 - the name is fixed by SPEC-002 sectio
         self.data = data
         self.run_id = run_id
         self.job_id = job_id
+        self.warnings: list[WarningItem] = list(warnings)
 
     @classmethod
     def from_error(cls, error: SubledgerError, data: BaseModel | None = None) -> Self:
