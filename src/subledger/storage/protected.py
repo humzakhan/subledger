@@ -6,7 +6,7 @@ import secrets
 import shutil
 import sqlite3
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,9 +61,7 @@ CREATE TABLE champions(
 """
 
 _DB_NAME: Final = "protected.sqlite"
-_TABLES: Final = frozenset(
-    {"meta", "controls", "frozen", "carves", "holdout_evals", "champions"}
-)
+_TABLES: Final = frozenset({"meta", "controls", "frozen", "carves", "holdout_evals", "champions"})
 
 
 def _now() -> str:
@@ -151,7 +149,7 @@ class ProtectedStore:
                     name
                     for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
                 }
-                if not _TABLES <= tables:
+                if not tables >= _TABLES:
                     raise _invalid("The protected store schema is incomplete.")
                 meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
             finally:
@@ -173,7 +171,7 @@ class ProtectedStore:
         return _connect(self.root / _DB_NAME, "rw")
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def _transaction(self) -> Generator[sqlite3.Connection]:
         con = self.connect()
         try:
             with con:
@@ -229,7 +227,7 @@ class ProtectedStore:
             task=task,
             locked=locked is not None,
             n_rows=len(rows),
-            holdout_hash=content_id("hh", sorted(row.row_id for row in rows)) if rows else None,
+            holdout_hash=content_id("hh", [*sorted(row.row_id for row in rows)]) if rows else None,
             evidence=evidence,
             locked_at=None if locked is None else locked[1],
             frozen=None if locked is None else locked[0],
@@ -369,15 +367,22 @@ class ProtectedStore:
         """Insert the `carves` row `pending`."""
         safe_segment(task)
         safe_segment(source_name)
-        with self._transaction() as con:
-            con.execute(
-                "INSERT INTO carves VALUES (?, 'pending', ?, ?, ?, ?)",
-                (task, source_name, source_sha256, ds_id, _now()),
-            )
-            con.execute(
-                "INSERT INTO meta VALUES (?, ?)",
-                (f"carve:{task}", canonical_json(context).decode()),
-            )
+        try:
+            with self._transaction() as con:
+                con.execute(
+                    "INSERT INTO carves VALUES (?, 'pending', ?, ?, ?, ?)",
+                    (task, source_name, source_sha256, ds_id, _now()),
+                )
+                con.execute(
+                    "INSERT INTO meta VALUES (?, ?)",
+                    (f"carve:{task}", canonical_json(context).decode()),
+                )
+        except sqlite3.IntegrityError as err:
+            raise SubledgerError(
+                ErrorCode.E_HOLDOUT_NOT_LOCKED,
+                "carve pending, resume with --resume",
+                "Run data carve again with --resume.",
+            ) from err
 
     def stage_holdout(self, task: str, rows: Sequence[HoldoutRow]) -> None:
         if self._frozen(task) is not None:
@@ -406,21 +411,34 @@ class ProtectedStore:
             raise _invalid("source_digest_mismatch: the copy does not match the source file.")
         partial.replace(directory / name)
 
-    def sealed_source(self, task: str) -> Path | None:
-        """Return the sealed copy, or None when there is none. It does not check the digest."""
+    def sealed_matches(self, task: str) -> bool | None:
+        """Whether the sealed copy has the recorded digest. None when there is no sealed copy.
+
+        The path stays in this module: no caller opens a protected file (REQ-001-28).
+        """
         record = self.carve_record(task)
         if record is None:
             return None
         path = self._task_dir("sealed", task) / safe_segment(record.source_name)
-        return path if path.is_file() else None
+        if not path.is_file():
+            return None
+        return sha256_file(path) == record.source_sha256
 
-    def promote_holdout(self, task: str) -> None:
-        """Move staged rows to `holdout/<task>/rows.jsonl` and remove the staging directory."""
+    def verify_holdout_rows(self, task: str, holdout_hash: str) -> None:
+        """`E_VALIDATION` unless the rows that would be locked are exactly the expected ones."""
         staged = self._staged_file(task)
-        final = self._holdout_file(task)
+        path = staged if staged.is_file() else self._holdout_file(task)
+        if not path.is_file():
+            raise _invalid("The staged holdout rows are missing.")
+        if content_id("hh", [*sorted(row.row_id for row in _read_rows(path))]) != holdout_hash:
+            raise _invalid("The holdout rows in the store differ from the rows of this file.")
+
+    def promote_holdout(self, task: str, holdout_hash: str) -> None:
+        """Move staged rows to `holdout/<task>/rows.jsonl` and remove the staging directory."""
+        self.verify_holdout_rows(task, holdout_hash)
+        staged = self._staged_file(task)
         if staged.is_file():
+            final = self._holdout_file(task)
             private_mkdir(final.parent)
             staged.replace(final)
-        elif not final.is_file():
-            raise _invalid("The staged holdout rows are missing.")
         shutil.rmtree(staged.parent, ignore_errors=True)

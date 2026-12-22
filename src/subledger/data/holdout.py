@@ -6,7 +6,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict
 
 from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.ids import content_id, sha256_file
@@ -15,7 +17,7 @@ from subledger.core.types import JsonValue
 from subledger.data.dataset import DatasetRecord, write_dataset_files
 from subledger.data.importer import Validated, read_source, validate_rows
 from subledger.data.models import CarveRequest, ImportMapping, ImportResult
-from subledger.data.split import partition, time_cutoffs
+from subledger.data.split import EVALUATION_KIND, partition, time_cutoffs
 from subledger.shapes.classify import payee_key
 from subledger.storage.project import Project
 from subledger.storage.records import FrozenControls, HoldoutRow, Provenance
@@ -24,6 +26,7 @@ from subledger.taskspec.models import TaskSpec
 
 __all__ = ["CarveStep", "carve"]
 
+_MIN_LABELS: Final = 2
 # Reported to `checkpoint` after each step, so a test can stop a carve there.
 CarveStep = Literal["recorded", "staged", "sealed", "deleted", "moved"]
 
@@ -46,6 +49,36 @@ class _Prepared:
 
 def _invalid(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+class _Summary(BaseModel):
+    """What the lock and the result need. Kept in the carve context, so a resume can finish
+    when the original is gone without reading the sealed copy."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    spec_hash: str
+    cutoff: dict[str, JsonValue] | None
+    holdout_hash: str
+    n_source_rows: int
+    n_accepted: int
+    n_train: int
+    n_dev: int
+    n_holdout: int
+    quarantine_by_reason: dict[str, int]
+    n_missing_labels: int
+    unmapped: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    """What the steps after the pending record work from."""
+
+    ds_id: str
+    summary: _Summary
+    source: Path
+    digest: str
+    prepared: _Prepared | None  # None when the original is gone: everything is staged
 
 
 def _mismatch() -> SubledgerError:
@@ -89,18 +122,16 @@ def _too_small(code: str, detail: str) -> SubledgerError:
 
 def _check_usable(spec: TaskSpec, records: list[DatasetRecord]) -> int:
     """Apply the usable-partition rules (F-03-13). Return `n_missing_labels`."""
-    parts = {
-        name: [r for r in records if r.split == name] for name in ("train", "dev", "holdout")
-    }
+    parts = {name: [r for r in records if r.split == name] for name in ("train", "dev", "holdout")}
     if not all(parts.values()):
         raise _too_small("partition_empty", "train, dev and holdout must each hold rows.")
     if len(parts["holdout"]) < spec.gate.min_holdout_rows:
         raise _too_small("holdout_too_small", "the holdout is below gate.min_holdout_rows.")
     label_field = str(spec.shape_config["label_field"])
     seen = {name: {str(r.label.get(label_field)) for r in rows} for name, rows in parts.items()}
-    if len(seen["train"]) < 2:
+    if len(seen["train"]) < _MIN_LABELS:
         raise _too_small("class_support_train", "train holds fewer than 2 labels.")
-    if len(seen["holdout"]) < 2:
+    if len(seen["holdout"]) < _MIN_LABELS:
         raise _too_small("class_support_holdout", "the holdout holds fewer than 2 labels.")
     payee_field = str(spec.shape_config["payee_field"])
     units = {payee_key(str(r.input.get(payee_field, ""))) for r in parts["holdout"]}
@@ -127,7 +158,7 @@ def _prepare(
         {
             "task": spec.name,
             "provenance": provenance,
-            "rows": sorted(record.row_id for record in records),
+            "rows": [*sorted(record.row_id for record in records)],
         },
     )
     return _Prepared(ds_id, provenance, records, validated, cutoff, n_missing, mapping)
@@ -143,6 +174,22 @@ def _refuse_agent(environ: Mapping[str, str], provenance: str) -> None:
 def _quarantine_counts(prepared: _Prepared) -> dict[str, int]:
     reasons = [item.reason_code for item in prepared.validated.quarantine]
     return {reason: reasons.count(reason) for reason in sorted(set(reasons))}
+
+
+def _summary(spec: TaskSpec, prepared: _Prepared) -> _Summary:
+    return _Summary(
+        spec_hash=spec_hash(spec),
+        cutoff=prepared.cutoff,
+        holdout_hash=content_id("hh", [*sorted(r.row_id for r in prepared.of("holdout"))]),
+        n_source_rows=prepared.validated.n_source_rows,
+        n_accepted=len(prepared.records),
+        n_train=len(prepared.of("train")),
+        n_dev=len(prepared.of("dev")),
+        n_holdout=len(prepared.of("holdout")),
+        quarantine_by_reason=_quarantine_counts(prepared),
+        n_missing_labels=prepared.n_missing_labels,
+        unmapped=prepared.validated.unmapped,
+    )
 
 
 def _manifest(
@@ -173,7 +220,7 @@ def _manifest(
     }
 
 
-def _frozen(project: Project, spec: TaskSpec, prepared: _Prepared, scorer: str) -> FrozenControls:
+def _frozen(project: Project, spec: TaskSpec, plan: _Plan, scorer: str) -> FrozenControls:
     split = spec.split
     return FrozenControls(
         gate=spec.gate.model_dump(mode="json"),
@@ -183,30 +230,31 @@ def _frozen(project: Project, spec: TaskSpec, prepared: _Prepared, scorer: str) 
             "train": split.train,
             "dev": split.dev,
             "holdout": split.holdout,
-            "cutoff": prepared.cutoff,
+            "cutoff": plan.summary.cutoff,
             "group_by": list(split.group_by),
+            "evaluation_kind": EVALUATION_KIND[split.method],
         },
         spec_hash=spec_hash(spec),
         scorer_hash=scorer,
         project_id=project.config.project_id,
         task=spec.name,
         privacy_class=spec.privacy.privacy_class.value,
-        dataset_id=prepared.ds_id,
+        dataset_id=plan.ds_id,
     )
 
 
-def _warnings(spec: TaskSpec, prepared: _Prepared) -> list[WarningItem]:
+def _warnings(spec: TaskSpec, summary: _Summary) -> list[WarningItem]:
     found: list[tuple[str, str]] = []
-    if prepared.validated.unmapped:
-        names = ", ".join(prepared.validated.unmapped)
+    if summary.unmapped:
+        names = ", ".join(summary.unmapped)
         found.append(("unmapped_columns", f"Columns not used: {names}."))
-    if prepared.validated.quarantine:
-        count = len(prepared.validated.quarantine)
+    if summary.quarantine_by_reason:
+        count = sum(summary.quarantine_by_reason.values())
         found.append(("quarantined_rows", f"{count} rows were quarantined."))
     if spec.split.method == "random":
         found.append(("random_split", "The holdout is a random split of the rows."))
-    if prepared.n_missing_labels:
-        count = prepared.n_missing_labels
+    if summary.n_missing_labels:
+        count = summary.n_missing_labels
         found.append(("holdout_class_missing", f"{count} labels have no holdout row."))
     return [WarningItem(code=code, message=message) for code, message in found]
 
@@ -215,7 +263,7 @@ def _start(
     project: Project,
     spec: TaskSpec,
     request: CarveRequest,
-) -> tuple[_Prepared, Path, str]:
+) -> _Plan:
     """Steps 2 and 3: validate in memory, then record the pending carve."""
     source = request.file.resolve()
     if not source.is_file():
@@ -224,6 +272,9 @@ def _start(
     prepared = _prepare(project, spec, source, request.provenance, request.mapping)
     if sha256_file(source) != digest:
         raise _mismatch()
+    if project.protected().has_holdout_rows(spec.name):
+        raise _invalid("The protected store already holds holdout rows for this task.")
+    summary = _summary(spec, prepared)
     project.protected().begin_carve(
         spec.name,
         source_name=source.name,
@@ -235,21 +286,23 @@ def _start(
             "mapping": None if request.mapping is None else request.mapping.model_dump(mode="json"),
             "split": spec.split.model_dump(mode="json"),
             "privacy_class": spec.privacy.privacy_class.value,
+            "summary": summary.model_dump(mode="json"),
         },
     )
-    return prepared, source, digest
+    return _Plan(prepared.ds_id, summary, source, digest, prepared)
 
 
-def _resume(
-    project: Project, spec: TaskSpec, environ: Mapping[str, str]
-) -> tuple[_Prepared, Path, str]:
-    """Check the recorded digest against what is left, then rebuild the prepared rows."""
+def _resume(project: Project, spec: TaskSpec, environ: Mapping[str, str]) -> _Plan:
+    """Check the recorded digest against what is left, then rebuild what is still needed."""
     store = project.protected()
     record = store.carve_record(spec.name)
     if record is None:
         raise _invalid("There is no pending carve to resume.")
     context = store.carve_context(spec.name)
-    provenance: Provenance = "real" if context["provenance"] == "real" else "synthetic"
+    stored = context["provenance"]
+    if stored not in ("real", "synthetic"):
+        raise _invalid("The pending carve has an unknown provenance.")
+    provenance: Provenance = "real" if stored == "real" else "synthetic"
     _refuse_agent(environ, provenance)
     if context["privacy_class"] != spec.privacy.privacy_class.value:
         raise SubledgerError(
@@ -258,61 +311,74 @@ def _resume(
     if context["split"] != spec.split.model_dump(mode="json"):
         raise _invalid("The task's split changed since the carve began.")
     original = Path(str(context["source_path"]))
-    sealed = store.sealed_source(spec.name)
-    left = [path for path in (original, sealed) if path is not None and path.is_file()]
-    if not left or any(sha256_file(path) != record.source_sha256 for path in left):
+    sealed = store.sealed_matches(spec.name)
+    present = original.is_file()
+    if (
+        sealed is False
+        or (present and sha256_file(original) != record.source_sha256)
+        or (not present and sealed is None)
+    ):
         raise _mismatch()
+    if not present:
+        summary = _Summary.model_validate(context["summary"])
+        if summary.spec_hash != spec_hash(spec):
+            raise _invalid("The task changed since the carve began: restore task.yaml.")
+        return _Plan(record.ds_id, summary, original, record.source_sha256, None)
     mapping = context["mapping"]
     prepared = _prepare(
         project,
         spec,
-        left[0],
+        original,
         provenance,
         None if mapping is None else ImportMapping.model_validate(mapping),
     )
     if prepared.ds_id != record.ds_id:
         raise _invalid("The task changed since the carve began: the rows no longer match.")
-    return prepared, original, record.source_sha256
+    return _Plan(record.ds_id, _summary(spec, prepared), original, record.source_sha256, prepared)
 
 
 def _finish(
     project: Project,
     spec: TaskSpec,
-    prepared: _Prepared,
-    source: Path,
-    digest: str,
+    plan: _Plan,
     frozen: FrozenControls,
     checkpoint: Callable[[CarveStep], None],
 ) -> None:
     """Steps 4 to 7. Each one is skipped or repeated safely when a carve resumes."""
+    prepared, source, digest = plan.prepared, plan.source, plan.digest
     store = project.protected()
-    final = project.paths().dataset_dir(spec.name, prepared.ds_id)
+    final = project.paths().dataset_dir(spec.name, plan.ds_id)
     partial = final.with_name(final.name + ".partial")
-    if not store.has_holdout_rows(spec.name):
-        store.stage_holdout(
-            spec.name,
-            [
-                HoldoutRow(
-                    row_id=r.row_id,
-                    input_hash=r.input_hash,
-                    group_key=r.group_key,
-                    input=r.input,
-                    label=r.label,
-                    provenance=prepared.provenance,
-                )
-                for r in sorted(prepared.of("holdout"), key=lambda r: r.row_id)
-            ],
-        )
-    if not final.exists():
-        shutil.rmtree(partial, ignore_errors=True)
-        write_dataset_files(
-            partial,
-            prepared.of("train", "dev"),
-            prepared.validated.quarantine,
-            _manifest(spec, prepared, source.name, digest),
-        )
+    if prepared is not None:
+        if not store.has_holdout_rows(spec.name):
+            store.stage_holdout(
+                spec.name,
+                [
+                    HoldoutRow(
+                        row_id=r.row_id,
+                        input_hash=r.input_hash,
+                        group_key=r.group_key,
+                        input=r.input,
+                        label=r.label,
+                        provenance=prepared.provenance,
+                    )
+                    for r in sorted(prepared.of("holdout"), key=lambda r: r.row_id)
+                ],
+            )
+        if not final.exists():
+            shutil.rmtree(partial, ignore_errors=True)
+            write_dataset_files(
+                partial,
+                prepared.of("train", "dev"),
+                prepared.validated.quarantine,
+                _manifest(spec, prepared, source.name, digest),
+            )
+    elif not (final.exists() or (partial / "manifest.json").is_file()):
+        raise _invalid("The staged dataset is missing.")
+    # Before the original is deleted: the rows to be locked are the rows of this file.
+    store.verify_holdout_rows(spec.name, plan.summary.holdout_hash)
     checkpoint("staged")
-    if store.sealed_source(spec.name) is None:
+    if store.sealed_matches(spec.name) is None:
         store.seal_source(spec.name, source, digest)
     checkpoint("sealed")
     if source.is_file():
@@ -322,7 +388,7 @@ def _finish(
         if source.exists():
             raise _invalid("The source file could not be deleted.")
     checkpoint("deleted")
-    store.promote_holdout(spec.name)
+    store.promote_holdout(spec.name, plan.summary.holdout_hash)
     if not final.exists():
         partial.replace(final)
     checkpoint("moved")
@@ -350,7 +416,7 @@ def carve(
     if state.locked:
         raise SubledgerError(ErrorCode.E_HOLDOUT_LOCKED, "The holdout of this task is locked.")
     if request.resume:
-        prepared, source, digest = _resume(project, spec, env)
+        plan = _resume(project, spec, env)
     else:
         if state.carve_state == "pending":
             raise SubledgerError(
@@ -359,22 +425,22 @@ def carve(
                 "Run data carve again with --resume.",
             )
         _refuse_agent(env, request.provenance)
-        prepared, source, digest = _start(project, spec, request)
+        plan = _start(project, spec, request)
     reached("recorded")
-    frozen = _frozen(project, spec, prepared, scorer_hash)
-    _finish(project, spec, prepared, source, digest, frozen, reached)
+    _finish(project, spec, plan, _frozen(project, spec, plan, scorer_hash), reached)
+    summary = plan.summary
     result = ImportResult(
-        ds_id=prepared.ds_id,
+        ds_id=plan.ds_id,
         already_imported=False,
-        n_source_rows=prepared.validated.n_source_rows,
-        n_accepted=len(prepared.records),
-        n_train=len(prepared.of("train")),
-        n_dev=len(prepared.of("dev")),
-        n_holdout=len(prepared.of("holdout")),
-        n_quarantined=len(prepared.validated.quarantine),
-        quarantine_by_reason=_quarantine_counts(prepared),
+        n_source_rows=summary.n_source_rows,
+        n_accepted=summary.n_accepted,
+        n_train=summary.n_train,
+        n_dev=summary.n_dev,
+        n_holdout=summary.n_holdout,
+        n_quarantined=sum(summary.quarantine_by_reason.values()),
+        quarantine_by_reason=summary.quarantine_by_reason,
         holdout_locked=True,
         tier="T1",
-        n_missing_labels=prepared.n_missing_labels,
+        n_missing_labels=summary.n_missing_labels,
     )
-    return OpResult[ImportResult](data=result, warnings=_warnings(spec, prepared))
+    return OpResult[ImportResult](data=result, warnings=_warnings(spec, summary))

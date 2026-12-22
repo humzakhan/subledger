@@ -57,6 +57,14 @@ def test_req_001_16_init_twice_errors_without_change(tmp_path: Path) -> None:
     assert _snapshot(tmp_path) == before
     assert project.root.exists()
 
+    # A deleted project.toml does not free the binding of a store that still exists.
+    (project.root / "project.toml").unlink()
+    before = _snapshot(tmp_path)
+    with pytest.raises(SubledgerError) as bound:
+        make_project(tmp_path)
+    assert bound.value.code is ErrorCode.E_PROJECT_EXISTS
+    assert _snapshot(tmp_path) == before
+
 
 def test_req_001_17_open_walks_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-001-17: open MUST resolve flag, then SUBLEDGER_PROJECT, then an upward search."""

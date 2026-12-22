@@ -80,3 +80,8 @@ Take option B.
   path. Real billing reconciliation moves to the first paid backend (M3).
 - Specs for deferred parts stay `draft` and are not built until the trigger.
 - Reversing this needs a new ADR.
+
+## Amendment (2026-12-22)
+
+[ADR-020](ADR-020-mcp-server-in-m0.md) amends decision 4: the MCP server is built in M0. The owner decided it. The rest of this
+ADR, including the gate, stands.

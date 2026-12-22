@@ -8,12 +8,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_text
 from subledger.core.ids import random_id
-from subledger.storage.binding import StoreBinding, read_binding, user_data_dir, write_binding
+from subledger.storage.binding import (
+    StoreBinding,
+    binding_path,
+    read_binding,
+    user_data_dir,
+    write_binding,
+)
 from subledger.storage.fsperm import safe_segment
 from subledger.storage.protected import ProtectedStore
 from subledger.storage.records import ProtectedControls
@@ -24,6 +30,7 @@ PrivacyClassName = Literal["local_only", "cloud_allowed", "public"]
 
 _TOML_NAME: Final = "project.toml"
 _PROJECT_KEYS: Final = frozenset({"schema_version", "project_id", "name", "created_at"})
+_TABLE: Final = TypeAdapter(dict[str, object])
 
 
 class ProjectConfig(BaseModel):
@@ -80,16 +87,18 @@ def _read_config(path: Path) -> ProjectConfig:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
         raise _invalid("project.toml is not valid TOML.") from err
-    project = data.get("project")
-    privacy = data.get("privacy")
+    unknown = "project.toml has an unknown or missing key."
+    try:
+        project = _TABLE.validate_python(data.get("project"))
+        privacy = _TABLE.validate_python(data.get("privacy"))
+    except ValidationError as err:
+        raise _invalid(unknown) from err
     if (
         set(data) != {"project", "privacy"}
-        or not isinstance(project, dict)
-        or not isinstance(privacy, dict)
-        or set(project) != _PROJECT_KEYS
+        or frozenset(project) != _PROJECT_KEYS
         or set(privacy) != {"default_class"}
     ):
-        raise _invalid("project.toml has an unknown or missing key.")
+        raise _invalid(unknown)
     version = project["schema_version"]
     if isinstance(version, int) and version > 1:
         raise SubledgerError(
@@ -134,6 +143,12 @@ class Project:
         root = path.resolve()
         if (root / _TOML_NAME).exists():
             raise SubledgerError(ErrorCode.E_PROJECT_EXISTS, "This directory is already a project.")
+        if binding_path(root).is_file() and Path(read_binding(root).protected_path).exists():
+            raise SubledgerError(
+                ErrorCode.E_PROJECT_EXISTS,
+                "A protected store is still bound to this directory.",
+                "Restore project.toml, or use another directory.",
+            )
         if not name or not name.isprintable():
             raise _invalid("The project name must be non-empty printable text.")
         override = os.environ.get("SUBLEDGER_PROTECTED_HOME")

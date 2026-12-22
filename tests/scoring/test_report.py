@@ -69,6 +69,19 @@ def test_req_007_14_evidence_and_promotable(make_bench: Callable[..., Bench]) ->
     assert "smoke" in lines[1].lower()
     assert [line for line in lines if line][2] == "Gate: PASSED"
 
+    positions = [
+        lines.index("Gate: PASSED"),
+        next(i for i, line in enumerate(lines) if line.startswith("| rung |")),
+        lines.index("## Incremental automation over payee_lookup"),
+        lines.index("## Lineage"),
+    ]
+    assert positions == sorted(positions)
+
+    # A failed gate on smoke evidence carries the same warning (section 1.5).
+    with pytest.raises(ScoringFailure) as refused:
+        make_bench(guesses={"tfidf_logreg": right_first(30)}).evaluate()
+    assert [warning.code for warning in refused.value.warnings] == ["smoke_evidence"]
+
     real = _report(make_bench(provenance="real"))
     assert (real.evidence, real.promotable) == ("real", True)
     failed = _report(make_bench(provenance="real", guesses={"tfidf_logreg": right_first(30)}))
@@ -87,15 +100,24 @@ def test_req_007_15_report_id_deterministic(make_bench: Callable[..., Bench]) ->
     assert (bench.run_dir / "metrics.json").read_bytes() == stored
     assert len(bench.evaluations()) == 1
 
+    # Another run on the same holdout and artifacts, at another time: a new score, the same ID.
+    other = make_bench()
+    again = other.evaluate(day=9).data
+    assert again is not None
+    assert again.run_id != first.run_id
+    assert again.generated_at != first.generated_at
+    assert again.report_id == first.report_id
+    assert (again.candidate, again.baselines) == (first.candidate, first.baselines)
+    assert again.increment == first.increment
+
 
 def test_req_007_29_tier_and_scorer_hash_stamped(make_bench: Callable[..., Bench]) -> None:
     """REQ-007-29: the report names its tier and the scorer code that made it."""
     bench = make_bench()
     report = _report(bench)
 
-    assert report.tier in ("T0", "T1")
-    state = bench.project.protected().holdout_state("classify-expense")
-    assert report.tier == ("T1" if state.carve_state == "complete" else "T0")
+    assert report.tier == "T0"  # locked without a carve
+    assert _report(make_bench(carved=True)).tier == "T1"
     assert report.scorer_hash == scorer_hash()
     assert len(report.scorer_hash) == 64
     first = (bench.run_dir / "report.md").read_text("utf-8").splitlines()[0]
@@ -128,10 +150,14 @@ def test_req_007_38_increment_over_payee_lookup(make_bench: Callable[..., Bench]
     def reject_most(i: int, truth: str) -> tuple[str | None, float]:
         return truth, 0.9 if i < 90 else 0.1
 
-    report = _report(make_bench(guesses={"payee_lookup": reject_most, "tfidf_logreg": right}))
+    def one_wrong_in_review(i: int, truth: str) -> tuple[str | None, float]:
+        return ("wrong", 0.1) if i == 119 else (truth, 0.9)
+
+    guesses = {"payee_lookup": reject_most, "tfidf_logreg": one_wrong_in_review}
+    report = _report(make_bench(guesses=guesses))
     increment = report.increment
     assert increment.versus == "payee_lookup"
-    assert increment.reviews_saved_per_100.value == pytest.approx(25.0)
+    assert increment.reviews_saved_per_100.value == pytest.approx(100 * 29 / 120)
     assert increment.accepted_errors_per_100.value == 0.0
     for delta in (increment.reviews_saved_per_100, increment.accepted_errors_per_100):
         assert delta.lower is not None

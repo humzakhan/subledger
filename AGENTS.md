@@ -104,7 +104,10 @@ A slice file (for example `plans/M0-foundation/S-M0-04-...md`) is your brief. It
 has: what it builds (REQ IDs), what it owns (paths), what it reads, what it
 depends on, its size, its team and a "done when" list.
 
-1. Confirm every slice named under "depends" is merged. If not, stop.
+1. Confirm every slice named under "depends" is merged. If not, stop, unless the
+   milestone plan records an owner-authorised execution override. Then build against
+   the pushed interface commits and the spec contracts. Merges still follow
+   dependency order, each with its own review and a green Linux verify.
 2. Read the SPECs and ADRs the slice cites. Read only the REQs the slice builds,
    plus the SPEC's Contract section.
 3. Work only inside the paths under "owns". If you need a change outside them,
