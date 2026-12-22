@@ -54,6 +54,17 @@ def test_req_007_12_gate_rules(make_bench: Callable[..., Bench]) -> None:
     tie = candidate.model_copy(update={"metrics": candidate.metrics | {"accuracy": accuracy}})
     assert _verdict(tie, others) == []
 
+    # Floors are judged on the lower bound, not on the value (section 1.4).
+    weak = [_row(name, 30) for name in COMPARATORS]
+    assert _verdict(_row("tfidf_logreg", 45), weak) == ["below_floor"]
+    straddling = _row("tfidf_logreg", 55)
+    floored = straddling.metrics["accuracy_at_coverage"]
+    assert floored.lower is not None
+    assert floored.lower < 0.5 < floored.value
+    [reason] = replay_gate(_inputs(), straddling, weak, 100, 40).reasons
+    assert (reason.code, reason.metric) == ("below_floor", "accuracy_at_coverage")
+    assert reason.observed == floored.lower
+
     assert _verdict(candidate, others[:2]) == ["comparator_missing"]
     no_metric = candidate.model_copy(
         update={"metrics": {"accuracy_at_coverage": candidate.metrics["accuracy_at_coverage"]}}

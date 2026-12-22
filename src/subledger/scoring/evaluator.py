@@ -318,6 +318,8 @@ def eval_run(
         )
     if spec_hash(spec) != frozen.spec_hash:
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "gate changed since lock")
+    if config.task_spec_hash != frozen.spec_hash:
+        raise SubledgerError(ErrorCode.E_GATE_FAILED, "run trained under another spec")
 
     charge = Charge(task, run_id, frozen.spec_hash, holdout_hash, scorer_hash())
     recorded = recorded_report_id(store, charge)
@@ -342,10 +344,13 @@ def eval_run(
     try:
         rows = sorted(store.holdout_read(task), key=lambda row: row.row_id)
         report, per_row = _score(inputs, rows, now)
-    except Exception:  # noqa: BLE001 - an error after the read must not carry row text out
+    except SubledgerError:
+        raise  # a typed error has a message with no row text
+    except Exception as exc:
+        # The message holds no row text. `run_operation` never puts a cause in the envelope.
         raise SubledgerError(
             ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
-        ) from None
+        ) from exc
     record_report_id(store, seq, report.report_id)
     store.holdout_write_predictions(task, run_id, per_row)
     write_report(record.run_dir, report)
