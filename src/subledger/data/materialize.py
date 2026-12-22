@@ -3,14 +3,11 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
-
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import content_id, sha256_bytes
-from subledger.data.dataset import parquet_bytes
 from subledger.data.models import MaterializedSets, Selection
+from subledger.storage.parquet import ColumnKind, parquet_bytes, read_parquet
 from subledger.storage.project import Project
 
 __all__ = ["materialize", "select_rows"]
@@ -21,9 +18,8 @@ def _changed() -> SubledgerError:
 
 
 def _rows(content: bytes, columns: list[str]) -> list[dict[str, str]]:
-    table = pq.read_table(pa.BufferReader(content), columns=columns)  # pyright: ignore[reportUnknownMemberType] - pyarrow has no stubs
-    rows: list[dict[str, str]] = table.to_pylist()
-    return rows
+    table = read_parquet(content, columns)
+    return [{name: str(row[name]) for name in columns} for row in table.rows]
 
 
 def select_rows(project: Project, task: str, dataset_ids: Sequence[str]) -> Selection:
@@ -79,11 +75,14 @@ def materialize(project: Project, selection: Selection, out_dir: Path) -> Materi
             raise _changed()
         for row in _rows(content, ["row_id", "input_json", "label_json"]):
             found[row["row_id"]] = row
-    text = pa.string()
-    columns = {"row_id": text, "input_json": text, "label_json": text}
+    columns: dict[str, ColumnKind] = {
+        "row_id": "string",
+        "input_json": "string",
+        "label_json": "string",
+    }
     try:
         files = {
-            name: parquet_bytes(columns, [dict(found[row_id]) for row_id in ids])
+            name: parquet_bytes(columns, [dict(found[row_id]) for row_id in ids], required=True)
             for name, ids in (("train", selection.train_ids), ("dev", selection.dev_ids))
         }
     except KeyError as err:

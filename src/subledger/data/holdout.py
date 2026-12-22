@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.ids import content_id, sha256_file
@@ -25,6 +25,7 @@ from subledger.taskspec.models import TaskSpec
 __all__ = ["CarveStep", "carve"]
 
 # Reported to `checkpoint` after each step, so a test can stop a carve there.
+_MIN_LABELS: Final = 2
 CarveStep = Literal["recorded", "staged", "sealed", "deleted", "moved"]
 
 
@@ -46,6 +47,15 @@ class _Prepared:
 
 def _invalid(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    """What the steps after the pending record work from."""
+
+    prepared: _Prepared
+    source: Path
+    digest: str
 
 
 def _mismatch() -> SubledgerError:
@@ -89,18 +99,16 @@ def _too_small(code: str, detail: str) -> SubledgerError:
 
 def _check_usable(spec: TaskSpec, records: list[DatasetRecord]) -> int:
     """Apply the usable-partition rules (F-03-13). Return `n_missing_labels`."""
-    parts = {
-        name: [r for r in records if r.split == name] for name in ("train", "dev", "holdout")
-    }
+    parts = {name: [r for r in records if r.split == name] for name in ("train", "dev", "holdout")}
     if not all(parts.values()):
         raise _too_small("partition_empty", "train, dev and holdout must each hold rows.")
     if len(parts["holdout"]) < spec.gate.min_holdout_rows:
         raise _too_small("holdout_too_small", "the holdout is below gate.min_holdout_rows.")
     label_field = str(spec.shape_config["label_field"])
     seen = {name: {str(r.label.get(label_field)) for r in rows} for name, rows in parts.items()}
-    if len(seen["train"]) < 2:
+    if len(seen["train"]) < _MIN_LABELS:
         raise _too_small("class_support_train", "train holds fewer than 2 labels.")
-    if len(seen["holdout"]) < 2:
+    if len(seen["holdout"]) < _MIN_LABELS:
         raise _too_small("class_support_holdout", "the holdout holds fewer than 2 labels.")
     payee_field = str(spec.shape_config["payee_field"])
     units = {payee_key(str(r.input.get(payee_field, ""))) for r in parts["holdout"]}
@@ -127,7 +135,7 @@ def _prepare(
         {
             "task": spec.name,
             "provenance": provenance,
-            "rows": sorted(record.row_id for record in records),
+            "rows": [*sorted(record.row_id for record in records)],
         },
     )
     return _Prepared(ds_id, provenance, records, validated, cutoff, n_missing, mapping)
@@ -215,7 +223,7 @@ def _start(
     project: Project,
     spec: TaskSpec,
     request: CarveRequest,
-) -> tuple[_Prepared, Path, str]:
+) -> _Plan:
     """Steps 2 and 3: validate in memory, then record the pending carve."""
     source = request.file.resolve()
     if not source.is_file():
@@ -237,12 +245,10 @@ def _start(
             "privacy_class": spec.privacy.privacy_class.value,
         },
     )
-    return prepared, source, digest
+    return _Plan(prepared, source, digest)
 
 
-def _resume(
-    project: Project, spec: TaskSpec, environ: Mapping[str, str]
-) -> tuple[_Prepared, Path, str]:
+def _resume(project: Project, spec: TaskSpec, environ: Mapping[str, str]) -> _Plan:
     """Check the recorded digest against what is left, then rebuild the prepared rows."""
     store = project.protected()
     record = store.carve_record(spec.name)
@@ -272,19 +278,18 @@ def _resume(
     )
     if prepared.ds_id != record.ds_id:
         raise _invalid("The task changed since the carve began: the rows no longer match.")
-    return prepared, original, record.source_sha256
+    return _Plan(prepared, original, record.source_sha256)
 
 
 def _finish(
     project: Project,
     spec: TaskSpec,
-    prepared: _Prepared,
-    source: Path,
-    digest: str,
+    plan: _Plan,
     frozen: FrozenControls,
     checkpoint: Callable[[CarveStep], None],
 ) -> None:
     """Steps 4 to 7. Each one is skipped or repeated safely when a carve resumes."""
+    prepared, source, digest = plan.prepared, plan.source, plan.digest
     store = project.protected()
     final = project.paths().dataset_dir(spec.name, prepared.ds_id)
     partial = final.with_name(final.name + ".partial")
@@ -350,7 +355,7 @@ def carve(
     if state.locked:
         raise SubledgerError(ErrorCode.E_HOLDOUT_LOCKED, "The holdout of this task is locked.")
     if request.resume:
-        prepared, source, digest = _resume(project, spec, env)
+        plan = _resume(project, spec, env)
     else:
         if state.carve_state == "pending":
             raise SubledgerError(
@@ -359,10 +364,11 @@ def carve(
                 "Run data carve again with --resume.",
             )
         _refuse_agent(env, request.provenance)
-        prepared, source, digest = _start(project, spec, request)
+        plan = _start(project, spec, request)
+    prepared = plan.prepared
     reached("recorded")
     frozen = _frozen(project, spec, prepared, scorer_hash)
-    _finish(project, spec, prepared, source, digest, frozen, reached)
+    _finish(project, spec, plan, frozen, reached)
     result = ImportResult(
         ds_id=prepared.ds_id,
         already_imported=False,
