@@ -230,6 +230,7 @@ uv sync
 uv run ruff format --check
 uv run ruff check
 uv run pyright          # strict
+uv run lint-imports     # package layers and forbidden imports (SPEC-001 section 1.2)
 uv run pytest
 uv run spec_check       # docs-as-spec consistency (name set in S-M0-01)
 ```
