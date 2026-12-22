@@ -1,13 +1,13 @@
 """REQ-002-08 and REQ-002-09: run_operation turns every outcome into an envelope."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from subledger.core import (
     Envelope,
     ErrorCode,
     ErrorItem,
-    OpFailure,
     OperationSpec,
+    OpFailure,
     OpResult,
     SubledgerError,
     run_operation,
@@ -17,6 +17,8 @@ ROW_TEXT = "ACME-INVOICE-4711 row text"
 
 
 class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     count: int
 

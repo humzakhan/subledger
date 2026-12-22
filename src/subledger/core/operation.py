@@ -112,7 +112,9 @@ def _single(code: ErrorCode, message: str) -> Envelope:
     return _failure([ErrorItem(code=code, message=message, hint=DEFAULT_HINTS[code])])
 
 
-def _parse_request(spec: OperationSpec, raw_request: Mapping[str, JsonValue] | BaseModel) -> BaseModel:
+def _parse_request(
+    spec: OperationSpec, raw_request: Mapping[str, JsonValue] | BaseModel
+) -> BaseModel:
     if isinstance(raw_request, spec.request_model):
         return raw_request
     return spec.request_model.model_validate(raw_request)

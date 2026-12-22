@@ -54,7 +54,9 @@ def test_req_002_17_money_is_strict(monkeypatch: pytest.MonkeyPatch) -> None:
     assert parse_amount("1.234,56", "EUR", decimal=",") == 123456
     for bad in ("12.345", "1e3", "nan", "inf", "", "$5", "1,23", "(5", "1.2.3", "--1", "12.0"):
         currency = "JPY" if bad == "12.0" else "USD"
-        assert _code(lambda text=bad, cur=currency: parse_amount(text, cur)) is ErrorCode.E_VALIDATION
+        assert (
+            _code(lambda text=bad, cur=currency: parse_amount(text, cur)) is ErrorCode.E_VALIDATION
+        )
     assert _code(lambda: parse_amount("1", "ZZZ")) is ErrorCode.E_VALIDATION
 
 

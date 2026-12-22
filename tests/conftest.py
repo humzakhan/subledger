@@ -1,6 +1,5 @@
 """Shared test setup: a clean environment for every test and the `e2e` and `slow` markers."""
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
     protected = tmp_path / "protected"
     home.mkdir()
@@ -21,4 +20,3 @@ def _clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Itera
     monkeypatch.setenv("SUBLEDGER_PROTECTED_HOME", str(protected))
     for name in ("SUBLEDGER_AGENT", "SUBLEDGER_PROJECT", "SUBLEDGER_JSON"):
         monkeypatch.delenv(name, raising=False)
-    yield
