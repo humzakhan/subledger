@@ -141,7 +141,7 @@ review when `decide(confidence, threshold)` is false, using the `decision.json` 
 `local_only` task the raw items go to `<protected>/outputs/<task>/<result_ref>.jsonl` and the command returns a
 `PredictSummary` (counts and `result_ref`) and no label; the in-process API still returns `PredictResult` for tests and
 for a person's own code. When any item needs review `ok` is false and the error is `E_NEEDS_REVIEW` (exit 6): this is how
-abstention is routed to review. Output checks (SPEC-005) are M1. No input text is echoed.
+abstention is routed to review. The envelope `data` still holds the `PredictSummary` (SPEC-002 section 1.2 allows `data` when `ok` is false). Output checks (SPEC-005) are M1. No input text is echoed.
 
 ### 1.8 `doctor` checks
 
