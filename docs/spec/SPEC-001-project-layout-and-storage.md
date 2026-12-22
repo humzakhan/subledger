@@ -64,7 +64,7 @@ reports it to the coordinator.
 | core (`dependencies`) | `pydantic>=2.7`, `pyyaml>=6`, `typer>=0.12`, `jsonschema>=4.21`, `duckdb>=1.0`, `pyarrow>=16`, `numpy>=1.26`, `safetensors>=0.4`, `platformdirs>=4` |
 | (`dependencies`, licence scan) | none beyond the standard library: `tools/licence_scan.py` uses `importlib.metadata` |
 | extra `train` | `scikit-learn>=1.10` (CPU training for the local-cpu backend) |
-| extra `mcp` | `mcp>=1` (the MCP server, SPEC-013 section 1.9; added by S-M0-15) |
+| extra `mcp` | `mcp>=2.4,<3` (the MCP server, SPEC-013 section 1.9; added by S-M0-15) |
 | dependency group `dev` (PEP 735, not an extra) | `pytest>=8`, `pytest-cov`, `ruff`, `pyright`, `import-linter>=2`, `types-PyYAML`, `types-jsonschema` |
 
 Licence of the addition: `import-linter` is BSD-2-Clause. The S-M0-01 builder verifies it at the source on the day it
