@@ -52,3 +52,8 @@ summaries by default. See `docs/architecture/security-privacy.md`, section 6.
   own ADR with authentication.
 - The M1 milestone builds the server. M0 builds the CLI and the core API it
   wraps (see the roadmap).
+
+## Amendment (2026-12-22)
+
+[ADR-020](ADR-020-mcp-server-in-m0.md) moves the server from M1 to M0. The M0 tools cover the M0 operations; the tools named in the
+decision above that need M1 operations stay in M1. The profiles and the never-exposed list do not change.
