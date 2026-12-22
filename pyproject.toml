@@ -24,9 +24,10 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["scikit-learn>=1.5"]
+mcp = ["mcp>=1"]
 
 [project.scripts]
-subledger = "subledger.cli.main:main"
+subledger = "subledger.surfaces.launcher:main"
 
 # Entry-point groups (subledger.backends, subledger.predictors, subledger.checks, subledger.shapes)
 # are NOT declared in M0. The M0 backend registry is a plain dict in code (SPEC-009).
