@@ -1,0 +1,113 @@
+"""`run start`: the order of its checks and the locked holdout (SPEC-013 section 1.5)."""
+
+from pathlib import Path
+
+import pytest
+
+from subledger.api import run as run_module
+from subledger.data import holdout
+from subledger.data.models import CarveRequest
+from subledger.storage.protected import ProtectedStore
+from subledger.storage.runs import RunStore
+from subledger.testing.project import DatasetRow, make_project, write_dataset
+from tests.cli.conftest import TASK, write_csv, write_task
+
+_STEPS = [
+    (run_module, "load_task"),  # 1
+    (run_module, "require_implemented"),  # 2
+    (ProtectedStore, "holdout_state"),  # 3
+    (ProtectedStore, "check_binding"),  # 4
+    (run_module, "load_backend"),  # 6
+    (run_module, "enforce_privacy"),  # 7
+    (run_module, "select_rows"),  # 8
+    (RunStore, "create"),  # 10
+    (run_module, "materialize"),  # 11
+]
+
+
+def _spy(monkeypatch: pytest.MonkeyPatch, owner: object, name: str, calls: list[str]) -> None:
+    real = getattr(owner, name)
+
+    def wrapper(*args, **kwargs):
+        if name not in calls:
+            calls.append(name)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(owner, name, wrapper)
+
+
+def _runs(root: Path) -> list[Path]:
+    return [p for p in (root / "runs").rglob("*") if p.is_file()]
+
+
+def test_req_013_14_step_order_and_codes(locked, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-013-14: `run start` MUST perform the steps of section 1.5 in order, MUST stop at the
+    first failing step with that step's error code, MUST NOT write any file under `runs/` for a
+    failure in steps 1 to 9, and MUST let `RunStore.create` generate the only run ID."""
+    project = locked()
+    good = ["--task", TASK, "--dataset", project.dataset_id]
+    for args, code in (
+        (["--task", "no-such-task", "--dataset", project.dataset_id], "E_TASK_NOT_FOUND"),
+        (["--task", TASK, "--dataset", project.dataset_id, "--dataset", "ds_" + "0" * 16],
+         "E_DATASET_NOT_FOUND"),
+        ([*good, "--backend", "no-such-backend"], "E_BACKEND_UNKNOWN"),
+    ):  # fmt: skip
+        result = project.run("run", "start", *args)
+        assert result.error_code == code, result.stdout
+        assert not _runs(project.root), code
+
+    calls: list[str] = []
+    for owner, name in _STEPS:
+        _spy(monkeypatch, owner, name, calls)
+    run_id = project.start()
+    assert calls == [name for _, name in _STEPS]
+    assert [p.name for p in (project.root / "runs").iterdir() if p.is_dir()] == [run_id]
+
+
+def test_req_013_16_requires_locked_holdout(
+    cli,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """REQ-013-16: `run start`, `eval run` and `predict run` MUST fail with
+    `E_HOLDOUT_NOT_LOCKED` when the task has no completed carve (including a pending one), and
+    `run start` MUST NOT materialize a dataset in that case."""
+    project = make_project(tmp_path, name="open")
+    write_task(project.root, ("alpha", "bravo"), "local_only")
+    rows = [
+        DatasetRow(
+            split,
+            {"date": "2024-01-01", "description": f"memo {i}"},
+            {"category": "alpha"},
+        )
+        for i, split in enumerate(("train", "train", "dev"))
+    ]
+    dataset_id = write_dataset(project, TASK, rows)
+    materialized: list[str] = []
+    _spy(monkeypatch, run_module, "materialize", materialized)
+
+    def refused() -> None:
+        base = ["--task", TASK, "--project", str(project.root), "--json"]
+        run = ["--run", "run_" + "0" * 16]
+        for args in (
+            ["run", "start", "--dataset", dataset_id],
+            ["eval", "run", *run],
+            ["predict", "run", *run, "--input", "{}"],
+        ):
+            assert cli(*args, *base).error_code == "E_HOLDOUT_NOT_LOCKED", args
+        assert not materialized
+        assert not _runs(project.root)
+
+    refused()
+
+    source = tmp_path / "rows.csv"
+    write_csv(source, ("alpha", "bravo"))
+
+    def interrupt(step: str) -> None:
+        raise KeyboardInterrupt(step)
+
+    request = CarveRequest(task=TASK, file=source, provenance="synthetic")
+    with pytest.raises(KeyboardInterrupt):
+        holdout.carve(project, request, scorer_hash="0" * 64, checkpoint=interrupt)
+    assert project.protected().holdout_state(TASK).carve_state == "pending"
+    refused()
