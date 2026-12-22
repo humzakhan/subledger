@@ -117,6 +117,14 @@ Read in this order.
 6. Never read or write the holdout or the scorer from an engineer role. Never
    put real data in this repo.
 
+## History
+
+This repo continues from `finance-models-lab` (the `finlab` CLI). Its full
+history is kept: `git log 7ddbef7^` shows the finlab work, and commit
+`7ddbef7` cleared its tree before the plan was merged in. The original repo,
+`humzakhan/finance-models-lab`, is unchanged and still holds its experiment
+branches. Lessons from it are in `plans/planning-brief.md` §4.
+
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE). No AGPL dependencies are allowed
