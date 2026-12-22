@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-train = ["scikit-learn>=1.5"]
+train = ["scikit-learn>=1.10"]
 
 [project.scripts]
 subledger = "subledger.cli.main:main"
