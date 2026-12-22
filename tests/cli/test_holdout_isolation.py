@@ -7,7 +7,7 @@ import pytest
 
 from subledger.api.registry import COMMANDS
 from subledger.testing import leakscan
-from tests.cli.conftest import TASK
+from tests.cli.conftest import TASK, carve_project
 
 _SENTINEL = "zqholdoutsentinel"
 
@@ -25,6 +25,7 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
     monkeypatch.chdir(tmp_path)
     caplog.set_level(logging.DEBUG)
     project = locked(holdout_marker=_SENTINEL)
+    _, human_carve = carve_project(cli, tmp_path, (), name="human", holdout_marker=_SENTINEL)
     run_id = project.start()
     task = ["--task", TASK]
     calls = {
@@ -41,8 +42,9 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("doctor",): [],
     }  # fmt: skip
     assert set(calls) == {tuple(c.path) for c in COMMANDS}
-    out: list[str] = []
-    err: list[str] = []
+    # The `data carve` in the table fails; the two successful carves are scanned too.
+    out = [project.carve.stdout, human_carve.stdout]
+    err = [project.carve.stderr, human_carve.stderr]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         for path, args in calls.items():
@@ -51,6 +53,11 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
                 result = cli(*path, *args, *root, *mode)
                 out.append(result.stdout)
                 err.append(result.stderr)
+                if mode and path == ("eval", "run"):
+                    assert result.code in (0, 4), result.stdout
+                    assert result.envelope["data"] is not None
+                if path == ("predict", "run"):
+                    assert result.code in (0, 6), result.stdout
     hits = leakscan.scan(
         project.root,
         [_SENTINEL],
