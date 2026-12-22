@@ -52,3 +52,22 @@ def test_req_003_08_money_named_fields_must_be_money(example: Spec, write_task: 
 
     input_schema["properties"] = {**base, "note": {"type": "nonsense"}}
     assert {i.code for i in validate_task_file(write_task(example))} == {"schema_invalid"}
+
+    # No schema may fetch a URL or read a file, and a nested `$id` must not redefine money.
+    float_money: JsonValue = {
+        "$id": "urn:w",
+        "$defs": {"money": {"type": "number"}},
+        "properties": {"fee": {"$ref": "#/$defs/money"}},
+    }
+    refused: list[tuple[JsonValue, str]] = [
+        ({"$ref": "http://127.0.0.1:9/s.json"}, "$ref"),
+        ({"$ref": "file:///tmp/s.json"}, "$ref"),
+        ({"$schema": "http://json-schema.org/draft-07/schema#"}, "$schema"),
+        ({"$dynamicRef": "#node"}, "$dynamicRef"),
+        (float_money, "$id"),
+    ]
+    for prop, keyword in refused:
+        input_schema["properties"] = {**base, "wrap": prop}
+        assert {(i.path, i.code) for i in validate_task_file(write_task(example))} == {
+            (f"/input_schema/properties/wrap/{keyword}", "schema_keyword_unsupported")
+        }, keyword
