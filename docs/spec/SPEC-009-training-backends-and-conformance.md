@@ -52,7 +52,7 @@ class JobSpec(BaseModel):                    # frozen, extra="forbid"
     task: str; task_version: int; task_spec_hash: str
     privacy_class: PrivacyClass              # SPEC-002
     backend: str                             # entry-point name
-    base_model: str                          # registry id (SPEC-010)
+    base_model: str                          # registry id (SPEC-010); M0 rule rungs (majority, keyword_rules, payee_lookup) use the method name (R-10)
     method: str                              # one of Capabilities.methods
     params: dict[str, int | str | bool]      # no floats; fractional hyperparameters use integer milli-units
     dataset_hash: str                        # MaterializedSets.dataset_hash (SPEC-006)

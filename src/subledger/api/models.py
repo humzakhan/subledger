@@ -8,7 +8,9 @@ A request field name is the destination of its CLI argument: `--budget-usd` is `
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, JsonValue, RootModel
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel
+
+from subledger.scoring.models import Report
 
 __all__ = [
     "ArgSpec",
@@ -19,10 +21,12 @@ __all__ = [
     "DoctorCheck",
     "DoctorReport",
     "DoctorRequest",
+    "EvalOutput",
     "EvalRunRequest",
     "JsonSchemaDocument",
     "ModelPromoteRequest",
     "PredictItem",
+    "PredictOutput",
     "PredictResult",
     "PredictRunRequest",
     "PredictSummary",
@@ -53,17 +57,20 @@ class ProjectInitRequest(_Request):
 class DataCarveRequest(_Request):
     task: str
     file: Path | None = None  # omitted with `resume`
-    provenance: Literal["real", "synthetic"] | None = None
+    provenance: Literal["real", "synthetic"]
     mapping_file: Path | None = None
     resume: bool = False
 
 
 class RunStartRequest(_Request):
     task: str
-    dataset: list[str]  # dataset ids
+    # The second name of each list is the MCP input field of SPEC-013 section 1.9.
+    dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
     backend: str = "local-cpu"
     seed: int = 1337
-    param: list[str] = []  # each "KEY=VALUE"
+    param: list[str] = Field(  # each "KEY=VALUE"
+        default_factory=list, validation_alias=AliasChoices("param", "params")
+    )
 
 
 class EvalRunRequest(_Request):
@@ -150,6 +157,14 @@ class ReportRef(BaseModel):
     gate_passed: bool
     reason_codes: list[str]
     report_path: str  # relative to the project
+
+
+class EvalOutput(RootModel[Report | ReportRef]):
+    """The `data` of `eval.run`: `ReportRef` for a `local_only` task."""
+
+
+class PredictOutput(RootModel[PredictSummary | PredictResult]):
+    """The `data` of `predict.run`: `PredictSummary` for a `local_only` task."""
 
 
 class DoctorCheck(BaseModel):

@@ -6,9 +6,9 @@ M0 surfaces offer neither: `CommandSpec.supports_*` are false (SPEC-013 REQ-013-
 
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, cast
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from subledger.api import data, evaluation, meta, model, predict, project, run
 from subledger.api.catalog import COMMANDS
@@ -18,9 +18,11 @@ from subledger.api.models import (
     DataCarveRequest,
     DoctorReport,
     DoctorRequest,
+    EvalOutput,
     EvalRunRequest,
     JsonSchemaDocument,
     ModelPromoteRequest,
+    PredictOutput,
     PredictRunRequest,
     ProjectInfo,
     ProjectInitRequest,
@@ -30,17 +32,20 @@ from subledger.api.models import (
 )
 from subledger.core.envelope import Envelope
 from subledger.core.errors import (
-    DEFAULT_HINTS,
-    ErrorCode,
-    ErrorItem,
     OpFailure,
     SubledgerError,
+    WarningItem,
 )
 from subledger.core.operation import OperationSpec, OpResult, run_operation
+from subledger.core.types import JsonValue
+from subledger.data.models import ImportResult
+from subledger.scoring.models import Champion, ScoringFailure
 
 __all__ = ["COMMANDS", "OPERATIONS", "Operation", "invoke"]
 
 _UNEXPECTED: ContextVar[Exception | None] = ContextVar("unexpected", default=None)
+# `OpFailure` has no warnings field, so a failed evaluation hands its warnings over here.
+_FAILURE_WARNINGS: ContextVar[tuple[WarningItem, ...]] = ContextVar("warnings", default=())
 
 
 class Operation(NamedTuple):
@@ -58,7 +63,15 @@ def _operation[Q: BaseModel](
 ) -> tuple[str, Operation]:
     def call(request: BaseModel, _dry_run: bool) -> OpResult[BaseModel]:
         try:
-            return handler(request_model.model_validate(request))
+            result = handler(request_model.model_validate(request))
+            data = result.data
+            if data is not None and not isinstance(data, response_model):
+                # A union response: wrap the value in its root model.
+                result = result.model_copy(update={"data": response_model.model_validate(data)})
+            return result
+        except ScoringFailure as failure:
+            _FAILURE_WARNINGS.set(tuple(failure.warnings))
+            raise
         except (SubledgerError, OpFailure):
             raise
         except Exception as err:
@@ -69,8 +82,8 @@ def _operation[Q: BaseModel](
         name=name,
         mutating=mutating,
         costly=False,
-        supports_dry_run=mutating,
-        supports_idempotency=mutating,
+        supports_dry_run=False,  # M1 (SPEC-002 section 1.4)
+        supports_idempotency=False,
         request_model=request_model,
         response_model=response_model,
     )
@@ -82,36 +95,20 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
         _operation(
             "project.init", ProjectInitRequest, ProjectInfo, project.init_project, mutating=True
         ),
-        _operation("data.carve", DataCarveRequest, BaseModel, data.carve_data, mutating=True),
+        _operation("data.carve", DataCarveRequest, ImportResult, data.carve_data, mutating=True),
         _operation("run.start", RunStartRequest, RunStartResult, run.start_run, mutating=True),
-        _operation("eval.run", EvalRunRequest, BaseModel, evaluation.run_eval, mutating=True),
+        _operation("eval.run", EvalRunRequest, EvalOutput, evaluation.run_eval, mutating=True),
         _operation(
-            "model.promote", ModelPromoteRequest, BaseModel, model.promote_model, mutating=True
+            "model.promote", ModelPromoteRequest, Champion, model.promote_model, mutating=True
         ),
-        _operation("predict.run", PredictRunRequest, BaseModel, predict.run_predict, mutating=True),
+        _operation(
+            "predict.run", PredictRunRequest, PredictOutput, predict.run_predict, mutating=True
+        ),
         _operation("meta.commands", CommandsRequest, CommandCatalog, meta.list_commands),
         _operation("meta.schema", SchemaRequest, JsonSchemaDocument, meta.show_schema),
         _operation("meta.doctor", DoctorRequest, DoctorReport, meta.run_doctor),
     )
 )
-
-
-def _invalid_request(err: ValidationError) -> Envelope:
-    fields = ", ".join(sorted({"/" + str(item["loc"][0]) for item in err.errors() if item["loc"]}))
-    item = ErrorItem(
-        code=ErrorCode.E_VALIDATION,
-        message=f"Request failed validation at: {fields or '(request)'}.",
-        hint=DEFAULT_HINTS[ErrorCode.E_VALIDATION],
-    )
-    return Envelope(
-        ok=False,
-        data=None,
-        warnings=[],
-        errors=[item],
-        run_id=None,
-        job_id=None,
-        cost_usd=None,
-    )
 
 
 def invoke(
@@ -127,13 +124,11 @@ def invoke(
     """
     found = OPERATIONS[operation]
     _UNEXPECTED.set(None)
-    if not isinstance(request, BaseModel):
-        try:
-            request = found.spec.request_model.model_validate(request)
-        except ValidationError as err:
-            return _invalid_request(err)
-    envelope = run_operation(found.spec, found.handler, request)
+    _FAILURE_WARNINGS.set(())
+    # `run_operation` validates a mapping itself and reports field pointers only.
+    envelope = run_operation(found.spec, found.handler, cast("Mapping[str, JsonValue]", request))
     error = _UNEXPECTED.get()
     if error is not None and on_unexpected is not None:
         on_unexpected(error)
-    return envelope
+    warnings = _FAILURE_WARNINGS.get()
+    return envelope.model_copy(update={"warnings": list(warnings)}) if warnings else envelope

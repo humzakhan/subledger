@@ -175,8 +175,9 @@ accept or perform without a person.
 task. See
 [architecture/security-privacy.md](architecture/security-privacy.md).
 
-**Profile (MCP).** The tool set an MCP server is started with: `use` (`predict`,
-`submit_correction`) or `research` (`task_plan`, `task_run`, `eval_report`, `job_*`).
+**Profile (MCP).** The tool set an MCP server is started with: `use` (`predict`;
+`submit_correction` from M1) or `research` (every other tool, for example `task_run` and
+`eval_run`; `task_plan`, `eval_report` and `job_*` from M1).
 Not to be confused with a *data profile* or a *hardware profile*.
 
 **Project.** One bookkeeping entity: one client's books. Its data, holdout, budget, tasks and champions belong to it alone. Several clients mean several projects.
