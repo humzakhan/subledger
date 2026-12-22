@@ -1,9 +1,0 @@
-"""Patch3 lineage/provenance inventory; no inference or evaluation data inspection."""
-from catpatch3_setup import ROOT,OLD,HERE,sha,write
-import json,datetime,importlib.metadata as md
-inherited=json.loads((OLD/'sources.json').read_text())
-write(ROOT/'sources.json',{'contract':'catpatch3-sources-1','inherited_catpatch2_sources':inherited,'inherited_sources_sha256':sha(OLD/'sources.json'),'nsi_snapshot':'c4d1e8aa2ecfff47a41bba346cfbfe69ba1f770d','nsi_license':'BSD-3-Clause','wikidata_license':'CC0-1.0','wikidata_queries':json.loads((ROOT/'sources/wikidata_queries.json').read_text()),'embedding':json.loads((ROOT/'sources/embedding.json').read_text()),'training_external_dataset':False,'private_data_accessed':False,'network_at_inference':False})
-write(ROOT/'manifest.json',{'contract':'catpatch3-manifest-1','created_utc':datetime.datetime.now(datetime.UTC).isoformat(),'parent_manifest_sha256':sha(OLD/'manifest.json'),'row_policy':'catpatch2 task files copied byte-identically; effective fit excludes extended heldout closure','input_copies':json.loads((ROOT/'reports/input_copies.json').read_text()),'lookup_sha256':sha(ROOT/'lookup_brands.json'),'holdout_exclusions_sha256':sha(ROOT/'holdout_exclusions.json'),'training_selection_sha256':sha(ROOT/'cache/training-selection.json'),'sources_sha256':sha(ROOT/'sources.json'),'labels':'unchanged against v3.1-full; final evaluator audits all rows','model_files':{p.name:sha(p) for p in (ROOT/'models').glob('*.joblib')},'pretrained_corpus_overlap':'unknown; F3 is downstream training/lookup holdout only'})
-before=json.loads((ROOT/'reports/packages_before.json').read_text());after={d.metadata['Name']:d.version for d in md.distributions()}
-write(ROOT/'reports/dependencies.json',{'before':before,'after':after,'installed_or_changed':{k:v for k,v in after.items() if before.get(k)!=v}})
-print('provenance and row lineage written; changed packages', {k:v for k,v in after.items() if before.get(k)!=v},flush=True)

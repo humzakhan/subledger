@@ -1,4 +1,0 @@
-interface:
-  display_name: "Synthetic Statements"
-  short_description: "Fictional truth, PDF layouts, and aligned variants"
-  default_prompt: "Use $synthetic-statements to handle this Finance Models Lab task within the repository scope and execution permissions."

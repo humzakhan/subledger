@@ -1,9 +1,0 @@
-{
-  "release_version": "scale-release-spec-v1",
-  "recipe_id": "first-scale",
-  "purpose": "fixture_test",
-  "task": "visible_extraction",
-  "shard_size": 2,
-  "approval_artifact_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "max_shard_bytes": 16777216
-}

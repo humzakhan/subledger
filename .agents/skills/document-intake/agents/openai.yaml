@@ -1,4 +1,0 @@
-interface:
-  display_name: "Document Intake"
-  short_description: "PDF and local OCR evidence with bounded resources"
-  default_prompt: "Use $document-intake to handle this Finance Models Lab task within the repository scope and execution permissions."

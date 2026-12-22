@@ -1,4 +1,0 @@
-# Local IDs stay below 128 bytes in the Python boundary.
-limit.maxIDLength:
-  - value: 255
-    constraints: {}
