@@ -329,8 +329,8 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 
 ## 3 Acceptance
 
-- **AC-013-01** `[REQ-013-01]` `tests/cli/test_registry.py::test_req_013_01_tree_generated_from_registry`
-- **AC-013-02** `[REQ-013-02]` `tests/cli/test_registry.py::test_req_013_02_command_set_matches_table`
+- **AC-013-01** `[REQ-013-01]` `tests/cli/test_command_registry.py::test_req_013_01_tree_generated_from_registry`
+- **AC-013-02** `[REQ-013-02]` `tests/cli/test_command_registry.py::test_req_013_02_command_set_matches_table`
 - **AC-013-03** `[REQ-013-03]` `tests/cli/test_output.py::test_req_013_03_one_envelope_on_stdout`
 - **AC-013-04** `[REQ-013-04]` `tests/cli/test_output.py::test_req_013_04_exit_code_matches_envelope`
 - **AC-013-06** `[REQ-013-06]` `tests/cli/test_dry_run.py::test_req_013_06_dry_run_changes_nothing_for_every_command`
@@ -338,7 +338,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-08** `[REQ-013-08]` `tests/cli/test_idempotency.py::test_req_013_08_replay_and_conflict`
 - **AC-013-10** `[REQ-013-10]` `tests/cli/test_meta.py::test_req_013_10_schema_command`
 - **AC-013-11** `[REQ-013-11]` `tests/cli/test_meta.py::test_req_013_11_doctor_checks_and_exit`
-- **AC-013-12** `[REQ-013-12]` `tests/cli/test_registry.py::test_req_013_12_output_types_and_exit_codes_valid`
+- **AC-013-12** `[REQ-013-12]` `tests/cli/test_command_registry.py::test_req_013_12_output_types_and_exit_codes_valid`
 - **AC-013-13** `[REQ-013-13]` `tests/cli/test_layers.py::test_req_013_13_no_logic_in_surfaces`
 - **AC-013-14** `[REQ-013-14]` `tests/cli/test_run_start.py::test_req_013_14_step_order_and_codes`
 - **AC-013-15** `[REQ-013-15]` `tests/cli/test_run_start.py::test_req_013_15_config_json_and_result`
