@@ -117,7 +117,7 @@ def _log_traceback(request: Mapping[str, object] | BaseModel, error: Exception) 
         if isinstance(request, Mapping)
         else getattr(request, "project", None)
     )
-    with contextlib.suppress(SubledgerError, OSError, ValueError):
+    with contextlib.suppress(Exception):  # logging must never replace the E_INTERNAL envelope
         store = open_project(Path(flag) if isinstance(flag, str | Path) else None).protected()
         store.write_traceback("".join(traceback.format_exception(error)))
 
