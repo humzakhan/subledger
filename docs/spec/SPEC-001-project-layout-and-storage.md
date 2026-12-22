@@ -44,9 +44,10 @@ src/subledger/cli/        S-M0-10   SPEC-013
 src/subledger/checks/, registry/, hardware/, surfaces/    M1 (see the Trigger notes in SPEC-005, SPEC-010, SPEC-013)
 tools/spec_check/         S-M0-01   section 1.3
 tools/banned_deps.txt, tools/licence_allowlist.txt, tools/licence_scan.py   S-M0-01
-tools/synth_classify/     S-M0-10   synthetic data generator for the example
-tasks/examples/           S-M0-10   example task specs
-docs/exercises/           S-M0-10   the paper exercise (gate part 4)
+tools/synth_classify/     S-M0-13   synthetic data generator for the example
+tasks/examples/           S-M0-13   example task specs
+tools/agent_session/      S-M0-14   harness for the recorded agent session (gate part 3)
+docs/exercises/           S-M0-14   the runbook (gate part 2) and the paper exercise (gate part 4)
 tests/                    each slice owns tests/<module>/ for its module; S-M0-01 owns tests/conftest.py, tests/repo/, tests/tools/, tests/core/
 ```
 
@@ -108,7 +109,7 @@ hand-back.
 
 The `random` ban names functions, not the module: `random.random`, `random.randint`, `random.randrange`,
 `random.choice`, `random.choices`, `random.sample`, `random.shuffle`, `random.uniform` and `random.seed`.
-`random.Random(seed)` stays allowed, so the S-M0-10 generator may build one from its seed. Code takes an
+`random.Random(seed)` stays allowed, so the S-M0-13 generator may build one from its seed. Code takes an
 injected `random.Random` or a numpy `default_rng(seed)` as a parameter. It never reads global random state.
 
 "No float money" is **not** a ruff rule. It stays enforced by the money lint test (REQ-002-21), because

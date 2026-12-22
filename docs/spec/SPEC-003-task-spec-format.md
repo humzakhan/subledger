@@ -163,7 +163,7 @@ Issue codes: `yaml_syntax`, `duplicate_key`, `unknown_key`, `missing_key`,
 The error message says how many issues there are and shows the first. All
 issues are returned together in the operation's `data` (the loader collects every issue; REQ-003-21 tests this in M1).
 
-### 1.6 Full example (also the M0 gate task; S-M0-10 copies it to `tasks/examples/classify-expense/task.yaml`)
+### 1.6 Full example (also the M0 gate task; S-M0-13 copies it to `tasks/examples/classify-expense/task.yaml`)
 
 The gate numbers are example values for a smoke test on synthetic data. They are
 not targets or benchmarks.
