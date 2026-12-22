@@ -130,7 +130,11 @@ Every test that proves a requirement is named
 def test_req_007_03_sign_field_is_scored() -> None: ...
 ```
 
-- One REQ can have many tests. Every test proving a REQ carries its prefix.
+- Write the minimum. A builder writes exactly the tests that the AC lines name, and no others. One test may hold
+  several assertions for its REQ. Do not add property, fuzz, parametrised-matrix or "nice to have" tests. A test
+  helper (a fixture or a builder function) is fine. A REQ has more than one test only when its AC line names more
+  than one. Every test proving a REQ carries its prefix. A reviewer flags an extra test as a finding to remove, and a
+  missing AC test as a blocker.
 - The AC table in the SPEC maps `AC-nnn-nn` to a test path. Keep it in step with
   the tests.
 - Tests use synthetic fixtures only (section 8). They make no network calls and
