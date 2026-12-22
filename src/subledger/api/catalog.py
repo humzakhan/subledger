@@ -138,7 +138,7 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
             _option(
                 "--provenance",
                 "choice",
-                "real or synthetic: what the source file holds.",
+                "real or synthetic: what the source file holds. Ignored with --resume.",
                 required=True,
                 choices=["real", "synthetic"],
             ),
