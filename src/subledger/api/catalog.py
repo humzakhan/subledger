@@ -125,7 +125,8 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
             _option(
                 "--provenance",
                 "choice",
-                "real or synthetic. Required unless --resume.",
+                "real or synthetic: what the source file holds.",
+                required=True,
                 choices=["real", "synthetic"],
             ),
             _option("--mapping-file", "path", "YAML or JSON file that maps columns to fields."),
@@ -178,7 +179,7 @@ COMMANDS: Final[tuple[CommandSpec, ...]] = (
         "model.promote",
         "Ask to promote a run to champion. In M0 this only refuses: a smoke or failed gate exits 4 "
         "and a passing real gate exits 6, because a person must confirm at a terminal (M1).",
-        "report",
+        "champion",
         args=(_TASK, _RUN),
         mutating=True,
         interactive_only=True,
