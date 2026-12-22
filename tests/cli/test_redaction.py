@@ -1,0 +1,78 @@
+"""A `local_only` task shows counts and references, never row content."""
+
+import logging
+import warnings
+
+import pytest
+
+from subledger.api import predict as predict_module
+from subledger.testing import leakscan
+from tests.cli.conftest import TASK
+
+_LABELS = ("zqclassone", "zqclasstwo")
+_HEADER = "zqheader"
+_INPUT = "zqinput"
+_ERROR = "zqexception"
+
+
+def test_req_013_35_local_only_output_has_no_row_content(
+    locked,
+    cli,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """REQ-013-35: For a `local_only` task, no output of any M0 command on stdout or stderr, in
+    `--json` or human mode, on success or failure, MUST contain row content, a label value or a
+    class name (visible or holdout), or an exception message or traceback."""
+    caplog.set_level(logging.DEBUG)
+    project = locked(labels=_LABELS, holdout_marker="zqholdout", extra_header=_HEADER)
+    run_id = project.start()
+    task = ["--task", TASK]
+    predict = ["predict", "run", *task, "--run", run_id, "--input"]
+    good = f'{{"date":"2024-01-01","description":"{_INPUT}"}}'
+    calls = [
+        ["data", "carve", *task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
+        ["run", "start", *task, "--dataset", project.dataset_id],
+        ["eval", "run", *task, "--run", run_id],
+        ["model", "promote", *task, "--run", run_id],
+        [*predict, good],
+        [*predict, f'{{"date":"{_INPUT}","{_INPUT}":"{_INPUT}"}}'],
+        [*predict, f"{_INPUT} not json"],
+        ["run", "start", *task, "--dataset", _INPUT, "--param", f"{_INPUT}={_INPUT}"],
+        ["run", "start", *task, "--dataset", project.dataset_id, "--seed", _INPUT],
+        ["doctor"],
+    ]
+    out: list[str] = []
+    err: list[str] = []
+
+    def every_mode(args: list[str]) -> None:
+        for mode in (["--json"], []):
+            result = cli(*args, "--project", str(project.root), *mode)
+            out.append(result.stdout)
+            err.append(result.stderr)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for args in calls:
+            every_mode(args)
+
+        def explode(*_: object) -> None:
+            raise RuntimeError(_ERROR)
+
+        monkeypatch.setattr(predict_module, "load_predictor", explode)
+        every_mode([*predict, good])
+
+    assert "E_INTERNAL" in out[-2]
+    assert "RuntimeError" in err[-2]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    hits = leakscan.scan(
+        empty,
+        [*_LABELS, _HEADER, _INPUT, _ERROR, "zqholdout"],
+        stdout="".join(out),
+        stderr="".join(err),
+        log_records=caplog.records,
+        warnings=caught,
+    )
+    assert hits == []
