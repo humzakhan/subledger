@@ -114,8 +114,9 @@ class DoctorReport(BaseModel):  ok: bool; checks: list[DoctorCheck]
 class ProjectInfo(BaseModel):   project_id: str; name: str; path: str; schema_version: int; created_at: str; default_privacy_class: str   # project init / project show
 ```
 
-Schema names (REQ-013-10): `schema` serves the kebab-case name of every type in this block, including
-`project-info`, `predict-summary` and `report-ref`. `output_type` names the type a call returns for a task that is
+Schema names (REQ-013-10): `schema` serves the kebab-case name of every top-level output type in this block, including
+`project-info`, `predict-summary` and `report-ref`. The nested types (`ArgSpec`, `CommandSpec`, `RungDev`,
+`PredictItem`, `DoctorCheck`) appear inside their parent's schema and are not served on their own. `output_type` names the type a call returns for a task that is
 not `local_only`; for a `local_only` task `predict run` returns `predict-summary` and `eval run` returns
 `report-ref` (REQ-013-35). The `schema` command's own `output_type` is `json-schema`, which `schema` does not
 serve; REQ-013-12 (M1) exempts it. `champion` (`model promote`) is refused with `E_SCHEMA_UNKNOWN` until M1 defines
@@ -300,7 +301,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-11** `[M0 · S-M0-10]` `doctor` MUST return the check ids in section 1.8, MUST return `E_CHECK_FAILED` when any check has status `fail`, and its `tier` check MUST name `T0` for a task with no carve and `T1` for a carved task.
 - **REQ-013-12** `[M1]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-13** `[M1]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run the binding check (step 4), privacy (step 7) and every validation before `RunStore.create`, MUST NOT write any file under `runs/` for a failure in steps 1 to 9, and MUST let `RunStore.create` generate the only run ID.
+- **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run the binding check (step 4), privacy (step 7) and every validation before `RunStore.create`, MUST NOT write any file under `runs/` for a failure in steps 1 to 9, MUST write `runs/<run_id>/failed.json` for a failure after `RunStore.create`, and MUST let `RunStore.create` generate the only run ID.
 - **REQ-013-15** `[M1]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-16** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST fail with `E_HOLDOUT_NOT_LOCKED` when the task has no completed carve (including a pending one), and `run start` MUST NOT materialize a dataset in that case.
 - **REQ-013-17** `[M1]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
