@@ -51,7 +51,7 @@ Take option B.
 
 - The tool list follows the M0 `OPERATIONS` and `COMMANDS` registry. A test compares them, so
   each new operation gets a tool unless it is on the excluded list (REQ-013-25).
-- M0 gains slice S-M0-15 and the eight requirements REQ-013-25 to REQ-013-32. The `mcp` extra
+- M0 gains slice S-M0-15 and the requirements REQ-013-25 to REQ-013-32, REQ-013-37 and REQ-013-38. The `mcp` extra
   is declared in M0 (SPEC-001 section 1.2). The core and the CLI still install and run without it.
 - The M0 gate does not change. Gate part 3 still drives the CLI (REQ-004-23).
 - MCP tool results can end up in a cloud model's transcript (RISK-04). The server uses the same

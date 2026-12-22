@@ -398,7 +398,8 @@ budget, no evaluation quota, no `min_cell_size`, no approval timeout and no gate
 an agent can edit this file, so a value read from it cannot protect anything.
 `project init` takes `--budget-usd`, `--eval-quota` and `--min-cell-size` flags and
 writes them into the protected store (`controls` table, REQ-001-32). Defaults:
-evaluation quota 20 (a placeholder, see Q-007-2) and `min_cell_size` 10.
+budget 0, evaluation quota 20 (a placeholder, see Q-007-2) and `min_cell_size` 10. A budget of 0 means
+"no spend allowed", not "no limit".
 
 Unknown keys are rejected, so a budget or quota key in this file is an error.
 
