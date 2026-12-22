@@ -33,13 +33,10 @@ def test_req_001_04_check_runner_jobs_order_and_no_secrets() -> None:
     expected = [f"{name}: {'fail' if name == 'boundaries' else 'pass'}" for name in JOBS]
     assert out.getvalue().splitlines() == expected
 
-    # Exit 5 (no tests collected) is accepted only where a constant says so.
-    allowed = check.command_job(
-        "slow", [[sys.executable, "-c", "raise SystemExit(5)"]], frozenset({0, 5})
-    )
+    # Exit 5 (pytest collected no tests) fails a job like any other non-zero exit.
     out, err = io.StringIO(), io.StringIO()
-    assert check.run_jobs([allowed, _stub("test", 5)], out, err) == 1
-    assert out.getvalue().splitlines() == ["slow: pass", "test: fail"]
+    assert check.run_jobs([_stub("slow", 5)], out, err) == 1
+    assert out.getvalue().splitlines() == ["slow: fail"]
 
     assert SECRET_WORDS.search((ROOT / "tools" / "check.py").read_text(encoding="utf-8")) is None
     assert not (ROOT / ".github" / "workflows").exists()
