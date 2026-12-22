@@ -114,19 +114,35 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "layers"
 type = "layers"
-# Layers whose package does not exist at the S-M0-01 merge are optional (in parentheses).
-# The integration task after S-M0-10 removes the parentheses (PLAN.md, "When a slice fails").
 layers = [
-    "(subledger.cli)",
-    "(subledger.api)",
-    "(subledger.scoring)",
-    "(subledger.backends) | (subledger.data)",
-    "(subledger.storage)",
-    "(subledger.taskspec)",
-    "(subledger.shapes)",
+    "subledger.surfaces",
+    "subledger.cli",
+    "subledger.api",
+    "subledger.scoring",
+    "subledger.backends | subledger.data",
+    "subledger.storage",
+    "subledger.taskspec",
+    "subledger.shapes",
     "subledger.jobs",
     "subledger.core",
 ]
+
+[[tool.importlinter.contracts]]
+name = "cli_surface"
+type = "forbidden"
+source_modules = ["subledger.cli"]
+forbidden_modules = [
+    "subledger.backends",
+    "subledger.data",
+    "subledger.jobs",
+    "subledger.scoring",
+    "subledger.shapes",
+    "subledger.storage",
+    "subledger.surfaces",
+    "subledger.taskspec",
+    "subledger.testing",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "core_is_pure"
