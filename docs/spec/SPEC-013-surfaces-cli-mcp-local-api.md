@@ -111,7 +111,15 @@ class PredictSummary(BaseModel):   run_id: str; rung: str; n_items: int; n_needs
 class ReportRef(BaseModel):     report_id: str; run_id: str; evidence: Literal["real", "smoke"]; tier: str; gate_passed: bool; reason_codes: list[str]; report_path: str   # report_path is relative to the project; metrics stay in report.json
 class DoctorCheck(BaseModel):   id: str; status: Literal["ok","warn","fail"]; message: str; hint: str | None
 class DoctorReport(BaseModel):  ok: bool; checks: list[DoctorCheck]
+class ProjectInfo(BaseModel):   project_id: str; name: str; path: str; schema_version: int; created_at: str; default_privacy_class: str   # project init / project show
 ```
+
+Schema names (REQ-013-10): `schema` serves the kebab-case name of every type in this block, including
+`project-info`, `predict-summary` and `report-ref`. `output_type` names the type a call returns for a task that is
+not `local_only`; for a `local_only` task `predict run` returns `predict-summary` and `eval run` returns
+`report-ref` (REQ-013-35). The `schema` command's own `output_type` is `json-schema`, which `schema` does not
+serve; REQ-013-12 (M1) exempts it. `champion` (`model promote`) is refused with `E_SCHEMA_UNKNOWN` until M1 defines
+the type. The command list lives in `api/catalog.py` as `COMMANDS` (R-10).
 
 `runs/<run_id>/config.json` content (written by `run start` through `RunStore.create`; no absolute path):
 
@@ -133,7 +141,7 @@ for `model promote`.
 `run start` runs in process (ADR-015 as amended). Steps, in order; it stops at the first failing
 step with that step's error code:
 
-1. Load and validate the task. 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout carve complete, not pending (`E_HOLDOUT_NOT_LOCKED`). 4. `ProtectedStore.check_binding(task, privacy_class, dataset_id)`: the privacy class, project, task and carved dataset equal the frozen ones (`E_PRIVACY_REFUSED` exit 8 or `E_VALIDATION`). 5. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 6. Backend loaded (`E_BACKEND_UNAVAILABLE`). 7. Privacy: `enforce_privacy` for the backend with the **frozen** class, exit 8. 8. `select_rows` (SPEC-006 section 1.7): a read-only, immutable `Selection` with its `dataset_hash`. 9. Build the config (SPEC-001 section 1.4 `config.json` keys, relative paths only, the `dataset_hash`, the candidate and the frozen privacy class). 10. `RunStore.create(task, config, key)`: it generates the run ID once and returns it in the record; nothing else computes a run ID. 11. `materialize(selection, runs/<run_id>/inputs)`: it re-checks each dataset file hash against the `Selection` (`dataset_changed`). 12. Build one `JobSpec` per rung (relative paths). 13. For each rung: `backend.submit` (trains in process), `fetch_artifacts` into `runs/<run_id>/artifacts/<rung>` (which writes `decision.json`), then dev metrics into `runs/<run_id>/dev_metrics.json`.
+1. Load and validate the task. 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout carve complete, not pending (`E_HOLDOUT_NOT_LOCKED`). 4. `ProtectedStore.check_binding(task, privacy_class, dataset_id)`: the privacy class, project, task and carved dataset equal the frozen ones (`E_PRIVACY_REFUSED` exit 8 or `E_VALIDATION`). 5. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 6. Backend loaded (`E_BACKEND_UNAVAILABLE`). 7. Privacy: `enforce_privacy` for the backend with the **frozen** class, exit 8. 8. `select_rows` (SPEC-006 section 1.7): a read-only, immutable `Selection` with its `dataset_hash`. 9. Build the config (SPEC-001 section 1.4 `config.json` keys, relative paths only, the `dataset_hash`, the candidate and the frozen privacy class). 10. `RunStore.create(task, config, key)`: it generates the run ID once and returns it in the record; nothing else computes a run ID. 11. `materialize(selection, runs/<run_id>/inputs)`: it re-checks each dataset file hash against the `Selection` (`dataset_changed`). 12. Build one `JobSpec` per rung (relative paths). 13. For each rung: `backend.submit` (trains in process), `fetch_artifacts` into `runs/<run_id>/artifacts/<rung>` (which writes `decision.json`), then dev metrics into `runs/<run_id>/dev_metrics.json`. Its shape is `{"rungs": [RungDev, ...]}` in rung order (R-10).
 
 Privacy, binding and every validation step come before `RunStore.create`, so a refused run leaves no
 `runs/<run_id>` directory (REQ-004-16). A failure after step 10 writes `runs/<run_id>/failed.json`
@@ -192,7 +200,7 @@ M0 tools:
 | `predict` | use | `predict.run` | `predict run` | `{task, run, input?, file?, project?}` | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
 | `project_init` | research | `project.init` | `project init` | `{path, name?}` | `ProjectInfo` |
 | `data_carve` | research | `data.carve` | `data carve` | `{task, file?, provenance, mapping_file?, resume?, project?}` | `ImportResult` |
-| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, params?, project?}` | `RunStartResult` |
+| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, params?, project?}` (`params`: a list of `"KEY=VALUE"` strings, as `--param`; R-10 F-10-10) | `RunStartResult` |
 | `eval_run` | research | `eval.run` | `eval run` | `{task, run, project?}` | `ReportRef` for a `local_only` task, `Report` otherwise |
 | `commands` | research | `meta.commands` | `commands` | `{}` | `CommandCatalog` |
 | `schema` | research | `meta.schema` | `schema` | `{type}` | JSON Schema object |
@@ -381,4 +389,6 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 
 - **Q-013-2** Should `task_run` in the `research` profile be able to start paid backends, or only after a human sets a budget? M1 proposal: budgets are set by the human in the protected store (REQ-001-32), never by a tool. Owner: coordinator. Due: M1 planning.
 - **Q-013-4** What is the default of `project init --budget-usd`? Resolved (2026-12-22, coordinator decision): 0, which means no spend is allowed (SPEC-001 section 1.5). Owner: coordinator. Due: M0, before S-M0-15 builds (done).
-- **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Owner: S-M0-10 builder. Due: at build.
+- **Q-013-3** The stdout redirect in REQ-013-03 can hide output from subprocess children. Do we need a pipe for them? Resolved (2026-12-22, R-10): the redirect is at file-descriptor level, so children inherit it; no M0 operation needs a pipe.
+- **Q-013-5** The `E_INTERNAL` traceback file of SPEC-002 section 1.3 (mode 0600 under the protected `logs/`) is not built in S-M0-10. Owner: coordinator, M0 integration task (a `ProtectedStore` method plus one call in `registry.invoke`). Due: before the M0 gate.
+- Ruling (R-10 F-10-06): a source column name is schema metadata, not row content. It may appear in a `local_only` error message; a row value never may.
