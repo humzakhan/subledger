@@ -1,5 +1,6 @@
 """`eval.run` refusals, quota and thresholds. All data is synthetic."""
 
+import traceback
 from collections.abc import Callable
 
 import pytest
@@ -59,16 +60,20 @@ def test_req_007_03_quota_enforced_and_recorded(make_bench: Callable[..., Bench]
     assert not failed.gate.passed
     assert failing.evaluations() == [(failing.run_id, failed.report_id)]
 
-    # So is an error after the read. The cause is chained; the message holds no row text.
+    # So is an error after the read. No cause is chained, so no row text reaches a traceback.
     broken = make_bench()
-    cause = RuntimeError("synthetic predictor fault")
 
     def fail(inputs: object) -> list[dict[str, JsonValue]]:
-        raise cause
+        raise RuntimeError("synthetic predictor fault")
 
     broken.predictors["tfidf_logreg"].predict = fail
     error = _refused(broken)
-    assert (error.code, error.__cause__) == (ErrorCode.E_INTERNAL, cause)
+    assert (error.code, error.__cause__, error.__suppress_context__) == (
+        ErrorCode.E_INTERNAL,
+        None,
+        True,
+    )
+    assert "synthetic predictor fault" not in "".join(traceback.format_exception(error))
     assert "synthetic" not in error.message
     assert broken.evaluations() == [(broken.run_id, "")]
     assert _wrote_nothing(broken)
