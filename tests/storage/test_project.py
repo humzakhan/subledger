@@ -1,5 +1,6 @@
 """REQ-001-15, 001-16, 001-17. All data is synthetic."""
 
+import sys
 import tomllib
 from pathlib import Path
 
@@ -17,6 +18,7 @@ def _snapshot(root: Path) -> dict[str, bytes]:
     }
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_req_001_15_init_creates_layout(tmp_path: Path) -> None:
     """REQ-001-15: init MUST create exactly the layout and a 0700 protected store, and open
     MUST reject any other key in project.toml."""

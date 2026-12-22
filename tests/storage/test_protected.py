@@ -57,6 +57,7 @@ def _raises(code: ErrorCode, call: object) -> None:
     assert caught.value.code is code
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     """REQ-001-20: every protected file MUST be 0600 and every directory 0700."""
     project = make_project(tmp_path)

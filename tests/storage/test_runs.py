@@ -1,6 +1,7 @@
 """REQ-001-21. All data is synthetic."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from subledger.storage import RunStore
 from subledger.testing.project import make_project
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_req_001_21_config_written_once_read_only_and_key_rules(tmp_path: Path) -> None:
     """REQ-001-21: config.json is written once, mode 0444, holds no absolute path, and an
     idempotency key returns the record or raises E_IDEMPOTENCY_CONFLICT."""
