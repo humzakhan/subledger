@@ -34,8 +34,7 @@ def _refused(policy: PrivacyPolicy, dest: Destination) -> bool:
     try:
         enforce_privacy(policy, dest)
     except SubledgerError as err:
-        assert err.code is ErrorCode.E_PRIVACY_REFUSED
-        return True
+        return err.code is ErrorCode.E_PRIVACY_REFUSED
     return False
 
 
