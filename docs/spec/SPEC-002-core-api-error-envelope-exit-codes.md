@@ -70,7 +70,7 @@ raised in M1.
 
 | ErrorCode | Exit | Retryable | Meaning |
 |---|---|---|---|
-| `E_INTERNAL` | 1 | no | unexpected exception; never in the envelope. For a `local_only` task stderr gets the exception class name only (REQ-013-35); the traceback is written to a mode 0600 file under the protected `logs/` directory |
+| `E_INTERNAL` | 1 | no | unexpected exception; never in the envelope. For a `local_only` task stderr gets the exception class name only (REQ-013-35); the traceback is written, best effort, to a mode 0600 file under the protected `logs/` directory when the operation has an open project (it may hold row text, which the protected store allows); with no open project, or outside the handler, none is written |
 | `E_USAGE` | 2 | no | bad flags or arguments |
 | `E_VALIDATION` | 2 | no | request or file failed validation |
 | `E_TASK_SPEC_INVALID` | 2 | no | `task.yaml` failed validation (SPEC-003) |
@@ -328,4 +328,5 @@ Changing either file is a contract change and needs a note in the pull request.
 
 ## 6 Open questions
 
+- **Q-002-3** Traceback files under the protected `logs/` are never removed, and their random name appears in no output, so the owner cannot match one to a failure. Owner: coordinator. Due: M1 (retention and a reference in the `E_INTERNAL` message).
 - **Q-002-2** Source of the ISO 4217 exponent table (no stdlib source). Proposal: a checked-in JSON file `src/subledger/core/iso4217.json`, copied from the ISO 4217 maintenance agency list, with the retrieval date in a comment key. Owner: S-M0-01 builder. Due: at build.
