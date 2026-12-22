@@ -55,7 +55,6 @@ from subledger.taskspec.models import GateSpec, TaskSpec
 if TYPE_CHECKING:
     from subledger.backends.base import Predictor
     from subledger.storage.project import Project
-    from subledger.storage.protected import ProtectedStore
     from subledger.storage.records import FrozenControls, HoldoutRow, HoldoutState
 
 __all__ = ["eval_run"]
