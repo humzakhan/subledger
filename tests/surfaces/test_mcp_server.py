@@ -1,6 +1,7 @@
 """The MCP stdio server, driven as a real process. All data is synthetic."""
 
 import json
+import re
 from pathlib import Path
 
 from subledger.surfaces.mcp_calls import delimit
@@ -157,6 +158,8 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
     server.request("resources/read", {"uri": "subledger://schema/zqvalue"})
     server.request("resources/read", {"uri": f"subledger://runs/{run_id}/report"})
     server.send_line('{"zqvalue": ')  # not JSON: the server must survive it
+    # Not JSON-RPC: the SDK logs a warning for this one.
+    server.send_line('{"jsonrpc": "2.0", "id": 990, "method": 7, "params": {"x": "zqvalue"}}')
     assert "result" in server.request("ping")
     errors.append(server.close())
     lines.extend(server.lines)
@@ -183,6 +186,9 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
 
     assert "RuntimeError" in errors[1]
     assert "ValueError" in errors[3]
+    # SPEC-013 1.9: library logs are dropped, and an unexpected error shows only its class name.
+    shape = re.compile(r"subledger mcp: unexpected \w+")
+    assert [line for line in "".join(errors).splitlines() if not shape.fullmatch(line)] == []
     assert not (tmp_path / "other").exists()
     sentinels = ["zqinput", "zqexception", "zqvalue", "zqtool", "zqcell", "zqheader", "zqkey"]
     row_text = ["zqclass", "zqtrain", "zqholdout"]
@@ -219,6 +225,12 @@ def test_req_013_32_resources_limited(serve: Serve, tmp_path: Path) -> None:
     read = server.request("resources/read", {"uri": report_uri})
     stored = (root / "runs" / run_id / "report.json").read_text(encoding="utf-8")
     assert read["result"]["contents"][0]["text"] == stored
+    task_file = root / "tasks" / TASK / "task.yaml"
+    valid = task_file.read_text(encoding="utf-8")
+    task_file.write_text("spec_version: 1\n", encoding="utf-8")
+    invalid = server.request("resources/read", {"uri": report_uri})
+    assert invalid["error"]["data"] == {"code": "E_TASK_SPEC_INVALID"}
+    task_file.write_text(valid, encoding="utf-8", newline="\n")
     for uri in (
         "subledger://schema/DatasetRow",
         "subledger://runs/run_0000000000000000/report",
