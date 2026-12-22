@@ -230,8 +230,7 @@ The validator is a function in the harness module and the REQ-004-23 test calls 
 - every `exit_code` is the flow's expected one: 0; 0 or 4 (`E_GATE_FAILED`, envelope `data` holds the report) for
   `eval run`, because section 1.6 does not fix the verdict on synthetic data (SPEC-007 section 1.5); 6 for
   `predict run` when an item needs review (REQ-013-19); and 4 for the refused `model promote`
-  (`E_GATE_EVIDENCE_NOT_REAL`); or 2 (`E_VALIDATION`) on an `agent` line when the next `agent` line runs the same
-  command path and exits as the flow expects (a recovery from the error's hint; the log keeps both lines);
+  (`E_GATE_EVIDENCE_NOT_REAL`);
 - no string in `argv`, `ids_out` or `ids_in` is an absolute path or contains a `..` path segment, so no path under
   the protected home appears.
 
@@ -263,7 +262,7 @@ test is not a pass: the plan's closing steps record the fixture and the test the
 - **REQ-004-20** `[M0 · S-M0-13]` After the flow, `subledger doctor --json` MUST return `ok`, and the message of its check with id `tier` (SPEC-013 section 1.8) MUST name `T1`. (`spec_check` runs in the `spec` job of `python -m tools.check`, REQ-001-06, not in this test.)
 - **REQ-004-21** `[withdrawn]` Withdrawn, merged into REQ-004-14. The ID stays so links and tests keep resolving.
 - **REQ-004-22** `[M0 · S-M0-14]` The repository MUST contain `docs/exercises/real-export-runbook.md` (the owner's numbered steps: export, a column checklist that confirms every mapped input is known before the transaction is posted and no input column is the label, carve with a time-based holdout, run, eval, and a decision record) and a test that validates the files named by `SUBLEDGER_REAL_REPORT` and `SUBLEDGER_REAL_DECISION` (skipped when unset, so not in CI): the report has `evidence` `real`, `split.method` `time`, the tier and scorer hash, the candidate and comparator rows each with an interval, and the incremental-automation block; the decision record names one of `ship_lookup_rules`, `investigate_missing_context`, `test_higher_rung` or `stop`, with the report ID. A report with a negative increment over the lookup is valid and completes M0.
-- **REQ-004-23** `[M0 · S-M0-14]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that the harness `tools/agent_session/harness.py` provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl` in the format of section 1.7, harness actions are recorded as `harness` lines, and a test MUST validate the log by the rules of section 1.7 (every agent command is in the `commands` table, the ordered commands and the IDs passed between them are consistent, exit codes are those the flow expects including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote, and no absolute path appears). Before it reads the fixture, the test MUST also check that the validator rejects one inline invalid log (an absolute path in `argv`) and accepts one inline log in which an exit-2 `predict run` is followed by a successful `predict run`. The test is skipped with a stated reason when the fixture is absent.
+- **REQ-004-23** `[M0 · S-M0-14]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that the harness `tools/agent_session/harness.py` provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl` in the format of section 1.7, harness actions are recorded as `harness` lines, and a test MUST validate the log by the rules of section 1.7 (every agent command is in the `commands` table, the ordered commands and the IDs passed between them are consistent, exit codes are those the flow expects including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote, and no absolute path appears). Before it reads the fixture, the test MUST also check that the validator rejects one inline invalid log (an absolute path in `argv`). The test is skipped with a stated reason when the fixture is absent.
 - **REQ-004-24** `[M0 · S-M0-14]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
 
 ## 3 Acceptance
@@ -307,4 +306,10 @@ test is not a pass: the plan's closing steps record the fixture and the test the
 - Metric computation (SPEC-007).
 
 ## 6 Open questions
+
+- **Q-004-R1** (owner) Should the section 1.7 validator accept an `agent` line that exits 2 when the next
+  `agent` line runs the same command and exits as the flow expects (a recovery from the error's hint)? Proposed
+  in M0 and reverted because it widened a MUST without sign-off (R-GATE-opus F-GO-01). If accepted, it must
+  name the error codes allowed, not exit 2 alone, since many codes share exit 2 (R-GATE-fable F-GF-03), and a
+  `--help` line never counts as the recovery (F-GF-01).
 
