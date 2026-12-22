@@ -108,7 +108,7 @@ class TaskSpec(BaseModel):
     version: StrictInt = Field(ge=1)
     shape: Shape
     plugin: StrictStr | None = None
-    description: StrictStr
+    description: StrictStr = Field(min_length=1)  # Q-003-2
     shape_config: dict[str, JsonValue]
     input_schema: dict[str, JsonValue]  # holds the injected `$defs/money` after loading
     output_schema: dict[str, JsonValue]  # holds the injected `$defs/money` after loading
