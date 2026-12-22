@@ -90,11 +90,12 @@ def _failure(
     data: JsonValue | None = None,
     run_id: str | None = None,
     job_id: str | None = None,
+    warnings: list[WarningItem] | None = None,
 ) -> Envelope:
     return Envelope(
         ok=False,
         data=data,
-        warnings=[],
+        warnings=warnings or [],
         errors=errors,
         run_id=run_id,
         job_id=job_id,
@@ -137,9 +138,9 @@ def run_operation(
 ) -> Envelope:
     """Validate the request, call `handler(request, dry_run)` and return an envelope.
 
-    A `SubledgerError` becomes one error item. An `OpFailure` keeps its errors and data. Any other
-    exception becomes `E_INTERNAL` with a fixed message: its text and traceback never reach the
-    envelope.
+    A `SubledgerError` becomes one error item. An `OpFailure` keeps its errors, data and warnings.
+    Any other exception becomes `E_INTERNAL` with a fixed message: its text and traceback never
+    reach the envelope.
     """
     try:
         try:
@@ -151,6 +152,6 @@ def run_operation(
         return _failure([err.to_item()])
     except OpFailure as failure:
         data = None if failure.data is None else failure.data.model_dump(mode="json")
-        return _failure(failure.errors, data, failure.run_id, failure.job_id)
+        return _failure(failure.errors, data, failure.run_id, failure.job_id, failure.warnings)
     except Exception:  # noqa: BLE001 - the one wide catch: any other error becomes E_INTERNAL
         return _single(ErrorCode.E_INTERNAL, INTERNAL_MESSAGE)

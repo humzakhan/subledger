@@ -142,7 +142,7 @@ Methods `majority`, `keyword_rules`, `payee_lookup` and `tfidf_logreg`. Common `
 | `max_accepted_error` | str | none | decimal string, e.g. `"0.1"`, from `gate.max_accepted_error`; used only by `select_threshold` |
 | `n_features_log2` | int | 16 | feature-hash size, `2**n` columns |
 | `ngram_max` | int | 2 | word n-grams from 1 to `ngram_max` |
-| `c_milli` | int | 1000 | logistic regression `C = c_milli / 1000` |
+| `c_milli` | int | 1000 | logistic regression regularisation `alpha = 1000 / c_milli` (the inverse of `C = c_milli / 1000`) |
 | `max_iter` | int | 200 | solver iterations |
 
 Featurizer (`featurizer.py`, no sklearn): lowercase the text (fields joined with a
@@ -158,7 +158,7 @@ count vector multiplied element-wise by `idf` and then L2-normalised again. Trai
 `idf` is stored as the float32 tensor `"idf"` of shape `[n_features]`. Dev and holdout rows never enter `df`. An empty text gives
 the zero vector at every stage, so its prediction comes from the intercept alone.
 
-Training (`train.py`, imports `sklearn` lazily): `LogisticRegression(solver="lbfgs", C=c_milli/1000, max_iter=max_iter, random_state=seed)`
+Training (`train.py`, imports `sklearn` lazily): `LogisticRegression(solver="lbfgs", alpha=1000/c_milli, max_iter=max_iter, random_state=seed)`
 on the IDF-weighted train vectors. The classes are those present in the train file, sorted, in the order sklearn fits them, and
 `featurizer.json` `classes` records that order. A configured label that is absent from training is never predicted: the predictor
 scores only the fitted classes, and `manifest.labels` still lists every configured label. For two fitted classes sklearn fits one

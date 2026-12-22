@@ -57,6 +57,7 @@ def _raises(code: ErrorCode, call: object) -> None:
     assert caught.value.code is code
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     """REQ-001-20: every protected file MUST be 0600 and every directory 0700."""
     project = make_project(tmp_path)
@@ -75,6 +76,7 @@ def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     store.holdout_append(TASK, [_row(2)])
     store.holdout_write_predictions(TASK, "run_0", [{"label": "meals"}])
     store.write_outputs(TASK, "ref_0", [{"label": "meals"}])
+    store.write_traceback("synthetic traceback")
     store.holdout_lock(TASK, _frozen(project))
 
     modes = {
@@ -83,6 +85,8 @@ def test_req_001_20_modes_0600_0700(tmp_path: Path) -> None:
     }
     assert f"sealed/{TASK}/source.csv" in modes
     assert f"outputs/{TASK}/ref_0.jsonl" in modes
+    assert modes["logs"] == (True, 0o700)
+    assert [entry for name, entry in modes.items() if name.startswith("logs/")] == [(False, 0o600)]
     assert {
         name: mode for name, (is_dir, mode) in modes.items() if mode != 0o600 and not is_dir
     } == {}
