@@ -4,11 +4,11 @@
 M0 surfaces offer neither: `CommandSpec.supports_*` are false (SPEC-013 REQ-013-02).
 """
 
-import logging
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
 from typing import Final, NamedTuple
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, ValidationError
 
 from subledger.api import data, evaluation, meta, model, predict, project, run
 from subledger.api.catalog import COMMANDS
@@ -29,12 +29,18 @@ from subledger.api.models import (
     SchemaRequest,
 )
 from subledger.core.envelope import Envelope
-from subledger.core.errors import OpFailure, SubledgerError
+from subledger.core.errors import (
+    DEFAULT_HINTS,
+    ErrorCode,
+    ErrorItem,
+    OpFailure,
+    SubledgerError,
+)
 from subledger.core.operation import OperationSpec, OpResult, run_operation
 
 __all__ = ["COMMANDS", "OPERATIONS", "Operation", "invoke"]
 
-_LOG = logging.getLogger("subledger")
+_UNEXPECTED: ContextVar[Exception | None] = ContextVar("unexpected", default=None)
 
 
 class Operation(NamedTuple):
@@ -56,8 +62,7 @@ def _operation[Q: BaseModel](
         except (SubledgerError, OpFailure):
             raise
         except Exception as err:
-            # The class name only: a message or a traceback may hold row content (REQ-013-35).
-            _LOG.error("unexpected %s in %s", type(err).__name__, name)
+            _UNEXPECTED.set(err)  # `invoke` hands it to the surface; the envelope never holds it
             raise
 
     spec = OperationSpec(
@@ -91,7 +96,44 @@ OPERATIONS: Final[dict[str, Operation]] = dict(
 )
 
 
-def invoke(operation: str, request: Mapping[str, JsonValue] | BaseModel) -> Envelope:
-    """Run one operation by name and return its envelope."""
+def _invalid_request(err: ValidationError) -> Envelope:
+    fields = ", ".join(sorted({"/" + str(item["loc"][0]) for item in err.errors() if item["loc"]}))
+    item = ErrorItem(
+        code=ErrorCode.E_VALIDATION,
+        message=f"Request failed validation at: {fields or '(request)'}.",
+        hint=DEFAULT_HINTS[ErrorCode.E_VALIDATION],
+    )
+    return Envelope(
+        ok=False,
+        data=None,
+        warnings=[],
+        errors=[item],
+        run_id=None,
+        job_id=None,
+        cost_usd=None,
+    )
+
+
+def invoke(
+    operation: str,
+    request: Mapping[str, object] | BaseModel,
+    *,
+    on_unexpected: Callable[[Exception], None] | None = None,
+) -> Envelope:
+    """Run one operation by name and return its envelope.
+
+    A surface may pass `on_unexpected` to learn the exception behind an `E_INTERNAL`. It must show
+    the class name only: a message or a traceback may hold row content (REQ-013-35).
+    """
     found = OPERATIONS[operation]
-    return run_operation(found.spec, found.handler, request)
+    _UNEXPECTED.set(None)
+    if not isinstance(request, BaseModel):
+        try:
+            request = found.spec.request_model.model_validate(request)
+        except ValidationError as err:
+            return _invalid_request(err)
+    envelope = run_operation(found.spec, found.handler, request)
+    error = _UNEXPECTED.get()
+    if error is not None and on_unexpected is not None:
+        on_unexpected(error)
+    return envelope

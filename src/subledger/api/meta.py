@@ -2,7 +2,8 @@
 
 from pydantic import BaseModel
 
-from subledger.api.models import CommandsRequest, DoctorRequest, SchemaRequest
+from subledger.api.catalog import COMMANDS
+from subledger.api.models import CommandCatalog, CommandsRequest, DoctorRequest, SchemaRequest
 from subledger.core.operation import OpResult
 
 __all__ = ["list_commands", "run_doctor", "show_schema"]
@@ -10,7 +11,7 @@ __all__ = ["list_commands", "run_doctor", "show_schema"]
 
 def list_commands(request: CommandsRequest) -> OpResult[BaseModel]:
     """`meta.commands`: returns `CommandCatalog`."""
-    raise NotImplementedError
+    return OpResult[BaseModel](data=CommandCatalog(catalog_version=1, commands=list(COMMANDS)))
 
 
 def show_schema(request: SchemaRequest) -> OpResult[BaseModel]:
