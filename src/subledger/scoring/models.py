@@ -1,0 +1,224 @@
+"""The report contract of SPEC-007 section 1.3, and the failure type the operations raise."""
+
+from collections.abc import Sequence
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+from subledger.core.errors import ErrorItem, OpFailure, WarningItem
+
+__all__ = [
+    "CANDIDATE",
+    "COMPARATORS",
+    "RUNGS",
+    "SCORER_VERSION",
+    "Automation",
+    "Champion",
+    "Delta",
+    "DevMetrics",
+    "GateInputs",
+    "GateReason",
+    "GateReasonCode",
+    "GateResult",
+    "Increment",
+    "Lineage",
+    "Metric",
+    "Report",
+    "RungRow",
+    "ScoringFailure",
+]
+
+CANDIDATE: Final = "tfidf_logreg"
+COMPARATORS: Final[tuple[str, ...]] = ("majority", "keyword_rules", "payee_lookup")
+RUNGS: Final[tuple[str, ...]] = (*COMPARATORS, CANDIDATE)
+SCORER_VERSION: Final = "3"
+
+_STRICT = ConfigDict(extra="forbid", frozen=True)
+
+GateReasonCode = Literal[
+    "below_floor",
+    "not_above_baseline",
+    "metric_missing",
+    "holdout_too_small",
+    "comparator_missing",
+    "coverage_below_minimum",
+    "no_automation",
+    "evidence_insufficient",
+]
+
+
+class Metric(BaseModel):
+    """One value with its exact counts and interval."""
+
+    model_config = _STRICT
+
+    num: int
+    den: int
+    value: float
+    lower: float | None  # None only for a unit bootstrap that was not computed
+    upper: float | None
+    interval: Literal["wilson", "unit_bootstrap"]
+
+
+class Automation(BaseModel):
+    """One rung at its frozen dev threshold."""
+
+    model_config = _STRICT
+
+    threshold: float | None
+    n: int
+    n_accepted: int
+    n_review: int
+    accepted_errors: int
+    achieved_coverage: Metric
+    accepted_error_rate: Metric
+    reviews_saved_per_100: float
+    accepted_errors_per_100: float
+    reviews_per_100: float
+
+
+class RungRow(BaseModel):
+    """The candidate or one comparator, scored on the same holdout rows."""
+
+    model_config = _STRICT
+
+    rung: str
+    metrics: dict[str, Metric]  # accuracy, macro_f1, accuracy_at_coverage
+    automation: Automation
+
+
+class Delta(BaseModel):
+    model_config = _STRICT
+
+    value: float
+    lower: float | None
+    upper: float | None
+
+
+class Increment(BaseModel):
+    """Candidate minus the payee_lookup comparator on the same rows."""
+
+    model_config = _STRICT
+
+    versus: Literal["payee_lookup"]
+    reviews_saved_per_100: Delta
+    accepted_errors_per_100: Delta
+    interval: Literal["unit_bootstrap"]
+    sufficient: bool  # False when n_units < gate.min_units; the deltas then carry no interval
+    by_novelty: dict[Literal["repeat", "new"], Delta] | None
+
+
+class GateInputs(BaseModel):
+    """Everything the verdict depends on, so `replay_gate` needs nothing else."""
+
+    model_config = _STRICT
+
+    primary: str
+    floors: dict[str, float]
+    baseline_margin: float
+    coverage: float
+    max_accepted_error: float
+    min_holdout_rows: int
+    min_units: int
+    candidate: str
+    comparators: list[str]
+
+
+class GateReason(BaseModel):
+    model_config = _STRICT
+
+    metric: str
+    required: float
+    observed: float | None
+    code: GateReasonCode
+
+
+class GateResult(BaseModel):
+    model_config = _STRICT
+
+    passed: bool
+    reasons: list[GateReason]
+
+
+class Lineage(BaseModel):
+    model_config = _STRICT
+
+    task: str
+    task_version: int
+    task_spec_hash: str
+    dataset_hash: str
+    recipe_id: str
+    backend: str
+    method: str
+    artifact_manifest_sha256: str  # of the candidate's manifest.json
+
+
+class Report(BaseModel):
+    """`report.json`. `report_id` covers every field except itself, `run_id`, `generated_at`."""
+
+    model_config = _STRICT
+
+    report_id: str
+    run_id: str
+    generated_at: str
+    task: str
+    scorer_version: Literal["3"]
+    tier: Literal["T0", "T1", "T2"]
+    scorer_hash: str
+    evidence: Literal["real", "smoke"]
+    evidence_note: str
+    split: dict[str, JsonValue]
+    n_holdout: int
+    holdout_hash: str
+    sampling_unit: Literal["payee_key"]
+    n_units: int
+    candidate: RungRow
+    baselines: list[RungRow]
+    increment: Increment
+    n_unscored_classes: int
+    gate_inputs: GateInputs
+    gate: GateResult
+    promotable: bool
+    teacher_margin: float | None  # M1; None in M0
+    lineage: Lineage
+
+
+class DevMetrics(BaseModel):
+    """Dev-split results of one rung, for `run start` (SPEC-009 section 1.4)."""
+
+    model_config = _STRICT
+
+    rung: str
+    n_dev: int
+    dev_correct: int
+    threshold: float | None
+    metrics: dict[str, Metric]  # macro_f1 carries no interval on dev
+    automation: Automation
+
+
+class Champion(BaseModel):
+    model_config = _STRICT
+
+    task: str
+    run_id: str
+    report_id: str
+    spec_hash: str
+    promoted_at: str
+
+
+class ScoringFailure(OpFailure):
+    """An `OpFailure` that also carries warnings (SPEC-007 sections 1.5 and 1.6).
+
+    `core.run_operation` does not copy `warnings` into a failed envelope (SPEC-002 section 1.4 gives
+    `OpFailure` no such field), so the `api` wrapper has to add them to the envelope.
+    """
+
+    def __init__(
+        self,
+        errors: Sequence[ErrorItem],
+        data: BaseModel | None = None,
+        run_id: str | None = None,
+        warnings: Sequence[WarningItem] = (),
+    ) -> None:
+        super().__init__(errors, data, run_id)
+        self.warnings: list[WarningItem] = list(warnings)
