@@ -20,7 +20,7 @@ CORE = [
     "platformdirs>=4",
 ]
 TRAIN = ["scikit-learn>=1.10"]
-MCP = ["mcp>=1"]
+MCP = ["mcp>=2.4,<3"]
 DEV = [
     "pytest>=8",
     "pytest-cov",

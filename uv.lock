@@ -761,7 +761,7 @@ dev = [
 requires-dist = [
     { name = "duckdb", specifier = ">=1.0" },
     { name = "jsonschema", specifier = ">=4.21" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4,<3" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "platformdirs", specifier = ">=4" },
     { name = "pyarrow", specifier = ">=16" },

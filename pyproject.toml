@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["scikit-learn>=1.10"]
-mcp = ["mcp>=1"]
+mcp = ["mcp>=2.4,<3"]
 
 [project.scripts]
 subledger = "subledger.surfaces.launcher:main"
