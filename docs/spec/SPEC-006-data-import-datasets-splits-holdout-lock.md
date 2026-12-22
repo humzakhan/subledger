@@ -161,6 +161,23 @@ Every step is safe to repeat. The command prints the tier (`T1`) and a reminder 
 the file. It refuses a task whose `split` or privacy class differs from the frozen one (REQ-001-32). A project with no completed carve is tier
 `T0` (`doctor` says so, REQ-013-11).
 
+Resume details (S-M0-04, R-08):
+
+- A fresh carve refuses with `E_VALIDATION` when the store already holds holdout rows for the task.
+- Step 3 saves a summary in the carve context: `spec_hash`, cutoff, `holdout_hash` and the counts the result reports.
+  When the original is gone, resume finishes from the staged files and this summary, and never opens the sealed copy.
+  If `task.yaml` changed since the carve began (`spec_hash` differs), it stops with `E_VALIDATION` and asks for it to be restored.
+- The holdout row IDs are compared with `holdout_hash` before the original is deleted and again before the lock.
+- An unknown stored provenance gives `E_VALIDATION`.
+
+```python
+# data/holdout.py
+def carve(project: Project, request: CarveRequest, *, scorer_hash: str,
+          environ: Mapping[str, str] | None = None,              # defaults to os.environ; read for SUBLEDGER_AGENT
+          checkpoint: Callable[[CarveStep], None] | None = None   # test seam: called after each step
+          ) -> OpResult[ImportResult]: ...
+```
+
 ### 1.7 Materialize
 
 ```python

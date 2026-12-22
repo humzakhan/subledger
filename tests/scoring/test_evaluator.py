@@ -1,13 +1,15 @@
 """`eval.run` refusals, quota and thresholds. All data is synthetic."""
 
+import traceback
 from collections.abc import Callable
 
 import pytest
+from pydantic import JsonValue
 
 from subledger.backends.threshold import decide
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.scoring.models import RUNGS, Report, ScoringFailure
-from tests.scoring.conftest import DEFAULT_GATE, TASK, Bench, Guess, right
+from tests.scoring.conftest import DEFAULT_GATE, TASK, Bench, Guess, right, right_first
 
 OUTPUTS = ("metrics.json", "report.json", "report.md")
 
@@ -52,6 +54,40 @@ def test_req_007_03_quota_enforced_and_recorded(make_bench: Callable[..., Bench]
     assert not (bench.run_dir / "report.json").exists()
     assert len(bench.evaluations()) == 1
 
+    # A failed gate is charged.
+    failing = make_bench(guesses={"tfidf_logreg": right_first(30)})
+    failed = _report(failing)
+    assert not failed.gate.passed
+    assert failing.evaluations() == [(failing.run_id, failed.report_id)]
+
+    # So is an error after the read. No cause is chained, so no row text reaches a traceback.
+    broken = make_bench()
+
+    def fail(inputs: object) -> list[dict[str, JsonValue]]:
+        raise RuntimeError("synthetic predictor fault")
+
+    broken.predictors["tfidf_logreg"].predict = fail
+    error = _refused(broken)
+    assert (error.code, error.__cause__, error.__suppress_context__) == (
+        ErrorCode.E_INTERNAL,
+        None,
+        True,
+    )
+    assert "synthetic predictor fault" not in "".join(traceback.format_exception(error))
+    assert "synthetic" not in error.message
+    assert broken.evaluations() == [(broken.run_id, "")]
+    assert _wrote_nothing(broken)
+
+    # A typed error keeps its own code.
+    typed = make_bench()
+    refusal = SubledgerError(ErrorCode.E_VALIDATION, "The store is damaged.")
+
+    def refuse(inputs: object) -> list[dict[str, JsonValue]]:
+        raise refusal
+
+    typed.predictors["tfidf_logreg"].predict = refuse
+    assert _refused(typed) is refusal
+
 
 def test_req_007_32_gate_changed_since_lock_refused(make_bench: Callable[..., Bench]) -> None:
     """REQ-007-32: a changed gate is refused before the holdout is read or charged."""
@@ -64,6 +100,16 @@ def test_req_007_32_gate_changed_since_lock_refused(make_bench: Callable[..., Be
     assert bench.evaluations() == []
     assert _wrote_nothing(bench)
     assert not list((bench.project.protected().root / "holdout" / TASK).glob("predictions/*"))
+
+    # A run trained under another spec is refused too, with the task file as it was at lock.
+    other = make_bench(trained_spec_hash="ts_another")
+    error = _refused(other)
+    assert (error.code, error.message) == (
+        ErrorCode.E_GATE_FAILED,
+        "run trained under another spec",
+    )
+    assert other.evaluations() == []
+    assert _wrote_nothing(other)
 
 
 def test_req_007_37_frozen_threshold_and_automation_reasons(

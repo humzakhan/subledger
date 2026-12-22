@@ -5,17 +5,28 @@ from collections.abc import Callable
 import pytest
 
 from subledger.core.errors import SubledgerError
+from subledger.core.exitcodes import exit_code_for
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import promote
 from tests.scoring.conftest import TASK, Bench, right_first
 
 
-def _code(bench: Bench, run_id: str | None = None) -> tuple[str, str]:
+def _refusal(bench: Bench, run_id: str | None = None) -> SubledgerError | ScoringFailure:
     with pytest.raises((SubledgerError, ScoringFailure)) as refused:
         promote(bench.project, TASK, run_id or bench.run_id)
-    raised = refused.value
+    return refused.value
+
+
+def _code(bench: Bench, run_id: str | None = None) -> tuple[str, str]:
+    raised = _refusal(bench, run_id)
     error = raised.errors[0] if isinstance(raised, ScoringFailure) else raised.to_item()
     return error.code.value, error.message
+
+
+def _exit_and_warnings(bench: Bench) -> tuple[int, list[str]]:
+    raised = _refusal(bench)
+    assert isinstance(raised, ScoringFailure)
+    return exit_code_for(raised.errors), [warning.code for warning in raised.warnings]
 
 
 def _champions(bench: Bench) -> int:
@@ -35,6 +46,14 @@ def test_req_007_33_promote_refusals_and_no_champion(make_bench: Callable[..., B
     smoke = make_bench()
     smoke.evaluate()
     assert _code(smoke)[0] == "E_GATE_EVIDENCE_NOT_REAL"
+    assert _exit_and_warnings(smoke) == (4, ["smoke_evidence"])
+
+    # Smoke comes before a failed gate (section 1.6, rows 2 and 3).
+    both = make_bench(guesses={"tfidf_logreg": right_first(30)})
+    with pytest.raises(ScoringFailure):
+        both.evaluate()
+    assert _code(both)[0] == "E_GATE_EVIDENCE_NOT_REAL"
+    assert _exit_and_warnings(both) == (4, ["smoke_evidence"])
 
     failed = make_bench(provenance="real", guesses={"tfidf_logreg": right_first(30)})
     with pytest.raises(ScoringFailure):
@@ -44,6 +63,7 @@ def test_req_007_33_promote_refusals_and_no_champion(make_bench: Callable[..., B
     passed = make_bench(provenance="real")
     passed.evaluate()
     assert _code(passed)[0] == "E_APPROVAL_REQUIRED"
+    assert _exit_and_warnings(passed) == (6, [])
 
     stale = make_bench(provenance="real")
     stale.evaluate()
@@ -55,4 +75,5 @@ def test_req_007_33_promote_refusals_and_no_champion(make_bench: Callable[..., B
         db.close()
     assert _code(stale) == ("E_GATE_FAILED", "report is stale")
 
-    assert [_champions(bench) for bench in (unscored, smoke, failed, passed, stale)] == [0] * 5
+    benches = (unscored, smoke, both, failed, passed, stale)
+    assert [_champions(bench) for bench in benches] == [0] * 6
