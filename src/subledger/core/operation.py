@@ -142,10 +142,10 @@ def run_operation(
     envelope.
     """
     try:
-        request = _parse_request(spec, raw_request)
-    except ValidationError as err:
-        return _single(ErrorCode.E_VALIDATION, _validation_message(err))
-    try:
+        try:
+            request = _parse_request(spec, raw_request)
+        except ValidationError as err:
+            return _single(ErrorCode.E_VALIDATION, _validation_message(err))
         return _succeed(spec, handler(request, False))
     except SubledgerError as err:
         return _failure([err.to_item()])
