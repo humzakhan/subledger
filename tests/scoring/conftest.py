@@ -50,7 +50,6 @@ def payee_name(i: int) -> str:
 
 
 def task_document(gate: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    labels: list[JsonValue] = list(LABELS)
     return {
         "spec_version": 1,
         "name": TASK,
@@ -60,7 +59,7 @@ def task_document(gate: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
         "shape_config": {
             "label_field": "category",
             "text_fields": ["description"],
-            "labels": labels,
+            "labels": [*LABELS],
             "payee_field": "description",
         },
         "input_schema": {
@@ -76,7 +75,7 @@ def task_document(gate: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
             "type": "object",
             "additionalProperties": False,
             "required": ["category"],
-            "properties": {"category": {"type": "string", "enum": labels}},
+            "properties": {"category": {"type": "string", "enum": [*LABELS]}},
         },
         "context": [],
         "checks": [],
