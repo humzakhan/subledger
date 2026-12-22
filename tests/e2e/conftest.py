@@ -89,9 +89,14 @@ class FlowResult:
 
 @dataclass(frozen=True, slots=True)
 class Workspace:
-    """An isolated place for one flow. Nothing in it exists before the flow creates it."""
+    """An isolated place for one flow. Nothing in it exists before the flow creates it.
+
+    `task_file` is the task that `init_project` copies in. Replace it (`dataclasses.replace`)
+    to run a variant of the example task.
+    """
 
     root: Path
+    task_file: Path = EXAMPLE_TASK
 
     @property
     def project(self) -> Path:
@@ -152,7 +157,7 @@ class Workspace:
         result = self.cli("project", "init", str(self.project)).expect(0)
         task_dir = self.project / "tasks" / TASK_NAME
         task_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(EXAMPLE_TASK, task_dir / "task.yaml")
+        shutil.copyfile(self.task_file, task_dir / "task.yaml")
         return result
 
     def carve(self) -> CliResult:
@@ -176,7 +181,7 @@ class Workspace:
         input_file.write_text(json.dumps(inputs), encoding="utf-8")
         init = self.init_project()
         carve = self.carve()
-        dataset_id = str(carve.data["dataset_id"])
+        dataset_id = str(carve.data["ds_id"])
         run = self.cli("run", "start", "--task", TASK_NAME, "--dataset", dataset_id).expect(0)
         run_id = str(run.data["run_id"])
         target = ("--task", TASK_NAME, "--run", run_id)
