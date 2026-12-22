@@ -86,7 +86,7 @@ a model is added to the registry with a check of its name, size and licence.
 | Shape | Rungs (kind: model_ref, min_milestone) |
 |---|---|
 | Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 → `lora`: qwen3.5-9b, M1 |
-| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `payee_lookup` (recurring-payee rule): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
+| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `rules` (recurring-payee rule, method `payee_lookup`): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
 | Match | `rules`: None, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `reranker`: gte-reranker-modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `reranker`: qwen3-reranker-4b, M3 |
 | Detect | `rules`: None, M3 → `gradient_boosting`: classical-lightgbm, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `lora`: qwen3.5-2b, M3 |
 | Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
