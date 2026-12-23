@@ -98,3 +98,22 @@ def test_req_003_23_hand_edit_is_not_saved_over(tmp_path: Path) -> None:
     assert refused.value.code is ErrorCode.E_VALIDATION
     assert "history/v1.yaml" in refused.value.message
     assert first.path.read_bytes() == other
+
+
+def test_req_003_23_hand_edit_blocks_a_new_version(tmp_path: Path) -> None:
+    """REQ-003-23: saving a higher version refuses when `task.yaml` was edited by hand without a
+    new version, leaves the edit in place and writes nothing."""
+    spec = load_task_file(EXAMPLE)
+    first = save_task(tmp_path, spec)
+    changed = spec.model_copy(update={"description": "Edited by hand."})
+    edit = save_task(tmp_path / "scratch", changed).path.read_bytes()
+    first.path.write_bytes(edit)
+    saved = first.history_path.read_bytes()
+
+    with pytest.raises(SubledgerError) as refused:
+        save_task(tmp_path, spec.model_copy(update={"version": 2}))
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert "history/v1.yaml" in refused.value.message
+    assert first.path.read_bytes() == edit
+    assert [p.name for p in first.history_path.parent.iterdir()] == ["v1.yaml"]
+    assert first.history_path.read_bytes() == saved

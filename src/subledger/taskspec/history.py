@@ -76,8 +76,9 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
 
     An unchanged spec writes no new version. A changed spec needs a higher version than the
     latest one, else `TaskSpecError` with `version_not_incremented`. A version in `task.yaml`
-    with no history file counts as saved, and gets its file before a new one is written. An
-    unchanged spec over a `task.yaml` that was edited by hand raises `E_VALIDATION`.
+    with no history file counts as saved, and gets its file before a new one is written. A
+    `task.yaml` that differs from the latest version in more than comments and layout raises
+    `E_VALIDATION`, and nothing is written.
     """
     folder = project_root / "tasks" / spec.name
     current = folder / "task.yaml"
@@ -95,13 +96,18 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
         base, previous = current, edited  # written by hand or copied in: it is the latest
     history_path = history / f"v{spec.version}.yaml"
 
+    # Before any write: a save must not replace an edit that no history file holds.
+    differs = (
+        edited is not None and previous is not None and spec_hash(edited) != spec_hash(previous)
+    )
+    if base is not None and differs:
+        message = (
+            "task.yaml was edited by hand and differs from the latest version. Give it a "
+            f"higher version, or restore it from history/{base.name}."
+        )
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
+
     if base is not None and previous is not None and spec_hash(previous) == new_hash:
-        if edited is not None and spec_hash(edited) != new_hash:
-            message = (
-                "task.yaml was edited by hand and differs from the latest version. Give it a "
-                f"higher version, or restore it from history/{base.name}."
-            )
-            raise SubledgerError(ErrorCode.E_VALIDATION, message)
         if not history_path.exists():
             _write_version(history_path, base.read_bytes())
         if on_disk is None:
