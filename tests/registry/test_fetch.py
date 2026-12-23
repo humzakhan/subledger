@@ -89,6 +89,7 @@ def _check_errors(tmp_path: Path) -> None:
     for status, code in (
         (401, ErrorCode.E_VALIDATION),
         (404, ErrorCode.E_VALIDATION),
+        (429, ErrorCode.E_BACKEND_TRANSIENT),
         (500, ErrorCode.E_BACKEND_TRANSIENT),
         (503, ErrorCode.E_BACKEND_TRANSIENT),
     ):
@@ -123,9 +124,13 @@ def test_req_010_14_fetch_pinned_and_hashed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REQ-010-14: `subledger model fetch <id>` MUST download a verified entry at its pinned
-    revision into a local cache, check each file against its SHA-256 in `file_sha256` and refuse a
-    file that differs or is not listed, send no project data, and be the only operation that
-    downloads weights."""
+    revision into a local cache, check each file against its SHA-256 in `file_sha256`
+    (REQ-010-17) and refuse a file that differs or is not listed, send no project data, and be the
+    only operation that downloads weights. The cache is `$SUBLEDGER_MODEL_CACHE` when set,
+    otherwise `user_cache_dir("subledger")/models` from `storage`. A hash mismatch or an unlisted
+    file MUST raise `E_CHECK_FAILED`; an HTTP 4xx other than 429 MUST raise `E_VALIDATION` (not
+    retryable); a network failure, HTTP 429 or HTTP 5xx MUST raise `E_BACKEND_TRANSIENT`; a local
+    write error MUST surface as itself. A failed fetch MUST leave no partial file in the cache."""
     cache = tmp_path / "cache"
     hub = _Hub(_FILES)
     result = fetch_model(_registry(), "synthetic-model", cache_dir=cache, open_url=hub)
