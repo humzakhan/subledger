@@ -87,7 +87,8 @@ def read_csv_bytes(content: bytes) -> tuple[list[str], list[tuple[object, ...]]]
         finally:
             con.close()
     except (pa.ArrowException, duckdb.Error, UnicodeError):
-        # A parser message quotes the offending line and a decode error holds the whole source,
-        # so neither is chained.
+        # A parser message quotes the offending line and a decode error holds the whole source.
+        # The new error is raised after this block, so that neither stays as its context.
         unreadable = "The file is not a readable UTF-8 CSV with a header row."
-        raise CsvError(wrong[0] if wrong else unreadable) from None
+        message = wrong[0] if wrong else unreadable
+    raise CsvError(message) from None

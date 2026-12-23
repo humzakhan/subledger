@@ -396,3 +396,4 @@ def test_req_006_28_csv_reading_rule(tmp_path: Path) -> None:
         read_csv_bytes(b"a,b\n\xff,2\n")
     assert undecodable.value.__cause__ is None  # the decode error holds the whole source
     assert undecodable.value.__suppress_context__
+    assert undecodable.value.__context__ is None
