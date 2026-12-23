@@ -267,7 +267,7 @@ teacher: null
 - **AC-003-20** `[REQ-003-20]` `tests/taskspec/test_loader.py::test_req_003_20_label_field_required_and_scored`
 - **AC-003-21** `[REQ-003-21]` `tests/taskspec/test_loader.py::test_req_003_21_all_issues_returned`
 - **AC-003-22** `[REQ-003-22]` `tests/taskspec/test_history.py::test_req_003_22_spec_hash_stability`
-- **AC-003-23** `[REQ-003-23]` `tests/taskspec/test_history.py::test_req_003_23_save_and_version_rule`
+- **AC-003-23** `[REQ-003-23]` `tests/taskspec/test_history.py::test_req_003_23_save_and_version_rule`, `tests/taskspec/test_history.py::test_req_003_23_history_is_never_lost`, `tests/taskspec/test_history.py::test_req_003_23_hand_edit_is_not_saved_over`, `tests/taskspec/test_history.py::test_req_003_23_hand_edit_blocks_a_new_version`
 - **AC-003-24** `[REQ-003-24]` `tests/taskspec/test_template.py::test_req_003_24_classify_template_loads`
 - **AC-003-25** `[REQ-003-25]` `tests/taskspec/test_schema_snapshot.py::test_req_003_25_json_schema_matches_snapshot`
 - **AC-003-26** `[REQ-003-26]` `tests/taskspec/test_loader.py::test_req_003_26_full_example_loads`

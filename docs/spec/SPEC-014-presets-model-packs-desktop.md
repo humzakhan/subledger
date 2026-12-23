@@ -100,7 +100,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-014-13** `[REQ-014-13]` `desktop/tests/approval.test.ts::req_014_13_promotion_needs_native_dialog`
 - **AC-014-15** `[REQ-014-15]` `tests/presets/test_recipes.py::test_req_014_15_four_recipes`
 - **AC-014-16** `[REQ-014-16]` `tests/presets/test_generators.py::test_req_014_16_deterministic_synthetic`
-- **AC-014-17** `[REQ-014-17]` `tests/presets/test_list.py::test_req_014_17_trainable_on_this_machine`
+- **AC-014-17** `[REQ-014-17]` `tests/presets/test_list.py::test_req_014_17_trainable_on_this_machine`, `tests/presets/test_wheel.py::test_req_014_17_preset_list_runs_from_a_wheel`
 - **AC-014-18** `[REQ-014-18]` `tests/presets/test_recipes.py::test_req_014_18_tolerance_declared`
 
 ## 4 Failure modes
