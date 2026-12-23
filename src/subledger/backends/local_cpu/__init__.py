@@ -149,22 +149,22 @@ class LocalCpuBackend:
     def cancel(self, handle: JobHandle) -> None:
         directory, _ = self._job(handle)
         lock = directory / jobfiles.LOCK_FILE
-        # A job without a live worker has ended: cancelling it must not change how it ended.
-        if not is_locked(lock) or jobfiles.read_done(directory) is not None:
-            self._reap(handle.handle_id)
-            return
-        (directory / jobfiles.CANCEL_FILE).touch()
-        started = jobfiles.read_started(directory)
-        # The held lock proves that the recorded process id is still this job's worker.
-        if started is not None and is_locked(lock):
-            terminate_tree(started.pid, is_running=lambda: is_locked(lock))
-            deadline = time.monotonic() + _STOP_SECONDS
-            while is_locked(lock):
-                if time.monotonic() > deadline:
-                    raise SubledgerError(
-                        ErrorCode.E_BACKEND_UNAVAILABLE, "The worker did not stop."
-                    )
-                time.sleep(_POLL_SECONDS)
+        deadline = time.monotonic() + _START_SECONDS
+        # A job with `done.json`, or whose worker started and let go of the lock, has ended:
+        # cancelling it must not change how it ended.
+        while jobfiles.read_done(directory) is None:
+            started = jobfiles.read_started(directory)
+            if started is not None:
+                if is_locked(lock):
+                    (directory / jobfiles.CANCEL_FILE).touch()
+                    self._stop(started.pid, lock)
+                break
+            # No worker yet. The marker makes one that is still starting stop before it trains;
+            # wait for it, so that the job has stopped when this returns.
+            (directory / jobfiles.CANCEL_FILE).touch()
+            if time.monotonic() > deadline:
+                break  # no worker is coming
+            time.sleep(_POLL_SECONDS)
         self._reap(handle.handle_id)
 
     def fetch_artifacts(self, handle: JobHandle, dest: Path) -> ArtifactManifest:
@@ -213,6 +213,18 @@ class LocalCpuBackend:
                 raise SubledgerError(
                     ErrorCode.E_BACKEND_UNAVAILABLE, "The training worker did not start."
                 )
+            time.sleep(_POLL_SECONDS)
+        if jobfiles.read_started(directory) is None:
+            # The worker ended before it could say anything. Record it, so `cancel` cannot.
+            jobfiles.write_done(directory, jobfiles.Done(state="failed", message="worker_died"))
+
+    def _stop(self, pid: int, lock: Path) -> None:
+        """Kill the worker tree. The held lock proves that `pid` is still this job's worker."""
+        terminate_tree(pid, is_running=lambda: is_locked(lock))
+        deadline = time.monotonic() + _STOP_SECONDS
+        while is_locked(lock):
+            if time.monotonic() > deadline:
+                raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, "The worker did not stop.")
             time.sleep(_POLL_SECONDS)
 
     def _reap(self, handle_id: str) -> None:

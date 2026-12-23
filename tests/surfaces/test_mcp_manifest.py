@@ -14,7 +14,7 @@ from subledger.surfaces.mcp_manifest import (
 
 # The M0 table of SPEC-013 section 1.9: tool, profile, operation, CLI path, input fields.
 _TABLE = [
-    ("predict", "use", "predict.run", "predict run", "task run input? file? project?"),
+    ("predict", "use", "predict.run", "predict run", "task run? input? file? project?"),
     ("project_init", "research", "project.init", "project init", "path name?"),
     (
         "data_carve",
@@ -31,11 +31,15 @@ _TABLE = [
         "task datasets backend? seed? params? project?",
     ),
     ("eval_run", "research", "eval.run", "eval run", "task run project?"),
+    ("model_champion", "research", "model.champion", "model champion", "task project?"),
     ("job_status", "research", "job.status", "job status", "job project?"),
     ("job_wait", "research", "job.wait", "job wait", "job timeout_s? project?"),
     ("job_events", "research", "job.events", "job events", "job since? project?"),
     ("job_cancel", "research", "job.cancel", "job cancel", "job project?"),
     ("job_list", "research", "job.list", "job list", "run? project?"),
+    ("model_list", "research", "model.list", "model list", "all? project?"),
+    ("model_fetch", "research", "model.fetch", "model fetch", "id project?"),
+    ("hardware_show", "research", "hardware.show", "hardware show", "project?"),
     ("commands", "research", "meta.commands", "commands", ""),
     ("schema", "research", "meta.schema", "schema", "type"),
     ("doctor", "research", "meta.doctor", "doctor", "project?"),

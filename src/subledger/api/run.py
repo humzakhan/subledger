@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Final
 
 from pydantic import BaseModel
 
@@ -37,6 +38,7 @@ __all__ = ["start_run"]
 
 _DATASET_ID = re.compile(r"ds_[0-9a-f]{16}")
 _INT = re.compile(r"-?[0-9]+")
+_JOB_TIMEOUT_S: Final = 3600.0  # per rung: the local CPU rungs train for minutes, not hours
 # Keys that the task decides. `--param` must not override them (the gate reads two of them).
 _TASK_PARAMS = frozenset(
     {"text_fields", "label_field", "labels_json", "payee_field", "max_accepted_error"}
@@ -191,7 +193,7 @@ def _train(
     metrics: list[DevMetrics] = []
     for job in jobs:
         handle = backend.submit(job)
-        if wait_for_job(backend, handle).state != "succeeded":
+        if wait_for_job(backend, handle, timeout_s=_JOB_TIMEOUT_S).state != "succeeded":
             raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The {job.method} job did not succeed.")
         artifact_dir = project.root / job.output_dir
         backend.fetch_artifacts(handle, artifact_dir)
