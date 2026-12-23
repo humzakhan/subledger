@@ -1,6 +1,5 @@
 """REQ-006-14 to 006-16. All data is synthetic."""
 
-import json
 from datetime import date, timedelta
 from pathlib import Path
 
