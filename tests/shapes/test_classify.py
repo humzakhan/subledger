@@ -2,9 +2,10 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.shapes.classify import payee_key, validate_config
 from subledger.shapes.enums import RungKind, Shape
-from subledger.shapes.registry import require_implemented
+from subledger.shapes.registry import get_descriptor, require_implemented
 from subledger.taskspec.loader import validate_task_file
 from tests.taskspec.conftest import EXAMPLE
 
@@ -107,5 +108,10 @@ def test_req_004_25_m1_ladder() -> None:
     later = {(r.kind, r.min_milestone) for r in ladder if r.min_milestone not in ("M0", "M1")}
     assert later == {(RungKind.ENCODER_FINETUNE, "M3"), (RungKind.RERANKER, "M3")}
     for shape in Shape:
-        if shape is Shape.CLASSIFY:
-            assert all(rung.model_ref != "qwen3.5-9b" for rung in ladder)
+        try:
+            registered = get_descriptor(shape).ladder
+        except SubledgerError as err:
+            if err.code is not ErrorCode.E_SHAPE_NOT_IMPLEMENTED:
+                raise
+            continue
+        assert all(rung.model_ref != "qwen3.5-9b" for rung in registered), shape
