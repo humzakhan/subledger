@@ -37,6 +37,11 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
             *task, "--row-id", "row_0000000000000000", "--correct-output", '{"category":"meals"}'
         ],
         ("run", "start"): [*task, "--dataset", project.dataset_id],
+        ("task", "new"): [
+            "--name", "new-memo", "--description", "d", "--label", "a", "--label", "b"
+        ],
+        ("task", "plan"): task,
+        ("eval", "report"): ["--run", run_id],
         ("eval", "run"): [*task, "--run", run_id],
         ("model", "promote"): [*task, "--run", run_id],
         ("model", "champion"): task,

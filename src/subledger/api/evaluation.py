@@ -1,14 +1,32 @@
-"""Operations on evaluations."""
+"""Operations on evaluations: `eval run` and `eval report`."""
 
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project, redacted, run_of_task
-from subledger.api.models import EvalRunRequest, ReportRef
+from subledger.api.models import EvalReportRequest, EvalRunRequest, ReportRef
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.operation import OpResult
+from subledger.jobs.models import JobState
+from subledger.jobs.service import list_jobs, refresh
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import Report, ScoringFailure
+from subledger.scoring.report import load_report
+from subledger.storage.project import Project
+from subledger.storage.runs import RunStore
 
-__all__ = ["run_eval"]
+__all__ = ["read_eval", "run_eval"]
+
+
+def _require_finished(project: Project, run_id: str) -> None:
+    """`E_JOB_NOT_FINISHED` unless every job of the run succeeded (REQ-013-18).
+
+    `dev_metrics.json` is written after the last job, so a run without it has a job still to come.
+    """
+    states = [refresh(project, job.job_id).state for job in list_jobs(project, run_id)]
+    done = (RunStore(project).get(run_id).run_dir / "dev_metrics.json").is_file()
+    if not done or any(state is not JobState.SUCCEEDED for state in states):
+        message = "The training jobs of this run have not all succeeded."
+        raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, message)
 
 
 def _reference(report: Report) -> ReportRef:
@@ -29,6 +47,7 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
     spec = load_task(project, request.task)
     frozen = bound_controls(project, spec)
     run_of_task(project, spec.name, request.run)
+    _require_finished(project, request.run)
     private = frozen.privacy_class == "local_only"
     try:
         result = eval_run(project, spec.name, request.run)
@@ -48,3 +67,13 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
         warnings=redacted(result.warnings, frozen.privacy_class),
         run_id=request.run,
     )
+
+
+def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
+    """`eval.report`: the stored report of a run, as `eval run` would return it."""
+    project = open_project(request.project)
+    record = RunStore(project).get(request.run)
+    frozen = bound_controls(project, load_task(project, record.task))
+    report = load_report(project, request.run)
+    data = _reference(report) if frozen.privacy_class == "local_only" else report
+    return OpResult(data=data, run_id=request.run)
