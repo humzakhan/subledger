@@ -250,7 +250,7 @@ def _start(
         raise _invalid("The source file does not exist.")
     content = source.read_bytes() if request.content is None else request.content
     digest = sha256_bytes(content)
-    table = read_source_bytes(content, source.suffix.lower(), project.root)
+    table = read_source_bytes(content, source.suffix.lower())
     prepared = _prepare(project, spec, table, request.provenance, request.mapping)
     if sha256_file(source) != digest:
         raise _mismatch()

@@ -8,7 +8,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from subledger.data.importer import check_float_money, read_caller_source
-from subledger.data.lock import project_lock
 from subledger.data.mapping import check_mapping, default_mapping
 from subledger.data.materialize import select_rows, selected_rows
 from subledger.data.models import ImportMapping
@@ -84,8 +83,7 @@ def profile_source(
     project: Project, spec: TaskSpec, path: Path, mapping: ImportMapping | None = None
 ) -> SourceProfile:
     """Aggregate a source file. It reads the file only: nothing of the project's datasets."""
-    with project_lock(project):
-        _content, table = read_caller_source(path, project)
+    _content, table = read_caller_source(path, project)
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     check_mapping(chosen, spec.input_schema, table.columns)
     check_float_money(table, chosen)

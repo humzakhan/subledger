@@ -11,7 +11,7 @@ import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 import duckdb
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -21,7 +21,6 @@ from subledger.checks.runner import CheckItem, run_checks
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import canonical_json, content_id, random_id
 from subledger.core.types import JsonValue
-from subledger.data.importer import glob_literal
 from subledger.data.lock import project_lock
 from subledger.storage.project import Project
 from subledger.storage.records import Provenance
@@ -31,6 +30,8 @@ from subledger.taskspec.models import TaskSpec
 __all__ = ["Correction", "CorrectionResult", "correct", "read_corrections"]
 
 _APPLIED = "corrections.jsonl"
+# DuckDB reads a path as a glob pattern, even when a folder has that exact name.
+_GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _QUEUE = "correction_queue.jsonl"
 
 
@@ -107,7 +108,8 @@ def _check_output(spec: TaskSpec, output: dict[str, JsonValue]) -> None:
 def _dataset_row(project: Project, task: str, row_id: str) -> tuple[str, Path] | None:
     """The `input_json` and dataset folder of a visible train or dev row. Only that row is read."""
     found = (project.root / "data" / task).glob("ds_*/rows.parquet")
-    paths = [glob_literal(path) for path in sorted(found) if not path.parent.suffix]  # no .partial
+    files = [path for path in sorted(found) if not path.parent.suffix]  # no .partial folder
+    paths = [str(path).translate(_GLOB_ESCAPES) for path in files]
     if not paths:
         return None
     con = duckdb.connect()
