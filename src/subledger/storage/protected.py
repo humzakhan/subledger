@@ -14,31 +14,47 @@ from typing import Final
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
-from subledger.core.ids import canonical_json, content_id, random_id, sha256_file
+from subledger.core.ids import canonical_json, content_id, random_id, sha256_bytes, sha256_file
 from subledger.core.types import JsonValue, utc_now_iso
 from subledger.storage.binding import StoreBinding
 from subledger.storage.bucket import bucket
 from subledger.storage.fsperm import private_mkdir, safe_segment
 from subledger.storage.records import (
     CarveRecord,
+    ChampionRecord,
     Evidence,
     FrozenControls,
     HoldoutRow,
     HoldoutState,
     ProtectedControls,
+    Receipt,
 )
 
 __all__ = [
     "PROTECTED_DDL",
     "CarveRecord",
+    "ChampionRecord",
     "FrozenControls",
     "HoldoutRow",
     "HoldoutState",
     "ProtectedControls",
     "ProtectedStore",
+    "Receipt",
 ]
 
-PROTECTED_DDL: Final = """
+# Added in M1 (SPEC-007 section 1.6). `open` adds them to an older store (REQ-001-43).
+_M1_DDL: Final = """
+CREATE TABLE IF NOT EXISTS approvals(
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, record_sha256 TEXT NOT NULL,
+  task TEXT NOT NULL, run_id TEXT NOT NULL, report_id TEXT NOT NULL, confirmed_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS receipts(
+  report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEXT NOT NULL,
+  project_id TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
+  report_sha256 TEXT NOT NULL, artifact_sha256 TEXT NOT NULL, threshold TEXT,
+  created_at TEXT NOT NULL);
+"""
+
+_M0_DDL: Final = """
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE controls(
   key TEXT PRIMARY KEY, value INTEGER NOT NULL CHECK (typeof(value) = 'integer'));
@@ -60,8 +76,14 @@ CREATE TABLE champions(
   report_id TEXT NOT NULL, spec_hash TEXT NOT NULL, promoted_at TEXT NOT NULL);
 """
 
+PROTECTED_DDL: Final = _M0_DDL + _M1_DDL
+
 _DB_NAME: Final = "protected.sqlite"
-_TABLES: Final = frozenset({"meta", "controls", "frozen", "carves", "holdout_evals", "champions"})
+_M0_TABLES: Final = frozenset(
+    {"meta", "controls", "frozen", "carves", "holdout_evals", "champions"}
+)
+_M1_TABLES: Final = frozenset({"approvals", "receipts"})
+_AGENT_USER_KEY: Final = "agent_user"
 
 
 def _now() -> str:
@@ -79,6 +101,12 @@ def _locked_error() -> SubledgerError:
 def _connect(db: Path, mode: str) -> sqlite3.Connection:
     """Connect without ever creating the file."""
     return sqlite3.connect(f"{db.as_uri()}?mode={mode}", uri=True)
+
+
+def _create_tables(con: sqlite3.Connection, ddl: str) -> None:
+    for statement in ddl.split(";"):
+        if statement.strip():
+            con.execute(statement)
 
 
 def _write_jsonl(path: Path, rows: Sequence[dict[str, JsonValue]]) -> None:
@@ -126,9 +154,7 @@ class ProtectedStore:
         }
         store = cls(root)
         with store._transaction() as con:
-            for statement in PROTECTED_DDL.split(";"):
-                if statement.strip():
-                    con.execute(statement)
+            _create_tables(con, PROTECTED_DDL)
             con.executemany("INSERT INTO meta VALUES (?, ?)", sorted(meta.items()))
             con.executemany(
                 "INSERT INTO controls VALUES (?, ?)", sorted(controls.model_dump().items())
@@ -137,7 +163,11 @@ class ProtectedStore:
 
     @classmethod
     def open(cls, binding: StoreBinding) -> "ProtectedStore":
-        """Open an existing store. It never creates. `E_VALIDATION` on any missing or wrong part."""
+        """Open an existing store. `E_VALIDATION` on any missing or wrong part.
+
+        It never creates a store. It adds the tables that a later version introduced, and changes
+        no existing row (REQ-001-43).
+        """
         root = Path(binding.protected_path)
         db = root / _DB_NAME
         if not db.is_file():
@@ -149,7 +179,7 @@ class ProtectedStore:
                     name
                     for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
                 }
-                if not tables >= _TABLES:
+                if not tables >= _M0_TABLES:
                     raise _invalid("The protected store schema is incomplete.")
                 meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
             finally:
@@ -164,7 +194,11 @@ class ProtectedStore:
         }
         if any(meta.get(key) != value for key, value in expected.items()) or "salt" not in meta:
             raise _invalid("The protected store does not belong to this project.")
-        return cls(root)
+        store = cls(root)
+        if not tables >= _M1_TABLES:
+            with store._transaction() as con:
+                _create_tables(con, _M1_DDL)
+        return store
 
     def connect(self) -> sqlite3.Connection:
         """Return a new connection to `protected.sqlite`. The caller closes it."""
@@ -452,3 +486,109 @@ class ProtectedStore:
             private_mkdir(final.parent)
             staged.replace(final)
         shutil.rmtree(staged.parent, ignore_errors=True)
+
+    # The later import (SPEC-006 section 1.4). Only `subledger.data` calls this.
+
+    def filter_excluded(self, task: str, keys: Sequence[str]) -> list[bool]:
+        """Say, per split key, whether the frozen split sends a later row to the holdout.
+
+        The key is the row's `time_field` value for `time`, its group key for `group` and its row
+        id for `random`. The answer follows from the frozen split and the salt alone. No holdout
+        row is read, so it says nothing about what the holdout holds (REQ-006-15).
+        """
+        locked = self._frozen(task)
+        if locked is None:
+            raise SubledgerError(
+                ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout of this task is not locked."
+            )
+        split = locked[0].split
+        if split["method"] == "time":
+            cutoff = split["cutoff"]
+            if not isinstance(cutoff, dict):
+                raise _invalid("The frozen time split has no cutoff.")
+            holdout_cut = str(cutoff["holdout_cut"])
+            return [key >= holdout_cut for key in keys]
+        start = int(str(split["train"])) + int(str(split["dev"]))
+        return [self.bucket(key) >= start for key in keys]
+
+    # Promotion (SPEC-007 section 1.6). Only `subledger.scoring` calls these.
+
+    def write_receipt(self, receipt: Receipt) -> None:
+        """Keep the receipt of one report. The same receipt again is a no-op.
+
+        `E_VALIDATION` when the report id already has a different receipt.
+        """
+        values = receipt.model_dump()
+        columns = ", ".join(values)
+        marks = ", ".join("?" for _ in values)
+        with self._transaction() as con:
+            con.execute(
+                f"INSERT OR IGNORE INTO receipts ({columns}, created_at) "  # noqa: S608 - field names
+                f"VALUES ({marks}, ?)",
+                (*values.values(), _now()),
+            )
+        if self.get_receipt(receipt.report_id) != receipt:
+            raise _invalid("Another receipt already exists for this report.")
+
+    def get_receipt(self, report_id: str) -> Receipt | None:
+        columns = list(Receipt.model_fields)
+        with self._transaction() as con:
+            row = con.execute(
+                f"SELECT {', '.join(columns)} FROM receipts WHERE report_id = ?",  # noqa: S608 - field names
+                (report_id,),
+            ).fetchone()
+        return None if row is None else Receipt.model_validate(dict(zip(columns, row, strict=True)))
+
+    def insert_champion_with_audit(
+        self, *, task: str, run_id: str, report_id: str, spec_hash: str
+    ) -> ChampionRecord:
+        """Insert one `champions` row and one `approvals` row in one transaction (REQ-007-23).
+
+        The audit row holds the digest of a random record id. The id is not kept and no command
+        accepts it as authority (REQ-007-20).
+        """
+        champion = ChampionRecord(
+            task=task, run_id=run_id, report_id=report_id, spec_hash=spec_hash, promoted_at=_now()
+        )
+        record_sha256 = sha256_bytes(random_id("apr").encode("utf-8"))
+        with self._transaction() as con:
+            con.execute(
+                "INSERT INTO champions (task, run_id, report_id, spec_hash, promoted_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (task, run_id, report_id, spec_hash, champion.promoted_at),
+            )
+            con.execute(
+                "INSERT INTO approvals (record_sha256, task, run_id, report_id, confirmed_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (record_sha256, task, run_id, report_id, champion.promoted_at),
+            )
+        return champion
+
+    def champion(self, task: str) -> ChampionRecord | None:
+        """Return the latest champion of a task, or None."""
+        with self._transaction() as con:
+            row = con.execute(
+                "SELECT run_id, report_id, spec_hash, promoted_at FROM champions "
+                "WHERE task = ? ORDER BY seq DESC LIMIT 1",
+                (task,),
+            ).fetchone()
+        if row is None:
+            return None
+        run_id, report_id, spec_hash, promoted_at = row
+        return ChampionRecord(
+            task=task,
+            run_id=run_id,
+            report_id=report_id,
+            spec_hash=spec_hash,
+            promoted_at=promoted_at,
+        )
+
+    # T2 (SPEC-007 REQ-007-43). The T2 setup records the user that agents run as.
+
+    def set_agent_user(self, user: str) -> None:
+        with self._transaction() as con:
+            con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (_AGENT_USER_KEY, user))
+
+    def agent_user(self) -> str | None:
+        """Return the recorded agent user, or None when T2 was never set up."""
+        return self._meta(_AGENT_USER_KEY)

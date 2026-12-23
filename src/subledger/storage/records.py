@@ -8,12 +8,14 @@ from subledger.core.types import JsonValue
 
 __all__ = [
     "CarveRecord",
+    "ChampionRecord",
     "Evidence",
     "FrozenControls",
     "HoldoutRow",
     "HoldoutState",
     "ProtectedControls",
     "Provenance",
+    "Receipt",
 ]
 
 Provenance = Literal["real", "synthetic"]
@@ -79,3 +81,27 @@ class CarveRecord(_Record):
     source_sha256: str
     ds_id: str
     started_at: str
+
+
+class ChampionRecord(_Record):
+    """One row of the `champions` table (REQ-007-23)."""
+
+    task: str
+    run_id: str
+    report_id: str
+    spec_hash: str
+    promoted_at: str
+
+
+class Receipt(_Record):
+    """What `eval run` binds for a later promotion (REQ-007-39, SPEC-007 section 1.6)."""
+
+    report_id: str
+    task: str
+    run_id: str
+    project_id: str
+    holdout_hash: str
+    scorer_hash: str
+    report_sha256: str
+    artifact_sha256: str  # SHA-256 of the serving artifact's manifest.json
+    threshold: str | None  # canonical JSON of the decision threshold, None when there is none
