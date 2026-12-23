@@ -1,0 +1,39 @@
+# Synthetic example task of the recipe. Data: python -m tools.synth_classify --profile sales-tax-code
+spec_version: 1
+name: sales-tax-code
+version: 1
+shape: classify
+description: Assign a sales tax code to a transaction. The codes are example data, not tax advice; replace them with the codes that apply to you.
+shape_config:
+  label_field: tax_code
+  text_fields: [description]
+  labels: [standard_rate, reduced_rate, zero_rate, exempt, out_of_scope]
+  payee_field: description
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [date, description, amount]
+  properties:
+    date: {type: string, format: date}
+    description: {type: string, minLength: 1}
+    amount: {$ref: "#/$defs/money"}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [tax_code]
+  properties:
+    tax_code: {type: string, enum: [standard_rate, reduced_rate, zero_rate, exempt, out_of_scope]}
+metric:
+  primary: macro_f1
+  secondary: [accuracy]
+  scored_fields: [tax_code]
+gate:
+  floors: {macro_f1: 0.5, accuracy_at_coverage: 0.5}
+  baseline_margin: 0.0
+  coverage: 0.5
+  max_accepted_error: 0.1
+  min_holdout_rows: 50
+  min_units: 20
+limits: {max_params: 9000000000}
+split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
+privacy: {class: local_only}

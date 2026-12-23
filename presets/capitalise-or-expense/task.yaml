@@ -1,0 +1,39 @@
+# Synthetic example task of the recipe. Data: python -m tools.synth_classify --profile capitalise-or-expense
+spec_version: 1
+name: capitalise-or-expense
+version: 1
+shape: classify
+description: Say whether a purchase is capitalised as an asset or expensed. The labels are examples, not accounting advice; your own policy decides. The example ignores amount thresholds.
+shape_config:
+  label_field: treatment
+  text_fields: [description]
+  labels: [capitalise, expense]
+  payee_field: description
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [date, description, amount]
+  properties:
+    date: {type: string, format: date}
+    description: {type: string, minLength: 1}
+    amount: {$ref: "#/$defs/money"}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [treatment]
+  properties:
+    treatment: {type: string, enum: [capitalise, expense]}
+metric:
+  primary: macro_f1
+  secondary: [accuracy]
+  scored_fields: [treatment]
+gate:
+  floors: {macro_f1: 0.5, accuracy_at_coverage: 0.5}
+  baseline_margin: 0.0
+  coverage: 0.5
+  max_accepted_error: 0.1
+  min_holdout_rows: 50
+  min_units: 20
+limits: {max_params: 9000000000}
+split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
+privacy: {class: local_only}

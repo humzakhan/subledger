@@ -1,0 +1,10 @@
+preset_version: 1
+id: business-or-personal
+title: Business or personal
+shape: classify
+task_spec: task.yaml
+starter_model: null
+importers: []
+review_layout: default
+min_app_version: "0.1.0"
+metric_tolerance_bp: 100

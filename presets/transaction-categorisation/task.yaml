@@ -1,0 +1,39 @@
+# Synthetic example task of the recipe. Data: python -m tools.synth_classify --profile transaction-categorisation
+spec_version: 1
+name: transaction-categorisation
+version: 1
+shape: classify
+description: Assign a spending category to a bank or card transaction.
+shape_config:
+  label_field: category
+  text_fields: [description]
+  labels: [meals, office_supplies, software, travel, utilities, rent, payroll, bank_fees]
+  payee_field: description
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [date, description, amount]
+  properties:
+    date: {type: string, format: date}
+    description: {type: string, minLength: 1}
+    amount: {$ref: "#/$defs/money"}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [category]
+  properties:
+    category: {type: string, enum: [meals, office_supplies, software, travel, utilities, rent, payroll, bank_fees]}
+metric:
+  primary: macro_f1
+  secondary: [accuracy]
+  scored_fields: [category]
+gate:
+  floors: {macro_f1: 0.5, accuracy_at_coverage: 0.5}
+  baseline_margin: 0.0
+  coverage: 0.5
+  max_accepted_error: 0.1
+  min_holdout_rows: 50
+  min_units: 20
+limits: {max_params: 9000000000}
+split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
+privacy: {class: local_only}
