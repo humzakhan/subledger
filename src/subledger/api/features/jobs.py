@@ -1,7 +1,201 @@
-"""Jobs."""
+"""Jobs: `job status`, `job wait`, `job events`, `job cancel` and `job list` (SPEC-013)."""
 
-from subledger.api.features.common import Feature
+from collections.abc import Sequence
+from pathlib import Path
 
-__all__ = ["FEATURE"]
+from pydantic import BaseModel, ConfigDict, Field
 
-FEATURE = Feature()
+from subledger.api.context import open_project
+from subledger.api.features.common import (
+    Feature,
+    Operation,
+    argument,
+    command,
+    operation,
+    option,
+    tool,
+)
+from subledger.api.models import CommandSpec
+from subledger.core import OpResult
+from subledger.jobs import service, store
+from subledger.jobs.events import Event, LogEvent
+from subledger.jobs.models import JobRecord
+
+__all__ = ["FEATURE", "EventList", "JobList"]
+
+
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    project: Path | None = None
+
+
+class JobRequest(_Request):
+    job: str
+
+
+class JobWaitRequest(JobRequest):
+    timeout_s: int | None = Field(default=None, ge=0)
+
+
+class JobEventsRequest(JobRequest):
+    since: int = Field(default=0, ge=0)
+
+
+class JobListRequest(_Request):
+    run: str | None = None
+
+
+class EventList(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    events: list[Event]
+
+
+class JobList(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    jobs: list[JobRecord]
+
+
+def _record(record: JobRecord) -> OpResult[BaseModel]:
+    return OpResult(data=record, run_id=record.run_id, job_id=record.job_id)
+
+
+def _status(request: JobRequest) -> OpResult[BaseModel]:
+    return _record(service.refresh(open_project(request.project), request.job))
+
+
+def _wait(request: JobWaitRequest) -> OpResult[BaseModel]:
+    project = open_project(request.project)
+    return _record(service.wait_job(project, request.job, timeout_s=request.timeout_s))
+
+
+def _events(request: JobEventsRequest) -> OpResult[BaseModel]:
+    """The events so far. Backend log text may quote a row: withheld, whatever the class."""
+    project = open_project(request.project)
+    record = service.refresh(project, request.job)
+    events: list[Event] = []
+    for event in store.job_events(project, request.job, request.since):
+        hidden = isinstance(event, LogEvent) and event.source == "backend"
+        events.append(event.model_copy(update={"message": "withheld"}) if hidden else event)
+    return OpResult(data=EventList(events=events), run_id=record.run_id, job_id=record.job_id)
+
+
+def _cancel(request: JobRequest) -> OpResult[BaseModel]:
+    result = service.cancel_job(open_project(request.project), request.job)
+    return OpResult(
+        data=result.data, warnings=result.warnings, run_id=result.run_id, job_id=result.job_id
+    )
+
+
+def _list(request: JobListRequest) -> OpResult[BaseModel]:
+    jobs = service.list_jobs(open_project(request.project), request.run)
+    return OpResult(data=JobList(jobs=jobs), run_id=request.run)
+
+
+def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation], ...]:
+    return (
+        operation("job.status", JobRequest, JobRecord, _status),
+        operation("job.wait", JobWaitRequest, JobRecord, _wait),
+        operation("job.events", JobEventsRequest, EventList, _events),
+        operation("job.cancel", JobRequest, JobRecord, _cancel, mutating=True),
+        operation("job.list", JobListRequest, JobList, _list),
+    )
+
+
+_JOB = argument("JOB", "str", "Job id (job_...).")
+
+FEATURE = Feature(
+    operations=_operations,
+    commands=(
+        command(
+            "job status",
+            "job.status",
+            "Show the state of a job. A job whose worker stopped reporting is shown as failed.",
+            "job-record",
+            args=(_JOB,),
+            errors=(7,),
+        ),
+        command(
+            "job wait",
+            "job.wait",
+            "Wait until a job ends. Exit 7 means it failed, was cancelled or --timeout-s passed.",
+            "job-record",
+            args=(_JOB, option("--timeout-s", "int", "Stop waiting after this many seconds.")),
+            errors=(5, 7),
+        ),
+        command(
+            "job events",
+            "job.events",
+            "List the events of a job so far. Backend log text is withheld.",
+            "event-list",
+            args=(_JOB, option("--since", "int", "Only events after this seq.")),
+            errors=(7,),
+        ),
+        command(
+            "job cancel",
+            "job.cancel",
+            "Stop a job. A job that has ended already is left as it is, with a warning.",
+            "job-record",
+            args=(_JOB,),
+            mutating=True,
+            errors=(7,),
+        ),
+        command(
+            "job list",
+            "job.list",
+            "List the jobs of the project, oldest first.",
+            "job-list",
+            args=(option("--run", "str", "Only the jobs of this run."),),
+            errors=(7,),
+        ),
+    ),
+    tools=(
+        tool(
+            "job_status",
+            "job.status",
+            "job status",
+            "{job, project?}",
+            "job-record",
+            "Show the state of a job.",
+            milestone="M1",
+        ),
+        tool(
+            "job_wait",
+            "job.wait",
+            "job wait",
+            "{job, timeout_s?, project?}",
+            "job-record",
+            "Wait until a job ends or the timeout passes. A timeout leaves the job running.",
+            milestone="M1",
+        ),
+        tool(
+            "job_events",
+            "job.events",
+            "job events",
+            "{job, since?, project?}",
+            "event-list",
+            "List the events of a job after a seq number.",
+            milestone="M1",
+        ),
+        tool(
+            "job_cancel",
+            "job.cancel",
+            "job cancel",
+            "{job, project?}",
+            "job-record",
+            "Stop a job.",
+            milestone="M1",
+        ),
+        tool(
+            "job_list",
+            "job.list",
+            "job list",
+            "{run?, project?}",
+            "job-list",
+            "List the jobs of the project.",
+            milestone="M1",
+        ),
+    ),
+)
