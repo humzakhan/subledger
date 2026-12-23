@@ -1,6 +1,5 @@
 """A tiny project with one run for job tests. All data is the synthetic `testing.splits` fixture."""
 
-import os
 import sys
 import textwrap
 import threading
@@ -13,7 +12,6 @@ import pytest
 
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.core import canonical_json, sha256_file
-from subledger.jobs import store
 from subledger.jobs.events import Event, StateEvent, read_events
 from subledger.jobs.models import JobRecord, JobState, SubmitRequest
 from subledger.jobs.runner import InlineRunner, run_worker
@@ -134,11 +132,7 @@ class Bench:
 
     def queue(self, backend: BackendProtocol | None = None) -> JobRecord:
         """Submit with a runner that starts nothing, so the job stays `queued`."""
-        spec = self.spec(self.new_run())
-        record = self.submit(spec, backend or FakeBackend(), NullRunner())
-        # Nothing beats for a job with no worker, and a slow disk can age the first beat.
-        store.write_heartbeat(store.load_job(self.project, record.job_id), os.getpid())
-        return record
+        return self.submit(self.spec(self.new_run()), backend or FakeBackend(), NullRunner())
 
     def work_in_thread(self, job_id: str, backend: BackendProtocol) -> threading.Thread:
         thread = threading.Thread(

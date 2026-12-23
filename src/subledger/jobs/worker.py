@@ -5,7 +5,6 @@ marker is the polite way and ending the process tree is the other.
 """
 
 import argparse
-import os
 import signal
 import sys
 import threading
@@ -32,7 +31,6 @@ def main(argv: Sequence[str]) -> int:
     signal.signal(signal.SIGTERM, lambda _number, _frame: stop.set())
     project = Project.open(arguments.project)
     job = store.load_job(project, arguments.job)
-    store.write_heartbeat(job, os.getpid())  # loading a backend can be slow
     try:
         backend = load_backend(job.spec.backend, project_root=project.root)
     except SubledgerError as err:

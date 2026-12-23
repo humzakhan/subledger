@@ -40,7 +40,7 @@ __all__ = [
 WORKER_POLL_MS: Final = 1000
 _WORKER_MODULE: Final = "subledger.jobs.worker"
 _LOCK_WAIT_SECONDS: Final = 5.0
-# Fixed, whatever the poll interval: `refresh` allows ten of these before it calls a worker lost.
+# Fixed, whatever the poll interval: `refresh` allows thirty of these to go missing.
 _HEARTBEAT_SECONDS: Final = WORKER_POLL_MS / 1000
 # A backend message is kept only when it looks like a code (`worker_died`) or an exception class
 # (`ValueError`). Anything else, a single word included, may quote a row.
@@ -95,7 +95,8 @@ def _heartbeat(job: store.Job) -> Generator[None]:
 
     def beat() -> None:
         while not done.wait(_HEARTBEAT_SECONDS):
-            store.write_heartbeat(job, os.getpid())
+            with contextlib.suppress(OSError):  # a missed beat is made up by the next one
+                store.write_heartbeat(job, os.getpid())
 
     store.write_heartbeat(job, os.getpid())
     thread = threading.Thread(target=beat, daemon=True)

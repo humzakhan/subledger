@@ -1,7 +1,9 @@
 """`run_worker` and the lost-worker rule (SPEC-008 section 1.6)."""
 
 import json
-from datetime import UTC, datetime, timedelta
+import os
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from subledger.jobs.events import CostEvent, ProgressEvent
 from subledger.jobs.models import JobState
 from subledger.jobs.service import refresh, wait_job
 from subledger.testing.fake_backend import FakeBackend
+from tests.jobs.conftest import until
 
 _PREDICTIONS = b"synthetic predictions"
 
@@ -59,10 +62,12 @@ def test_req_008_18_no_duplicate_events(bench) -> None:
     assert not [event for event in events if isinstance(event, CostEvent)]
 
 
-def test_req_008_22_worker_lost_detected(bench) -> None:
+def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-008-22: `refresh` MUST fail a non-terminal job whose heartbeat is stale or missing,
     whatever the worker pid says, with reason `worker_lost`, settle its ledger at the reserved
-    amount with `unreconciled` true, and write `cost.json`."""
+    amount with `unreconciled` true, and write `cost.json`. Section 1.6: stale is older than
+    `max(10 * poll_interval_ms, 30_000)` ms, missing counts only 120 s after submission, and the
+    heartbeat is written on its own timer."""
     cancelled: list[str] = []
 
     class Spy(FakeBackend):
@@ -70,18 +75,16 @@ def test_req_008_22_worker_lost_detected(bench) -> None:
             cancelled.append(handle.handle_id)
             raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "gone")  # errors are ignored
 
-    fresh = bench.queue()
-    assert refresh(bench.project, fresh.job_id).state is JobState.QUEUED
-    for stale in (True, False):
-        record = bench.queue()
-        heartbeat = bench.project.paths().job_dir(record.job_id) / "heartbeat.json"
-        if stale:
-            old = utc_now_iso(lambda: datetime.now(UTC) - timedelta(seconds=60))
-            pid = json.loads(heartbeat.read_bytes())["pid"]  # this very process: alive
-            heartbeat.write_text(json.dumps({"pid": pid, "ts": old}), encoding="utf-8")
-        else:
-            heartbeat.unlink()
-        lost = refresh(bench.project, record.job_id)
+    def after(record, seconds: float) -> Callable[[], datetime]:
+        """A clock that stands `seconds` after the job was submitted."""
+        moment = datetime.fromisoformat(record.created_at) + timedelta(seconds=seconds)
+        return lambda: moment
+
+    def heartbeat(record) -> Path:
+        return bench.project.paths().job_dir(record.job_id) / "heartbeat.json"
+
+    def check_lost(record, seconds: float) -> None:
+        lost = refresh(bench.project, record.job_id, now=after(record, seconds))
         assert (lost.state, lost.reason, lost.unreconciled) == (
             JobState.FAILED,
             "worker_lost",
@@ -106,6 +109,34 @@ def test_req_008_22_worker_lost_detected(bench) -> None:
         }
         assert refresh(bench.project, record.job_id) == lost  # once
 
+    def state_at(record, seconds: float) -> JobState:
+        return refresh(bench.project, record.job_id, now=after(record, seconds)).state
+
+    # No worker has reported yet: it has 120 s to start.
+    missing = bench.queue()
+    assert not heartbeat(missing).exists()
+    assert state_at(missing, 119) is JobState.QUEUED
+    check_lost(missing, 121)
+
+    # A heartbeat goes stale after 30 s, however young the job is. Its pid is alive: this one.
+    stale = bench.queue()
+    beat = utc_now_iso(after(stale, 1))
+    heartbeat(stale).write_text(json.dumps({"pid": os.getpid(), "ts": beat}), encoding="utf-8")
+    assert state_at(stale, 30) is JobState.QUEUED
+    check_lost(stale, 32)
+
+    # The beat has its own timer, so a slow backend call does not stop it.
+    monkeypatch.setattr(runner, "_HEARTBEAT_SECONDS", 0.01)
+
+    class Slow(FakeBackend):
+        def submit(self, job):
+            first = heartbeat(record).read_bytes()
+            until(lambda: heartbeat(record).read_bytes() != first)
+            return super().submit(job)
+
+    record = bench.submit(bench.spec(bench.new_run()), Slow())
+    assert record.state is JobState.SUCCEEDED
+
     # With a handle, the lost job's backend is asked to stop; its errors do not matter.
     class Holder(FakeBackend):
         def status(self, handle):
@@ -114,8 +145,8 @@ def test_req_008_22_worker_lost_detected(bench) -> None:
     record = bench.queue()
     with pytest.raises(KeyboardInterrupt):
         runner.run_worker(bench.project, record.job_id, Holder(), poll_interval_ms=1)
-    (bench.project.paths().job_dir(record.job_id) / "heartbeat.json").unlink()
-    refresh(bench.project, record.job_id, load=lambda *_args, **_kwargs: Spy())
+    heartbeat(record).unlink()
+    refresh(bench.project, record.job_id, load=lambda *_a, **_k: Spy(), now=after(record, 121))
     assert len(cancelled) == 1
 
 

@@ -5,10 +5,9 @@ not built: with no paid backend every job quotes 0 (REQ-008-31).
 """
 
 import contextlib
-import os
 import time
-from collections.abc import Generator
-from datetime import timedelta
+from collections.abc import Callable, Generator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final, Protocol
 
@@ -57,7 +56,9 @@ __all__ = [
     "wait_job",
 ]
 
-_LOST_AFTER: Final = timedelta(milliseconds=max(10 * WORKER_POLL_MS, 10_000))
+_STALE_AFTER: Final = timedelta(milliseconds=max(10 * WORKER_POLL_MS, 30_000))
+# A new job has no heartbeat until its worker has started, which can be slow on Windows.
+_START_GRACE: Final = timedelta(seconds=120)
 _CANCEL_GRACE_SECONDS: Final = 15.0
 _CANCEL_POLL_SECONDS: Final = 0.05
 
@@ -153,7 +154,6 @@ def submit_job(  # noqa: PLR0913 - the signature of SPEC-008 section 1.6
         updated_at=created,
     )
     store.write_file(job.directory / store.STATE_FILE, data.model_dump(mode="json"))
-    store.write_heartbeat(job, os.getpid())  # before `queued`, so the job never looks lost
     store.move(job, JobState.QUEUED)
     try:
         pid = runner.start(project.root, job.job_id)
@@ -177,14 +177,25 @@ def _backend_cancel(job: store.Job, record: JobRecord, load: BackendLoader) -> N
             load(job.spec.backend, project_root=job.project.root).cancel(handle)
 
 
-def refresh(project: Project, job_id: str, *, load: BackendLoader = load_backend) -> JobRecord:
+def _is_lost(job: store.Job, record: JobRecord, at: datetime) -> bool:
+    """True when the heartbeat is stale, or was never written long after the submission."""
+    beat = store.heartbeat_time(job)
+    if beat is None:
+        return at - datetime.fromisoformat(record.created_at) > _START_GRACE
+    return at - beat > _STALE_AFTER
+
+
+def refresh(
+    project: Project,
+    job_id: str,
+    *,
+    load: BackendLoader = load_backend,
+    now: Callable[[], datetime] = store.now,
+) -> JobRecord:
     """The job as its events say. A job whose worker stopped reporting fails as `worker_lost`."""
     job = store.load_job(project, job_id)
     record = _current(job)
-    if record.state in TERMINAL_JOB_STATES:
-        return record
-    beat = store.heartbeat_time(job)
-    if beat is not None and store.now() - beat <= _LOST_AFTER:
+    if record.state in TERMINAL_JOB_STATES or not _is_lost(job, record, now()):
         return record
     lost = store.move(job, JobState.FAILED, reason="worker_lost", lost=True)
     record = _current(job)
