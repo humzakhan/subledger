@@ -28,7 +28,7 @@ from test_torch_common import (
 from subledger.backends import load_backend, read_dev_predictions
 from subledger.backends.base import BackendProtocol
 from subledger.backends.conformance import CONFORMANCE_CASES, BackendConformance
-from subledger.backends.local_cuda import LocalCudaBackend
+from subledger.backends.local_cuda import LocalCudaBackend, probe_cuda
 from subledger.backends.torch_common.lora import needs_four_bit
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import (
@@ -108,10 +108,11 @@ def _privacy_readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert 'pip install "subledger[cuda]"' in str(missing.not_ready_reason)
     if importlib.util.find_spec("torch") is None:
         return
-    torch = importlib.import_module("torch")
     with monkeypatch.context() as patch:
-        patch.setattr(torch.cuda, "is_available", lambda: False)
+        patch.setenv("CUDA_VISIBLE_DEVICES", "-1")  # the probe subprocess sees no device
+        probe_cuda.cache_clear()
         no_device = backend.capabilities()
+    probe_cuda.cache_clear()
     assert not no_device.ready
     assert "CUDA" in str(no_device.not_ready_reason)
 
