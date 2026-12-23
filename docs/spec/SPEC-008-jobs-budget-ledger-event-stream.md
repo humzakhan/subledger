@@ -71,7 +71,7 @@ The state of a job is the `state` of the last `StateEvent` for that job in
 class JobRecord(BaseModel):
     job_id: str; run_id: str; task: str; backend: str
     state: JobState                      # from the last StateEvent
-    reason: str | None                   # a fixed code: "budget_cap_hit", "worker_lost", "dev_predictions_missing", a known backend code, else "backend_failed"; never row text
+    reason: str | None                   # "budget_cap_hit", "worker_lost", "dev_predictions_missing", a known backend code, an exception reason (REQ-008-25), else "backend_failed"; never row text
     handle: str | None                   # backend handle id; None until backend.submit returns
     worker_pid: int | None
     quote_micro_usd: int; reserved_micro_usd: int
@@ -199,7 +199,7 @@ command table in SPEC-013 closed (see ADR-015 as amended).
 
 `run_worker` order:
 
-1. `backend.submit(job_spec)`. On exception: ledger `release` (no cost was incurred), `StateEvent(failed, reason=<exception class and message>)`, stop. Otherwise store `handle`.
+1. `backend.submit(job_spec)`. On exception: ledger `release` (no cost was incurred), `StateEvent(failed, reason=<the exception class, plus the code of a SubledgerError; never the message>)`, stop. Otherwise store `handle`.
 2. Loop every `poll_interval_ms` (the heartbeat is written on its own 1 s timer, not in this loop): if the `cancel` marker exists, call `backend.cancel(handle)` and move to `cancelling`; call `backend.status(handle)`; map to `JobState`; append one `StateEvent` per transition; one `ProgressEvent` when progress changed; one `CostEvent` when cost changed; one `LogEvent(source="backend")` per new log line from `backend.logs(handle, last_log_offset)`.
 3. If `status.cost_micro_usd >= cap_micro_usd` and the job is not terminal: `backend.cancel`, then end the job as `failed` with reason `budget_cap_hit`.
 4. On `succeeded`: `backend.fetch_artifacts(handle, runs/<run_id>/artifacts)`, `verify_manifest`, copy `dev_predictions.parquet` to `runs/<run_id>/predictions.parquet`, set `artifacts_fetched`. A manifest that lists no `dev_predictions.parquet` ends the job as `failed` with reason `dev_predictions_missing`. A manifest failure ends the job as `failed` with reason `artifact_hash_mismatch`.
@@ -265,7 +265,7 @@ the job keeps running.
 - **REQ-008-22** `[M1 · S-M1-02]` `refresh` MUST fail a non-terminal job whose heartbeat is stale or missing, whatever the worker pid says (a reused pid does not keep a job alive), with reason `worker_lost`, settle its ledger at the reserved amount with `unreconciled` true, and write `cost.json`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
 - **REQ-008-23** `[M1 · S-M1-02]` Events with `source = "core"` MUST NOT contain any value from the training dataset, as checked with sentinel strings in the rows. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
 - **REQ-008-24** `[M1]` `submit_job` with `dry_run` MUST return a `SubmitPlan` and MUST leave `jobs/`, `runs/` and the ledger byte-identical. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-25** `[M1 · S-M1-02]` When `backend.submit` raises inside the worker, the job MUST end `failed` with the exception class in `reason`, the reservation MUST be released with no spend, and `wait_job` MUST return `E_JOB_FAILED`. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-25** `[M1 · S-M1-02]` When `backend.submit` raises inside the worker, the job MUST end `failed` with `reason` set to the exception class name, or `<class>:<code>` for a `SubledgerError` (for example `SubledgerError:E_BACKEND_TRANSIENT`), and never the message; the reservation MUST be released with no spend, and `wait_job` MUST return `E_JOB_FAILED`. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-26** `[M1 · S-M1-02]` With `SubprocessRunner`, the worker MUST keep running after the process that started it exits, and the job MUST reach `succeeded` with its terminal event last in `events.jsonl`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
 - **REQ-008-27** `[M1 · S-M1-02]` On `succeeded`, `run_worker` MUST fetch and verify the artifacts and write `predictions.parquet` before it appends the terminal `StateEvent`, and a failed verification MUST end the job `failed` with reason `artifact_hash_mismatch`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
 - **REQ-008-28** `[M1 · S-M1-02]` `refresh` MUST take the job state from the last `StateEvent` and MUST rewrite `state.json` and the `jobs` index row when they disagree with it. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.

@@ -65,6 +65,10 @@ Windows: `CREATE_NEW_PROCESS_GROUP` plus detached, tree kill, `msvcrt` locking. 
 - Events hold counts and IDs only, never row text.
 - Use `FakeBackend` and the process-control helper `backends/proc.py` from S-M1-11.
 
+## Owner overrides
+
+- The coordinator granted this slice edits to `src/subledger/testing/fake_backend.py` and `tests/backends/test_fake_backend.py`, both owned by S-M1-11. The fake backend now writes a `dev_predictions.parquet` with no rows, so a fake job passes the REQ-008-27 check (PR #22, Fable F-15).
+
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.
