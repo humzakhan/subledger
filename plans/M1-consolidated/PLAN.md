@@ -13,7 +13,7 @@ batch-predicts.
 
 ## Scope
 
-A requirement is in this M1 only when its tag names an `S-M1-nn` slice (141 requirements). Other `[M1]`
+A requirement is in this M1 only when its tag names an `S-M1-nn` slice (142 requirements). Other `[M1]`
 requirements (ledger, paid backends, teachers, other shapes, `spec_check` SC-02 to SC-09) are not built now.
 Out: cloud backends, desktop, packaging.
 
@@ -34,7 +34,7 @@ call) in S-M1-06. Both functions exist from M0; their triggers occur in this M1.
 | [S-M1-08](slices/S-M1-08-mlx.md) | MLX backend: LoRA with mlx-lm, embeddings on MPS | 45 | S-M1-03, S-M1-07, S-M1-11 | yes | SPEC-009 | 3 |
 | [S-M1-09](slices/S-M1-09-planner-surfaces.md) | Planner, intake, run-start rungs, CLI and MCP tables | 60 | S-M1-02, S-M1-03, S-M1-04, S-M1-05, S-M1-06 | yes | SPEC-011, SPEC-013 | 18 |
 | [S-M1-10](slices/S-M1-10-isolation.md) | T2 isolation: guard, setup and proof tests | 50 | S-M1-01, S-M1-05, S-M1-09 | yes | SPEC-001 | 7 |
-| [S-M1-11](slices/S-M1-11-backend-conformance.md) | Fake backend and conformance suite | 45 | S-M1-01 | yes | SPEC-009 | 10 |
+| [S-M1-11](slices/S-M1-11-backend-conformance.md) | Fake backend and conformance suite | 45 | S-M1-01 | yes | SPEC-009 | 11 |
 | [S-M1-12](slices/S-M1-12-e2e-smoke.md) | End-to-end flow and GPU smoke runs | 45 | S-M1-01, S-M1-02, S-M1-03, S-M1-04, S-M1-05, S-M1-06, S-M1-07, S-M1-08, S-M1-09, S-M1-11 | no | SPEC-013 | 1 |
 
 Two contract fields were added after the S-M1-01 builder started from ad28588: `ModelEntry.file_sha256`
@@ -68,7 +68,7 @@ resolves merge conflicts in these files. S-M1-09 keeps the test logic.
 
 | Slice | Paths |
 |---|---|
-| S-M1-01 | `pyproject.toml`, `uv.lock`, `.gitattributes`, `tools/check.py`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tools/banned_deps.txt`, `src/subledger/core/**`, `src/subledger/storage/**`, `src/subledger/api/features/**`, `src/subledger/api/catalog.py`, `src/subledger/api/registry.py`, `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/backends/registry.py`, `src/subledger/backends/base.py`, `src/subledger/scoring/models.py`, `src/subledger/registry/models.py`, `src/subledger/checks/__init__.py`, `src/subledger/registry/__init__.py`, `src/subledger/hardware/__init__.py`, `src/subledger/planner/__init__.py`, `src/subledger/presets/__init__.py`, `tests/conftest.py`, `tests/repo/**`, `tests/core/**`, `tests/storage/**` |
+| S-M1-01 | `pyproject.toml`, `uv.lock`, `.gitattributes`, `tools/check.py`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tools/banned_deps.txt`, `src/subledger/core/**`, `src/subledger/storage/**`, `src/subledger/api/features/**`, `src/subledger/api/catalog.py`, `src/subledger/api/registry.py`, `src/subledger/api/meta.py`, `src/subledger/api/predict.py`, `src/subledger/api/schemas.py` (import-cycle break only), `tests/backends/test_registry.py`, `README.md` (NVIDIA note only), `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/backends/registry.py`, `src/subledger/backends/base.py`, `src/subledger/scoring/models.py`, `src/subledger/registry/models.py`, `src/subledger/checks/__init__.py`, `src/subledger/registry/__init__.py`, `src/subledger/hardware/__init__.py`, `src/subledger/planner/__init__.py`, `src/subledger/presets/__init__.py`, `tests/conftest.py`, `tests/repo/**`, `tests/core/**`, `tests/storage/**` |
 | S-M1-02 | `src/subledger/jobs/**`, `src/subledger/api/features/jobs.py`, `tests/jobs/**` |
 | S-M1-03 | `src/subledger/registry/**`, `src/subledger/hardware/**`, `src/subledger/api/features/hardware.py`, `tests/registry/**`, `tests/hardware/**` |
 | S-M1-04 | `src/subledger/data/**`, `src/subledger/checks/**`, `src/subledger/api/data.py`, `src/subledger/api/features/data.py`, `tests/data/**`, `tests/checks/**` |

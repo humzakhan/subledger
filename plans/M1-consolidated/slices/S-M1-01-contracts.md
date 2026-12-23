@@ -87,7 +87,7 @@ Windows: `uv lock` must resolve for win32 (`cuda` torch from the CUDA index). ma
 - One registration module per feature: `api/features/{jobs,hardware,data,promotion,presets,planning}.py`, each exporting its operations, commands and MCP tools. Move the M0 entries without changing their names.
 - Entry points `subledger.backends` and `subledger.predictors` for `local-cpu`, `fake` (`subledger.testing.fake_backend`), `local-cuda`, `local-mlx`; a missing module gives `E_BACKEND_UNAVAILABLE`.
 - Add the new packages to the import-linter layers. `jobs` must sit above `backends`; `checks`, `registry` and `hardware` below `backends`.
-- Declare the signatures later slices share: `checks.run_default_checks(task, outputs)` (stub), `core/inputs.open_caller_file(path, root)` and `open_caller_output(path, root)` (confined as REQ-001-37 says), and the `ProtectedStore` methods `filter_excluded`, `write_receipt`, `get_receipt`, `insert_champion_with_audit`, `champion`, `set_agent_user`, `agent_user`.
+- Declare the signatures later slices share: `checks.run_default_checks(task, outputs)` (stub), `core/inputs.open_caller_file(path, root, *, store=None)` and `open_caller_output(path, root, *, store=None)` (confined as REQ-001-37 says), and the `ProtectedStore` methods `filter_excluded`, `write_receipt`, `get_receipt`, `insert_champion_with_audit`, `champion`, `set_agent_user`, `agent_user`.
 - `.gitattributes`: `* text=auto eol=lf`, binary types marked binary; renormalise in one separate commit.
 - Register the `gpu` marker; add `pytest-xdist`.
 - Run the full suite on WSL and on native Windows before hand-back; fix POSIX-only assumptions in the files you own and report the rest.

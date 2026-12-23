@@ -38,6 +38,9 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("predict", "run"): [
             *task, "--run", run_id, "--input", '{"date":"2024-01-01","description":"alpha memo"}'
         ],
+        ("model", "list"): [],
+        ("model", "fetch"): ["classical-rules"],  # built in: no download
+        ("hardware", "show"): [],
         ("commands",): [],
         ("schema",): ["report"],
         ("doctor",): [],
