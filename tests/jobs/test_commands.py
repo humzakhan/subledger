@@ -1,10 +1,14 @@
 """The job command handlers, called through `invoke` as every surface calls them."""
 
+import pytest
+
 from subledger.api.registry import invoke
 from subledger.core import Envelope, ErrorCode
 from subledger.jobs.models import JobState
+from subledger.taskspec.loader import load_task_file
 from subledger.testing.fake_backend import FakeBackend
-from tests.jobs.conftest import until
+from subledger.testing.project import write_task
+from tests.jobs.conftest import Bench, until
 
 
 def _call(bench, operation: str, **request: str | int) -> Envelope:
@@ -67,9 +71,13 @@ def test_req_008_20_job_cancel_command(bench) -> None:
     assert bench.states(record)[-1] is JobState.CANCELLED
 
 
-def test_req_013_31_job_events_withholds_backend_log_text(bench) -> None:
+@pytest.mark.parametrize("privacy_class", ["local_only", "public"])
+def test_req_013_31_job_events_withholds_backend_log_text(bench, privacy_class: str) -> None:
     """REQ-013-31: For a `local_only` task, MCP results MUST contain no row text. Backend log
-    text may quote a row, so `job events` withholds it; the run directory keeps it."""
+    text may quote a row (REQ-013-30, SPEC-008 RISK-04), so `job events` withholds it for every
+    privacy class; the run directory keeps it."""
+    task = write_task(bench.project, "classify-logged", privacy_class=privacy_class)
+    bench = Bench(bench.project, load_task_file(task))
     sentinel = "zqrowsentinel"
 
     class Talkative(FakeBackend):

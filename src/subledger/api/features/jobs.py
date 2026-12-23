@@ -16,7 +16,7 @@ from subledger.api.features.common import (
     tool,
 )
 from subledger.api.models import CommandSpec
-from subledger.core import OpResult, PrivacyClass
+from subledger.core import OpResult
 from subledger.jobs import service, store
 from subledger.jobs.events import Event, LogEvent
 from subledger.jobs.models import JobRecord
@@ -72,17 +72,12 @@ def _wait(request: JobWaitRequest) -> OpResult[BaseModel]:
 
 
 def _events(request: JobEventsRequest) -> OpResult[BaseModel]:
-    """The events so far. Backend log text of a `local_only` job may quote a row: withheld."""
+    """The events so far. Backend log text may quote a row: withheld, whatever the class."""
     project = open_project(request.project)
-    spec = store.load_job(project, request.job).spec
     record = service.refresh(project, request.job)
     events: list[Event] = []
     for event in store.job_events(project, request.job, request.since):
-        hidden = (
-            spec.privacy_class is PrivacyClass.LOCAL_ONLY
-            and isinstance(event, LogEvent)
-            and event.source == "backend"
-        )
+        hidden = isinstance(event, LogEvent) and event.source == "backend"
         events.append(event.model_copy(update={"message": "withheld"}) if hidden else event)
     return OpResult(data=EventList(events=events), run_id=record.run_id, job_id=record.job_id)
 
@@ -133,7 +128,7 @@ FEATURE = Feature(
         command(
             "job events",
             "job.events",
-            "List the events of a job so far. A local_only task withholds backend log text.",
+            "List the events of a job so far. Backend log text is withheld.",
             "event-list",
             args=(_JOB, option("--since", "int", "Only events after this seq.")),
             errors=(7,),
