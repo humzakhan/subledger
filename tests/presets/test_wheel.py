@@ -8,6 +8,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[2]
 # Run `preset list` with the unpacked wheel ahead of the source tree on the path.
 _PRESET_LIST = (
@@ -17,6 +19,7 @@ _PRESET_LIST = (
 )
 
 
+@pytest.mark.slow
 def test_req_014_17_preset_list_runs_from_a_wheel(tmp_path: Path) -> None:
     """REQ-014-17: `preset list` MUST name the recipes, also from an installed wheel, which
     therefore holds every preset file."""
