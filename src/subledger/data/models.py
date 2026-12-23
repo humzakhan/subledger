@@ -63,6 +63,7 @@ class ImportResult(_Model):
     n_holdout: int | None
     n_excluded: int = 0
     n_quarantined: int
+    n_duplicates_dropped: int = 0  # exact duplicates within the file (REQ-006-06)
     quarantine_by_reason: dict[str, int]
     holdout_locked: bool
     tier: Literal["T0", "T1"]

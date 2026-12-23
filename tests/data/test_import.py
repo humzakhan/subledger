@@ -1,25 +1,79 @@
 """REQ-006-01 to 006-04 and 006-08. All data is synthetic."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor, wait
+from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.checks import registry
+from subledger.checks.base import CheckContext, CheckResult, NoParams, Target, passed
+from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
+from subledger.core.ids import content_id
 from subledger.core.operation import OpResult
-from subledger.data import CarveRequest, ImportMapping, ImportResult, MoneySource, carve
+from subledger.data import (
+    CarveRequest,
+    ImportMapping,
+    ImportRequest,
+    ImportResult,
+    MoneySource,
+    carve,
+    select_rows,
+)
 from subledger.data.importer import SourceTable, validate_rows
+from subledger.data.later_import import import_rows
+from subledger.data.lock import project_lock
 from subledger.storage import Project
 from subledger.taskspec.loader import load_task_file
+from subledger.taskspec.models import TaskSpec
 from subledger.testing.project import (
     make_project,
     synthetic_rows,
     write_csv,
     write_task,
 )
+from tests.data.conftest import TASK, Carved, dated
+
+_OLD = date(2025, 1, 1)  # before every cutoff of the carve
+_COUNT_KEYS = ("source_rows", "accepted", "train", "dev", "holdout", "excluded", "quarantined")
+_MANIFEST_KEYS = (
+    "ds_id",
+    "task",
+    "task_version",
+    "task_spec_hash",
+    "provenance",
+    "source_file_name",
+    "source_file_sha256",
+    "rows_sha256",
+    "partition_hashes",
+    "mapping",
+    "split",
+    "counts",
+    "quarantine_by_reason",
+    "created_at",
+)
+
+
+class _Passes:
+    name: ClassVar[str] = "schema_valid"
+    targets: ClassVar[frozenset[Target]] = frozenset(Target)
+    ParamsModel: ClassVar[type[BaseModel]] = NoParams
+
+    @classmethod
+    def covers(cls, params: BaseModel, task: TaskSpec) -> frozenset[str]:
+        return frozenset()
+
+    @classmethod
+    def required_tables(cls, params: BaseModel) -> frozenset[str]:
+        return frozenset()
+
+    def run(self, ctx: CheckContext) -> CheckResult:
+        return passed(self.name, ctx)
 
 
 def _carve(
@@ -184,3 +238,119 @@ def test_req_006_08_provenance_required_and_recorded(tmp_path: Path) -> None:
     held = project.protected().holdout_read("classify-expense")
     assert len(held) == result.n_holdout
     assert {row.provenance for row in held} == {"synthetic"}
+
+
+def _old(carved: Carved, rows: list[dict[str, str]], **extra: object) -> OpResult[ImportResult]:
+    """Import a second file whose dates all fall before the holdout cutoff."""
+    request = ImportRequest.model_validate(
+        {"task": TASK, "file": carved.csv(rows, "history.csv"), "provenance": "synthetic", **extra}
+    )
+    return import_rows(carved.project, request, environ={})
+
+
+def _files(root: Path) -> dict[str, tuple[int, bytes]]:
+    return {
+        path.relative_to(root).as_posix(): (path.stat().st_mtime_ns, path.read_bytes())
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_req_006_05_label_checks_and_strict(
+    carved: Carved, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-006-05: `data.import` MUST run the task's `label` checks and quarantine a failing row
+    under the code of the first failing check, and with `strict` set it MUST return
+    `E_CHECK_FAILED` when any row is quarantined, and in every case it MUST emit a
+    `quarantined_rows` warning with the count when any row is quarantined."""
+    rows = [dated(_OLD, 0), dated(_OLD, 1, label="rent")]
+    outcome = _old(carved, rows)
+    assert outcome.data is not None
+    assert outcome.data.quarantine_by_reason == {"schema_invalid": 1}
+    assert [(w.code, w.message) for w in outcome.warnings] == [
+        ("quarantined_rows", "1 rows were quarantined.")
+    ]
+    # With a schema check that passes, the next check in the order is the first that fails.
+    monkeypatch.setitem(registry.CHECKS, "schema_valid", _Passes)
+    again = _old(carved, [dated(_OLD, 2), dated(_OLD, 3, label="rent")])
+    assert again.data is not None
+    assert again.data.quarantine_by_reason == {"label_not_in_set": 1}
+
+    before = _files(carved.project.root / "data")
+    with pytest.raises(OpFailure) as failed:
+        _old(carved, [dated(_OLD, 4), dated(_OLD, 5, label="rent")], strict=True)
+    assert [item.code for item in failed.value.errors] == ["E_CHECK_FAILED"]
+    assert [item.code for item in failed.value.warnings] == ["quarantined_rows"]
+    assert _files(carved.project.root / "data") == before
+
+
+def test_req_006_06_duplicates_and_conflicts(carved: Carved) -> None:
+    """REQ-006-06: `data.import` MUST drop exact duplicate rows within a file, counting them in
+    `n_duplicates_dropped`, and MUST quarantine every row of an input that has two different
+    labels as `label_conflict`."""
+    twice = dated(_OLD, 0)
+    conflict = dated(_OLD, 1)
+    rows = [twice, twice, conflict, {**conflict, "category": "travel"}, conflict, dated(_OLD, 2)]
+    data = _old(carved, rows).data
+    assert data is not None
+    assert (data.n_source_rows, data.n_accepted, data.n_duplicates_dropped) == (6, 2, 1)
+    assert data.quarantine_by_reason == {"label_conflict": 3}
+
+
+def test_req_006_07_reimport_is_noop(carved: Carved) -> None:
+    """REQ-006-07: `ds_id` MUST be computed as in section 1.3, and a second `data.import` of the
+    same file MUST return the same `ds_id` with `already_imported` true, an `already_imported`
+    warning, and no file under `data/` rewritten."""
+    rows = [dated(_OLD, 0), dated(_OLD, 1, label="travel")]
+    first = _old(carved, rows).data
+    assert first is not None
+    assert not first.already_imported
+    visible = pq.read_table(
+        carved.project.paths().dataset_dir(TASK, first.ds_id) / "rows.parquet"
+    ).column("row_id")
+    assert first.ds_id == content_id(
+        "ds", {"task": TASK, "provenance": "synthetic", "rows": sorted(visible.to_pylist())}
+    )
+    before = _files(carved.project.root / "data")
+    second = _old(carved, rows)
+    assert second.data is not None
+    assert (second.data.ds_id, second.data.already_imported) == (first.ds_id, True)
+    assert [w.code for w in second.warnings] == ["already_imported"]
+    assert _files(carved.project.root / "data") == before
+
+
+def test_req_006_09_manifest_and_quarantine_columns(carved: Carved) -> None:
+    """REQ-006-09: The manifest MUST contain exactly the keys shown in section 1.5, and the
+    quarantine file MUST contain only the columns `source_row`, `reason_code`, `field`."""
+    data = _old(carved, [dated(_OLD, 0), dated(_OLD, 1, label="rent")]).data
+    assert data is not None
+    for ds_id in (carved.ds_id, data.ds_id):
+        folder = carved.project.paths().dataset_dir(TASK, ds_id)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        assert sorted(manifest) == sorted(_MANIFEST_KEYS)
+        assert sorted(manifest["counts"]) == sorted(_COUNT_KEYS)
+        columns = pq.read_table(folder / "quarantine.parquet").column_names
+        assert columns == ["source_row", "reason_code", "field"]
+
+
+def test_req_006_22_concurrent_imports_one_dataset(carved: Carved) -> None:
+    """REQ-006-22: `data.import` MUST take the project lock for its whole run, so two concurrent
+    imports of the same file produce one dataset and no corrupt files."""
+    rows = [dated(_OLD, number) for number in range(20)]
+    carved.csv(rows, "history.csv")
+    request = ImportRequest(task=TASK, file=carved.root / "history.csv", provenance="synthetic")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        with project_lock(carved.project):
+            waiting = [
+                pool.submit(import_rows, carved.project, request, environ={}) for _ in range(2)
+            ]
+            done, _ = wait(waiting, timeout=1.0)
+            assert not done  # neither runs while another holder has the project
+        results = [future.result(timeout=60).data for future in waiting]
+    first, second = (result for result in results if result is not None)
+    assert first.ds_id == second.ds_id
+    assert sorted([first.already_imported, second.already_imported]) == [False, True]
+    folders = sorted(p.name for p in (carved.project.root / "data" / TASK).iterdir())
+    assert folders == sorted([carved.ds_id, first.ds_id])
+    selection = select_rows(carved.project, TASK, [first.ds_id])
+    assert len(selection.train_ids) + len(selection.dev_ids) == 20

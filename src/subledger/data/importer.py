@@ -1,6 +1,7 @@
 """Read a source file and run the per-row pipeline (SPEC-006 section 1.3)."""
 
 import re
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -12,7 +13,10 @@ import duckdb
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError as SchemaError
 
+from subledger.checks.base import CheckStatus, Target
+from subledger.checks.runner import CheckItem, run_checks
 from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.inputs import open_caller_file
 from subledger.core.money import parse_amount
 from subledger.core.types import JsonValue
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
@@ -22,7 +26,14 @@ from subledger.storage.parquet import ParquetError, read_parquet
 from subledger.taskspec.models import TaskSpec
 from subledger.taskspec.schemas import strict_validator
 
-__all__ = ["SourceTable", "Validated", "read_source", "validate_rows"]
+__all__ = [
+    "SourceTable",
+    "Validated",
+    "check_float_money",
+    "read_caller_source",
+    "read_source",
+    "validate_rows",
+]
 
 _GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -45,6 +56,7 @@ class Validated:
     quarantine: list[Quarantined]
     unmapped: list[str]
     n_source_rows: int
+    n_duplicates_dropped: int
 
 
 def _invalid(message: str) -> SubledgerError:
@@ -91,6 +103,23 @@ def read_source(path: Path) -> SourceTable:
     if suffix == ".parquet":
         return _read_parquet(path)
     raise _invalid("The source file must be .csv or .parquet.")
+
+
+def read_caller_source(path: Path, root: Path) -> tuple[bytes, SourceTable]:
+    """Read a caller-named source file once, through `open_caller_file` (REQ-001-37).
+
+    The rows are read from a private copy of the bytes that were opened, so what is parsed is
+    what was checked and hashed.
+    """
+    try:
+        with open_caller_file(path, root) as handle:
+            content = handle.read()
+    except OSError:
+        raise _invalid("The source file does not exist.") from None
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / f"source{path.suffix.lower()}"
+        copy.write_bytes(content)
+        return content, read_source(copy)
 
 
 def _from_text(value: str, kind: JsonValue) -> JsonValue:
@@ -173,7 +202,7 @@ def _float_money(column: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_MONEY_FLOAT, f"Column '{column}' has a float type.")
 
 
-def _check_float_money(table: SourceTable, mapping: ImportMapping) -> None:
+def check_float_money(table: SourceTable, mapping: ImportMapping) -> None:
     for source in mapping.inputs.values():
         if isinstance(source, MoneySource) and source.amount_column in table.float_columns:
             raise _float_money(source.amount_column)
@@ -204,22 +233,37 @@ def _inputs(
     return found, unparsable
 
 
+def _label_rejection(
+    spec: TaskSpec, number: int, input_obj: dict[str, JsonValue], label: dict[str, JsonValue]
+) -> Quarantined | None:
+    """Run the task's `label` checks on one row."""
+    item = CheckItem(row_ref=str(number), input=input_obj, value=label)
+    rows, _ = run_checks(spec, Target.LABEL, [item], {})
+    for result in rows[0].results:
+        if result.status is CheckStatus.FAIL and result.code is not None:
+            field = result.field.split("/")[1] if result.field else None
+            return Quarantined(number, result.code, field)
+    return None
+
+
 def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
-    """Map, parse, validate and identify every row. A repeated `row_id` is kept once."""
+    """Map, parse, validate and identify every row.
+
+    A row whose label fails a check is quarantined under the code of the first failing check
+    (REQ-006-05). Exact duplicates are dropped and counted, and every row of an input with two
+    labels is quarantined as `label_conflict` (REQ-006-06).
+    """
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     unmapped = check_mapping(chosen, spec.input_schema, table.columns)
-    _check_float_money(table, chosen)
+    check_float_money(table, chosen)
     input_properties = properties_of(spec.input_schema)
     output_properties = properties_of(spec.output_schema)
     required = spec.input_schema.get("required")
     required_names = required if isinstance(required, list) else []
     input_validator = _validator(spec.input_schema)
-    output_validator = _validator(spec.output_schema)
     time_field = spec.split.time_field if spec.split.method == "time" else None
-    label_field = spec.shape_config.get("label_field")
-    labels = spec.shape_config.get("labels")
 
-    records: dict[str, DatasetRecord] = {}
+    accepted: list[DatasetRecord] = []
     quarantine: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
         input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
@@ -234,17 +278,12 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
         failed = _first_failure(input_validator, input_obj)
         if failed is None and time_field and not _date_is_valid(input_obj.get(time_field)):
             failed = time_field
-        if failed is None:
-            failed = _first_failure(output_validator, label)
-        if (
-            failed is None
-            and isinstance(label_field, str)
-            and isinstance(labels, list)
-            and label.get(label_field) not in labels
-        ):
-            failed = label_field
         if failed is not None:
             quarantine.append(Quarantined(number, "schema_invalid", failed or None))
+            continue
+        rejected = _label_rejection(spec, number, input_obj, label)
+        if rejected is not None:
+            quarantine.append(rejected)
             continue
         try:
             record = make_record(
@@ -253,5 +292,19 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
         except SubledgerError:  # a NaN or an absolute path under a path key
             quarantine.append(Quarantined(number, "schema_invalid", None))
             continue
-        records.setdefault(record.row_id, record)
-    return Validated(list(records.values()), quarantine, unmapped, len(table.rows))
+        accepted.append(record)
+
+    labels_of: dict[str, set[str]] = {}
+    for record in accepted:
+        labels_of.setdefault(record.input_hash, set()).add(record.label_hash)
+    records: dict[str, DatasetRecord] = {}
+    n_duplicates = 0
+    for record in accepted:
+        if len(labels_of[record.input_hash]) > 1:
+            quarantine.append(Quarantined(record.source_row, "label_conflict", None))
+        elif record.row_id in records:
+            n_duplicates += 1
+        else:
+            records[record.row_id] = record
+    quarantine.sort(key=lambda item: item.source_row)
+    return Validated(list(records.values()), quarantine, unmapped, len(table.rows), n_duplicates)

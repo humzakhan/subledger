@@ -2,17 +2,24 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, content_id, sha256_bytes
 from subledger.core.types import JsonValue
+from subledger.data.models import ImportMapping
 from subledger.storage.parquet import parquet_bytes
+from subledger.storage.records import Provenance
+from subledger.taskspec.loader import spec_hash
+from subledger.taskspec.models import TaskSpec
 
 __all__ = [
     "DatasetRecord",
     "Quarantined",
+    "build_manifest",
     "make_record",
+    "quarantine_counts",
     "write_dataset_files",
 ]
 
@@ -64,6 +71,55 @@ def make_record(
         group_key=group_key,
         source_row=source_row,
     )
+
+
+def quarantine_counts(quarantine: Sequence[Quarantined]) -> dict[str, int]:
+    """Count the rejected rows per reason code, sorted by code."""
+    reasons = [item.reason_code for item in quarantine]
+    return {reason: reasons.count(reason) for reason in sorted(set(reasons))}
+
+
+def build_manifest(  # noqa: PLR0913 - one keyword per value the manifest records
+    spec: TaskSpec,
+    *,
+    ds_id: str,
+    provenance: Provenance,
+    source_name: str,
+    source_sha256: str,
+    mapping: ImportMapping | None,
+    n_source_rows: int,
+    records: Sequence[DatasetRecord],
+    quarantine: Sequence[Quarantined],
+    n_excluded: int,
+) -> dict[str, JsonValue]:
+    """Every manifest key of SPEC-006 section 1.5 except the two `write_dataset_files` adds.
+
+    `records` are the accepted rows with their split, holdout rows included for a carve.
+    """
+    counts = {
+        name: sum(1 for record in records if record.split == name)
+        for name in ("train", "dev", "holdout")
+    }
+    return {
+        "ds_id": ds_id,
+        "task": spec.name,
+        "task_version": spec.version,
+        "task_spec_hash": spec_hash(spec),
+        "provenance": provenance,
+        "source_file_name": source_name,
+        "source_file_sha256": source_sha256,
+        "mapping": {} if mapping is None else mapping.model_dump(mode="json"),
+        "split": spec.split.model_dump(mode="json", exclude={"allow_random"}),
+        "counts": {
+            "source_rows": n_source_rows,
+            "accepted": len(records),
+            **counts,
+            "excluded": n_excluded,
+            "quarantined": len(quarantine),
+        },
+        "quarantine_by_reason": dict(quarantine_counts(quarantine)),
+        "created_at": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
+    }
 
 
 def _json_text(value: dict[str, JsonValue]) -> str:

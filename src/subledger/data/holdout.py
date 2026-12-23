@@ -4,7 +4,6 @@ import os
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
 
@@ -14,7 +13,12 @@ from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.ids import content_id, sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
-from subledger.data.dataset import DatasetRecord, write_dataset_files
+from subledger.data.dataset import (
+    DatasetRecord,
+    build_manifest,
+    quarantine_counts,
+    write_dataset_files,
+)
 from subledger.data.importer import Validated, read_source, validate_rows
 from subledger.data.models import CarveRequest, ImportMapping, ImportResult
 from subledger.data.split import EVALUATION_KIND, partition, time_cutoffs
@@ -65,6 +69,7 @@ class _Summary(BaseModel):
     n_train: int
     n_dev: int
     n_holdout: int
+    n_duplicates_dropped: int = 0  # absent in a carve recorded before M1
     quarantine_by_reason: dict[str, int]
     n_missing_labels: int
     unmapped: list[str]
@@ -171,11 +176,6 @@ def _refuse_agent(environ: Mapping[str, str], provenance: str) -> None:
         )
 
 
-def _quarantine_counts(prepared: _Prepared) -> dict[str, int]:
-    reasons = [item.reason_code for item in prepared.validated.quarantine]
-    return {reason: reasons.count(reason) for reason in sorted(set(reasons))}
-
-
 def _summary(spec: TaskSpec, prepared: _Prepared) -> _Summary:
     return _Summary(
         spec_hash=spec_hash(spec),
@@ -186,38 +186,11 @@ def _summary(spec: TaskSpec, prepared: _Prepared) -> _Summary:
         n_train=len(prepared.of("train")),
         n_dev=len(prepared.of("dev")),
         n_holdout=len(prepared.of("holdout")),
-        quarantine_by_reason=_quarantine_counts(prepared),
+        n_duplicates_dropped=prepared.validated.n_duplicates_dropped,
+        quarantine_by_reason=quarantine_counts(prepared.validated.quarantine),
         n_missing_labels=prepared.n_missing_labels,
         unmapped=prepared.validated.unmapped,
     )
-
-
-def _manifest(
-    spec: TaskSpec, prepared: _Prepared, source_name: str, source_sha256: str
-) -> dict[str, JsonValue]:
-    mapping = prepared.mapping
-    return {
-        "ds_id": prepared.ds_id,
-        "task": spec.name,
-        "task_version": spec.version,
-        "task_spec_hash": spec_hash(spec),
-        "provenance": prepared.provenance,
-        "source_file_name": source_name,
-        "source_file_sha256": source_sha256,
-        "mapping": {} if mapping is None else mapping.model_dump(mode="json"),
-        "split": spec.split.model_dump(mode="json", exclude={"allow_random"}),
-        "counts": {
-            "source_rows": prepared.validated.n_source_rows,
-            "accepted": len(prepared.records),
-            "train": len(prepared.of("train")),
-            "dev": len(prepared.of("dev")),
-            "holdout": len(prepared.of("holdout")),
-            "excluded": 0,
-            "quarantined": len(prepared.validated.quarantine),
-        },
-        "quarantine_by_reason": dict(_quarantine_counts(prepared)),
-        "created_at": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}",
-    }
 
 
 def _frozen(project: Project, spec: TaskSpec, plan: _Plan, scorer: str) -> FrozenControls:
@@ -371,7 +344,18 @@ def _finish(
                 partial,
                 prepared.of("train", "dev"),
                 prepared.validated.quarantine,
-                _manifest(spec, prepared, source.name, digest),
+                build_manifest(
+                    spec,
+                    ds_id=prepared.ds_id,
+                    provenance=prepared.provenance,
+                    source_name=source.name,
+                    source_sha256=digest,
+                    mapping=prepared.mapping,
+                    n_source_rows=prepared.validated.n_source_rows,
+                    records=prepared.records,
+                    quarantine=prepared.validated.quarantine,
+                    n_excluded=0,
+                ),
             )
     elif not (final.exists() or (partial / "manifest.json").is_file()):
         raise _invalid("The staged dataset is missing.")
@@ -438,6 +422,7 @@ def carve(
         n_dev=summary.n_dev,
         n_holdout=summary.n_holdout,
         n_quarantined=sum(summary.quarantine_by_reason.values()),
+        n_duplicates_dropped=summary.n_duplicates_dropped,
         quarantine_by_reason=summary.quarantine_by_reason,
         holdout_locked=True,
         tier="T1",

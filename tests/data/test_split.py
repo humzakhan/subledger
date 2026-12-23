@@ -9,11 +9,13 @@ import pytest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data import (
     CarveRequest,
+    ImportRequest,
     bucket,
     carve,
     partition,
     time_cutoffs,
 )
+from subledger.data.later_import import import_rows
 from subledger.storage import Project
 from subledger.taskspec.models import SplitSpec
 from subledger.testing.leakscan import scan
@@ -23,6 +25,7 @@ from subledger.testing.project import (
     write_csv,
     write_task,
 )
+from tests.data.conftest import TIME, Carved, dated
 
 GROUP = "{method: group, train: 50, dev: 25, holdout: 25, group_by: [description]}"
 _SALT = "0123456789abcdef" * 2
@@ -145,3 +148,25 @@ def test_req_006_24_time_default_group_and_random_flag(tmp_path: Path) -> None:
         with pytest.raises(SubledgerError) as caught:
             _carve(tmp_path, name, synthetic_rows(40), refused)
         assert caught.value.code is ErrorCode.E_TASK_SPEC_INVALID
+
+
+def _splits(project: Project, ds_id: str) -> dict[str, str]:
+    path = project.paths().dataset_dir("classify-expense", ds_id) / "rows.parquet"
+    return {row["row_id"]: row["split"] for row in pq.read_table(path).to_pylist()}
+
+
+@pytest.mark.parametrize("split", [TIME, GROUP])
+def test_req_006_12_stable_across_imports(tmp_path: Path, split: str) -> None:
+    """REQ-006-12: Importing a second file MUST NOT change the partition of any row that was in
+    the first file."""
+    carved = Carved(tmp_path, split=split)
+    first = _splits(carved.project, carved.ds_id)
+    newer = [*carved.rows, *[dated(date(2025, 1, 1), number) for number in range(10)]]
+    request = ImportRequest(
+        task="classify-expense", file=carved.csv(newer, "more.csv"), provenance="synthetic"
+    )
+    outcome = import_rows(carved.project, request, environ={})
+    assert outcome.data is not None
+    second = _splits(carved.project, outcome.data.ds_id)
+    assert {row_id: second.get(row_id) for row_id in first} == first
+    assert _splits(carved.project, carved.ds_id) == first
