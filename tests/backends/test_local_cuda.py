@@ -1,14 +1,16 @@
 """`local-cuda`: conformance, privacy and readiness, and the GPU runs on real weights.
 
-The conformance cases train on tiny random models. The two other GPU tests need the fetched
-models (`subledger model fetch`; `SUBLEDGER_MODEL_CACHE` names another cache). All rows are
-synthetic, at most 200 per job.
+The conformance cases train on tiny random models. The other GPU tests need the fetched
+models (`subledger model fetch`; `SUBLEDGER_MODEL_CACHE` names another cache) and skip the sizes
+that are not there. All rows are synthetic, at most 200 per job.
 """
 
+import gc
 import importlib
 import importlib.util
 import json
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar, override
@@ -25,7 +27,7 @@ from test_torch_common import (
     use_offline_worker,
 )
 
-from subledger.backends import load_backend, read_dev_predictions
+from subledger.backends import load_backend, load_predictor, read_dev_predictions
 from subledger.backends.base import BackendProtocol
 from subledger.backends.conformance import CONFORMANCE_CASES, BackendConformance
 from subledger.backends.local_cuda import LocalCudaBackend, probe_cuda
@@ -143,7 +145,7 @@ def _require_real_models(*model_ids: str) -> None:
             pytest.skip(f"{err.message} {err.hint}")
 
 
-def _write_rows(root: Path, *, n_train: int, n_dev: int) -> None:
+def _write_rows(root: Path, *, n_train: int, n_dev: int, memo: str = "") -> None:
     pa = importlib.import_module("pyarrow")
     parquet = importlib.import_module("pyarrow.parquet")
     (root / "inputs").mkdir(parents=True)
@@ -153,7 +155,7 @@ def _write_rows(root: Path, *, n_train: int, n_dev: int) -> None:
             {
                 "row_id": [f"row_{i:04d}" for i, _, _ in rows],
                 "input_json": [
-                    canonical_json({"description": f"{merchant} #{100 + i * 7}"}).decode()
+                    canonical_json({"description": f"{merchant} #{100 + i * 7}{memo}"}).decode()
                     for i, merchant, _ in rows
                 ],
                 "label_json": [
@@ -169,54 +171,72 @@ def _peak_vram_mb(log: list[str]) -> int:
 
 
 @pytest.mark.gpu
+@pytest.mark.parametrize(
+    ("model_id", "four_bit"),
+    [("qwen3.5-0.8b", False), ("qwen3.5-2b", False), ("qwen3.5-4b", True)],
+)
 def test_req_009_34_lora_smoke(
+    model_id: str,
+    four_bit: bool,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     record_property: Callable[[str, object], None],
 ) -> None:
     """REQ-009-34: `lora` MUST train adapters for qwen3.5-0.8b and 2b, and 4b as 4-bit QLoRA,
     within 12 GB VRAM, predicting only configured labels."""
-    _require_real_models(GENERATIVE)
-    registry = load_registry()
-    sizes = ("qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b")
-    assert [needs_four_bit(registry.get(size).params_total) for size in sizes] == [
-        False,
-        False,
-        True,
-    ]
-    # The 0.8B model stands for all three: the usual path, then the 4-bit path forced on it.
-    forced = "from subledger.backends.torch_common import lora\nlora.needs_four_bit = bool"
-    for name, n_train, n_dev, epochs, prelude, four_bit in (
-        ("lora", 160, 40, 2, "", False),
-        ("qlora", 40, 10, 1, forced, True),
-    ):
-        root = tmp_path / name
-        _write_rows(root, n_train=n_train, n_dev=n_dev)
-        use_offline_worker(monkeypatch, device="cuda", prelude=prelude)
-        backend = LocalCudaBackend(root, cache_dir=_REAL_CACHE)
-        params = {"max_length": 64, "epochs": epochs}
-        spec = job_spec(root, method="lora", base_model=GENERATIVE, params=params)
-        dest = root / "artifacts"
+    _require_real_models(model_id)
+    assert needs_four_bit(load_registry().get(model_id).params_total) is four_bit
+    started = time.perf_counter()
+    root = tmp_path / "project"
+    # A long memo, so every row fills the default `max_length` of 256 tokens.
+    _write_rows(root, n_train=40, n_dev=10, memo=" invented memo line" * 80)
+    use_offline_worker(monkeypatch, device="cuda")
+    backend = LocalCudaBackend(root, cache_dir=_REAL_CACHE)
+    spec = job_spec(root, method="lora", base_model=model_id)  # default params
+    dest = root / "artifacts"
 
-        manifest, log = run_job(backend, spec, dest, timeout_s=900)
+    manifest, log = run_job(backend, spec, dest, timeout_s=1800)
 
-        assert {entry.path for entry in manifest.files} == {
-            "adapter_config.json",
-            "adapter_model.safetensors",
-            "model.json",
-            "dev_predictions.parquet",
-            "decision.json",
-        }
-        assert json.loads((dest / "model.json").read_bytes())["four_bit"] is four_bit
-        predictions = read_dev_predictions(dest / "dev_predictions.parquet")
-        assert len(predictions) == n_dev
-        assert {prediction.label for prediction in predictions} <= set(LABELS)
-        if not four_bit:  # it learned: chance is one in five
-            assert int(manifest.trained_on["dev_correct"]) >= n_dev * 9 // 10
-        peak = _peak_vram_mb(log)
-        assert 0 < peak <= 12 * 1024
-        record_property(f"{name}_peak_vram_mb", peak)
-        record_property(f"{name}_dev_correct", manifest.trained_on["dev_correct"])
+    assert {entry.path for entry in manifest.files} == {
+        "adapter_config.json",
+        "adapter_model.safetensors",
+        "model.json",
+        "dev_predictions.parquet",
+        "decision.json",
+    }
+    config = json.loads((dest / "model.json").read_bytes())
+    assert (config["four_bit"], config["dtype"], config["max_length"]) == (
+        four_bit,
+        "bfloat16",
+        256,
+    )
+    predictions = read_dev_predictions(dest / "dev_predictions.parquet")
+    assert len(predictions) == 10
+    assert {prediction.label for prediction in predictions} <= set(LABELS)
+    if not four_bit:  # it learned: chance is one in five
+        assert int(manifest.trained_on["dev_correct"]) >= 9
+    peak = _peak_vram_mb(log)
+    assert 0 < peak <= 12 * 1024
+
+    # The registered predictor, in this process, gives the answers the worker recorded.
+    monkeypatch.setenv("SUBLEDGER_MODEL_CACHE", str(_REAL_CACHE))
+    parquet = importlib.import_module("pyarrow.parquet")
+    dev = parquet.read_table(root / "inputs" / "dev.parquet", columns=["input_json"])
+    predictor = load_predictor(dest)
+    found = predictor.predict([json.loads(row) for row in dev.column("input_json").to_pylist()])
+    del predictor
+    gc.collect()  # gives the card back to the next size
+    importlib.import_module("torch").cuda.empty_cache()
+    assert [result["label"] for result in found] == [p.label for p in predictions]
+    gap = max(
+        abs(float(str(result["confidence"])) - p.confidence)
+        for result, p in zip(found, predictions, strict=True)
+    )
+    assert gap <= 0.001
+    record_property("peak_vram_mb", peak)
+    record_property("dev_correct", manifest.trained_on["dev_correct"])
+    record_property("predictor_confidence_gap", gap)
+    record_property("seconds", round(time.perf_counter() - started))
 
 
 @pytest.mark.gpu
