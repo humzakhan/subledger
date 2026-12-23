@@ -190,7 +190,7 @@ tool, except the excluded ones.
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
-EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show"})
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
