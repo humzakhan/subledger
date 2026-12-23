@@ -21,11 +21,14 @@ from subledger.backends import (
 )
 from subledger.backends.base import wait_for_job
 from subledger.backends.conformance import WORKER_GROUP
-from subledger.backends.local_cuda import METHODS, LocalCudaBackend
+from subledger.backends.local_cuda import METHODS, LocalCudaBackend, probe_cuda
 from subledger.backends.proc import hold_lock, spawn_detached
+from subledger.backends.rows import read_rows
 from subledger.backends.torch_common import backend as torch_backend
 from subledger.backends.torch_common.device import device_lock_path
-from subledger.backends.torch_common.method import load_method_predictor
+from subledger.backends.torch_common.lora import LORA
+from subledger.backends.torch_common.method import ModelConfig, TrainJob, load_method_predictor
+from subledger.backends.torch_common.params import load_settings
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, PrivacyClass, SubledgerError, canonical_json, sha256_file
 from subledger.testing.splits import write_split_pair
@@ -332,3 +335,70 @@ def test_req_009_34_jobs_queue_for_the_device(
     status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
 
     assert status.state == "succeeded", status.message
+    # The device entry comes from the environment: only safe characters reach the file name.
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "../GPU-1a_2 *?,1")
+    lock = device_lock_path("cuda")
+    assert (lock.name, lock.parent) == ("cuda-GPU-1a_2.lock", device_lock_path("cpu").parent)
+
+
+# What the CUDA probe subprocess imports instead of PyTorch: a card without native bf16.
+_NO_BF16_TORCH = """
+from types import SimpleNamespace
+
+cuda = SimpleNamespace(is_available=lambda: True, is_bf16_supported=lambda **kwargs: False)
+"""
+
+
+def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-009-34: `lora` MUST train adapters within 12 GB of video memory. On a card without
+    native bf16 `local-cuda` does not offer `lora`, and refuses a `lora` job, its training and
+    the load of its adapter."""
+    require_extra()
+    pytest.importorskip("bitsandbytes")
+    registry, cache = tiny_models(tmp_path / "models")
+    root = tmp_path / "project"
+    write_split_pair(root / "inputs")
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "torch.py").write_text(_NO_BF16_TORCH, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(fake))  # read by the subprocess, not by this process
+    backend = LocalCudaBackend(root, registry_path=registry, cache_dir=cache)
+    probe_cuda.cache_clear()
+    try:
+        capabilities = backend.capabilities()
+        with pytest.raises(SubledgerError) as caught:
+            backend.submit(job_spec(root, method="lora", base_model=GENERATIVE))
+    finally:
+        probe_cuda.cache_clear()
+
+    assert (capabilities.ready, capabilities.methods) == (True, ["embedding_head"])
+    assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
+    assert "bf16" in caught.value.message
+    assert not (root / ".subledger").exists()
+
+    # Past `submit`: training and adapter load refuse such a card themselves.
+    monkeypatch.setattr(
+        "subledger.backends.torch_common.lora.compute_dtype", lambda device: "float16"
+    )
+    settings = load_settings(job_spec(root, method="lora", base_model=GENERATIVE))
+    source = ModelSource(registry, cache)
+    weights = source.verified(source.entry(GENERATIVE))
+    rows = read_rows(root / "inputs" / "train.parquet", "category", settings.labels)
+    job = TrainJob(settings, weights, rows, tmp_path / "out", "cpu", 7, log=lambda line: None)
+    config = ModelConfig(
+        base_model=GENERATIVE,
+        revision=str(weights.entry.revision),
+        text_fields=settings.text_fields,
+        classes=settings.labels,
+        max_length=64,
+        batch_size=8,
+        dtype="bfloat16",
+    )
+    for call in (
+        lambda: LORA.train(job),
+        lambda: LORA.load(tmp_path / "out", config, weights, "cpu"),
+    ):
+        with pytest.raises(SubledgerError) as refused:
+            call()
+        assert refused.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
+        assert refused.value.hint == caught.value.hint

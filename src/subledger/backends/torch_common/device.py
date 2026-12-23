@@ -1,6 +1,7 @@
 """The torch device of a job or a prediction: repeatability, VRAM, dtype and the device lock."""
 
 import os
+import re
 from pathlib import Path
 from typing import Final, Literal
 
@@ -51,7 +52,9 @@ def limit_vram() -> int:
 
 
 def compute_dtype(device: str) -> Dtype:
-    """`bfloat16`, or `float16` on a CUDA card without native `bfloat16` (before Ampere)."""
+    """`bfloat16`, or `float16` on a CUDA card without native `bfloat16` (before Ampere).
+
+    `lora` refuses a `float16` card."""
     if device != "cuda":
         return "bfloat16"
     torch = load_ml("torch")
@@ -62,6 +65,7 @@ def compute_dtype(device: str) -> Dtype:
 def device_lock_path(device: str) -> Path:
     """The lock that lets one job at a time use a device, across this user's projects."""
     index = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0] if device == "cuda" else "0"
+    index = re.sub(r"[^A-Za-z0-9_-]", "", index)  # from the environment, and now a file name
     directory = user_cache_dir("subledger") / "locks"
     directory.mkdir(parents=True, exist_ok=True)
     return directory / f"{device}-{index or 'none'}.lock"

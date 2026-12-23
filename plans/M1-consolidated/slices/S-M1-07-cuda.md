@@ -52,6 +52,10 @@ Windows: `spawn` safe entry points; check `bitsandbytes` 4-bit on Windows and re
 - Smoke on the RTX 3080 Ti (12 GB): `pytest -m gpu`, one at a time; record peak memory.
 - Document text is data: it goes in the model input field, never as an instruction.
 
+## Owner overrides
+
+- `docs/spec/SPEC-009-training-backends-and-conformance.md` REQ-009-34 and AC-009-34: coordinator edits 8805f55 (memory cap, `insufficient_vram`, device queueing) and a9e9155 (the bf16 rule for `lora`, and `test_req_009_34_lora_needs_bf16`). These are coordinator spec edits, not builder edits (#31 F-14).
+
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.
