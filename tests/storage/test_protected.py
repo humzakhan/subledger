@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
+import platformdirs
 import pytest
 
 import subledger
@@ -21,7 +22,7 @@ from subledger.storage import (
     ProtectedStore,
     SplitKeys,
 )
-from subledger.storage.binding import binding_path, read_binding
+from subledger.storage.binding import binding_path, read_binding, user_cache_dir, user_data_dir
 from subledger.testing.project import make_project
 
 TASK = "classify-expense"
@@ -332,3 +333,14 @@ def test_req_006_15_filter_excluded_picks_the_key_of_the_frozen_split(tmp_path: 
     assert store.filter_excluded(TASK, rows) == [True, False]
     undated = [SplitKeys(row_id="row_c", group_key="in_c", time=None)]
     _raises(ErrorCode.E_VALIDATION, lambda: store.filter_excluded(TASK, undated))
+
+
+def test_req_010_14_user_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-010-14 (path helper): The cache is `$SUBLEDGER_MODEL_CACHE` when set, otherwise
+    `user_cache_dir("subledger")/models` from `storage`."""
+    local = tmp_path / "cache-home"
+    for name in ("LOCALAPPDATA", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "XDG_CACHE_HOME"):
+        monkeypatch.setenv(name, str(local))
+    assert user_cache_dir("subledger") == Path(platformdirs.user_cache_dir("subledger"))
+    assert user_cache_dir("subledger").is_relative_to(local)
+    assert user_cache_dir("subledger") != user_data_dir()
