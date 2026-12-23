@@ -54,7 +54,7 @@ class Bench:
     def run(self, method: str) -> tuple[JobHandle, Path, ArtifactManifest]:
         backend = load_backend("local-cpu", project_root=self.root)
         handle = backend.submit(self.spec(method))
-        status = wait_for_job(backend, handle)
+        status = wait_for_job(backend, handle, timeout_s=120, poll_s=0.05)
         assert status.state == "succeeded", status.message
         dest = self.root / "artifacts" / method
         return handle, dest, backend.fetch_artifacts(handle, dest)

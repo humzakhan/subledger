@@ -186,14 +186,28 @@ def resolve_output_dir(project_root: Path, output_dir: str) -> Path:
 
 
 def wait_for_job(
-    backend: BackendProtocol, handle: JobHandle, *, poll_seconds: float = 0.05
+    backend: BackendProtocol, handle: JobHandle, *, timeout_s: float, poll_s: float = 0.5
 ) -> JobStatus:
-    """Poll `status` until the job ends. An interrupt cancels the job, then propagates."""
+    """Poll `status` until the job ends: the interim wait until the job runner replaces it.
+
+    After `timeout_s` it tries `cancel` and raises `E_JOB_TIMEOUT`. Any other error, or an
+    interrupt, also tries `cancel` and then propagates. A failing `cancel` never replaces it.
+    """
+    deadline = time.monotonic() + timeout_s
     try:
         while (status := backend.status(handle)).state not in TERMINAL_STATES:
-            time.sleep(poll_seconds)
-    except BaseException:
-        backend.cancel(handle)
+            if time.monotonic() >= deadline:
+                raise SubledgerError(
+                    ErrorCode.E_JOB_TIMEOUT,
+                    "The job did not finish in time.",
+                    "It was told to stop. Run it again.",
+                )
+            time.sleep(poll_s)
+    except BaseException as first:
+        try:
+            backend.cancel(handle)
+        except Exception as err:  # noqa: BLE001 - SPEC-009 1.1: the first error is the one raised
+            first.add_note(f"cancel also failed: {type(err).__name__}")
         raise
     return status
 

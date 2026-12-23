@@ -1,12 +1,22 @@
 import inspect
 from pathlib import Path
+from typing import override
 
 import pytest
 from pydantic import ValidationError
 
-from subledger.backends import BackendProtocol, Capabilities, JobSpec, job_spec_id, load_backend
+from subledger.backends import (
+    BackendProtocol,
+    Capabilities,
+    JobHandle,
+    JobSpec,
+    job_spec_id,
+    load_backend,
+)
+from subledger.backends.base import wait_for_job
 from subledger.backends.local_cpu import LocalCpuBackend
 from subledger.core import ErrorCode, PrivacyClass, SubledgerError
+from subledger.testing.fake_backend import FakeBackend
 
 SIGNATURES = {
     "capabilities": ["self"],
@@ -109,3 +119,27 @@ def test_req_009_05_job_spec_id_stability() -> None:
     ids = {job_spec_id(spec.model_copy(update={name: new})) for name, new in changes.items()}
     assert len(ids) == len(changes)
     assert job_spec_id(spec) not in ids
+
+
+class _Endless(FakeBackend):
+    """A job that never ends; `cancel` is counted and then fails, as a broken backend might."""
+
+    def __init__(self) -> None:
+        super().__init__(finish_after_polls=10**9)
+        self.cancels = 0
+
+    @override
+    def cancel(self, handle: JobHandle) -> None:
+        self.cancels += 1
+        raise OSError("cancel failed")
+
+
+def test_req_009_17_wait_for_job_cancels_on_timeout() -> None:
+    """SPEC-009 1.1: on timeout `wait_for_job` tries cancel and raises `E_JOB_TIMEOUT`; an error
+    raised by that cancel never replaces the first error."""
+    backend = _Endless()
+    handle = backend.submit(JobSpec.model_validate(_values()))
+    with pytest.raises(SubledgerError) as caught:
+        wait_for_job(backend, handle, timeout_s=0.05, poll_s=0.01)
+    assert caught.value.code is ErrorCode.E_JOB_TIMEOUT
+    assert backend.cancels == 1
