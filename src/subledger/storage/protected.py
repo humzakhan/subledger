@@ -50,10 +50,10 @@ CREATE TABLE IF NOT EXISTS approvals(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, record_sha256 TEXT NOT NULL,
   task TEXT NOT NULL, run_id TEXT NOT NULL, report_id TEXT NOT NULL, confirmed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS receipts(
-  report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEXT NOT NULL,
+  report_id TEXT NOT NULL, task TEXT NOT NULL, run_id TEXT NOT NULL,
   project_id TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
   report_sha256 TEXT NOT NULL, artifact_sha256 TEXT NOT NULL, threshold TEXT,
-  created_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, PRIMARY KEY(report_id, run_id));
 """
 
 _M0_DDL: Final = """
@@ -527,28 +527,28 @@ class ProtectedStore:
     # Promotion (SPEC-007 section 1.6). Only `subledger.scoring` calls these.
 
     def write_receipt(self, receipt: Receipt) -> None:
-        """Keep the receipt of one report. The same receipt again is a no-op.
+        """Keep the receipt of one report of one run, replacing an earlier one.
 
-        `E_VALIDATION` when the report id already has a different receipt.
+        Identical runs share a report id, so the key is `(report_id, run_id)` (SPEC-007 1.6).
         """
         values = receipt.model_dump()
         columns = ", ".join(values)
         marks = ", ".join("?" for _ in values)
         with self._transaction() as con:
             con.execute(
-                f"INSERT OR IGNORE INTO receipts ({columns}, created_at) "  # noqa: S608 - field names
+                f"INSERT OR REPLACE INTO receipts ({columns}, created_at) "  # noqa: S608 - field names
                 f"VALUES ({marks}, ?)",
                 (*values.values(), _now()),
             )
-        if self.get_receipt(receipt.report_id) != receipt:
-            raise _invalid("Another receipt already exists for this report.")
 
-    def get_receipt(self, report_id: str) -> Receipt | None:
+    def get_receipt(self, *, report_id: str, run_id: str) -> Receipt | None:
+        """Return the receipt of one report of one run, or None."""
         columns = list(Receipt.model_fields)
         with self._transaction() as con:
             row = con.execute(
-                f"SELECT {', '.join(columns)} FROM receipts WHERE report_id = ?",  # noqa: S608 - field names
-                (report_id,),
+                f"SELECT {', '.join(columns)} FROM receipts "  # noqa: S608 - field names
+                "WHERE report_id = ? AND run_id = ?",
+                (report_id, run_id),
             ).fetchone()
         return None if row is None else Receipt.model_validate(dict(zip(columns, row, strict=True)))
 
