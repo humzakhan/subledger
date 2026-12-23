@@ -24,6 +24,7 @@ def _fields(**changes: object) -> dict[str, object]:
         "shapes": ["classify"],
         "source": "hf:synthetic/model",
         "revision": "a" * 40,
+        "file_sha256": {"config.json": "0" * 64},
         "params_total": 1_000_000,
         "params_active": None,
         "licence": "Apache-2.0",
@@ -96,7 +97,8 @@ def test_req_010_01_loads_packaged_file(tmp_path: Path) -> None:
 def test_req_010_02_verified_requires_fields() -> None:
     """REQ-010-02: `validate_entry` MUST return `incomplete_verified` for a verified entry that
     lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than
-    `rules` and `classical`) `memory_mb`."""
+    `rules` and `classical`) `memory_mb`, or, for `source: hf`, that lacks a 40-character hex
+    `revision` or a non-empty `file_sha256`."""
     assert validate_entry(ModelEntry.model_validate(_fields())) == []
     lacking: list[dict[str, object]] = [
         {"params_total": None},
@@ -104,6 +106,9 @@ def test_req_010_02_verified_requires_fields() -> None:
         {"verified_on": None},
         {"licence": "unverified"},
         {"memory_mb": {}},
+        {"revision": "main"},
+        {"revision": "A" * 40},
+        {"file_sha256": {}},
     ]
     for change in lacking:
         entry = ModelEntry.model_validate(_fields(**change))

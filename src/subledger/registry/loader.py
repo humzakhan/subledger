@@ -1,5 +1,6 @@
 """Load `models.yaml` and answer what a model is allowed to do (SPEC-010 sections 1.1 and 1.2)."""
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from importlib import resources
@@ -15,9 +16,17 @@ from subledger.shapes.enums import Shape
 from subledger.shapes.registry import get_descriptor
 from subledger.taskspec.yamlread import read_yaml
 
-__all__ = ["MAX_PARAMS_TOTAL", "Registry", "check_ladders", "load_registry", "validate_entry"]
+__all__ = [
+    "COMMIT",
+    "MAX_PARAMS_TOTAL",
+    "Registry",
+    "check_ladders",
+    "load_registry",
+    "validate_entry",
+]
 
 MAX_PARAMS_TOTAL: Final = 9_000_000_000
+COMMIT: Final = re.compile(r"[0-9a-f]{40}")  # a pinned revision
 _NO_WEIGHTS: Final = frozenset({ModelKind.RULES, ModelKind.CLASSICAL})
 
 
@@ -33,7 +42,11 @@ def validate_entry(entry: ModelEntry) -> list[str]:
         and entry.licence != "unverified"
         and bool(entry.memory_mb or entry.kind in _NO_WEIGHTS)
     )
-    if entry.verified and not complete:
+    # A downloaded model is pinned to a commit and lists the files to check.
+    unpinned = entry.source.startswith("hf:") and not (
+        entry.file_sha256 and COMMIT.fullmatch(entry.revision or "")
+    )
+    if entry.verified and (unpinned or not complete):
         issues.append("incomplete_verified")
     if not entry.verified and (entry.licence != "unverified" or entry.params_total is not None):
         issues.append("unverified_shape")

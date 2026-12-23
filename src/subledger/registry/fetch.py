@@ -10,16 +10,18 @@ import http.client
 import os
 import re
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path, PurePosixPath
 from typing import Final, Protocol
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.registry.loader import Registry
+from subledger.registry.loader import COMMIT, Registry
 from subledger.registry.models import ModelEntry
 
 __all__ = [
@@ -44,7 +46,6 @@ type OpenUrl = Callable[[str], AbstractContextManager[ByteStream]]
 
 _HUB: Final = "https://huggingface.co"
 _HF_SOURCE: Final = re.compile(r"hf:([A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*)")
-_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 _CHUNK: Final = 1024 * 1024
 _TIMEOUT_SECONDS: Final = 60
 
@@ -65,7 +66,7 @@ def default_cache_dir() -> Path:
 
 def model_dir(entry: ModelEntry, cache_dir: Path) -> Path:
     """The directory of one pinned revision. Only a commit hash names a directory."""
-    if entry.revision is None or _COMMIT.fullmatch(entry.revision) is None:
+    if entry.revision is None or COMMIT.fullmatch(entry.revision) is None:
         message = f"Model {entry.id} has no pinned commit revision."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     return cache_dir / entry.id / entry.revision
@@ -96,6 +97,32 @@ def _refused(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_CHECK_FAILED, message, hint)
 
 
+def _download_failed(err: Exception, name: str) -> SubledgerError:
+    """HTTP 4xx will not change on a retry. Anything else on the network may."""
+    if (
+        isinstance(err, urllib.error.HTTPError)
+        and HTTPStatus.BAD_REQUEST <= err.code < HTTPStatus.INTERNAL_SERVER_ERROR
+    ):
+        message = f"The download of {name} was refused with HTTP {err.code}."
+        hint = "Check the source and the pinned revision of the model in the registry."
+        return SubledgerError(ErrorCode.E_VALIDATION, message, hint)
+    return SubledgerError(ErrorCode.E_BACKEND_TRANSIENT, f"The download of {name} failed.")
+
+
+def _chunks(url: str, name: str, open_url: OpenUrl) -> Iterator[bytes]:
+    """The response body. Only errors of opening and reading it are translated: an error of the
+    consumer is not raised inside this generator."""
+    try:
+        with open_url(url) as body:
+            while chunk := body.read(_CHUNK):
+                yield chunk
+            # `http.client` ends a sized read early without an error when the connection drops.
+            if getattr(body, "length", None):
+                raise http.client.IncompleteRead(b"")
+    except (OSError, http.client.HTTPException) as err:
+        raise _download_failed(err, name) from err
+
+
 def _download(  # noqa: PLR0913 - one call site, every value is needed
     url: str, name: str, target: Path, digest: str, *, staging: Path, open_url: OpenUrl
 ) -> None:
@@ -105,17 +132,14 @@ def _download(  # noqa: PLR0913 - one call site, every value is needed
     temp = Path(temp_name)
     found = hashlib.sha256()
     try:
-        with os.fdopen(handle, "wb") as out, open_url(url) as body:
-            while chunk := body.read(_CHUNK):
+        with os.fdopen(handle, "wb") as out:
+            for chunk in _chunks(url, name, open_url):
                 found.update(chunk)
                 out.write(chunk)
         if found.hexdigest() != digest:
             raise _refused(f"Downloaded file {name} does not match its SHA-256.")
         target.parent.mkdir(parents=True, exist_ok=True)
         temp.replace(target)
-    except (OSError, http.client.HTTPException) as err:
-        message = f"The download of {name} failed."
-        raise SubledgerError(ErrorCode.E_BACKEND_TRANSIENT, message) from err
     finally:
         temp.unlink(missing_ok=True)
 
@@ -141,7 +165,9 @@ def fetch_model(
     extra = [
         p
         for p in present
-        if not p.is_dir() and p.relative_to(directory).as_posix() not in entry.file_sha256
+        # A link to a directory is not a plain directory: `rglob` does not list what it holds.
+        if (p.is_symlink() or p.is_junction() or not p.is_dir())
+        and p.relative_to(directory).as_posix() not in entry.file_sha256
     ]
     if extra:
         name = extra[0].relative_to(directory).as_posix()

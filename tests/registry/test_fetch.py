@@ -3,14 +3,17 @@
 import hashlib
 import io
 import re
+import subprocess
+import sys
 import urllib.error
+from email.message import Message
 from pathlib import Path
 
 import pytest
 
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.registry.fetch import fetch_model
+from subledger.registry.fetch import OpenUrl, fetch_model
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry
 
@@ -53,10 +56,55 @@ def _registry(**changes: object) -> Registry:
     return Registry((ModelEntry.model_validate(fields | changes),))
 
 
-def _refusal(registry: Registry, cache: Path, hub: _Hub) -> ErrorCode:
+def _refusal(registry: Registry, cache: Path, hub: OpenUrl) -> ErrorCode:
     with pytest.raises(SubledgerError) as caught:
         fetch_model(registry, "synthetic-model", cache_dir=cache, open_url=hub)
     return caught.value.code
+
+
+def _answers(status: int) -> OpenUrl:
+    def refuse(url: str) -> io.BytesIO:
+        raise urllib.error.HTTPError(url, status, "synthetic", Message(), None)
+
+    return refuse
+
+
+class _Cut(io.BytesIO):
+    """A response whose connection closed before the announced length arrived."""
+
+    length = 7
+
+
+def _link_directory(link: Path, target: Path) -> None:
+    """A symlinked directory, or on Windows a junction, which needs no privilege."""
+    if sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def _check_errors(tmp_path: Path) -> None:
+    """The error code of each way a download fails, and nothing left in `.partial`."""
+    for status, code in (
+        (401, ErrorCode.E_VALIDATION),
+        (404, ErrorCode.E_VALIDATION),
+        (500, ErrorCode.E_BACKEND_TRANSIENT),
+        (503, ErrorCode.E_BACKEND_TRANSIENT),
+    ):
+        assert _refusal(_registry(), tmp_path / "status", _answers(status)) is code, status
+    cut = _Cut
+    assert (
+        _refusal(_registry(), tmp_path / "cut", lambda _: cut(b"{"))
+        is ErrorCode.E_BACKEND_TRANSIENT
+    )
+
+    # A local write error is not a network error: a directory sits where the file belongs.
+    blocked = tmp_path / "blocked"
+    (blocked / "synthetic-model" / _REVISION / "config.json").mkdir(parents=True)
+    with pytest.raises(OSError, match=r"config\.json"):
+        fetch_model(_registry(), "synthetic-model", cache_dir=blocked, open_url=_Hub(_FILES))
+    for name in ("status", "cut", "blocked"):
+        assert list((tmp_path / name / ".partial").iterdir()) == [], name
 
 
 def test_req_010_14_fetch_pinned_and_hashed(tmp_path: Path) -> None:
@@ -80,6 +128,14 @@ def test_req_010_14_fetch_pinned_and_hashed(tmp_path: Path) -> None:
     # A file the registry does not list is refused.
     (directory / "modeling_custom.py").write_bytes(b"")
     assert _refusal(_registry(), cache, hub) is ErrorCode.E_CHECK_FAILED
+    (directory / "modeling_custom.py").unlink()
+
+    # So is a linked directory it does not list, even an empty one.
+    (tmp_path / "elsewhere").mkdir()
+    _link_directory(directory / "plugins", tmp_path / "elsewhere")
+    assert _refusal(_registry(), cache, hub) is ErrorCode.E_CHECK_FAILED
+
+    _check_errors(tmp_path)
 
     # A file that differs is refused and leaves nothing behind.
     other = tmp_path / "other"
