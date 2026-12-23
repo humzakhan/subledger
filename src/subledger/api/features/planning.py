@@ -74,16 +74,17 @@ def _new_task(request: TaskNewRequest) -> OpResult[BaseModel]:
         message = "Give --recipe, or --name, --description and --label for a custom task."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     project = open_project(request.project)
+    store = project.protected().root
     if request.recipe is not None:
         preset = next((p for p in load_presets() if p.manifest.id == request.recipe), None)
         if preset is None:
             message = "--recipe is not a recipe id of `preset list`."
             raise SubledgerError(ErrorCode.E_VALIDATION, message)
-        install_preset(preset, project.root)
+        install_preset(preset, project.root, store=store)
         spec = preset.task
     else:
         spec = _custom(str(request.name), str(request.description), request.label)
-    saved = save_task(project.root, spec)
+    saved = save_task(project.root, spec, store=store)
     return OpResult(
         data=TaskNewResult(
             task=spec.name,

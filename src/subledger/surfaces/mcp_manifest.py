@@ -8,11 +8,20 @@ from typing import Final
 from subledger.api.catalog import FEATURES
 from subledger.api.features.common import McpTool, compose_tools
 
-__all__ = ["EXCLUDED_OPERATIONS", "FORBIDDEN_WORDS", "TOOLS", "McpTool", "input_fields"]
+__all__ = [
+    "EXCLUDED_OPERATIONS",
+    "FORBIDDEN_WORDS",
+    "REFUSED_UNDER_GUARD",
+    "TOOLS",
+    "McpTool",
+    "input_fields",
+]
 
 EXCLUDED_OPERATIONS: Final = frozenset(
     {"model.promote", "approval.issue", "ledger.show", "data.import"}
 )
+# Not listed and not run when `mcp serve` starts in an agent session (REQ-013-45).
+REFUSED_UNDER_GUARD: Final = frozenset({"project_init"})
 FORBIDDEN_WORDS: Final = (
     "holdout",
     "promote",

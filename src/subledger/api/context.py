@@ -9,11 +9,12 @@ from subledger.core.errors import ErrorCode, OpFailure, SubledgerError, WarningI
 from subledger.storage.project import Project
 from subledger.storage.records import FrozenControls
 from subledger.storage.runs import RunRecord, RunStore
+from subledger.taskspec.files import read_task_bytes
 from subledger.taskspec.loader import (
     TaskSpecError,
     TaskSpecIssue,
     TaskSpecIssues,
-    load_task_file,
+    load_task_bytes,
 )
 from subledger.taskspec.models import TaskSpec
 
@@ -45,10 +46,13 @@ def open_project(flag: Path | None) -> Project:
 def load_task(project: Project, name: str) -> TaskSpec:
     """Load `tasks/<name>/task.yaml`. Issues carry a pointer and a code, never a value."""
     path = project.paths().task_dir(name) / "task.yaml" if _TASK_NAME.fullmatch(name) else None
-    if path is None or not path.is_file():
+    data = None
+    if path is not None and not path.is_dir():
+        data = read_task_bytes(path, root=project.root, store=project.protected().root)
+    if data is None:
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "No task with that name in this project.")
     try:
-        return load_task_file(path)
+        return load_task_bytes(data, name)
     except TaskSpecError as err:
         # An issue message can quote a value, for example a class name (REQ-013-35).
         issues = [TaskSpecIssue(path=i.path, code=i.code, message=i.code) for i in err.issues]
