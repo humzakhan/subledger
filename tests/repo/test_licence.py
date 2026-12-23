@@ -97,6 +97,9 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         uncited: unpinned,
         cited: {},
         cited.replace("fakeref==1.0", "fakeref==0.9"): {"fakeref": "licence_unknown"},
+        # An ADR that does not exist, and a longer word that only holds the letters.
+        cited.replace("ADR-025", "ADR-999"): unpinned,
+        cited.replace("ADR-025", "BADR-1234x"): unpinned,
     }
     for pins, refused in expected.items():
         allowlist = licence_scan.parse_allowlist(names + pins)

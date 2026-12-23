@@ -40,7 +40,7 @@ _LICENCE_REF = re.compile(r"LicenseRef-", re.IGNORECASE)
 _NVIDIA = re.compile(r"NVIDIA", re.IGNORECASE)
 _NVIDIA_EXTRA = "cuda"
 _NVIDIA_ADR = "ADR-022"
-_ADR_CITATION = re.compile(r"ADR-\d{3}")
+_ADR_CITATION = re.compile(r"\bADR-(\d{3})\b")
 _LICENCE_FIELD_PREFIX_CHARS = 200  # a long `License` field is the licence text, not a name
 _NO_LICENCE_VALUES = frozenset({"", "unknown", "none", "n/a"})
 _VERSION_VARIABLES = frozenset({"python_version", "python_full_version"})
@@ -257,6 +257,12 @@ def _meaningful(licences: list[str]) -> list[str]:
     return [value for value in licences if value.strip().lower() not in _NO_LICENCE_VALUES]
 
 
+def _cites_adr(note: str) -> bool:
+    """Whether `note` names an ADR that `docs/adr/` holds."""
+    records = _REPO_ROOT / "docs" / "adr"
+    return any(any(records.glob(f"ADR-{n}-*.md")) for n in _ADR_CITATION.findall(note))
+
+
 def _classify(licences: list[str], *, cited: bool, stands_in: bool) -> str | None:
     """Return the failure code for a licence list, or None when it is acceptable.
 
@@ -332,7 +338,7 @@ def _licence_finding(
             detail = f"reachable without the {_NVIDIA_EXTRA} extra"
             return Finding("licence_nvidia", name, version, detail)
 
-    cited = pin is not None and _ADR_CITATION.search(pin.partition("|")[2]) is not None
+    cited = pin is not None and _cites_adr(pin.partition("|")[2])
     code = _classify(licences, cited=cited, stands_in=stands_in)
     if code is None or (code == "licence_gpl" and _normal(name) in allowlist):
         return None
