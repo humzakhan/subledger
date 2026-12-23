@@ -134,8 +134,9 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
             until(lambda: heartbeat(record).read_bytes() != first)
             return super().submit(job)
 
-    record = bench.submit(bench.spec(bench.new_run()), Slow())
-    assert record.state is JobState.SUCCEEDED
+    record = bench.queue()
+    done = runner.run_worker(bench.project, record.job_id, Slow(), poll_interval_ms=1)
+    assert done.state is JobState.SUCCEEDED
 
     # With a handle, the lost job's backend is asked to stop; its errors do not matter.
     class Holder(FakeBackend):
