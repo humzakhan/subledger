@@ -28,6 +28,7 @@ from subledger.storage.records import (
     HoldoutState,
     ProtectedControls,
     Receipt,
+    SplitKeys,
 )
 
 __all__ = [
@@ -40,6 +41,7 @@ __all__ = [
     "ProtectedControls",
     "ProtectedStore",
     "Receipt",
+    "SplitKeys",
 ]
 
 # Added in M1 (SPEC-007 section 1.6). `open` adds them to an older store (REQ-001-43).
@@ -489,12 +491,13 @@ class ProtectedStore:
 
     # The later import (SPEC-006 section 1.4). Only `subledger.data` calls this.
 
-    def filter_excluded(self, task: str, keys: Sequence[str]) -> list[bool]:
-        """Say, per split key, whether the frozen split sends a later row to the holdout.
+    def filter_excluded(self, task: str, rows: Sequence[SplitKeys]) -> list[bool]:
+        """Say, per row, whether the frozen split sends a later row to the holdout.
 
-        The key is the row's `time_field` value for `time`, its group key for `group` and its row
-        id for `random`. The answer follows from the frozen split and the salt alone. No holdout
-        row is read, so it says nothing about what the holdout holds (REQ-006-15).
+        The frozen split method picks the key: the time value for `time`, the group key for `group`
+        and the row id for `random`. A `time` split raises `E_VALIDATION` for a row with no time.
+        The answer follows from the frozen split and the salt alone. No holdout row is read, so it
+        says nothing about what the holdout holds (REQ-006-15).
         """
         locked = self._frozen(task)
         if locked is None:
@@ -502,12 +505,22 @@ class ProtectedStore:
                 ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout of this task is not locked."
             )
         split = locked[0].split
-        if split["method"] == "time":
-            cutoff = split["cutoff"]
+        method = split.get("method")
+        if method == "time":
+            cutoff = split.get("cutoff")
             if not isinstance(cutoff, dict):
                 raise _invalid("The frozen time split has no cutoff.")
             holdout_cut = str(cutoff["holdout_cut"])
-            return [key >= holdout_cut for key in keys]
+            times = [row.time for row in rows if row.time is not None]
+            if len(times) != len(rows):
+                raise _invalid("A row has no time value, and the frozen split is by time.")
+            return [time >= holdout_cut for time in times]
+        if method == "group":
+            keys = [row.group_key for row in rows]
+        elif method == "random":
+            keys = [row.row_id for row in rows]
+        else:
+            raise _invalid("The frozen split names no known method.")
         start = int(str(split["train"])) + int(str(split["dev"]))
         return [self.bucket(key) >= start for key in keys]
 
