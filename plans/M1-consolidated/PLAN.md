@@ -61,7 +61,9 @@ that needs a file it does not own stops and reports.
 Shared expectation files. A slice that owns a feature module (`src/subledger/api/features/<name>.py`)
 registers that module's operations itself. It may add the expected entries those operations create to
 `tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py` and
-`tests/surfaces/test_mcp_manifest.py`. It edits only the expected entries, never the test logic. The coordinator
+`tests/surfaces/test_mcp_manifest.py`. It may also add its operations' output types to `src/subledger/api/schemas.py`, their entries to
+`src/subledger/surfaces/mcp_manifest.py` and their expected entries to `tests/surfaces/test_mcp_server.py`.
+It edits only these entries, never the test logic. The coordinator
 resolves merge conflicts in these files. S-M1-09 keeps the test logic.
 
 | Slice | Paths |
