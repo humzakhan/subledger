@@ -331,7 +331,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-34** `[REQ-009-34]` `tests/backends/test_local_cuda.py::test_req_009_34_lora_smoke`, `tests/backends/test_torch_common.py::test_req_009_34_insufficient_vram`, `tests/backends/test_torch_common.py::test_req_009_34_jobs_queue_for_the_device`, `tests/backends/test_torch_common.py::test_req_009_34_lora_needs_bf16`
 - **AC-009-35** `[REQ-009-35]` `tests/backends/test_torch_common.py::test_req_009_35_offline_weights`
 - **AC-009-36** `[REQ-009-36]` `tests/backends/test_local_cuda.py::test_req_009_36_lineage_and_tolerance`
-- **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`, `tests/backends/test_local_mlx.py::test_req_009_37_metal_oom_is_insufficient_vram`
+- **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`, `tests/backends/test_local_mlx.py::test_req_009_37_metal_oom_is_insufficient_vram`, `tests/backends/test_local_mlx.py::test_req_009_37_cache_limit_set_before_load`
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 - **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
 
