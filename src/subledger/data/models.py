@@ -51,6 +51,7 @@ class CarveRequest(ImportRequest):
     """The first file of a task. With `resume`, `file` is ignored."""
 
     resume: bool = False
+    content: bytes | None = None  # the bytes of `file`, when the caller has opened it
 
 
 class ImportResult(_Model):

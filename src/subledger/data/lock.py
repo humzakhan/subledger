@@ -43,6 +43,7 @@ def project_lock(project: Project, timeout_s: float = 30) -> Generator[None]:
     path = project.root / ".subledger" / "lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("ab") as handle:
+        handle.seek(0)  # Windows locks from the position, so every holder locks the first byte
         deadline = time.monotonic() + timeout_s
         while not _try_lock(handle.fileno()):
             if time.monotonic() >= deadline:

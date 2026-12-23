@@ -89,7 +89,7 @@ def import_rows(
 
 
 def _import(project: Project, spec: TaskSpec, request: ImportRequest) -> OpResult[ImportResult]:
-    content, table = read_caller_source(request.file, project.root)
+    content, table = read_caller_source(request.file, project)
     validated = validate_rows(spec, table, request.mapping)
     kept = _split_after_carve(project, spec, validated.records)
     n_excluded = len(validated.records) - len(kept)

@@ -10,7 +10,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict
 
 from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
-from subledger.core.ids import content_id, sha256_file
+from subledger.core.ids import content_id, sha256_bytes, sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
 from subledger.data.dataset import (
@@ -19,7 +19,14 @@ from subledger.data.dataset import (
     quarantine_counts,
     write_dataset_files,
 )
-from subledger.data.importer import Validated, read_source, validate_rows
+from subledger.data.importer import (
+    SourceTable,
+    Validated,
+    read_source,
+    read_source_bytes,
+    validate_rows,
+)
+from subledger.data.lock import project_lock
 from subledger.data.models import CarveRequest, ImportMapping, ImportResult
 from subledger.data.split import EVALUATION_KIND, partition, time_cutoffs
 from subledger.shapes.classify import payee_key
@@ -151,11 +158,11 @@ def _check_usable(spec: TaskSpec, records: list[DatasetRecord]) -> int:
 def _prepare(
     project: Project,
     spec: TaskSpec,
-    source: Path,
+    table: SourceTable,
     provenance: Provenance,
     mapping: ImportMapping | None,
 ) -> _Prepared:
-    validated = validate_rows(spec, read_source(source), mapping)
+    validated = validate_rows(spec, table, mapping)
     records, cutoff = _assign(project, spec, validated.records)
     n_missing = _check_usable(spec, records)
     ds_id = content_id(
@@ -241,8 +248,10 @@ def _start(
     source = request.file.resolve()
     if not source.is_file():
         raise _invalid("The source file does not exist.")
-    digest = sha256_file(source)
-    prepared = _prepare(project, spec, source, request.provenance, request.mapping)
+    content = source.read_bytes() if request.content is None else request.content
+    digest = sha256_bytes(content)
+    table = read_source_bytes(content, source.suffix.lower(), project.root)
+    prepared = _prepare(project, spec, table, request.provenance, request.mapping)
     if sha256_file(source) != digest:
         raise _mismatch()
     if project.protected().has_holdout_rows(spec.name):
@@ -301,7 +310,7 @@ def _resume(project: Project, spec: TaskSpec, environ: Mapping[str, str]) -> _Pl
     prepared = _prepare(
         project,
         spec,
-        original,
+        read_source(original),
         provenance,
         None if mapping is None else ImportMapping.model_validate(mapping),
     )
@@ -395,6 +404,19 @@ def carve(
     env = os.environ if environ is None else environ
     reached: Callable[[CarveStep], None] = checkpoint or (lambda _step: None)
     spec = _load_spec(project, request.task)
+    with project_lock(project):
+        return _carve(project, spec, request, scorer=scorer_hash, env=env, reached=reached)
+
+
+def _carve(  # noqa: PLR0913 - the arguments of `carve`, with the spec it loaded
+    project: Project,
+    spec: TaskSpec,
+    request: CarveRequest,
+    *,
+    scorer: str,
+    env: Mapping[str, str],
+    reached: Callable[[CarveStep], None],
+) -> OpResult[ImportResult]:
     store = project.protected()
     state = store.holdout_state(spec.name)
     if state.locked:
@@ -411,7 +433,7 @@ def carve(
         _refuse_agent(env, request.provenance)
         plan = _start(project, spec, request)
     reached("recorded")
-    _finish(project, spec, plan, _frozen(project, spec, plan, scorer_hash), reached)
+    _finish(project, spec, plan, _frozen(project, spec, plan, scorer), reached)
     summary = plan.summary
     result = ImportResult(
         ds_id=plan.ds_id,

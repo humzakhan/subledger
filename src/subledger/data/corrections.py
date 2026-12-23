@@ -1,25 +1,28 @@
 """`data.correct` and the applied corrections (SPEC-006 section 1.7, REQ-006-26).
 
 Whether a correction is applied follows from the visible rows alone. Nothing here opens the
-protected store: a row the caller can see shares its split key with itself, so the post-lock
-exclusion rule (REQ-006-15) can never send its corrected copy to the holdout.
+protected store. A corrected row keeps the split of its source row, and the post-lock exclusion
+rule (REQ-006-15) is not applied to it again. Under a `random` split the key is the row id,
+which changes with the label, so that rule could answer differently for the corrected copy.
 """
 
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
+import duckdb
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.checks.base import CheckStatus, Target
 from subledger.checks.runner import CheckItem, run_checks
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, content_id, random_id
 from subledger.core.types import JsonValue
+from subledger.data.importer import glob_literal
 from subledger.data.lock import project_lock
-from subledger.storage.parquet import read_parquet
 from subledger.storage.project import Project
 from subledger.storage.records import Provenance
 from subledger.taskspec.loader import load_task_file
@@ -101,20 +104,36 @@ def _check_output(spec: TaskSpec, output: dict[str, JsonValue]) -> None:
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
 
 
+def _dataset_row(project: Project, task: str, row_id: str) -> tuple[str, Path] | None:
+    """The `input_json` and dataset folder of a visible train or dev row. Only that row is read."""
+    found = (project.root / "data" / task).glob("ds_*/rows.parquet")
+    paths = [glob_literal(path) for path in sorted(found) if not path.parent.suffix]  # no .partial
+    if not paths:
+        return None
+    con = duckdb.connect()
+    try:
+        row = con.execute(
+            "SELECT input_json, filename FROM read_parquet(?, filename = true) "
+            "WHERE row_id = ? AND split IN ('train', 'dev') ORDER BY filename LIMIT 1",
+            [paths, row_id],
+        ).fetchone()
+    except duckdb.Error as err:
+        raise _changed() from err
+    finally:
+        con.close()
+    return None if row is None else (str(row[0]), Path(str(row[1])).parent)
+
+
 def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str, Provenance] | None:
     """The `(row id, input_json, provenance)` that a correction of `row_id` supersedes.
 
     `None` when the caller cannot see a train or dev row with that ID.
     """
-    folders = sorted((project.root / "data" / task).glob("ds_*"))
-    for folder in folders:
-        if folder.suffix or not (folder / "rows.parquet").is_file():  # not a `.partial` one
-            continue
-        table = read_parquet(folder / "rows.parquet", ["row_id", "split", "input_json"])
-        for row in table.rows:
-            if row["row_id"] == row_id and row["split"] in {"train", "dev"}:
-                manifest = json.loads((folder / "manifest.json").read_bytes())
-                return row_id, str(row["input_json"]), manifest["provenance"]
+    stored = _dataset_row(project, task, row_id)
+    if stored is not None:
+        input_json, folder = stored
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        return row_id, input_json, manifest["provenance"]
     for item in read_corrections(project, task):
         if item.row_id == row_id:  # a correction of a correction
             return item.source_row_id, item.input_json, item.provenance
@@ -122,10 +141,13 @@ def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str,
 
 
 def _append(project: Project, task: str, name: str, line: bytes) -> None:
+    """Add one line. The caller holds the project lock."""
     path = project.root / "data" / task / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    before = path.read_bytes() if path.is_file() else b""
-    atomic_write_bytes(path, before + line + b"\n")
+    with path.open("ab") as handle:
+        handle.write(line + b"\n")
+        handle.flush()
+        os.fsync(handle.fileno())
 
 
 def correct(
