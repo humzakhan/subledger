@@ -178,6 +178,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
         "maconly": "licence_agpl"
     }
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
+    # ADR-025 there too: a line that records no declared licence needs an ADR.
+    undeclared = "maconly==1.0: none declared | reviewed\n"
+    assert codes(cuda_only, nvidia + undeclared) == {"maconly": "licence_unknown"}
+    assert codes(cuda_only, nvidia + undeclared.replace("reviewed", "ADR-025")) == {}
     with pytest.raises(ValueError, match="licence \\| review note"):
         licence_scan.parse_allowlist("maconly==1.0: MIT\n")
 

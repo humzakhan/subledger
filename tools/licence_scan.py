@@ -267,8 +267,8 @@ def _classify(licences: list[str], *, cited: bool, stands_in: bool) -> str | Non
     """Return the failure code for a licence list, or None when it is acceptable.
 
     `cited` says that a reviewed `name==version` line covers this package and that its note cites
-    an ADR. `stands_in` says that the installed distribution declares no licence, so `licences`
-    holds what that line records.
+    an ADR. `stands_in` says that no licence is declared, so `licences` holds what that line
+    records.
     """
     meaningful = _meaningful(licences)
     if not meaningful or (stands_in and not cited):
@@ -318,6 +318,7 @@ def _licence_finding(
             detail = "add a name==version allowlist entry with its licence"
             return Finding("licence_unreviewed", name, version, detail)
         licences = pinned
+        stands_in = pinned[0].lower().startswith("none declared")
     else:
         installed, problem = _installed(node, search_path)
         if installed is None:
