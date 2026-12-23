@@ -14,6 +14,7 @@ from subledger.surfaces.mcp_manifest import (
 
 # The M0 table of SPEC-013 section 1.9: tool, profile, operation, CLI path, input fields.
 _TABLE = [
+    ("submit_correction", "use", "data.correct", "data correct", "task row_id correct_output"),
     ("predict", "use", "predict.run", "predict run", "task run? input? file? project?"),
     ("project_init", "research", "project.init", "project init", "path name?"),
     (
@@ -22,6 +23,13 @@ _TABLE = [
         "data.carve",
         "data carve",
         "task file? provenance mapping_file? resume? project?",
+    ),
+    (
+        "data_profile",
+        "research",
+        "data.profile",
+        "data profile",
+        "task dataset? file? mapping_file? project?",
     ),
     (
         "task_run",
@@ -81,7 +89,7 @@ def test_req_013_26_forbidden_words_and_operations() -> None:
     names = [tool.name for tool in TOOLS]
     names += [field for tool in TOOLS for field in input_fields(tool)]
     assert [(n, w) for n in names for w in FORBIDDEN_WORDS if w in n.lower()] == []
-    assert {"approval.issue", "model.promote", "ledger.show"} == EXCLUDED_OPERATIONS
+    assert {"approval.issue", "model.promote", "ledger.show", "data.import"} == EXCLUDED_OPERATIONS
     assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS
 
 

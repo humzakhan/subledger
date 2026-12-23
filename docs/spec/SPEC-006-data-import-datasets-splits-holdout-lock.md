@@ -57,6 +57,8 @@ and column `currency` for the currency.
 class ImportRequest(BaseModel):
     task: str
     file: Path                                 # .csv (UTF-8, header row, BOM allowed) or .parquet
+                                               # CSV is read as RFC 4180, every field a string: the header is the first line,
+                                               # spaces are data, and a row with a different field count fails the file (M1)
     provenance: Literal["real", "synthetic"]   # required, no default
     mapping: ImportMapping | None = None
     strict: bool = False                       # M1: any quarantined row -> E_CHECK_FAILED (exit 3)
@@ -71,6 +73,7 @@ class ImportResult(BaseModel):                 # also the result of a carve
     n_train: int; n_dev: int
     n_holdout: int | None                      # carve only; a total, never per class
     n_excluded: int = 0                        # M1 import only (REQ-006-15); always 0 in M0
+    n_duplicates_dropped: int = 0              # M1: exact duplicate rows dropped within the file (REQ-006-06)
     n_quarantined: int; quarantine_by_reason: dict[str, int]   # reasons are validity reasons only (schema_invalid, amount_unparsable)
     holdout_locked: bool
     tier: Literal["T0", "T1"]                  # T1 after a carve that moved the source file
@@ -259,7 +262,7 @@ no command reads it: a person handles it by hand.
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-006-26** `[M1 · S-M1-04]` `data.correct` (MCP `submit_correction`) MUST take a `row_id`, MUST apply the correction (a row that keeps the split and provenance of its source row; the post-lock exclusion rule of REQ-006-15 is not re-applied to it) only when that ID is a train or dev row already visible to the agent, MUST queue every other ID for a person without applying it, MUST decide which from the visible rows alone without reading the protected store, MUST never write to the protected store, and MUST return the same response in both cases, and MUST make an applied correction supersede its source row in `select_rows` (latest correction wins, never counted as a label conflict); the test MUST submit the same correction over neighbouring holdouts and find all observable agent state identical: `data profile` counts, `dataset_hash`, visible rows and the tool response.
-- **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value; after carve, per-class counts cover train and dev only (REQ-006-20).
+- **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value. The band compares the largest class count with the smallest over labelled rows: `very_skewed` when there are fewer than two classes or the largest is at least 10 times the smallest, else `skewed` when it is at least 3 times, else `balanced`. After carve, per-class counts cover train and dev only (REQ-006-20).
 
 ## 3 Acceptance
 

@@ -31,6 +31,11 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
     calls = {
         ("project", "init"): [str(tmp_path / "second")],
         ("data", "carve"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
+        ("data", "import"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
+        ("data", "profile"): [*task, "--dataset", project.dataset_id],
+        ("data", "correct"): [
+            *task, "--row-id", "row_0000000000000000", "--correct-output", '{"category":"meals"}'
+        ],
         ("run", "start"): [*task, "--dataset", project.dataset_id],
         ("eval", "run"): [*task, "--run", run_id],
         ("model", "promote"): [*task, "--run", run_id],
