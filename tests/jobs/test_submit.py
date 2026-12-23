@@ -5,8 +5,7 @@ import pytest
 from subledger.core import ErrorCode, SubledgerError
 from subledger.jobs.models import SubmitPlan, SubmitRequest
 from subledger.jobs.service import submit_job
-from subledger.testing.fake_backend import FakeBackend
-from tests.jobs.conftest import NullRunner
+from tests.jobs.conftest import NullRunner, Predicting
 
 
 def test_req_008_31_local_jobs_quote_zero(bench) -> None:
@@ -20,7 +19,7 @@ def test_req_008_31_local_jobs_quote_zero(bench) -> None:
         )
 
     spec = bench.spec(bench.new_run())
-    plan = submit(spec, FakeBackend(), dry_run=True).data
+    plan = submit(spec, Predicting(), dry_run=True).data
     assert plan == SubmitPlan(
         backend="fake",
         quote_micro_usd=0,
@@ -30,14 +29,14 @@ def test_req_008_31_local_jobs_quote_zero(bench) -> None:
     )
     ledger = bench.project.protected().root
     before = {path: path.read_bytes() for path in ledger.rglob("*") if path.is_file()}
-    record = submit(spec, FakeBackend()).data
+    record = submit(spec, Predicting()).data
     assert (record.quote_micro_usd, record.reserved_micro_usd) == (0, 0)
     assert {path: path.read_bytes() for path in ledger.rglob("*") if path.is_file()} == before
     with pytest.raises(SubledgerError) as raised:
-        submit(spec, FakeBackend(quote_micro_usd=1))
+        submit(spec, Predicting(quote_micro_usd=1))
     assert raised.value.code is ErrorCode.E_BUDGET_WOULD_EXCEED
     # Data a job reads stays inside the project (SPEC-001 section 1.5).
     for update in ({"train_path": "../outside.parquet"}, {"dev_path": str(bench.root.parent)}):
         with pytest.raises(SubledgerError) as raised:
-            submit(spec.model_copy(update=update), FakeBackend())
+            submit(spec.model_copy(update=update), Predicting())
         assert raised.value.code is ErrorCode.E_VALIDATION

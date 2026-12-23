@@ -7,8 +7,7 @@ from subledger.backends.proc import is_locked
 from subledger.jobs.models import JobState
 from subledger.jobs.runner import SubprocessRunner
 from subledger.jobs.service import cancel_job, refresh, wait_job
-from subledger.testing.fake_backend import FakeBackend
-from tests.jobs.conftest import until
+from tests.jobs.conftest import Predicting, until
 
 
 def _gone(pid: int) -> bool:
@@ -26,7 +25,7 @@ def test_req_008_32_detach_and_cancel_tree(bench, plugin) -> None:
     plugin()
     (bench.root / "hang").touch()  # this backend ignores `cancel` and starts a child of its own
     spec = bench.spec(bench.new_run(), backend="slow")
-    record = bench.submit(spec, FakeBackend(), SubprocessRunner())
+    record = bench.submit(spec, Predicting(), SubprocessRunner())
     job_dir = bench.project.paths().job_dir(record.job_id)
     child = bench.root / "child.lock"
     until(lambda: JobState.RUNNING in bench.states(record) and is_locked(child))
@@ -44,9 +43,9 @@ def test_req_008_32_detach_and_cancel_tree(bench, plugin) -> None:
 def test_req_008_33_one_training_job(bench) -> None:
     """REQ-008-33: At most one local training job MUST run at a time per machine; a second job
     MUST stay queued until the first is terminal or its worker is lost."""
-    first_backend = FakeBackend(finish_after_polls=10**9)
+    first_backend = Predicting(finish_after_polls=10**9)
     first = bench.queue(first_backend)
-    second_backend = FakeBackend()
+    second_backend = Predicting()
     one = bench.work_in_thread(first.job_id, first_backend)
     until(lambda: JobState.RUNNING in bench.states(first))
     second = bench.queue(second_backend)  # only now: nothing beats for a job with no worker

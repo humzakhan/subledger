@@ -6,9 +6,8 @@ from subledger.api.registry import invoke
 from subledger.core import Envelope, ErrorCode
 from subledger.jobs.models import JobState
 from subledger.taskspec.loader import load_task_file
-from subledger.testing.fake_backend import FakeBackend
 from subledger.testing.project import write_task
-from tests.jobs.conftest import Bench, until
+from tests.jobs.conftest import Bench, Predicting, until
 
 
 def _call(bench, operation: str, **request: str | int) -> Envelope:
@@ -18,7 +17,7 @@ def _call(bench, operation: str, **request: str | int) -> Envelope:
 def test_req_008_28_job_status_and_list_commands(bench) -> None:
     """REQ-008-28: `refresh` MUST take the job state from the last `StateEvent`; `job status` and
     `job list` answer with it."""
-    done = bench.submit(bench.spec(bench.new_run()), FakeBackend())
+    done = bench.submit(bench.spec(bench.new_run()), Predicting())
     other = bench.queue()
 
     status = _call(bench, "job.status", job=done.job_id)
@@ -38,8 +37,8 @@ def test_req_008_28_job_status_and_list_commands(bench) -> None:
 def test_req_008_19_job_wait_command(bench) -> None:
     """REQ-008-19: `wait_job` MUST map `succeeded` to `ok`, `failed` to `E_JOB_FAILED` and a
     passed `timeout_s` to `E_JOB_TIMEOUT`."""
-    done = bench.submit(bench.spec(bench.new_run()), FakeBackend())
-    failed = bench.submit(bench.spec(bench.new_run()), FakeBackend(fail_at=1))
+    done = bench.submit(bench.spec(bench.new_run()), Predicting())
+    failed = bench.submit(bench.spec(bench.new_run()), Predicting(fail_at=1))
     waiting = bench.queue()
 
     assert _call(bench, "job.wait", job=done.job_id).ok
@@ -55,7 +54,7 @@ def test_req_008_19_job_wait_command(bench) -> None:
 def test_req_008_20_job_cancel_command(bench) -> None:
     """REQ-008-20: `cancel_job` MUST be idempotent, and cancelling a terminal job MUST return ok
     with an `already_terminal` warning."""
-    backend = FakeBackend(finish_after_polls=10**9)
+    backend = Predicting(finish_after_polls=10**9)
     record = bench.queue(backend)
     worker = bench.work_in_thread(record.job_id, backend)
     until(lambda: JobState.RUNNING in bench.states(record))
@@ -80,7 +79,7 @@ def test_req_013_31_job_events_withholds_backend_log_text(bench, privacy_class: 
     bench = Bench(bench.project, load_task_file(task), bench.submitted)
     sentinel = "zqrowsentinel"
 
-    class Talkative(FakeBackend):
+    class Talkative(Predicting):
         def logs(self, handle, offset=0):
             chunk = super().logs(handle, offset)
             lines = [f"{line} {sentinel}" for line in chunk.lines]

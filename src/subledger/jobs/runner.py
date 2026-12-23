@@ -20,7 +20,7 @@ from typing import Final, Protocol
 from subledger.backends.base import BackendProtocol, JobHandle, JobStatus, verify_manifest
 from subledger.backends.predictions import DEV_PREDICTIONS_FILE
 from subledger.backends.proc import hold_lock, spawn_detached
-from subledger.core import SubledgerError, atomic_write_bytes
+from subledger.core import ErrorCode, SubledgerError, atomic_write_bytes
 from subledger.jobs import store
 from subledger.jobs.events import CostDraft, LogDraft, ProgressDraft
 from subledger.jobs.models import TERMINAL_JOB_STATES, JobRecord, JobState
@@ -46,6 +46,7 @@ _HEARTBEAT_SECONDS: Final = WORKER_POLL_MS / 1000
 # (`ValueError`). Anything else, a single word included, may quote a row.
 _CODE_WORD: Final = re.compile(r"[a-z0-9]+(_[a-z0-9]+)+|[A-Za-z]+(Error|Exception)")
 _HASH_MISMATCH: Final = "artifact_hash_mismatch"
+_NO_PREDICTIONS: Final = "dev_predictions_missing"
 
 
 class JobRunner(Protocol):
@@ -250,9 +251,9 @@ class _Supervisor:
             try:
                 self._collect(handle)
             except SubledgerError as err:
-                if err.message != _HASH_MISMATCH:
+                if err.message not in (_HASH_MISMATCH, _NO_PREDICTIONS):
                     raise
-                store.move(self._job, JobState.FAILED, reason=_HASH_MISMATCH)
+                store.move(self._job, JobState.FAILED, reason=err.message)
             else:
                 store.move(self._job, JobState.SUCCEEDED)
 
@@ -261,9 +262,10 @@ class _Supervisor:
         artifacts = self._job.run_dir / "artifacts" / safe_segment(self._job.spec.method)
         self._backend.fetch_artifacts(handle, artifacts)
         manifest = verify_manifest(artifacts)
-        if any(entry.path == DEV_PREDICTIONS_FILE for entry in manifest.files):
-            target = self._job.run_dir / "predictions.parquet"
-            atomic_write_bytes(target, (artifacts / DEV_PREDICTIONS_FILE).read_bytes())
+        if all(entry.path != DEV_PREDICTIONS_FILE for entry in manifest.files):
+            raise SubledgerError(ErrorCode.E_VALIDATION, _NO_PREDICTIONS)
+        target = self._job.run_dir / "predictions.parquet"
+        atomic_write_bytes(target, (artifacts / DEV_PREDICTIONS_FILE).read_bytes())
         store.update(self._job, artifacts_fetched=True)
 
 
