@@ -48,14 +48,14 @@ subledger = "subledger.surfaces.launcher:main"
 # module is not installed raises E_BACKEND_UNAVAILABLE when it is loaded.
 [project.entry-points."subledger.backends"]
 local-cpu = "subledger.backends.local_cpu:LocalCpuBackend"
-fake = "subledger.backends.fake:FakeBackend"
+fake = "subledger.testing.fake_backend:make_fake_backend"
 local-cuda = "subledger.backends.local_cuda:LocalCudaBackend"
 local-mlx = "subledger.backends.local_mlx:LocalMlxBackend"
 
 # A predictor loader takes the artifact directory and its verified manifest.
 [project.entry-points."subledger.predictors"]
 local-cpu = "subledger.backends.local_cpu.predictor:load_local_predictor"
-fake = "subledger.backends.fake:load_fake_predictor"
+fake = "subledger.testing.fake_backend:load_fake_predictor"
 local-cuda = "subledger.backends.local_cuda:load_cuda_predictor"
 local-mlx = "subledger.backends.local_mlx:load_mlx_predictor"
 
@@ -69,6 +69,7 @@ dev = [
     "import-linter>=2",
     "types-PyYAML",
     "types-jsonschema",
+    "hatchling==1.33.0",  # offline wheel builds (REQ-010-01)
 ]
 
 [tool.hatch.build.targets.wheel]

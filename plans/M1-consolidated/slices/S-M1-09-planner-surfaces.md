@@ -72,7 +72,7 @@ M. Budget: 60 agent minutes.
 - `planner` imports nothing from `scoring` and reads no `report.json`; add that import-linter contract.
 - A file outside "Owns" is not edited. Stop and report it.
 - Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
-  `core.inputs.open_caller_output` (REQ-001-37).
+  `core.inputs.open_caller_output` (REQ-001-37), passing `store=project.protected().root` whenever a project is open.
 
 ## Done when
 

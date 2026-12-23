@@ -1,5 +1,6 @@
 """Records kept in the protected store (SPEC-001 section 1.7)."""
 
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, StrictInt
@@ -16,6 +17,7 @@ __all__ = [
     "ProtectedControls",
     "Provenance",
     "Receipt",
+    "SplitKeys",
 ]
 
 Provenance = Literal["real", "synthetic"]
@@ -24,6 +26,15 @@ Evidence = Literal["real", "smoke", "empty"]
 
 class _Record(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+@dataclass(frozen=True, slots=True)
+class SplitKeys:
+    """Every value of a later row that a frozen split can key on. The store picks one."""
+
+    row_id: str
+    group_key: str
+    time: str | None  # the row's `time_field` value, None when the task names no time field
 
 
 class HoldoutRow(_Record):

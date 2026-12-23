@@ -96,6 +96,10 @@ class Predictor(Protocol):
 
 def job_spec_id(spec: JobSpec) -> str                 # content_id("js", spec dump)
 def verify_manifest(artifact_dir: Path) -> ArtifactManifest   # recomputes every sha256, raises E_VALIDATION("artifact_hash_mismatch")
+def wait_for_job(backend: BackendProtocol, handle: JobHandle, *, timeout_s: float, poll_s: float = 0.5) -> JobStatus
+    # interim blocking wait in backends/base.py for `run start`, until the S-M1-02 job runner replaces it.
+    # Unlike `job wait` (SPEC-002, where the job keeps running), its caller owns the job, so on timeout it
+    # tries cancel and then raises E_JOB_TIMEOUT; an error raised by that cancel never replaces the first error
 ```
 
 `cancel` on the backend means "stop the work". The core `cancelling` state
@@ -112,7 +116,7 @@ def load_predictor(artifact_dir: Path) -> Predictor                      # verif
 
 M0 has no entry points: `local-cpu` is registered in code. The `subledger.backends` and
 `subledger.predictors` entry-point groups arrive with the second backend (REQ-009-03, M1).
-An entry point in `subledger.backends` names a factory `(project_root: Path) -> Backend`, never a
+An entry point in `subledger.backends` names a factory `(project_root: Path) -> BackendProtocol`, never a
 backend class whose constructor takes other arguments. The fake backend's factory is
 `subledger.testing.fake_backend:make_fake_backend`, which returns `FakeBackend()` with its defaults.
 The planner never selects `fake`.
@@ -227,6 +231,17 @@ Tests the suite defines (method names `test_conf_NN_*`):
 | C-13 | a spec with a wrong dataset hash ends `failed` with message `dataset_hash_mismatch` and no artifacts |
 | C-14 | a backend with `requires_network` true is refused for a `local_only` task unless it is on the core allowlist |
 
+Suite rules:
+
+- An unknown or unregistered backend name (not in `list_backends()`) fails the suite. A case is
+  skipped only when the backend reports `ready = False` or its extra is not installed.
+- `conformance.py` exports the case list (`CONFORMANCE_CASES`), so each backend's test module runs
+  every case as its own test; one case skipping never hides the others.
+- `params` overrides may add, replace or remove keys of the default job spec.
+- C-09 relies on this rule: `submit` compares the quote from its own `self.estimate(job)` with
+  `budget_cap_micro_usd`, so the suite may patch `estimate` to produce an over-cap quote.
+- Cases that start worker processes share one `xdist_group`, so host load cannot time them out.
+
 Fake backend (M1; `subledger.testing.fake_backend.FakeBackend`): in-process; constructor
 arguments `data_leaves_machine: bool = False`, `quote_micro_usd: int = 0`, `cost_steps: list[int]`
 (cost reported at each `status` call), `fail_at: int | None`, `transient_error_on_submit: bool = False`,
@@ -279,6 +294,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-009-36** `[M1 · S-M1-07]` Each GPU job MUST record library versions, GPU name, driver version and every seed in its artifact manifest (REQ-007-46), from which `eval run` copies them into lineage, and a repeat with the same spec, data and machine MUST give a primary dev metric within the recipe's tolerance.
 - **REQ-009-37** `[M1 · S-M1-08]` The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights as REQ-009-35 requires.
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
+- **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
 
 ## 3 Acceptance
 
@@ -317,6 +333,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-36** `[REQ-009-36]` `tests/backends/test_local_cuda.py::test_req_009_36_lineage_and_tolerance`
 - **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
+- **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
 
 ## 4 Failure modes
 

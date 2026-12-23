@@ -45,6 +45,7 @@ DEV = [
     "import-linter>=2",
     "types-PyYAML",
     "types-jsonschema",
+    "hatchling==1.33.0",
 ]
 
 BLOCK_AND_IMPORT = """
