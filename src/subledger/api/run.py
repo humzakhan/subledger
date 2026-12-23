@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project
 from subledger.api.models import RungDev, RunStartRequest, RunStartResult
-from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.backends.base import BackendProtocol, JobSpec, wait_for_job
 from subledger.backends.registry import load_backend
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_text
@@ -191,7 +191,7 @@ def _train(
     metrics: list[DevMetrics] = []
     for job in jobs:
         handle = backend.submit(job)
-        if backend.status(handle).state != "succeeded":
+        if wait_for_job(backend, handle).state != "succeeded":
             raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The {job.method} job did not succeed.")
         artifact_dir = project.root / job.output_dir
         backend.fetch_artifacts(handle, artifact_dir)
