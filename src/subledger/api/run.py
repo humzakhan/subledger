@@ -8,11 +8,11 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Final
 
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project
+from subledger.api.features.jobs import run_job
 from subledger.api.models import RungDev, RunStartRequest, RunStartResult, TaskPlanRequest
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.registry import list_backends, load_backend
@@ -32,10 +32,15 @@ from subledger.data.materialize import materialize, select_rows
 from subledger.data.models import MaterializedSets, Selection
 from subledger.data.profile import profile_dataset
 from subledger.hardware.detect import detect_hardware
-from subledger.jobs.models import SubmitRequest
-from subledger.jobs.runner import SubprocessRunner
-from subledger.jobs.service import cancel_job, submit_job, wait_job
-from subledger.planner import DataProfile, Plan, PlanRung, RunSummary, method_of, plan
+from subledger.planner import (
+    DataProfile,
+    Plan,
+    RunSummary,
+    backend_of,
+    method_of,
+    plan,
+    serving_rung,
+)
 from subledger.registry.loader import load_registry
 from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import DevMetrics
@@ -50,16 +55,10 @@ __all__ = ["start_run", "task_plan"]
 
 _DATASET_ID = re.compile(r"ds_[0-9a-f]{16}")
 _INT = re.compile(r"-?[0-9]+")
-_JOB_TIMEOUT_S: Final = 6 * 3600  # per rung: a local fine-tune trains for hours
-_POLL_MS: Final = 50
 # Keys that the task decides. `--param` must not override them (the gate reads two of them).
 _TASK_PARAMS = frozenset(
     {"text_fields", "label_field", "labels_json", "payee_field", "max_accepted_error"}
 )
-_REFUSALS: Final = {
-    "privacy": ErrorCode.E_PRIVACY_REFUSED,
-    "unverified_model": ErrorCode.E_MODEL_UNVERIFIED,
-}
 
 
 class _DevDocument(BaseModel):
@@ -203,33 +202,6 @@ def task_plan(request: TaskPlanRequest) -> OpResult[BaseModel]:
     return OpResult(data=_plan(project, spec, data, backends, request.family))
 
 
-def _serving(result: Plan, descriptor: ShapeDescriptor, wanted: str) -> PlanRung:
-    """The rung `--rung` names: a method, a model id of the ladder, or `auto`."""
-    if wanted == "auto":
-        if result.next_order is None:
-            message = "The plan has no rung left to try: see `task plan`."
-            raise SubledgerError(ErrorCode.E_VALIDATION, message)
-        return result.rungs[result.next_order]
-    named = [
-        item
-        for item in result.rungs
-        if wanted in (method_of(descriptor, item.rung), item.rung.model_ref)
-    ]
-    if not named:
-        message = "--rung is `auto`, a training method or a model id of the ladder."
-        raise SubledgerError(ErrorCode.E_VALIDATION, message)
-    return next((item for item in named if item.status != "blocked"), named[0])
-
-
-def _usable(item: PlanRung) -> str:
-    """The backend of a rung. A blocked rung is refused with its reason."""
-    if item.backend is None:
-        code = _REFUSALS.get(item.reason, ErrorCode.E_BACKEND_UNAVAILABLE)
-        name = item.rung.model_ref or item.rung.kind.value
-        raise SubledgerError(code, f"The rung {name} cannot run here: {item.reason}.")
-    return item.backend
-
-
 def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     """`run.start`: returns `RunStartResult`. The step numbers are those of section 1.5."""
     params = _params(request.param)
@@ -267,10 +239,10 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     data = _data_profile(project, spec.name, request.dataset)
     result = _plan(project, spec, data, backends)
     served = _plan(project, spec, data, explicit) if explicit else result
-    serving = _serving(served, descriptor, request.rung)
+    serving = serving_rung(served, descriptor, request.rung)
     chosen = [result.rungs[r.order] for r in comparators if r.order != serving.rung.order]
     trained = [
-        (method_of(descriptor, item.rung), item, _usable(item)) for item in [*chosen, serving]
+        (method_of(descriptor, item.rung), item, backend_of(item)) for item in [*chosen, serving]
     ]
     backends = {**backends, **explicit}
     for _method, _item, name in trained:
@@ -403,22 +375,7 @@ def _train(  # noqa: PLR0913, PLR0917 - the run, its jobs and what measures them
     metrics: list[DevMetrics] = []
     job_id: str | None = None
     for job in jobs:
-        submitted = submit_job(
-            project,
-            SubmitRequest(run_id=record.run_id, job_spec=job),
-            spec,
-            backends[job.backend],
-            SubprocessRunner(),
-        )
-        job_id = submitted.job_id
-        if job_id is None:  # only a dry run has none
-            raise SubledgerError(ErrorCode.E_INTERNAL, "The job was not submitted.")
-        try:
-            wait_job(project, job_id, timeout_s=_JOB_TIMEOUT_S, poll_interval_ms=_POLL_MS)
-        except OpFailure as failure:
-            if failure.errors[0].code == ErrorCode.E_JOB_TIMEOUT:
-                cancel_job(project, job_id)
-            raise
+        job_id = run_job(project, job, spec, backends[job.backend])
         metrics.append(dev_metrics(job.method, project.root / job.output_dir, sets.dev_path))
     document = {"rungs": [item.model_dump(mode="json") for item in metrics]}
     atomic_write_text(record.run_dir / "dev_metrics.json", json.dumps(document) + "\n")

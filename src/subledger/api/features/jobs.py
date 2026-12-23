@@ -18,17 +18,23 @@ from subledger.api.features.common import (
     tool,
 )
 from subledger.api.models import CommandSpec
+from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.core import OpResult
 from subledger.core.envelope import Envelope
-from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
 from subledger.core.types import JsonValue
 from subledger.jobs import service, store
 from subledger.jobs.events import Event, LogEvent
-from subledger.jobs.models import JobRecord
+from subledger.jobs.models import JobRecord, SubmitRequest
+from subledger.jobs.runner import SubprocessRunner
+from subledger.storage.project import Project
+from subledger.taskspec.models import TaskSpec
 
-__all__ = ["FEATURE", "EventList", "JobList", "follow_job_events"]
+__all__ = ["FEATURE", "EventList", "JobList", "follow_job_events", "run_job"]
 
 _FOLLOW_POLL_MS: Final = 200
+_RUN_TIMEOUT_S: Final = 6 * 3600  # one rung: a local fine-tune trains for hours
+_RUN_POLL_MS: Final = 50
 
 
 class _Request(BaseModel):
@@ -77,6 +83,24 @@ def _status(request: JobRequest) -> OpResult[BaseModel]:
 def _wait(request: JobWaitRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     return _record(service.wait_job(project, request.job, timeout_s=request.timeout_s))
+
+
+def run_job(project: Project, job: JobSpec, spec: TaskSpec, backend: BackendProtocol) -> str:
+    """Submit one training job and wait until it succeeds. Return its id.
+
+    A job that outlives the wait is cancelled.
+    """
+    request = SubmitRequest(run_id=job.run_id, job_spec=job)
+    job_id = service.submit_job(project, request, spec, backend, SubprocessRunner()).job_id
+    if job_id is None:  # only a dry run has none
+        raise SubledgerError(ErrorCode.E_INTERNAL, "The job was not submitted.")
+    try:
+        service.wait_job(project, job_id, timeout_s=_RUN_TIMEOUT_S, poll_interval_ms=_RUN_POLL_MS)
+    except OpFailure as failure:
+        if failure.errors[0].code == ErrorCode.E_JOB_TIMEOUT:
+            service.cancel_job(project, job_id)
+        raise
+    return job_id
 
 
 def _safe(event: Event) -> Event:
