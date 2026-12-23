@@ -339,13 +339,22 @@ def test_req_006_22_concurrent_imports_one_dataset(carved: Carved) -> None:
     rows = [dated(_OLD, number) for number in range(20)]
     carved.csv(rows, "history.csv")
     request = ImportRequest(task=TASK, file=carved.root / "history.csv", provenance="synthetic")
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    lock = carved.project.root / ".subledger" / "lock"
+    lock.write_bytes(b"x")  # every holder locks the first byte, however long the file is
+    again = CarveRequest(task=TASK, file=request.file, provenance="synthetic")
+    with ThreadPoolExecutor(max_workers=3) as pool:
         with project_lock(carved.project):
+            with lock.open("ab") as handle:
+                handle.write(b"y")
             waiting = [
                 pool.submit(import_rows, carved.project, request, environ={}) for _ in range(2)
             ]
-            done, _ = wait(waiting, timeout=1.0)
-            assert not done  # neither runs while another holder has the project
+            carving = pool.submit(carve, carved.project, again, scorer_hash="sc_stub", environ={})
+            done, _ = wait([*waiting, carving], timeout=1.0)
+            assert not done  # none runs while another holder has the project
+        refused = carving.exception(timeout=60)
+        assert isinstance(refused, SubledgerError)
+        assert refused.code is ErrorCode.E_HOLDOUT_LOCKED
         results = [future.result(timeout=60).data for future in waiting]
     first, second = (result for result in results if result is not None)
     assert first.ds_id == second.ds_id

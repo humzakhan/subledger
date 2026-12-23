@@ -13,7 +13,6 @@ import pytest
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import content_id
-from subledger.core.types import JsonValue
 from subledger.storage import (
     FrozenControls,
     HoldoutRow,
@@ -21,7 +20,6 @@ from subledger.storage import (
     ProtectedControls,
     ProtectedStore,
     Receipt,
-    SplitKeys,
 )
 from subledger.storage.binding import binding_path, read_binding, user_cache_dir, user_data_dir
 from subledger.testing.project import make_project
@@ -293,47 +291,6 @@ def test_req_001_43_new_tables_and_upgrade(tmp_path: Path) -> None:
     assert {name: after[name] for name in _M1_COLUMNS} == {
         name: (columns, []) for name, columns in _M1_COLUMNS.items()
     }
-
-
-def test_req_006_15_filter_excluded_picks_the_key_of_the_frozen_split(tmp_path: Path) -> None:
-    """REQ-006-15 (store method): `ProtectedStore.filter_excluded` returns booleans only. The
-    caller gives every split key of a row, so it cannot send the key of another split method."""
-    shares: dict[str, JsonValue] = {"train": 70, "dev": 15, "holdout": 15}
-    cutoff: dict[str, JsonValue] = {"holdout_cut": "2026-06-01", "dev_cut": "2026-04-01"}
-
-    def store_frozen_with(method: str) -> ProtectedStore:
-        project = make_project(tmp_path / method)
-        split = {**shares, "method": method, "cutoff": cutoff if method == "time" else None}
-        store = project.protected()
-        store.holdout_lock(TASK, _frozen(project).model_copy(update={"split": split}))
-        return store
-
-    def pair(store: ProtectedStore) -> tuple[str, str]:
-        """One key that the store sends to the holdout, and one that it does not."""
-        keys = [f"key-{number}" for number in range(200)]
-        return (
-            next(key for key in keys if store.bucket(key) >= 85),
-            next(key for key in keys if store.bucket(key) < 85),
-        )
-
-    for method in ("group", "random"):
-        store = store_frozen_with(method)
-        held, kept = pair(store)
-        rows = [
-            SplitKeys(row_id=kept, group_key=held, time="2026-07-01"),
-            SplitKeys(row_id=held, group_key=kept, time=None),
-        ]
-        expected = [True, False] if method == "group" else [False, True]
-        assert store.filter_excluded(TASK, rows) == expected
-
-    store = store_frozen_with("time")
-    rows = [
-        SplitKeys(row_id="row_a", group_key="in_a", time="2026-06-01"),
-        SplitKeys(row_id="row_b", group_key="in_b", time="2026-05-31"),
-    ]
-    assert store.filter_excluded(TASK, rows) == [True, False]
-    undated = [SplitKeys(row_id="row_c", group_key="in_c", time=None)]
-    _raises(ErrorCode.E_VALIDATION, lambda: store.filter_excluded(TASK, undated))
 
 
 def test_req_010_14_user_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

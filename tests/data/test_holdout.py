@@ -13,6 +13,7 @@ from subledger.data import CarveRequest, ImportRequest, ImportResult, carve
 from subledger.data.dataset import DatasetRecord
 from subledger.data.importer import read_source, validate_rows
 from subledger.data.later_import import import_rows
+from subledger.storage.records import SplitKeys
 from subledger.taskspec.loader import load_task_file
 from subledger.testing.project import (
     make_project,
@@ -58,19 +59,25 @@ def test_req_006_16_carve_rules_and_result_shape(tmp_path: Path) -> None:
 
     write_task(project, labels=("meals", "software", "travel", "rent"))
     write_csv(source, synthetic_rows(40))
+    stale = request.model_copy(update={"content": b"not the bytes of the file"})
+    with pytest.raises(SubledgerError):  # the carve parses the opened bytes, not the path again
+        carve(project, stale, scorer_hash="sc_stub")
+    assert store.carve_record("classify-expense") is None
+
+    write_csv(source, [*synthetic_rows(40), synthetic_rows(40)[0]])  # one exact duplicate
     outcome = carve(project, request, scorer_hash="sc_stub")
 
     assert outcome.data is not None
     assert outcome.data.model_dump(exclude={"ds_id"}) == {
         "already_imported": False,
-        "n_source_rows": 40,
+        "n_source_rows": 41,
         "n_accepted": 40,
         "n_train": 28,
         "n_dev": 6,
         "n_holdout": 6,
         "n_excluded": 0,
         "n_quarantined": 0,
-        "n_duplicates_dropped": 0,
+        "n_duplicates_dropped": 1,
         "quarantine_by_reason": {},
         "holdout_locked": True,
         "tier": "T1",
@@ -133,6 +140,12 @@ def test_req_006_14_rows_excluded_after_carve(tmp_path: Path, split: str) -> Non
             environ={"SUBLEDGER_AGENT": "1"},
         )
     assert refused.value.code is ErrorCode.E_APPROVAL_REQUIRED
+    if method == "time":  # a row with no time value goes to no split, so no holdout row slips in
+        undated = {**dated(start, 100), "date": ""}
+        old = dated(date(2020, 1, 1), 101)
+        data = _import(carved, [undated, old]).data
+        assert data is not None
+        assert (data.n_accepted, data.n_quarantined, data.n_excluded) == (1, 1, 0)
 
 
 def _observed(carved: Carved, outcome: OpResult[ImportResult]) -> object:
@@ -168,6 +181,31 @@ def test_req_006_15_exclusion_reasons_indistinguishable(tmp_path: Path) -> None:
     outputs = [_observed(carved, _import(carved, rows)) for carved in (plain, held)]
     assert outputs[0] == outputs[1]
     assert outputs[0] != _observed(plain, _import(plain, rows[1:]))  # the key did matter
+    _assert_key_follows_the_frozen_split(tmp_path)
+
+
+def _assert_key_follows_the_frozen_split(tmp_path: Path) -> None:
+    """`filter_excluded` answers booleans only and picks the key itself: the caller gives every
+    split key of a row, so it cannot send the key of another split method."""
+    for name, split in (("time", TIME), ("group", GROUP), ("random", RANDOM)):
+        store = Carved(tmp_path / name, split=split, rows=synthetic_rows(80)).project.protected()
+        frozen = store.holdout_state(TASK).frozen
+        assert frozen is not None
+        keys = [f"key-{number}" for number in range(200)]
+        held = next(key for key in keys if store.bucket(key) >= 85)
+        kept = next(key for key in keys if store.bucket(key) < 85)
+        cutoff = frozen.split["cutoff"]
+        cut = str(cutoff["holdout_cut"]) if isinstance(cutoff, dict) else "2025-01-01"
+        rows = [
+            SplitKeys(row_id=kept, group_key=held, time=cut),
+            SplitKeys(row_id=held, group_key=kept, time="2000-01-01"),
+        ]
+        expected = [False, True] if name == "random" else [True, False]
+        assert store.filter_excluded(TASK, rows) == expected, name
+        if name == "time":
+            with pytest.raises(SubledgerError) as undated:
+                store.filter_excluded(TASK, [SplitKeys(row_id=kept, group_key=kept, time=None)])
+            assert undated.value.code is ErrorCode.E_VALIDATION
 
 
 def _rows(carved: Carved, ds_id: str) -> object:
