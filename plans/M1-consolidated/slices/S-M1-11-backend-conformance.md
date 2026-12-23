@@ -31,7 +31,7 @@ The fake backend, the conformance suite every backend must pass, and the detache
 
 ## Owner overrides
 
-- `src/subledger/api/run.py`: one line that waits for the job after `submit`, because `submit` now returns while the job runs. S-M1-09 owns the file; S-M1-02 replaces the wait with the job runner.
+- `src/subledger/api/run.py`: the wait for the job after `submit` (the call, its import and its timeout constant), because `submit` now returns while the job runs. S-M1-09 owns the file; S-M1-02 replaces the wait with the job runner.
 
 ## Reads
 

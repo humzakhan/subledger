@@ -24,10 +24,12 @@ assert not heavy, heavy
 """
 
 
-def test_req_009_03_entry_point_discovery(tmp_path: Path) -> None:
+def test_req_009_03_entry_point_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-009-03: `load_backend` MUST load `local-cpu` through the `subledger.backends`
     entry-point group and MUST raise `E_BACKEND_UNAVAILABLE` for an unknown name, with the known
-    names in the hint."""
+    names in the hint. SPEC-009 1.2: an entry point names a factory
+    `(project_root: Path) -> Backend`; the fake backend's is
+    `subledger.testing.fake_backend:make_fake_backend`."""
     declared = {point.name for point in entry_points(group="subledger.backends")}
     assert {"local-cpu", "fake", "local-cuda", "local-mlx"} <= declared
     assert declared <= set(list_backends())
@@ -40,13 +42,6 @@ def test_req_009_03_entry_point_discovery(tmp_path: Path) -> None:
     assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
     assert all(name in caught.value.hint for name in list_backends())
 
-
-def test_req_009_03_entry_points_are_factories(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """REQ-009-03, SPEC-009 1.2: An entry point in `subledger.backends` names a factory
-    `(project_root: Path) -> Backend`; the fake backend's is
-    `subledger.testing.fake_backend:make_fake_backend`."""
     # Every installed target can be called with the project root alone.
     for point in entry_points(group="subledger.backends"):
         if find_spec(point.module) is not None:

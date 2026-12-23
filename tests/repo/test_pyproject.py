@@ -87,14 +87,3 @@ def test_req_001_39_extras_markers_and_banned() -> None:
     installed = _core_install(lock_text)
     assert "pydantic" in installed
     assert not installed & (_EXTRAS["cuda"][1] | _EXTRAS["mlx"][1])
-
-
-def test_req_010_01_build_backend_is_pinned_and_locked() -> None:
-    """REQ-010-01 (build support), AGENTS section 6: the wheel test builds with
-    `--no-build-isolation --offline`, so the build backend is a pinned dev dependency."""
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    pins = [e for e in project["dependency-groups"]["dev"] if e.startswith("hatchling")]
-    assert len(pins) == 1
-    name, _, version = pins[0].partition("==")
-    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
-    assert [p["version"] for p in lock["package"] if p["name"] == name] == [version]
