@@ -5,7 +5,10 @@ outside the protected home is opened. The check runs on the open file itself, so
 after a check of the path cannot redirect a read or a write. Outside an agent session every path
 the process can open is opened.
 
-`root` is the project directory of the call. The caller of either function closes the file.
+`root` is the project directory of the call. `store` is the protected store that the project is
+bound to: pass it whenever a project is open. The per-user data directory is refused without it,
+and so is the directory that `SUBLEDGER_PROTECTED_HOME` names. The caller of either function closes
+the file.
 """
 
 import os
@@ -36,13 +39,31 @@ def _refusal() -> SubledgerError:
     )
 
 
-def _require_confined(real: Path, root: Path) -> None:
+def _data_dirs() -> list[Path]:
+    """Return every place that the per-user data directory of Subledger can be.
+
+    Only `storage` may use the library that computes it, and `core` is below `storage`, so the
+    places are listed here. A directory too many is refused too, which is harmless.
+    """
+    home = Path.home()
+    if sys.platform == "win32":
+        local = [os.environ.get("WIN_PD_OVERRIDE_LOCAL_APPDATA"), os.environ.get("LOCALAPPDATA")]
+        bases = [*local, home / "AppData" / "Local"]
+        return [Path(base, "subledger", "subledger") for base in bases if base]
+    bases = [os.environ.get("XDG_DATA_HOME", "").strip(), home / ".local" / "share"]
+    if sys.platform == "darwin":
+        bases.append(home / "Library" / "Application Support")
+    return [Path(base, "subledger").expanduser() for base in bases if base]
+
+
+def _require_confined(real: Path, root: Path, store: Path | None) -> None:
     """Refuse `real`, a path with no links left, unless it is inside the project."""
-    # A project never overlaps its protected store when it is created. The variable is checked
-    # too, so a store that was pointed into the project afterwards stays closed.
-    store_home = os.environ.get("SUBLEDGER_PROTECTED_HOME")
-    if not real.is_relative_to(root.resolve()) or (
-        store_home and real.is_relative_to(Path(store_home).resolve())
+    # A project never overlaps its protected store when it is created. The stores are checked
+    # too, so one that was pointed into the project afterwards stays closed.
+    named = (store, os.environ.get("SUBLEDGER_PROTECTED_HOME"))
+    protected = [*_data_dirs(), *(Path(place) for place in named if place)]
+    if not real.is_relative_to(root.resolve()) or any(
+        real.is_relative_to(place.resolve()) for place in protected
     ):
         raise _refusal()
 
@@ -67,13 +88,13 @@ def _opened_path(fd: int) -> Path:
     return Path(f"/proc/self/fd/{fd}").readlink()
 
 
-def _check_opened(fd: int, root: Path) -> None:
+def _check_opened(fd: int, root: Path, store: Path | None) -> None:
     """Refuse the open file unless it is one plain file inside the project."""
     status = os.fstat(fd)
     # A second hard link may be a name outside the project, so it is refused too.
     if not stat.S_ISREG(status.st_mode) or status.st_nlink != 1:
         raise _refusal()
-    _require_confined(_opened_path(fd), root)
+    _require_confined(_opened_path(fd), root, store)
 
 
 def _open_for_write(path: Path) -> tuple[int, bool]:
@@ -84,7 +105,7 @@ def _open_for_write(path: Path) -> tuple[int, bool]:
         return os.open(path, os.O_WRONLY | _FLAGS), False
 
 
-def open_caller_file(path: Path, root: Path) -> BinaryIO:
+def open_caller_file(path: Path, root: Path, *, store: Path | None = None) -> BinaryIO:
     """Open a caller-named input file for reading.
 
     Raises `E_VALIDATION` in an agent session for a path that is not confined to `root`.
@@ -92,17 +113,17 @@ def open_caller_file(path: Path, root: Path) -> BinaryIO:
     if "SUBLEDGER_AGENT" not in os.environ:
         return path.open("rb")
     target = path.resolve()
-    _require_confined(target, root)  # nothing outside the project is opened at all
+    _require_confined(target, root, store)  # nothing outside the project is opened at all
     fd = os.open(target, os.O_RDONLY | _FLAGS)
     try:
-        _check_opened(fd, root)
+        _check_opened(fd, root, store)
     except BaseException:
         os.close(fd)
         raise
     return os.fdopen(fd, "rb")
 
 
-def open_caller_output(path: Path, root: Path) -> BinaryIO:
+def open_caller_output(path: Path, root: Path, *, store: Path | None = None) -> BinaryIO:
     """Open a caller-named output file for writing, and empty it.
 
     Raises `E_VALIDATION` in an agent session for a path that is not confined to `root`. No file
@@ -111,14 +132,18 @@ def open_caller_output(path: Path, root: Path) -> BinaryIO:
     if "SUBLEDGER_AGENT" not in os.environ:
         return path.open("wb")
     target = path.resolve()
-    _require_confined(target, root)  # so that no file is created outside the project
+    _require_confined(target, root, store)  # so that no file is created outside the project
     fd, created = _open_for_write(target)
     try:
-        _check_opened(fd, root)
-    except BaseException:
+        _check_opened(fd, root, store)
+    except BaseException as refused:
         # A new file gets here only through a link swapped in after the first check. Remove it.
-        made = _opened_path(fd) if created else None
-        os.close(fd)
+        try:
+            made = _opened_path(fd) if created else None
+        except (OSError, SubledgerError) as err:
+            raise refused from err  # the file cannot be located, so it cannot be removed
+        finally:
+            os.close(fd)
         if made is not None:
             made.unlink(missing_ok=True)
         raise

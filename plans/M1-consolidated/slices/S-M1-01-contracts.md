@@ -48,6 +48,9 @@ Everything that two later slices would otherwise both edit. Later slices fill st
 - `src/subledger/planner/__init__.py`
 - `src/subledger/presets/__init__.py`
 - `tests/conftest.py`
+- `src/subledger/api/meta.py`, `src/subledger/api/predict.py`, `src/subledger/api/schemas.py` (import-cycle break only)
+- `tests/backends/test_registry.py`
+- `README.md` (the NVIDIA-terms note of ADR-022 only)
 - `tests/repo/**`
 - `tests/core/**`
 - `tests/storage/**`
