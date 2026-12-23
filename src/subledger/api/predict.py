@@ -122,7 +122,10 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     threshold = load_decision(artifact_dir).threshold  # the one `eval run` uses
     items: list[PredictItem] = []
     outputs = predictor.predict(inputs)
-    for output, passed in zip(outputs, run_default_checks(spec, outputs), strict=True):
+    [field] = spec.metric.scored_fields  # a Classify task scores exactly its label field
+    # The checks see the object of `output_schema`, not the Predictor's `{label, confidence}`.
+    checked = run_default_checks(spec, [{field: output["label"]} for output in outputs])
+    for output, passed in zip(outputs, checked, strict=True):
         confidence = output["confidence"]
         assert isinstance(confidence, float | int)  # noqa: S101 - the Predictor contract
         items.append(
