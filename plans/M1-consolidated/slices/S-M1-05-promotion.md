@@ -60,6 +60,8 @@ Windows: `CONIN$`/`CONOUT$`; test by injecting the opener. macOS: `/dev/tty`.
 
 - This is the scorer slice: an engineering agent works on synthetic fixtures only and never reads a real protected store.
 - The `tty` parameter stays a private test seam. No MCP tool.
+- Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
+  `core.inputs.open_caller_output` (REQ-001-37).
 - Call `checks.run_default_checks` for predict outputs; stub it in tests until S-M1-04 merges.
 
 ## Done when

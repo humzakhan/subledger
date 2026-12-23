@@ -37,6 +37,11 @@ The planner, `task new`, `task plan`, `eval report`, rung selection and the M1 c
 - `tests/planner/**`
 - `tests/cli/**`
 - `tests/surfaces/**`
+- `src/subledger/api/models.py`
+- `src/subledger/api/schemas.py`
+- `src/subledger/api/evaluation.py`
+- `src/subledger/api/features/jobs.py`
+- `pyproject.toml` (import-linter contracts only)
 
 ## Reads
 
@@ -64,8 +69,10 @@ M. Budget: 60 agent minutes.
 
 ## Notes for the builder
 
-- `planner` imports nothing from `scoring` and reads no `report.json`; add an import-linter contract request to the hand-back.
-- A needed change in another slice's file is allowed only after that slice merged; list it in the hand-back.
+- `planner` imports nothing from `scoring` and reads no `report.json`; add that import-linter contract.
+- A file outside "Owns" is not edited. Stop and report it.
+- Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
+  `core.inputs.open_caller_output` (REQ-001-37).
 
 ## Done when
 

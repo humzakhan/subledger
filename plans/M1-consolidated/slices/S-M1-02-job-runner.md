@@ -1,10 +1,10 @@
-# S-M1-02 Job runner, fake backend and conformance suite
+# S-M1-02 Job runner
 
 - Milestone: M1
 - Status: ready
 - Sensitive: yes (privacy check, event content)
 
-Detached local jobs with progress, cancel and lost-worker recovery, plus the fake backend and the conformance suite every backend must pass.
+Detached local jobs with progress, cancel and lost-worker recovery.
 
 ## Builds
 
@@ -27,27 +27,12 @@ Detached local jobs with progress, cancel and lost-worker recovery, plus the fak
 - REQ-008-31
 - REQ-008-32
 - REQ-008-33
-- REQ-009-04
-- REQ-009-05
-- REQ-009-08
-- REQ-009-09
-- REQ-009-11
-- REQ-009-17
-- REQ-009-18
-- REQ-009-20
-- REQ-009-21
-- REQ-009-22
 
 ## Owns
 
 - `src/subledger/jobs/**`
-- `src/subledger/backends/base.py`
-- `src/subledger/backends/fake.py`
-- `src/subledger/backends/conformance.py`
-- `src/subledger/backends/local_cpu/**`
 - `src/subledger/api/features/jobs.py`
 - `tests/jobs/**`
-- `tests/backends/**`
 
 ## Reads
 
@@ -58,11 +43,11 @@ Detached local jobs with progress, cancel and lost-worker recovery, plus the fak
 
 ## Depends
 
-- S-M1-01
+- S-M1-01, S-M1-11
 
 ## Size
 
-M. Budget: 60 agent minutes.
+M. Budget: 55 agent minutes.
 
 ## Team
 
@@ -78,10 +63,11 @@ Windows: `CREATE_NEW_PROCESS_GROUP` plus detached, tree kill, `msvcrt` locking. 
 
 - No ledger: quote 0 (REQ-008-31).
 - Events hold counts and IDs only, never row text.
+- Use `FakeBackend` and the process-control helper `backends/proc.py` from S-M1-11.
 
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.
-- [ ] `uv run --no-sync pytest tests/jobs tests/backends -n auto` passes.
+- [ ] `uv run --no-sync pytest tests/jobs -n auto` passes.
 - [ ] `ruff check .`, `ruff format --check .`, `pyright`, `lint-imports` and `python -m tools.spec_check` pass.
 - [ ] `git status` shows only owned paths. No spec edits.

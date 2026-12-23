@@ -201,8 +201,8 @@ PDF reading uses pypdfium2 and pdfplumber. PyMuPDF is banned because it is AGPL.
 ## 7. Model ladders
 
 A ladder is an ordered list of rungs from cheapest to largest. The planner
-starts at the lowest rung that the hardware profile allows and climbs only on a
-recorded plateau (a dev-split score that stopped improving under the recipe's rule). It never climbs on holdout results. The
+starts at the lowest rung that the hardware profile allows and climbs only when that rung is
+saturated (its dev-split score stopped improving under the recipe's rule). It stops on a plateau (no dev gain over several rungs) and never climbs on holdout results. The
 names below are December 2026 candidates. Scores decide, and names are verified
 when a model is added to the registry. Only Classify is built in M0 and Extract in M1.
 The other ladders are candidates for shapes that are not yet built, not commitments.

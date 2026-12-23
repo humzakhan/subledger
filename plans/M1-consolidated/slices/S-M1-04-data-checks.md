@@ -70,7 +70,10 @@ No platform code. CSV fixtures must read the same with CRLF input.
 ## Notes for the builder
 
 - Use `subledger-python`. Never open the protected store; call the `ProtectedStore` methods from S-M1-01.
-- REQ-006-15 needs the neighbouring-holdouts test.
+- REQ-006-15 and REQ-006-26 each need the neighbouring-holdouts test.
+- `data correct` takes a `row_id` and decides from the visible rows only (REQ-006-26).
+- Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
+  `core.inputs.open_caller_output` (REQ-001-37).
 
 ## Done when
 

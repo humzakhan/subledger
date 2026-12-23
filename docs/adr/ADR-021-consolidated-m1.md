@@ -42,7 +42,8 @@ Take option B.
    cap of ADR-010 is unchanged.
 5. Four Classify recipes: transaction categorisation, sales tax code, business or
    personal, capitalise or expense, each with a synthetic data generator. The other
-   recipes come later. A custom recipe uses one of the six shapes; a new shape needs
+   recipes come later. In this build a custom recipe is limited to the implemented
+   shape (Classify); the other shapes follow when they are built. A new shape needs
    its own ADR.
 6. Recipe intake: the agent lists the recipes this machine can train, asks what the
    owner trains for, profiles the data, drafts `task.yaml`, and the owner approves it

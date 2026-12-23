@@ -8,6 +8,8 @@ Everything that two later slices would otherwise both edit. Later slices fill st
 
 ## Builds
 
+- REQ-001-37
+- REQ-002-26
 - REQ-001-39
 - REQ-001-40
 - REQ-001-41
@@ -16,8 +18,10 @@ Everything that two later slices would otherwise both edit. Later slices fill st
 - REQ-001-44
 - REQ-002-03
 - REQ-002-28
+- REQ-007-46
 - REQ-009-03
 - REQ-009-23
+- REQ-010-17
 
 ## Owns
 
@@ -35,6 +39,9 @@ Everything that two later slices would otherwise both edit. Later slices fill st
 - `src/subledger/api/registry.py`
 - `src/subledger/surfaces/mcp_manifest.py`
 - `src/subledger/backends/registry.py`
+- `src/subledger/backends/base.py` (the `ArtifactManifest` fields of REQ-007-46)
+- `src/subledger/scoring/models.py` (the `Lineage` fields of REQ-007-46)
+- `src/subledger/registry/models.py` (`ModelEntry`, REQ-010-17)
 - `src/subledger/checks/__init__.py`
 - `src/subledger/registry/__init__.py`
 - `src/subledger/hardware/__init__.py`
@@ -51,6 +58,7 @@ Everything that two later slices would otherwise both edit. Later slices fill st
 - ADR-021
 - ADR-022
 - SPEC-001 1.2, 1.4, 1.7b
+- SPEC-007 1.1 (`Lineage`), SPEC-009 1.1, SPEC-010 1.1
 - SPEC-007 1.6
 
 ## Depends
@@ -74,9 +82,9 @@ Windows: `uv lock` must resolve for win32 (`cuda` torch from the CUDA index). ma
 ## Notes for the builder
 
 - One registration module per feature: `api/features/{jobs,hardware,data,promotion,presets,planning}.py`, each exporting its operations, commands and MCP tools. Move the M0 entries without changing their names.
-- Entry points `subledger.backends` and `subledger.predictors` for `local-cpu`, `fake`, `local-cuda`, `local-mlx`; a missing module gives `E_BACKEND_UNAVAILABLE`.
+- Entry points `subledger.backends` and `subledger.predictors` for `local-cpu`, `fake` (`subledger.testing.fake_backend`), `local-cuda`, `local-mlx`; a missing module gives `E_BACKEND_UNAVAILABLE`.
 - Add the new packages to the import-linter layers. `jobs` must sit above `backends`; `checks`, `registry` and `hardware` below `backends`.
-- Declare the signatures later slices share: `checks.run_default_checks(task, outputs)` (stub), `core/inputs.open_caller_file(path, root)` (plain open for now), and the `ProtectedStore` methods `filter_excluded`, `write_receipt`, `get_receipt`, `insert_champion_with_audit`, `champion`, `set_agent_user`, `agent_user`.
+- Declare the signatures later slices share: `checks.run_default_checks(task, outputs)` (stub), `core/inputs.open_caller_file(path, root)` and `open_caller_output(path, root)` (confined as REQ-001-37 says), and the `ProtectedStore` methods `filter_excluded`, `write_receipt`, `get_receipt`, `insert_champion_with_audit`, `champion`, `set_agent_user`, `agent_user`.
 - `.gitattributes`: `* text=auto eol=lf`, binary types marked binary; renormalise in one separate commit.
 - Register the `gpu` marker; add `pytest-xdist`.
 - Run the full suite on WSL and on native Windows before hand-back; fix POSIX-only assumptions in the files you own and report the rest.
