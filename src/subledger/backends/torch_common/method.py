@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from subledger.backends.base import ArtifactManifest
 from subledger.backends.local_cpu.featurizer import row_text
 from subledger.backends.rows import LabelledRow
+from subledger.backends.torch_common.device import Dtype
 from subledger.backends.torch_common.params import Settings
 from subledger.backends.torch_common.weights import ModelSource, Weights
 from subledger.core import (
@@ -23,7 +24,7 @@ from subledger.core import (
     atomic_write_bytes,
     canonical_json,
 )
-from subledger.registry.models import ModelKind
+from subledger.registry.models import ModelEntry, ModelKind, Quant
 
 __all__ = [
     "CONFIG_FILE",
@@ -53,6 +54,7 @@ class ModelConfig(BaseModel):
     max_length: int
     batch_size: int
     four_bit: bool = False
+    dtype: Dtype = "float32"  # of the base model, or of its 4-bit compute
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +83,7 @@ class Method:
     kind: ModelKind  # the kind of base model it trains on
     files: tuple[str, ...]  # the trained files, without `model.json`
     libraries: tuple[str, ...]  # distributions recorded besides the common ones
+    quant: Callable[[ModelEntry, Dtype], Quant]  # the registry `memory_mb` it loads
     train: Callable[[TrainJob], dict[str, int]]  # writes `files` and `model.json`; returns seeds
     load: Callable[[Path, ModelConfig, Weights, str], Classifier]
 

@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
+from subledger.backends.torch_common.device import Dtype, compute_dtype
 from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
@@ -24,10 +25,10 @@ from subledger.backends.torch_common.method import (
 )
 from subledger.backends.torch_common.ml import Dynamic, load_ml
 from subledger.backends.torch_common.weights import Weights
-from subledger.core import JsonValue
-from subledger.registry.models import ModelKind
+from subledger.core import ErrorCode, JsonValue, SubledgerError
+from subledger.registry.models import ModelEntry, ModelKind, Quant
 
-__all__ = ["LORA", "LORA_FILES", "needs_four_bit"]
+__all__ = ["LORA", "LORA_FILES", "Prompt", "group_by_length", "needs_four_bit"]
 
 LORA_FILES: Final = ("adapter_config.json", "adapter_model.safetensors")
 # Above this many parameters the base model trains as 4-bit QLoRA: the 4B one, not the 2B one.
@@ -38,20 +39,26 @@ def needs_four_bit(params_total: int | None) -> bool:
     return params_total is not None and params_total > _FOUR_BIT_ABOVE
 
 
-def _four_bit_config() -> Dynamic:
+def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
+    if needs_four_bit(entry.params_total):
+        return "q4"
+    return "fp32" if dtype == "float32" else "fp16"
+
+
+def _four_bit_config(dtype: Dtype) -> Dynamic:
     torch, transformers = load_ml("torch"), load_ml("transformers")
     return transformers.BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.bfloat16,
+        bnb_4bit_compute_dtype=getattr(torch, dtype),
         bnb_4bit_use_double_quant=True,
     )
 
 
-def _load_base(directory: Path, device: str, *, four_bit: bool) -> Dynamic:
+def _load_base(directory: Path, device: str, dtype: Dtype, *, four_bit: bool) -> Dynamic:
     torch, transformers = load_ml("torch"), load_ml("transformers")
     quantised: dict[str, Dynamic] = (
-        {"quantization_config": _four_bit_config(), "device_map": {"": 0}} if four_bit else {}
+        {"quantization_config": _four_bit_config(dtype), "device_map": {"": 0}} if four_bit else {}
     )
     model = transformers.AutoModelForCausalLM.from_pretrained(
         directory,
@@ -59,13 +66,13 @@ def _load_base(directory: Path, device: str, *, four_bit: bool) -> Dynamic:
         trust_remote_code=False,
         use_safetensors=True,
         use_kernels=False,  # no GPU kernel code from the Hub
-        dtype=torch.bfloat16,
+        dtype=getattr(torch, dtype),
         **quantised,
     )
     return model if four_bit else model.to(device)
 
 
-class _Prompt:
+class Prompt:
     """Turn a row into token ids. Document text is only data: a quoted string after the fixed
     instruction, and a special token written in it stays plain text."""
 
@@ -91,8 +98,8 @@ class _Prompt:
         return [*self._instruction, *data, *self._answer]
 
 
-def _by_length(sequences: Sequence[tuple[list[int], int]]) -> list[list[int]]:
-    """Group the positions of `sequences` by (total length, scored length)."""
+def group_by_length(sequences: Sequence[tuple[list[int], int]]) -> list[list[int]]:
+    """Group the positions of `(token ids, scored length)` pairs by (total, scored length)."""
     groups: dict[tuple[int, int], list[int]] = {}
     for position, (ids, scored) in enumerate(sequences):
         groups.setdefault((len(ids), scored), []).append(position)
@@ -123,17 +130,16 @@ def _train(job: TrainJob) -> dict[str, int]:
     params = job.settings.params
     entry = job.weights.entry
     four_bit = needs_four_bit(entry.params_total)
-    present = {row.label for row in job.train}
-    classes = [label for label in job.settings.labels if label in present]
+    dtype = compute_dtype(job.device)
     # The prompt lists every configured label, so it does not depend on the train rows.
-    prompt = _Prompt(job.weights.directory, job.settings.labels, params.max_length)
+    prompt = Prompt(job.weights.directory, job.settings.labels, params.max_length)
     texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
     sequences: list[tuple[list[int], int]] = []
     for row, text in zip(job.train, texts, strict=True):
         target = prompt.labels[job.settings.labels.index(row.label)]
         sequences.append(([*prompt.context(text), *target], len(target)))
 
-    base = _load_base(job.weights.directory, job.device, four_bit=four_bit)
+    base = _load_base(job.weights.directory, job.device, dtype, four_bit=four_bit)
     if four_bit:
         base = peft.prepare_model_for_kbit_training(base, use_gradient_checkpointing=False)
     config = peft.LoraConfig(
@@ -156,7 +162,7 @@ def _train(job: TrainJob) -> dict[str, int]:
         total = 0.0
         for start in range(0, len(order), params.batch_size):
             batch = [sequences[index] for index in order[start : start + params.batch_size]]
-            for group in _by_length(batch):
+            for group in group_by_length(batch):
                 loss = -_log_likelihoods(model, [batch[i] for i in group], job.device).sum()
                 (loss / len(batch)).backward()
                 total += float(loss.detach())
@@ -179,9 +185,10 @@ def _train(job: TrainJob) -> dict[str, int]:
             max_length=params.max_length,
             batch_size=params.batch_size,
             four_bit=four_bit,
+            dtype=dtype,
         ),
     )
-    job.log(f"trained classes={len(classes)} four_bit={int(four_bit)}")
+    job.log(f"trained labels={len(job.settings.labels)} four_bit={int(four_bit)} dtype={dtype}")
     del model, base, optimiser
     gc.collect()
     return {"torch": job.seed, "shuffle": job.seed}
@@ -192,11 +199,17 @@ class _AdapterClassifier:
         self, artifact_dir: Path, config: ModelConfig, weights: Weights, device: str
     ) -> None:
         peft = load_ml("peft")
-        base = _load_base(weights.directory, device, four_bit=config.four_bit)
+        if config.dtype == "bfloat16" and compute_dtype(device) != "bfloat16":
+            raise SubledgerError(
+                ErrorCode.E_BACKEND_UNAVAILABLE,
+                "The adapter was trained in bfloat16, which this GPU does not support.",
+                "Train again on this machine.",
+            )
+        base = _load_base(weights.directory, device, config.dtype, four_bit=config.four_bit)
         model = peft.PeftModel.from_pretrained(base, artifact_dir, local_files_only=True)
         self._model = model.eval()
         self._config = config
-        self._prompt = _Prompt(weights.directory, config.classes, config.max_length)
+        self._prompt = Prompt(weights.directory, config.classes, config.max_length)
         self._device = device
 
     def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
@@ -209,7 +222,7 @@ class _AdapterClassifier:
         ]
         scores = [0.0] * len(sequences)
         size = self._config.batch_size
-        for group in _by_length(sequences):
+        for group in group_by_length(sequences):
             for start in range(0, len(group), size):
                 part = group[start : start + size]
                 with torch.inference_mode():
@@ -231,6 +244,7 @@ LORA: Final = Method(
     kind=ModelKind.GENERATIVE,
     files=LORA_FILES,
     libraries=("peft", "accelerate", "bitsandbytes"),
+    quant=_quant,
     train=_train,
     load=_AdapterClassifier,
 )
