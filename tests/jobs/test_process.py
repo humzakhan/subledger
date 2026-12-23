@@ -1,11 +1,22 @@
 """Process control and the one-training-job rule (REQ-008-32, REQ-008-33)."""
 
+import os
+import sys
+
 from subledger.backends.proc import is_locked
 from subledger.jobs.models import JobState
 from subledger.jobs.runner import SubprocessRunner
 from subledger.jobs.service import cancel_job, refresh, wait_job
 from subledger.testing.fake_backend import FakeBackend
 from tests.jobs.conftest import until
+
+
+def _gone(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
 
 
 def test_req_008_32_detach_and_cancel_tree(bench, plugin) -> None:
@@ -26,6 +37,8 @@ def test_req_008_32_detach_and_cancel_tree(bench, plugin) -> None:
     assert result.data is not None
     assert result.data.state is JobState.CANCELLED
     until(lambda: not is_locked(job_dir / "worker.lock") and not is_locked(child), seconds=20)
+    if sys.platform != "win32":  # the worker is reaped: not even a zombie answers to its pid
+        until(lambda: _gone(record.worker_pid), seconds=20)
 
 
 def test_req_008_33_one_training_job(bench) -> None:

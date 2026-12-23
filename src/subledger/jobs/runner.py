@@ -79,6 +79,8 @@ class SubprocessRunner:
             [*argv, "--project", str(root), "--job", job_id],
             log_path=directory / store.WORKER_LOG_FILE,
         )
+        # Reaped here, so that a long-lived caller such as the MCP server collects no zombies.
+        threading.Thread(target=process.wait, daemon=True).start()
         return process.pid
 
 
