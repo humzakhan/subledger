@@ -100,10 +100,11 @@ def _refused(message: str) -> SubledgerError:
 
 
 def _download_failed(err: Exception, name: str) -> SubledgerError:
-    """HTTP 4xx will not change on a retry. Anything else on the network may."""
+    """HTTP 4xx other than 429 will not change on a retry. Anything else on the network may."""
     if (
         isinstance(err, urllib.error.HTTPError)
         and HTTPStatus.BAD_REQUEST <= err.code < HTTPStatus.INTERNAL_SERVER_ERROR
+        and err.code != HTTPStatus.TOO_MANY_REQUESTS
     ):
         message = f"The download of {name} was refused with HTTP {err.code}."
         hint = "Check the source and the pinned revision of the model in the registry."

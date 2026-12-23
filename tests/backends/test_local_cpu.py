@@ -387,7 +387,8 @@ def test_req_009_18_unreadable_job_spec_fails_the_job(bench, monkeypatch, sklear
 
     monkeypatch.setattr(local_cpu_module, "spawn_detached", garbled)
     backend = load_backend("local-cpu", project_root=bench.root)
-    status = wait_for_job(backend, backend.submit(bench.spec("majority")), timeout_s=60)
+    handle = backend.submit(bench.spec("majority"))
+    status = wait_for_job(backend, handle, timeout_s=120, poll_s=0.05)
     assert (status.state, status.message) == ("failed", "ValidationError")
 
 

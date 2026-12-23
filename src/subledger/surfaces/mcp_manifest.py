@@ -10,7 +10,9 @@ from subledger.api.features.common import McpTool, compose_tools
 
 __all__ = ["EXCLUDED_OPERATIONS", "FORBIDDEN_WORDS", "TOOLS", "McpTool", "input_fields"]
 
-EXCLUDED_OPERATIONS: Final = frozenset({"model.promote", "approval.issue", "ledger.show"})
+EXCLUDED_OPERATIONS: Final = frozenset(
+    {"model.promote", "approval.issue", "ledger.show", "data.import"}
+)
 FORBIDDEN_WORDS: Final = (
     "holdout",
     "promote",

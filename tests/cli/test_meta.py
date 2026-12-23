@@ -9,7 +9,7 @@ from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
 from subledger.data.models import ImportResult
-from subledger.scoring.models import Report
+from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
 from subledger.taskspec.schemas import money_schema
@@ -31,6 +31,7 @@ _SCHEMAS = {
     "command-catalog": CommandCatalog,
     "run-start-result": RunStartResult,
     "doctor-report": DoctorReport,
+    "champion": Champion,
 }
 _CHECKS = [
     "python_version",
@@ -50,7 +51,7 @@ def test_req_013_10_schema_command(cli) -> None:
         result = cli("schema", name, "--json")
         assert result.code == 0, name
         assert result.envelope["data"] == model.model_json_schema(), name
-    assert cli("schema", "champion", "--json").error_code == "E_SCHEMA_UNKNOWN"
+    assert cli("schema", "no-such-type", "--json").error_code == "E_SCHEMA_UNKNOWN"
 
 
 def test_req_013_11_doctor_checks_and_exit(

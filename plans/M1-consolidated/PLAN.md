@@ -63,6 +63,7 @@ registers that module's operations itself. It may add the expected entries those
 `tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py` and
 `tests/surfaces/test_mcp_manifest.py`. It may also add its operations' output types to `src/subledger/api/schemas.py`, their entries to
 `src/subledger/surfaces/mcp_manifest.py` and their expected entries to `tests/surfaces/test_mcp_server.py`.
+When it adds an output type to `schema`, it may update the known and unknown type names in `tests/cli/test_meta.py`.
 It edits only these entries, never the test logic. The coordinator
 resolves merge conflicts in these files. S-M1-09 keeps the test logic.
 
