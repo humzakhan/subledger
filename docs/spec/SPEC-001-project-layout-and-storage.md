@@ -638,7 +638,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-001-31** `[REQ-001-31]` `tests/storage/test_protected.py::test_req_001_31_binding_record_reopen_and_exchanged_ids`
 - **AC-001-32** `[REQ-001-32]` `tests/storage/test_protected.py::test_req_001_32_controls_and_frozen_gate_in_protected_store`
 - **AC-001-33** `[REQ-001-33]` `tests/storage/test_leakscan.py::test_req_001_33_finds_sentinel_in_snappy_parquet_and_sqlite`
-- **AC-001-34** `[REQ-001-34]` `tests/isolation/test_t2_setup.py::test_req_001_34_wsl_setup_plan`
+- **AC-001-34** `[REQ-001-34]` `tests/isolation/test_t2_setup.py::test_req_001_34_wsl_setup_plan`, `tests/isolation/test_t2_setup.py::test_req_001_34_apply_stops_when_the_agent_has_another_rule`, `tests/isolation/test_t2_setup.py::test_req_001_34_a_second_apply_grants_nothing`, `tests/isolation/test_t2_setup.py::test_req_001_34_a_broken_wsl_conf_is_a_usage_error`
 - **AC-001-35** `[REQ-001-35]` `tests/isolation/test_t2_setup.py::test_req_001_35_macos_setup_plan`
 - **AC-001-36** `[REQ-001-36]` `tests/isolation/test_guard.py::test_req_001_36_allowlist_and_agent_mode`
 - **AC-001-37** `[REQ-001-37]` `tests/core/test_inputs.py::test_req_001_37_paths_confined`
