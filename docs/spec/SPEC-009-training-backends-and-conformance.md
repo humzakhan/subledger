@@ -112,6 +112,10 @@ def load_predictor(artifact_dir: Path) -> Predictor                      # verif
 
 M0 has no entry points: `local-cpu` is registered in code. The `subledger.backends` and
 `subledger.predictors` entry-point groups arrive with the second backend (REQ-009-03, M1).
+An entry point in `subledger.backends` names a factory `(project_root: Path) -> Backend`, never a
+backend class whose constructor takes other arguments. The fake backend's factory is
+`subledger.testing.fake_backend:make_fake_backend`, which returns `FakeBackend()` with its defaults.
+The planner never selects `fake`.
 
 ### 1.3 Artifact format
 
