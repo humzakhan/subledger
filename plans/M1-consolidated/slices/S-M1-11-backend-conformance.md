@@ -18,6 +18,7 @@ The fake backend, the conformance suite every backend must pass, and the detache
 - REQ-009-20
 - REQ-009-21
 - REQ-009-22
+- REQ-009-39
 
 ## Owns
 
@@ -27,6 +28,10 @@ The fake backend, the conformance suite every backend must pass, and the detache
 - `src/subledger/backends/local_cpu/**`
 - `src/subledger/testing/fake_backend.py`
 - `tests/backends/**`
+
+## Owner overrides
+
+- `src/subledger/api/run.py`: one line that waits for the job after `submit`, because `submit` now returns while the job runs. S-M1-09 owns the file; S-M1-02 replaces the wait with the job runner.
 
 ## Reads
 
