@@ -12,7 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project
-from subledger.api.features.jobs import run_job
+from subledger.api.features.jobs import require_weights, run_job
 from subledger.api.models import RungDev, RunStartRequest, RunStartResult, TaskPlanRequest
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.registry import list_backends, load_backend
@@ -35,6 +35,7 @@ from subledger.hardware.detect import detect_hardware
 from subledger.planner import (
     DataProfile,
     Plan,
+    PlanRung,
     RunSummary,
     backend_of,
     method_of,
@@ -240,14 +241,27 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     result = _plan(project, spec, data, backends)
     served = _plan(project, spec, data, explicit) if explicit else result
     serving = serving_rung(served, descriptor, request.rung)
-    chosen = [result.rungs[r.order] for r in comparators if r.order != serving.rung.order]
-    trained = [
-        (method_of(descriptor, item.rung), item, backend_of(item)) for item in [*chosen, serving]
+    chosen = [
+        item
+        for item in result.rungs
+        if item.rung.model_ref is None and item.rung.order != serving.rung.order
     ]
     backends = {**backends, **explicit}
+    known = {name: backend.capabilities() for name, backend in backends.items()}
+    pinned = {name: known[name] for name in explicit} or known
+    trained: list[tuple[str, PlanRung, str]] = []
+    for item in [*chosen, serving]:  # 6: each backend is ready and has the rung's weights
+        method = method_of(descriptor, item.rung)
+        name = backend_of(item, method, pinned if item is serving else known)
+        require_weights(item.rung.model_ref, known[name])
+        trained.append((method, item, name))
     for _method, _item, name in trained:
         _enforce(policy, name, backends[name])  # 7
     selection = select_rows(project, spec.name, request.dataset)  # 8
+    if not selection.dev_ids:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION, "No dev row in the datasets, so no rung can be measured."
+        )
     method, _, backend_name = trained[-1]
     config: dict[str, JsonValue] = {  # 9
         "task": spec.name,
@@ -268,9 +282,6 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     record = RunStore(project).create(spec.name, config, None)  # 10: the only run id
     try:
         sets = materialize(project, selection, record.run_dir / "inputs")  # 11
-        if sets.n_dev == 0:  # nothing to predict, so no metric could mean anything
-            message = "The datasets hold no dev row, so no rung can be measured."
-            raise SubledgerError(ErrorCode.E_JOB_FAILED, message)
         jobs = [  # 12: `--param` goes to the backend it was written for
             _job(
                 project,

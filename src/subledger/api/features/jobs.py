@@ -18,10 +18,17 @@ from subledger.api.features.common import (
     tool,
 )
 from subledger.api.models import CommandSpec
-from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.backends.base import BackendProtocol, Capabilities, JobSpec
+from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import OpResult
 from subledger.core.envelope import Envelope
-from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
+from subledger.core.errors import (
+    DEFAULT_HINTS,
+    ErrorCode,
+    ErrorItem,
+    OpFailure,
+    SubledgerError,
+)
 from subledger.core.types import JsonValue
 from subledger.jobs import service, store
 from subledger.jobs.events import Event, LogEvent
@@ -30,7 +37,7 @@ from subledger.jobs.runner import SubprocessRunner
 from subledger.storage.project import Project
 from subledger.taskspec.models import TaskSpec
 
-__all__ = ["FEATURE", "EventList", "JobList", "follow_job_events", "run_job"]
+__all__ = ["FEATURE", "EventList", "JobList", "follow_job_events", "require_weights", "run_job"]
 
 _FOLLOW_POLL_MS: Final = 200
 _RUN_TIMEOUT_S: Final = 6 * 3600  # one rung: a local fine-tune trains for hours
@@ -85,6 +92,34 @@ def _wait(request: JobWaitRequest) -> OpResult[BaseModel]:
     return _record(service.wait_job(project, request.job, timeout_s=request.timeout_s))
 
 
+def require_weights(model_ref: str | None, backend: Capabilities) -> None:
+    """Refuse a model rung of a local backend whose weights are not in the model cache.
+
+    The error is the one the backend's own `submit` raises, with its `model fetch` hint.
+    """
+    if model_ref is None or backend.data_leaves_machine:
+        return
+    source = ModelSource()
+    entry = source.entry(model_ref)
+    if entry.file_sha256:  # a classic model has no weights
+        source.present(entry)
+
+
+def _with_backend_code(failure: OpFailure) -> OpFailure:
+    """The failure under the code the backend raised, when the job records one.
+
+    A job keeps no message or hint of a backend (REQ-008-23), so both come from the code.
+    """
+    record = failure.data
+    reason = record.reason if isinstance(record, JobRecord) else None
+    name = (reason or "").partition(":")[2]
+    if name not in ErrorCode:
+        return failure
+    code = ErrorCode(name)
+    item = ErrorItem(code=code, message="The backend failed the job.", hint=DEFAULT_HINTS[code])
+    return OpFailure([item], data=record, run_id=failure.run_id, job_id=failure.job_id)
+
+
 def run_job(project: Project, job: JobSpec, spec: TaskSpec, backend: BackendProtocol) -> str:
     """Submit one training job and wait until it succeeds. Return its id.
 
@@ -99,7 +134,7 @@ def run_job(project: Project, job: JobSpec, spec: TaskSpec, backend: BackendProt
     except OpFailure as failure:
         if failure.errors[0].code == ErrorCode.E_JOB_TIMEOUT:
             service.cancel_job(project, job_id)
-        raise
+        raise _with_backend_code(failure) from failure
     return job_id
 
 
