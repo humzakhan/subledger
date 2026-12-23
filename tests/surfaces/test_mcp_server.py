@@ -15,6 +15,7 @@ _RESEARCH = [
     "data_carve",
     "task_run",
     "eval_run",
+    "model_champion",
     "commands",
     "schema",
     "doctor",

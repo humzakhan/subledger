@@ -1,4 +1,4 @@
-"""Scoring and the champion: `eval run`, `model promote`, `predict run`."""
+"""Scoring and the champion: `eval run`, `model promote`, `model champion`, `predict run`."""
 
 from collections.abc import Sequence
 
@@ -32,6 +32,7 @@ def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation]
         operation(
             "model.promote", ModelPromoteRequest, Champion, model.promote_model, mutating=True
         ),
+        operation("model.champion", model.ModelChampionRequest, Champion, model.show_champion),
         operation(
             "predict.run",
             predict.PredictRequest,
@@ -68,6 +69,14 @@ FEATURE = Feature(
             errors=(4, 6, 8),
         ),
         command(
+            "model champion",
+            "model.champion",
+            "Show which run is the champion of a task.",
+            "champion",
+            args=(TASK_OPTION,),
+            errors=(8,),
+        ),
+        command(
             "predict run",
             "predict.run",
             "Predict labels for new inputs with the champion, or with --run's serving model. "
@@ -102,11 +111,19 @@ FEATURE = Feature(
             "predict",
             "predict.run",
             "predict run",
-            "{task, run, input?, file?, project?}",
+            "{task, run?, input?, file?, project?}",
             "PredictSummary | PredictResult",
-            "Predict with a trained run. Give exactly one of input (JSON text) and file. "
-            "For a local_only task the result holds counts and a reference, no labels.",
+            "Predict with the champion, or with a named run. Give exactly one of input (JSON text) "
+            "and file. For a local_only task the result holds counts and a reference, no labels.",
             profile="use",
+        ),
+        tool(
+            "model_champion",
+            "model.champion",
+            "model champion",
+            "{task, project?}",
+            "Champion",
+            "Show which run is the champion of a task.",
         ),
     ),
 )

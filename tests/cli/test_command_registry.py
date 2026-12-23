@@ -13,6 +13,7 @@ _TABLE = {
     ("run", "start"): ("run.start", True, False),
     ("eval", "run"): ("eval.run", True, False),
     ("model", "promote"): ("model.promote", True, False),
+    ("model", "champion"): ("model.champion", False, False),
     ("predict", "run"): ("predict.run", True, False),
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
