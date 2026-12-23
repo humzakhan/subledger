@@ -122,12 +122,18 @@ class LocalMlxBackend(TorchBackend):
 
     @override
     def fetch_artifacts(self, handle: JobHandle, dest: Path) -> ArtifactManifest:
-        """As the torch backends, plus the GPU and driver that the worker recorded."""
+        """As the torch backends, plus the GPU, driver and cache cap that the worker recorded."""
         fetched = super().fetch_artifacts(handle, dest)
         job_dir, _ = self._job(handle)
         device = read_device(job_dir)
+        cap = device.cache_limit_bytes
+        capped = {} if cap is None else {"mlx_cache_limit_bytes": cap}
         manifest = fetched.model_copy(
-            update={"gpu_name": device.gpu_name, "driver_version": device.driver_version}
+            update={
+                "gpu_name": device.gpu_name,
+                "driver_version": device.driver_version,
+                "trained_on": fetched.trained_on | capped,
+            }
         )
         atomic_write_bytes(dest / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
         return manifest

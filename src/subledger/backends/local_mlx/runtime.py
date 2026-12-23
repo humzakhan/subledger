@@ -62,6 +62,10 @@ class MlxRuntime(Protocol):
         """The distributions a job records besides the common ones."""
         ...
 
+    def limit_cache(self, limit_bytes: int) -> None:
+        """Cap the freed GPU buffers that this process keeps for reuse."""
+        ...
+
     def train_session(
         self,
         weights_dir: Path,
@@ -162,6 +166,9 @@ class AppleMlxRuntime:
     @property
     def libraries(self) -> tuple[str, ...]:
         return _LIBRARIES
+
+    def limit_cache(self, limit_bytes: int) -> None:
+        load_ml("mlx.core").set_cache_limit(limit_bytes)
 
     def train_session(
         self,

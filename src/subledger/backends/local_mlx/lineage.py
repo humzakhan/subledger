@@ -1,7 +1,7 @@
-"""The GPU and driver of a `local-mlx` job (REQ-009-36).
+"""The GPU, driver and MLX cache cap of a `local-mlx` job (REQ-009-36, REQ-009-37).
 
 `torch_common` names a GPU only for CUDA. So the MLX worker writes `device.json` into the job
-directory, and `fetch_artifacts` puts both values into the artifact manifest.
+directory, and `fetch_artifacts` puts its values into the artifact manifest.
 """
 
 from pathlib import Path
@@ -21,6 +21,7 @@ class DeviceRecord(BaseModel):
 
     gpu_name: str
     driver_version: str
+    cache_limit_bytes: int | None = None  # None for a job that ran without the cap
 
 
 def write_device(job_dir: Path, record: DeviceRecord) -> None:
