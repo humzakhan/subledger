@@ -1,24 +1,29 @@
-"""REQ-001-20, 001-26, 001-27, 001-28, 001-31, 001-32. All data is synthetic."""
+"""REQ-001-20, 001-26, 001-27, 001-28, 001-31, 001-32, 001-43. All data is synthetic."""
 
 import shutil
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
+import platformdirs
 import pytest
 
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import content_id
+from subledger.core.types import JsonValue
 from subledger.storage import (
     FrozenControls,
     HoldoutRow,
     Project,
     ProtectedControls,
     ProtectedStore,
+    Receipt,
+    SplitKeys,
 )
-from subledger.storage.binding import binding_path
+from subledger.storage.binding import binding_path, read_binding, user_cache_dir, user_data_dir
 from subledger.testing.project import make_project
 
 TASK = "classify-expense"
@@ -228,3 +233,143 @@ def test_req_001_32_controls_and_frozen_gate_in_protected_store(tmp_path: Path) 
         con.execute("UPDATE frozen SET project_id = 'prj_0000000000000000'")
     con.close()
     _raises(ErrorCode.E_VALIDATION, lambda: store.check_binding(TASK, privacy_class="local_only"))
+
+
+# SPEC-007 section 1.6, the M1 tables.
+_M1_COLUMNS = {
+    "approvals": ["seq", "record_sha256", "task", "run_id", "report_id", "confirmed_at"],
+    "receipts": [
+        "report_id",
+        "task",
+        "run_id",
+        "project_id",
+        "holdout_hash",
+        "scorer_hash",
+        "report_sha256",
+        "artifact_sha256",
+        "threshold",
+        "created_at",
+    ],
+}
+
+
+def _dump(store: ProtectedStore) -> dict[str, tuple[list[str], list[object]]]:
+    """Every table: its columns and its rows."""
+    with closing(store.connect()) as db:
+        names = [
+            row[0]
+            for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        ]
+        return {
+            name: (
+                [column[1] for column in db.execute(f"PRAGMA table_info({name})")],
+                db.execute(f"SELECT * FROM {name}").fetchall(),  # noqa: S608 - own table names
+            )
+            for name in names
+        }
+
+
+def test_req_001_43_new_tables_and_upgrade(tmp_path: Path) -> None:
+    """REQ-001-43: The protected schema MUST add the `approvals` and `receipts` tables of SPEC-007
+    section 1.6, and opening a store of an earlier version MUST add them without changing an
+    existing row."""
+    project = make_project(tmp_path / "project")
+    store = project.protected()
+    assert {name: _dump(store)[name][0] for name in _M1_COLUMNS} == _M1_COLUMNS
+
+    # Turn it into an M0 store with rows in it.
+    with closing(store.connect()) as db, db:
+        db.execute("DROP TABLE approvals")
+        db.execute("DROP TABLE receipts")
+        db.execute(
+            "INSERT INTO champions (task, run_id, report_id, spec_hash, promoted_at) "
+            "VALUES ('t', 'run_0', 'rp_0', 'ts_0', '2026-01-01T00:00:00Z')"
+        )
+    before = _dump(store)
+
+    reopened = ProtectedStore.open(read_binding(project.root))
+    after = _dump(reopened)
+    assert {name: after[name] for name in before} == before
+    assert {name: after[name] for name in _M1_COLUMNS} == {
+        name: (columns, []) for name, columns in _M1_COLUMNS.items()
+    }
+
+
+def test_req_006_15_filter_excluded_picks_the_key_of_the_frozen_split(tmp_path: Path) -> None:
+    """REQ-006-15 (store method): `ProtectedStore.filter_excluded` returns booleans only. The
+    caller gives every split key of a row, so it cannot send the key of another split method."""
+    shares: dict[str, JsonValue] = {"train": 70, "dev": 15, "holdout": 15}
+    cutoff: dict[str, JsonValue] = {"holdout_cut": "2026-06-01", "dev_cut": "2026-04-01"}
+
+    def store_frozen_with(method: str) -> ProtectedStore:
+        project = make_project(tmp_path / method)
+        split = {**shares, "method": method, "cutoff": cutoff if method == "time" else None}
+        store = project.protected()
+        store.holdout_lock(TASK, _frozen(project).model_copy(update={"split": split}))
+        return store
+
+    def pair(store: ProtectedStore) -> tuple[str, str]:
+        """One key that the store sends to the holdout, and one that it does not."""
+        keys = [f"key-{number}" for number in range(200)]
+        return (
+            next(key for key in keys if store.bucket(key) >= 85),
+            next(key for key in keys if store.bucket(key) < 85),
+        )
+
+    for method in ("group", "random"):
+        store = store_frozen_with(method)
+        held, kept = pair(store)
+        rows = [
+            SplitKeys(row_id=kept, group_key=held, time="2026-07-01"),
+            SplitKeys(row_id=held, group_key=kept, time=None),
+        ]
+        expected = [True, False] if method == "group" else [False, True]
+        assert store.filter_excluded(TASK, rows) == expected
+
+    store = store_frozen_with("time")
+    rows = [
+        SplitKeys(row_id="row_a", group_key="in_a", time="2026-06-01"),
+        SplitKeys(row_id="row_b", group_key="in_b", time="2026-05-31"),
+    ]
+    assert store.filter_excluded(TASK, rows) == [True, False]
+    undated = [SplitKeys(row_id="row_c", group_key="in_c", time=None)]
+    _raises(ErrorCode.E_VALIDATION, lambda: store.filter_excluded(TASK, undated))
+
+
+def test_req_010_14_user_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-010-14 (path helper): The cache is `$SUBLEDGER_MODEL_CACHE` when set, otherwise
+    `user_cache_dir("subledger")/models` from `storage`."""
+    local = tmp_path / "cache-home"
+    for name in ("LOCALAPPDATA", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "XDG_CACHE_HOME"):
+        monkeypatch.setenv(name, str(local))
+    assert user_cache_dir("subledger") == Path(platformdirs.user_cache_dir("subledger"))
+    assert user_cache_dir("subledger").is_relative_to(local)
+    assert user_cache_dir("subledger") != user_data_dir()
+
+
+def test_req_001_43_receipts_keyed_by_report_and_run(tmp_path: Path) -> None:
+    """REQ-001-43, SPEC-007 section 1.6: identical runs share a `report_id`, so receipts are keyed
+    by `(report_id, run_id)`, and each fresh score replaces the receipt of its key."""
+    store = make_project(tmp_path).protected()
+    first = Receipt(
+        report_id="rp_0",
+        task=TASK,
+        run_id="run_1",
+        project_id="prj_0",
+        holdout_hash="hh_0",
+        scorer_hash="sc_0",
+        report_sha256="0" * 64,
+        artifact_sha256="1" * 64,
+        threshold=None,
+    )
+    second = first.model_copy(update={"run_id": "run_2", "artifact_sha256": "2" * 64})
+    store.write_receipt(first)
+    store.write_receipt(second)
+    assert store.get_receipt(report_id="rp_0", run_id="run_1") == first
+    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second
+    assert store.get_receipt(report_id="rp_0", run_id="run_3") is None
+
+    rescored = first.model_copy(update={"scorer_hash": "sc_1"})
+    store.write_receipt(rescored)
+    assert store.get_receipt(report_id="rp_0", run_id="run_1") == rescored
+    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second

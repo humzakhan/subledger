@@ -21,14 +21,31 @@ CORE = [
 ]
 TRAIN = ["scikit-learn>=1.10"]
 MCP = ["mcp>=2.4,<3"]
+_NOT_MACOS = "; sys_platform != 'darwin'"
+CUDA = [
+    f"{name}{_NOT_MACOS}"
+    for name in (
+        "torch>=2.16",
+        "transformers>=5.27",
+        "peft>=0.22",
+        "accelerate>=1.16",
+        "bitsandbytes>=0.51",
+    )
+]
+_MACOS = "; sys_platform == 'darwin' and platform_machine == 'arm64'"
+MLX = [
+    f"{name}{_MACOS}" for name in ("mlx>=0.33", "mlx-lm>=0.32", "torch>=2.16", "transformers>=5.27")
+]
 DEV = [
     "pytest>=8",
     "pytest-cov",
+    "pytest-xdist>=3.9",
     "ruff",
     "pyright",
     "import-linter>=2",
     "types-PyYAML",
     "types-jsonschema",
+    "hatchling==1.33.0",
 ]
 
 BLOCK_AND_IMPORT = """
@@ -69,7 +86,12 @@ def test_req_001_01_import_without_ml_packages() -> None:
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["dependencies"] == CORE
-    assert project["project"]["optional-dependencies"] == {"train": TRAIN, "mcp": MCP}
+    assert project["project"]["optional-dependencies"] == {
+        "train": TRAIN,
+        "mcp": MCP,
+        "cuda": CUDA,
+        "mlx": MLX,
+    }
     assert project["dependency-groups"] == {"dev": DEV}
     names = {entry.split(">")[0].lower() for entry in project["project"]["dependencies"]}
     assert not names & {"torch", "transformers", "mlx", "sentence-transformers"}

@@ -1,0 +1,15 @@
+# Every text file is LF on every platform (REQ-001-41). Git detects which files are text.
+* text=auto eol=lf
+
+*.db binary
+*.gif binary
+*.gz binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.parquet binary
+*.pdf binary
+*.png binary
+*.safetensors binary
+*.sqlite binary
+*.zip binary

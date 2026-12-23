@@ -5,9 +5,9 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel
 
-from subledger.api.catalog import MONEY_HINT
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.models import PredictItem, PredictResult, PredictRunRequest, PredictSummary
+from subledger.api.schemas import MONEY_HINT
 from subledger.backends.registry import load_predictor
 from subledger.backends.threshold import decide, load_decision
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, OpFailure, SubledgerError

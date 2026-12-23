@@ -21,7 +21,7 @@ from subledger.scoring.models import Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
 
-__all__ = ["MONEY_SCHEMA", "SCHEMA_MODELS", "SCHEMA_NAMES"]
+__all__ = ["MONEY_HINT", "MONEY_SCHEMA", "SCHEMA_MODELS", "SCHEMA_NAMES"]
 
 SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "envelope": Envelope,
@@ -43,3 +43,10 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
 }
 MONEY_SCHEMA: Final = "money"  # `$defs/money`, a definition with no model (REQ-013-39)
 SCHEMA_NAMES: Final = (*SCHEMA_MODELS, MONEY_SCHEMA)
+
+# The help of `predict run --input` and the hint for a money field. The field names are spelled
+# out because an MCP `use` client cannot run the command (REQ-013-39).
+MONEY_HINT: Final = (
+    "Money is an object with amount_minor (integer minor units) and currency (3-letter code). "
+    "Run `subledger schema money`."
+)
