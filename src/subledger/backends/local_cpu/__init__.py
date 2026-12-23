@@ -1,20 +1,24 @@
-"""The `local-cpu` backend: trains in the calling process (SPEC-009 1.4, ADR-015).
+"""The `local-cpu` backend: each job trains in a detached worker (SPEC-009 1.4, ADR-015).
 
 Params (all strings unless noted): `text_fields` (comma-separated), `label_field`, `labels_json`,
 `payee_field`, `max_accepted_error`; for `tfidf_logreg` also the ints `n_features_log2`,
 `ngram_max`, `c_milli` and `max_iter`.
 
-Call order: `submit` (trains, terminal on return), `status`, then `fetch_artifacts` on the same
-backend instance. A failed job reports `failed` with the exception class as `message`.
+`submit` returns once the worker runs. The job state lives under the project root, so any backend
+instance, in any process, can use the handle. A failed job reports `failed` with a reason
+(`dataset_hash_mismatch`, `worker_died`) or the exception class as `message`.
 """
 
+import contextlib
+import importlib.util
+import os
+import re
 import shutil
-from dataclasses import dataclass
-from fractions import Fraction
+import subprocess
+import sys
+import time
 from pathlib import Path
 from typing import Final
-
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from subledger.backends.base import (
     DECISION_FILE,
@@ -29,21 +33,12 @@ from subledger.backends.base import (
     JobStatus,
     LogChunk,
     job_spec_id,
+    resolve_output_dir,
+    verify_manifest,
 )
-from subledger.backends.local_cpu.baselines import (
-    TrainRow,
-    build_keyword_rules,
-    build_majority,
-    build_payee_lookup,
-)
-from subledger.backends.local_cpu.predictor import MODEL_FILES, load_model
-from subledger.backends.local_cpu.train import TfidfParams, fit_tfidf, require_sklearn
-from subledger.backends.predictions import (
-    DEV_PREDICTIONS_FILE,
-    DevPrediction,
-    write_dev_predictions,
-)
-from subledger.backends.rows import LabelledRow, read_rows
+from subledger.backends.local_cpu import jobfiles
+from subledger.backends.local_cpu.params import load_settings
+from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
 from subledger.core import (
     ErrorCode,
@@ -58,66 +53,28 @@ __all__ = ["BACKEND_NAME", "METHODS", "LocalCpuBackend"]
 BACKEND_NAME: Final = "local-cpu"
 METHODS: Final = ("majority", "keyword_rules", "payee_lookup", "tfidf_logreg")
 _VERSION: Final = "1"
-_LABELS = TypeAdapter(list[str])
+_HANDLE_ID = re.compile(r"lc_[0-9a-f]{16}")
+_WORKER_MODULE: Final = "subledger.backends.local_cpu.worker"
+_INSTALL_TRAIN: Final = 'pip install "subledger[train]"'
+# Single-thread math, set before the worker loads a numeric library (REQ-009-12).
+_THREADS: Final = dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "1")
+_START_SECONDS: Final = 60.0
+_STOP_SECONDS: Final = 30.0
+_POLL_SECONDS: Final = 0.01
 
 
-class _Params(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    text_fields: str = Field(min_length=1)
-    label_field: str = Field(min_length=1)
-    labels_json: str
-    payee_field: str = Field(min_length=1)
-    max_accepted_error: str
-    n_features_log2: int = Field(default=16, ge=1, le=24)
-    ngram_max: int = Field(default=2, ge=1)
-    c_milli: int = Field(default=1000, ge=1)
-    max_iter: int = Field(default=200, ge=1)
-
-
-@dataclass(frozen=True, slots=True)
-class _Settings:
-    params: _Params
-    text_fields: list[str]
-    labels: list[str]
-
-
-@dataclass(frozen=True, slots=True)
-class _Trained:
-    n_train: int
-    dev: list[tuple[float, bool]]  # (confidence, correct), in row_id order
-
-
-@dataclass(frozen=True, slots=True)
-class _Job:
-    spec: JobSpec
-    settings: _Settings
-    trained: _Trained | None  # None when the job failed
-    error: str | None
-
-
-def _settings(job: JobSpec) -> _Settings:
-    try:
-        params = _Params.model_validate(job.params)
-        labels = _LABELS.validate_json(params.labels_json)
-        limit = Fraction(params.max_accepted_error)
-    except (ValidationError, ValueError, ZeroDivisionError) as err:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.") from err
-    if not labels or len(set(labels)) != len(labels) or not 0 <= limit <= 1:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.")
-    return _Settings(params, params.text_fields.split(","), labels)
-
-
-def _train_rows(rows: list[LabelledRow]) -> list[TrainRow]:
-    return [(row.inputs, row.label) for row in rows]
+def _has_sklearn() -> bool:
+    """Look for the package without importing it."""
+    return importlib.util.find_spec("sklearn") is not None
 
 
 class LocalCpuBackend:
     def __init__(self, project_root: Path) -> None:
         self._root = project_root
-        self._jobs: dict[str, _Job] = {}
+        self._processes: dict[str, subprocess.Popen[bytes]] = {}
 
     def capabilities(self) -> Capabilities:
+        ready = _has_sklearn()
         return Capabilities(
             name=BACKEND_NAME,
             version=_VERSION,
@@ -128,8 +85,8 @@ class LocalCpuBackend:
             max_params=MAX_PARAMS,
             supports_cancel=True,
             supports_logs=True,
-            ready=True,  # readiness reporting for a missing extra is REQ-009-08 (M1)
-            not_ready_reason=None,
+            ready=ready,
+            not_ready_reason=None if ready else _INSTALL_TRAIN,
         )
 
     def estimate(self, job: JobSpec) -> CostEstimate:
@@ -138,125 +95,165 @@ class LocalCpuBackend:
         )
 
     def submit(self, job: JobSpec) -> JobHandle:
+        resolve_output_dir(self._root, job.output_dir)  # first: a refusal writes nothing
         if job.method not in METHODS:
             raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown training method.")
-        settings = _settings(job)
-        if job.method == "tfidf_logreg":
-            require_sklearn()
+        settings = load_settings(job)
+        if not _has_sklearn():
+            raise SubledgerError(
+                ErrorCode.E_BACKEND_UNAVAILABLE,
+                "The train extra is not installed.",
+                _INSTALL_TRAIN,
+            )
+        if self.estimate(job).quote_micro_usd > job.budget_cap_micro_usd:
+            raise SubledgerError(
+                ErrorCode.E_BUDGET_WOULD_EXCEED, "The quote is above the budget cap."
+            )
         handle = JobHandle(backend=BACKEND_NAME, handle_id="lc_" + job_spec_id(job)[3:])
-        try:
-            trained = self._train(job, settings)
-        except Exception as err:  # noqa: BLE001 - SPEC-009 1.4: `status` reports the class
-            self._jobs[handle.handle_id] = _Job(job, settings, None, type(err).__name__)
-        else:
-            self._jobs[handle.handle_id] = _Job(job, settings, trained, None)
+        directory = jobfiles.job_dir(self._root, handle.handle_id)
+        if is_locked(directory / jobfiles.LOCK_FILE):
+            return handle  # this exact job is already training
+        if directory.exists():
+            shutil.rmtree(directory)
+        directory.mkdir(parents=True)
+        record = jobfiles.Job(
+            output_dir=job.output_dir, max_accepted_error=settings.params.max_accepted_error
+        )
+        jobfiles.write_job(directory, record)
+        self._start(handle, directory, job)
         return handle
 
     def status(self, handle: JobHandle) -> JobStatus:
-        job = self._job(handle)
-        return JobStatus(
-            state="failed" if job.trained is None else "succeeded",
-            progress=None,
-            cost_micro_usd=0,
-            message=job.error,
-        )
+        directory, _ = self._job(handle)
+        # The lock is read first: a worker writes `done.json` before it lets go.
+        alive = is_locked(directory / jobfiles.LOCK_FILE)
+        done = jobfiles.read_done(directory)
+        if done is not None:
+            state, message = done.state, done.message
+        elif alive:
+            state, message = "running", None
+        elif (directory / jobfiles.CANCEL_FILE).exists():
+            state, message = "cancelled", None
+        else:
+            state, message = "failed", "worker_died"
+        if not alive:
+            self._reap(handle.handle_id)
+        return JobStatus(state=state, progress=None, cost_micro_usd=0, message=message)
 
     def logs(self, handle: JobHandle, offset: int = 0) -> LogChunk:
-        self._job(handle)
-        return LogChunk(lines=[], next_offset=offset)
+        directory, _ = self._job(handle)
+        lines = jobfiles.read_log(directory)
+        start = max(offset, 0)
+        return LogChunk(lines=lines[start:], next_offset=max(start, len(lines)))
 
     def cancel(self, handle: JobHandle) -> None:
-        self._job(handle)  # every known job is already terminal
+        directory, _ = self._job(handle)
+        lock = directory / jobfiles.LOCK_FILE
+        deadline = time.monotonic() + _START_SECONDS
+        # A job with `done.json`, or whose worker started and let go of the lock, has ended:
+        # cancelling it must not change how it ended.
+        while jobfiles.read_done(directory) is None:
+            started = jobfiles.read_started(directory)
+            if started is not None:
+                if is_locked(lock):
+                    (directory / jobfiles.CANCEL_FILE).touch()
+                    self._stop(started.pid, lock)
+                break
+            # No worker yet. The marker makes one that is still starting stop before it trains;
+            # wait for it, so that the job has stopped when this returns.
+            (directory / jobfiles.CANCEL_FILE).touch()
+            if time.monotonic() > deadline:
+                break  # no worker is coming
+            time.sleep(_POLL_SECONDS)
+        self._reap(handle.handle_id)
 
     def fetch_artifacts(self, handle: JobHandle, dest: Path) -> ArtifactManifest:
-        job = self._job(handle)
-        trained = job.trained
-        if trained is None:
-            raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The job failed: {job.error}.")
-        source = self._root / job.spec.output_dir
+        state = self.status(handle)
+        if state.state in ("queued", "running"):
+            raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, "The job has not finished.")
+        if state.state == "cancelled":
+            raise SubledgerError(ErrorCode.E_JOB_CANCELLED, "The job was cancelled.")
+        directory, job = self._job(handle)
+        done = jobfiles.read_done(directory)
+        if done is None or done.state == "failed":
+            raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The job failed: {state.message}.")
+        source = resolve_output_dir(self._root, job.output_dir)
+        trained = verify_manifest(source)
+        files = [entry for entry in trained.files if entry.path != DECISION_FILE]
         dest.mkdir(parents=True, exist_ok=True)
-        names = [*MODEL_FILES[job.spec.method], DEV_PREDICTIONS_FILE]
-        if source.resolve() != dest.resolve():
-            for name in names:
-                shutil.copyfile(source / name, dest / name)
-        self._write_decision(job.settings, trained, dest)
-        files = [
+        if source != dest.resolve():
+            for entry in files:
+                shutil.copyfile(source / entry.path, dest / entry.path)
+        _write_decision(job.max_accepted_error, done.dev, dest)
+        decision = dest / DECISION_FILE
+        files.append(
             ArtifactFile(
-                path=name, sha256=sha256_file(dest / name), bytes=(dest / name).stat().st_size
+                path=DECISION_FILE, sha256=sha256_file(decision), bytes=decision.stat().st_size
             )
-            for name in sorted([*names, DECISION_FILE])
-        ]
-        manifest = ArtifactManifest(
-            format_version=1,
-            files=files,
-            base_model=job.spec.base_model,
-            method=job.spec.method,
-            adapter_format="safetensors" if job.spec.method == "tfidf_logreg" else "json",
-            predictor=BACKEND_NAME,
-            label_field=job.settings.params.label_field,
-            labels=job.settings.labels,
-            trained_on={
-                "dataset_hash": job.spec.dataset_hash,
-                "n_train": trained.n_train,
-                "n_dev": len(trained.dev),
-                "dev_correct": sum(correct for _, correct in trained.dev),
-            },
         )
+        manifest = trained.model_copy(update={"files": sorted(files, key=lambda f: f.path)})
         atomic_write_bytes(dest / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
         return manifest
 
-    def _job(self, handle: JobHandle) -> _Job:
-        job = self._jobs.get(handle.handle_id)
-        if job is None:
-            raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "No job has this handle.")
-        return job
-
-    def _write_decision(self, settings: _Settings, trained: _Trained, dest: Path) -> None:
-        limit = settings.params.max_accepted_error
-        threshold = select_threshold(trained.dev, limit)
-        accepted = [correct for confidence, correct in trained.dev if decide(confidence, threshold)]
-        decision = Decision(
-            threshold=threshold,
-            max_accepted_error=limit,
-            n_dev=len(trained.dev),
-            dev_accepted=len(accepted),
-            dev_errors=accepted.count(False),
+    def _start(self, handle: JobHandle, directory: Path, job: JobSpec) -> None:
+        """Start the worker and return once it holds the lock, or has ended."""
+        root = str(self._root.resolve())
+        # `-P`: the working directory, which may be the project, never supplies modules.
+        process = spawn_detached(
+            [sys.executable, "-P", "-m", _WORKER_MODULE, root, handle.handle_id],
+            log_path=directory / jobfiles.WORKER_LOG_FILE,
+            env={**os.environ, **_THREADS},
+            input_data=job.model_dump_json().encode("utf-8"),
         )
-        atomic_write_bytes(dest / DECISION_FILE, canonical_json(decision.model_dump()))
+        self._processes[handle.handle_id] = process
+        deadline = time.monotonic() + _START_SECONDS
+        while jobfiles.read_started(directory) is None and process.poll() is None:
+            if time.monotonic() > deadline:
+                terminate_tree(process.pid, is_running=lambda: process.poll() is None)
+                raise SubledgerError(
+                    ErrorCode.E_BACKEND_UNAVAILABLE, "The training worker did not start."
+                )
+            time.sleep(_POLL_SECONDS)
+        if jobfiles.read_started(directory) is None:
+            # The worker ended before it could say anything. Record it, so `cancel` cannot.
+            jobfiles.write_done(directory, jobfiles.Done(state="failed", message="worker_died"))
 
-    def _train(self, job: JobSpec, settings: _Settings) -> _Trained:
-        label_field = settings.params.label_field
-        train = read_rows(self._root / job.train_path, label_field, settings.labels)
-        dev = read_rows(self._root / job.dev_path, label_field, settings.labels)
-        if not train:
-            raise SubledgerError(ErrorCode.E_VALIDATION, "The train file has no rows.")
-        out_dir = self._root / job.output_dir
-        out_dir.mkdir(parents=True, exist_ok=True)
-        self._fit(job, settings, _train_rows(train), out_dir)
-        model = load_model(out_dir, job.method)
-        predictions: list[DevPrediction] = []
-        outcomes: list[tuple[float, bool]] = []
-        for row in dev:
-            label, confidence = model.predict_one(row.inputs)
-            predictions.append(DevPrediction(row.row_id, label, confidence))
-            outcomes.append((confidence, label == row.label))
-        write_dev_predictions(out_dir / DEV_PREDICTIONS_FILE, predictions)
-        return _Trained(len(train), outcomes)
+    def _stop(self, pid: int, lock: Path) -> None:
+        """Kill the worker tree. The held lock proves that `pid` is still this job's worker."""
+        terminate_tree(pid, is_running=lambda: is_locked(lock))
+        deadline = time.monotonic() + _STOP_SECONDS
+        while is_locked(lock):
+            if time.monotonic() > deadline:
+                raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, "The worker did not stop.")
+            time.sleep(_POLL_SECONDS)
 
-    def _fit(self, job: JobSpec, settings: _Settings, rows: list[TrainRow], out_dir: Path) -> None:
-        params = settings.params
-        if job.method == "tfidf_logreg":
-            tfidf = TfidfParams(
-                params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter
-            )
-            fit_tfidf(rows, settings.text_fields, out_dir, tfidf, job.seed)
-            return
-        if job.method == "majority":
-            content = build_majority(rows, settings.labels)
-        elif job.method == "keyword_rules":
-            content = build_keyword_rules(rows, settings.labels, settings.text_fields)
-        else:
-            content = build_payee_lookup(rows, settings.labels, params.payee_field)
-        atomic_write_bytes(
-            out_dir / MODEL_FILES[job.method][0], canonical_json(content.model_dump(mode="json"))
-        )
+    def _reap(self, handle_id: str) -> None:
+        """Collect an ended worker that this instance started."""
+        process = self._processes.get(handle_id)
+        if process is not None:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=_STOP_SECONDS)
+            del self._processes[handle_id]
+
+    def _job(self, handle: JobHandle) -> tuple[Path, jobfiles.Job]:
+        """Return the directory and record of a known job, else raise `E_JOB_NOT_FOUND`."""
+        # The pattern keeps a made-up handle id from naming a path.
+        if handle.backend == BACKEND_NAME and _HANDLE_ID.fullmatch(handle.handle_id):
+            directory = jobfiles.job_dir(self._root, handle.handle_id)
+            job = jobfiles.read_job(directory)
+            if job is not None:
+                return directory, job
+        raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "No job has this handle.")
+
+
+def _write_decision(max_accepted_error: str, dev: list[tuple[float, bool]], dest: Path) -> None:
+    threshold = select_threshold(dev, max_accepted_error)
+    accepted = [correct for confidence, correct in dev if decide(confidence, threshold)]
+    decision = Decision(
+        threshold=threshold,
+        max_accepted_error=max_accepted_error,
+        n_dev=len(dev),
+        dev_accepted=len(accepted),
+        dev_errors=accepted.count(False),
+    )
+    atomic_write_bytes(dest / DECISION_FILE, canonical_json(decision.model_dump()))

@@ -1,4 +1,4 @@
-"""Scoring and the champion: `eval run`, `model promote`, `predict run`."""
+"""Scoring and the champion: `eval run`, `model promote`, `model champion`, `predict run`."""
 
 from collections.abc import Sequence
 
@@ -19,7 +19,6 @@ from subledger.api.models import (
     EvalRunRequest,
     ModelPromoteRequest,
     PredictOutput,
-    PredictRunRequest,
 )
 from subledger.api.schemas import MONEY_HINT
 from subledger.scoring.models import Champion
@@ -33,8 +32,13 @@ def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation]
         operation(
             "model.promote", ModelPromoteRequest, Champion, model.promote_model, mutating=True
         ),
+        operation("model.champion", model.ModelChampionRequest, Champion, model.show_champion),
         operation(
-            "predict.run", PredictRunRequest, PredictOutput, predict.run_predict, mutating=True
+            "predict.run",
+            predict.PredictRequest,
+            PredictOutput,
+            predict.run_predict,
+            mutating=True,
         ),
     )
 
@@ -56,9 +60,8 @@ FEATURE = Feature(
         command(
             "model promote",
             "model.promote",
-            "Ask to promote a run to champion. In M0 this only refuses: a smoke or failed gate "
-            "exits 4 and a passing real gate exits 6, because a person must confirm at a terminal "
-            "(M1).",
+            "Promote a run to champion. A person confirms by typing at the controlling terminal; "
+            "an agent session or no terminal exits 6. A smoke or failed gate exits 4.",
             "champion",
             args=(TASK_OPTION, RUN_OPTION),
             mutating=True,
@@ -66,15 +69,24 @@ FEATURE = Feature(
             errors=(4, 6, 8),
         ),
         command(
+            "model champion",
+            "model.champion",
+            "Show which run is the champion of a task.",
+            "champion",
+            args=(TASK_OPTION,),
+            errors=(8,),
+        ),
+        command(
             "predict run",
             "predict.run",
-            "Predict labels for new inputs with a run's serving model. Needs a run id and --input "
-            "or --file. Exit 6 means at least one item needs a person to review it. A local_only "
-            "task returns counts and a result_ref only; raw items go to the protected store.",
+            "Predict labels for new inputs with the champion, or with --run's serving model. "
+            "Needs --input or --file. Exit 6 means at least one item needs a person to review it. "
+            "A local_only task returns counts and a result_ref only; raw items go to the protected "
+            "store.",
             "predict-result",
             args=(
                 TASK_OPTION,
-                RUN_OPTION,
+                option("--run", "str", "The run id. Without it the champion predicts."),
                 option(
                     "--input",
                     "str",
@@ -99,11 +111,19 @@ FEATURE = Feature(
             "predict",
             "predict.run",
             "predict run",
-            "{task, run, input?, file?, project?}",
+            "{task, run?, input?, file?, project?}",
             "PredictSummary | PredictResult",
-            "Predict with a trained run. Give exactly one of input (JSON text) and file. "
-            "For a local_only task the result holds counts and a reference, no labels.",
+            "Predict with the champion, or with a named run. Give exactly one of input (JSON text) "
+            "and file. For a local_only task the result holds counts and a reference, no labels.",
             profile="use",
+        ),
+        tool(
+            "model_champion",
+            "model.champion",
+            "model champion",
+            "{task, project?}",
+            "Champion",
+            "Show which run is the champion of a task.",
         ),
     ),
 )

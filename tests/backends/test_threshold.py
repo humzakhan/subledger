@@ -1,6 +1,10 @@
+import pytest
 from conftest import METHODS
 
 from subledger.backends import DECISION_FILE, decide, load_decision, select_threshold
+from subledger.backends.conformance import WORKER_GROUP
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 
 def test_req_009_31_select_threshold_and_decide(bench, sklearn_extra) -> None:

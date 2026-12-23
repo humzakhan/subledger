@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
@@ -21,6 +21,7 @@ from subledger.core.ids import sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
+from subledger.scoring import tier
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.metrics import (
     Scored,
@@ -33,13 +34,13 @@ from subledger.scoring.metrics import (
 from subledger.scoring.models import (
     CANDIDATE,
     COMPARATORS,
-    RUNGS,
     SCORER_VERSION,
     GateInputs,
     Report,
     ScoringFailure,
 )
 from subledger.scoring.quota import Charge, charge_quota, record_report_id, recorded_report_id
+from subledger.scoring.receipt import artifact_dir, record_receipt
 from subledger.scoring.report import (
     load_report,
     report_id_for,
@@ -71,6 +72,7 @@ class _RunConfig(BaseModel):
     dataset_hash: str
     backend: str
     recipe_id: str
+    serving_rung: str = CANDIDATE  # the report candidate (REQ-007-42)
 
 
 class _Shape(BaseModel):
@@ -101,7 +103,8 @@ class _Inputs:
     frozen: "FrozenControls"
     state: "HoldoutState"
     charge: Charge
-    rungs: list[_Rung]
+    rungs: list[_Rung]  # the comparators, then the serving rung unless it is one of them
+    tier: Literal["T0", "T1", "T2"]
     train_keys: frozenset[str]
 
 
@@ -112,11 +115,11 @@ def _task_spec(project: "Project", task: str) -> TaskSpec:
     return load_task_file(path)
 
 
-def _load_rungs(run_dir: Path, load: "Callable[[Path], Predictor]") -> list[_Rung]:
+def _load_rungs(run_dir: Path, serving: str, load: "Callable[[Path], Predictor]") -> list[_Rung]:
     """Verify each rung's manifest, then read its frozen threshold and predictor."""
     rungs: list[_Rung] = []
-    for name in RUNGS:
-        directory = run_dir / "artifacts" / name
+    for name in dict.fromkeys([*COMPARATORS, serving]):
+        directory = artifact_dir(run_dir, name)
         manifest = verify_manifest(directory)
         threshold = load_decision(directory).threshold
         rungs.append(_Rung(name, load(directory), threshold, manifest))
@@ -180,12 +183,14 @@ def _score(
     for rung in inputs.rungs:
         labels, confidences = _predict(rung, [row.input for row in rows])
         scored[rung.name] = Scored.at_threshold(rung.name, labels, confidences, rung.threshold)
-    table = [score_rung(truths, scored[name], shape.labels) for name in RUNGS]
+    names = [rung.name for rung in inputs.rungs]
+    serving = inputs.config.serving_rung
+    table = [score_rung(truths, scored[name], shape.labels) for name in names]
     if n_units >= gate.min_units:
-        predictions = [scored[name].predicted for name in RUNGS]
+        predictions = [scored[name].predicted for name in names]
         table = with_macro_intervals(table, truths, predictions, shape.labels, units, seed)
     by_rung = {row.rung: row for row in table}
-    candidate = by_rung[CANDIDATE]
+    candidate = by_rung[serving]
     baselines = [by_rung[name] for name in COMPARATORS]
 
     gate_inputs = GateInputs(
@@ -196,7 +201,7 @@ def _score(
         max_accepted_error=gate.max_accepted_error,
         min_holdout_rows=gate.min_holdout_rows,
         min_units=gate.min_units,
-        candidate=CANDIDATE,
+        candidate=serving,
         comparators=list(COMPARATORS),
     )
     verdict = replay_gate(gate_inputs, candidate, baselines, len(rows), n_units)
@@ -205,8 +210,8 @@ def _score(
     for method, kind in EVALUATION_KIND.items():
         if split.get("method") == method:
             split["evaluation_kind"] = kind
-    served = next(rung for rung in inputs.rungs if rung.name == CANDIDATE)
-    manifest_path = inputs.record.run_dir / "artifacts" / CANDIDATE / MANIFEST_FILE
+    served = next(rung for rung in inputs.rungs if rung.name == serving)
+    manifest_path = artifact_dir(inputs.record.run_dir, serving) / MANIFEST_FILE
     report = Report.model_validate(
         {
             "report_id": "",
@@ -214,7 +219,7 @@ def _score(
             "generated_at": generated_at,
             "task": inputs.charge.task,
             "scorer_version": SCORER_VERSION,
-            "tier": "T1" if inputs.state.carve_state == "complete" else "T0",
+            "tier": inputs.tier,
             "scorer_hash": inputs.charge.scorer_hash,
             "evidence": "smoke" if smoke else "real",
             "evidence_note": "synthetic holdout; smoke test only" if smoke else "real holdout",
@@ -227,7 +232,7 @@ def _score(
             "baselines": baselines,
             "increment": increment(
                 truths,
-                scored[CANDIDATE],
+                scored[serving],
                 scored["payee_lookup"],
                 units,
                 repeat,
@@ -248,6 +253,9 @@ def _score(
                 "backend": inputs.config.backend,
                 "method": served.manifest.method,
                 "artifact_manifest_sha256": sha256_file(manifest_path),
+                **served.manifest.model_dump(
+                    include={"library_versions", "gpu_name", "driver_version", "seeds"}
+                ),
             },
         }
     )
@@ -259,7 +267,7 @@ def _score(
             "label": scored[name].predicted[i],
             "accepted": scored[name].accepted[i],
         }
-        for name in RUNGS
+        for name in names
         for i, row in enumerate(rows)
     ]
     return report, per_row
@@ -336,7 +344,13 @@ def eval_run(
         frozen=frozen,
         state=state,
         charge=charge,
-        rungs=_load_rungs(record.run_dir, load or load_predictor),
+        rungs=_load_rungs(record.run_dir, config.serving_rung, load or load_predictor),
+        tier=tier.stamp(
+            tier.host_facts(),
+            agent_user=store.agent_user(),
+            store_root=store.root,
+            carve_state=state.carve_state,
+        ),
         train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
@@ -353,5 +367,5 @@ def eval_run(
         ) from None
     record_report_id(store, seq, report.report_id)
     store.holdout_write_predictions(task, run_id, per_row)
-    write_report(record.run_dir, report)
+    record_receipt(project, report, write_report(record.run_dir, report))
     return _outcome(report)

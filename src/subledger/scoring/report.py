@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Final
 from pydantic import ValidationError
 
 from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
-from subledger.core.fsio import atomic_write_text
-from subledger.core.ids import canonical_json, content_id
+from subledger.core.fsio import atomic_write_bytes, atomic_write_text
+from subledger.core.ids import canonical_json, content_id, sha256_bytes
 from subledger.scoring.models import Metric, Report, RungRow
 from subledger.storage.runs import RunStore
 
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "load_report",
+    "read_report",
     "render_markdown",
     "report_id_for",
     "report_warnings",
@@ -119,25 +120,36 @@ def render_markdown(report: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_report(run_dir: Path, report: Report) -> None:
-    """Write `metrics.json`, `report.md` and, last, `report.json`."""
+def write_report(run_dir: Path, report: Report) -> str:
+    """Write `metrics.json`, `report.md` and, last, `report.json`.
+
+    Return the SHA-256 of the `report.json` bytes written.
+    """
     metrics = report.model_dump(
         mode="json",
         include={"candidate", "baselines", "increment", "n_holdout", "evidence", "tier"},
     )
     atomic_write_text(run_dir / "metrics.json", canonical_json(metrics).decode("utf-8") + "\n")
     atomic_write_text(run_dir / "report.md", render_markdown(report))
-    atomic_write_text(run_dir / "report.json", report.model_dump_json(indent=2) + "\n")
+    data = (report.model_dump_json(indent=2) + "\n").encode("utf-8")
+    atomic_write_bytes(run_dir / "report.json", data)
+    return sha256_bytes(data)
 
 
-def load_report(project: "Project", run_id: str) -> Report:
-    """Return the stored `report.json` of a run (`eval.report`); `E_RUN_NOT_FOUND` if none."""
-    path = RunStore(project).get(run_id).run_dir / "report.json"
+def read_report(run_dir: Path) -> tuple[Report, str]:
+    """Return the report of a run directory and the SHA-256 of the bytes it was parsed from."""
+    path = run_dir / "report.json"
     if not path.is_file():
         raise SubledgerError(ErrorCode.E_RUN_NOT_FOUND, "The run has no evaluation report.")
+    data = path.read_bytes()
     try:
-        return Report.model_validate_json(path.read_bytes())
+        return Report.model_validate_json(data), sha256_bytes(data)
     except ValidationError:
         raise SubledgerError(
             ErrorCode.E_VALIDATION, "The stored report is not a valid report."
         ) from None
+
+
+def load_report(project: "Project", run_id: str) -> Report:
+    """Return the stored `report.json` of a run (`eval.report`); `E_RUN_NOT_FOUND` if none."""
+    return read_report(RunStore(project).get(run_id).run_dir)[0]
