@@ -80,8 +80,7 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         "fakeref": "licence_unknown",
     }
 
-    # A pinned line admits them, for its own version only. It admits a proprietary or
-    # `LicenseRef-` licence only when its note cites an ADR.
+    # A pinned line admits them, for its own version only, and only when its note cites an ADR.
     uncited = (
         "fakenone==1.0: none declared | reviewed\n"
         "fakeclosed==1.0: Proprietary | reviewed\n"
@@ -89,8 +88,13 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
     )
     cited = uncited.replace("| reviewed", "| reviewed, ADR-025")
     absent = {"fakegone": "licence_metadata_missing", "fakeold": "licence_metadata_missing"}
+    unpinned = {
+        "fakenone": "licence_unknown",
+        "fakeclosed": "licence_proprietary",
+        "fakeref": "licence_unknown",
+    }
     expected = {
-        uncited: {"fakeclosed": "licence_proprietary", "fakeref": "licence_unknown"},
+        uncited: unpinned,
         cited: {},
         cited.replace("fakeref==1.0", "fakeref==0.9"): {"fakeref": "licence_unknown"},
     }

@@ -6,9 +6,8 @@ skip (`licence_metadata_missing`). A package that only another platform can inst
 `name==version` allowlist entry with its licence, read at the source (`licence_unreviewed`).
 
 AGPL, GPL (not LGPL) and a missing licence fail. A missing licence, a proprietary one and an
-unknown `LicenseRef-` pass only with a reviewed `name==version` entry (ADR-025), and for the last
-two that entry's note must cite an ADR. The allowlist may exempt a GPL package by name. It never
-exempts an AGPL package.
+unknown `LicenseRef-` pass only with a reviewed `name==version` entry whose note cites an ADR
+(ADR-025). The allowlist may exempt a GPL package by name. It never exempts an AGPL package.
 
 An NVIDIA-licensed package (ADR-022) passes only with a `name==version` entry that cites ADR-022,
 and only when it is reachable from the `cuda` extra and no other dependency group.
@@ -258,14 +257,15 @@ def _meaningful(licences: list[str]) -> list[str]:
     return [value for value in licences if value.strip().lower() not in _NO_LICENCE_VALUES]
 
 
-def _classify(licences: list[str], *, cited: bool) -> str | None:
+def _classify(licences: list[str], *, cited: bool, stands_in: bool) -> str | None:
     """Return the failure code for a licence list, or None when it is acceptable.
 
     `cited` says that a reviewed `name==version` line covers this package and that its note cites
-    an ADR.
+    an ADR. `stands_in` says that the installed distribution declares no licence, so `licences`
+    holds what that line records.
     """
     meaningful = _meaningful(licences)
-    if not meaningful:
+    if not meaningful or (stands_in and not cited):
         return "licence_unknown"
     if any(_AGPL.search(value) for value in meaningful):
         return "licence_agpl"
@@ -306,6 +306,7 @@ def _licence_finding(
     name, version = node
     pin = allowlist.get(f"{_normal(name)}=={version}")
     pinned = [] if pin is None else [pin.partition("|")[0].strip()]
+    stands_in = False
     if elsewhere_only:
         if pin is None:
             detail = "add a name==version allowlist entry with its licence"
@@ -315,7 +316,8 @@ def _licence_finding(
         installed, problem = _installed(node, search_path)
         if installed is None:
             return Finding("licence_metadata_missing", name, version, problem)
-        licences = installed if _meaningful(installed) else pinned
+        stands_in = not _meaningful(installed)
+        licences = pinned if stands_in else installed
 
     nvidia = (
         _normal(name).startswith("nvidia-")
@@ -331,7 +333,7 @@ def _licence_finding(
             return Finding("licence_nvidia", name, version, detail)
 
     cited = pin is not None and _ADR_CITATION.search(pin.partition("|")[2]) is not None
-    code = _classify(licences, cited=cited)
+    code = _classify(licences, cited=cited, stands_in=stands_in)
     if code is None or (code == "licence_gpl" and _normal(name) in allowlist):
         return None
     return Finding(code, name, version)
