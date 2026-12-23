@@ -80,22 +80,24 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         "fakeref": "licence_unknown",
     }
 
-    # A pinned line admits them, for its own version only.
-    pins = (
+    # A pinned line admits them, for its own version only. It admits a proprietary or
+    # `LicenseRef-` licence only when its note cites an ADR.
+    uncited = (
         "fakenone==1.0: none declared | reviewed\n"
         "fakeclosed==1.0: Proprietary | reviewed\n"
-        "fakeref==0.9: LicenseRef-Vendor | an older version\n"
+        "fakeref==1.0: LicenseRef-Vendor | reviewed\n"
     )
-    codes = {
-        f.package: f.code
-        for f in licence_scan.scan(lock, licence_scan.parse_allowlist(names + pins), path)
+    cited = uncited.replace("| reviewed", "| reviewed, ADR-025")
+    absent = {"fakegone": "licence_metadata_missing", "fakeold": "licence_metadata_missing"}
+    expected = {
+        uncited: {"fakeclosed": "licence_proprietary", "fakeref": "licence_unknown"},
+        cited: {},
+        cited.replace("fakeref==1.0", "fakeref==0.9"): {"fakeref": "licence_unknown"},
     }
-    assert codes == {
-        "fakeagpl": "licence_agpl",
-        "fakegone": "licence_metadata_missing",
-        "fakeold": "licence_metadata_missing",
-        "fakeref": "licence_unknown",
-    }
+    for pins, refused in expected.items():
+        allowlist = licence_scan.parse_allowlist(names + pins)
+        codes = {f.package: f.code for f in licence_scan.scan(lock, allowlist, path)}
+        assert codes == {"fakeagpl": "licence_agpl", **absent, **refused}
 
     with pytest.raises(ValueError, match="review note"):
         licence_scan.parse_allowlist("fakegpl\n")
