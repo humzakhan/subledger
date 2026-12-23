@@ -135,6 +135,10 @@ class ArtifactManifest(_Frozen):
     label_field: str
     labels: list[str]
     trained_on: dict[str, int | str]  # dataset_hash, n_train, n_dev, dev_correct
+    library_versions: dict[str, str] = {}  # name to version, written at training time
+    gpu_name: str | None = None  # None for a job that used no GPU
+    driver_version: str | None = None
+    seeds: dict[str, StrictInt] = {}
 
 
 @runtime_checkable

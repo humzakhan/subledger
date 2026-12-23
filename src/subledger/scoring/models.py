@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue, StrictInt
 
 from subledger.core.errors import ErrorItem, OpFailure, WarningItem
 
@@ -151,6 +151,10 @@ class Lineage(BaseModel):
     backend: str
     method: str
     artifact_manifest_sha256: str  # of the candidate's manifest.json
+    library_versions: dict[str, str] = {}  # name to version, recorded at training time
+    gpu_name: str | None = None  # None for a job that used no GPU
+    driver_version: str | None = None
+    seeds: dict[str, StrictInt] = {}
 
 
 class Report(BaseModel):
