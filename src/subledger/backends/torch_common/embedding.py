@@ -44,6 +44,7 @@ class Encoder:
             local_files_only=True,
             trust_remote_code=False,
             use_safetensors=True,
+            use_kernels=False,  # no GPU kernel code from the Hub
             dtype=torch.float32,
         )
         self._model = model.to(device).eval()
