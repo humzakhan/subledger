@@ -10,6 +10,9 @@ from subledger.cli.commands import build_app
 _TABLE = {
     ("project", "init"): ("project.init", True, False),
     ("data", "carve"): ("data.carve", True, False),
+    ("data", "import"): ("data.import", True, False),
+    ("data", "profile"): ("data.profile", False, False),
+    ("data", "correct"): ("data.correct", True, False),
     ("run", "start"): ("run.start", True, False),
     ("eval", "run"): ("eval.run", True, False),
     ("model", "promote"): ("model.promote", True, False),

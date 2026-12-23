@@ -16,7 +16,9 @@ from subledger.api.models import (
 from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
+from subledger.data.corrections import CorrectionResult
 from subledger.data.models import ImportResult
+from subledger.data.profile import DatasetProfile, SourceProfile
 from subledger.scoring.models import Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
@@ -30,6 +32,9 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "job-spec": JobSpec,
     "report": Report,
     "import-result": ImportResult,
+    "dataset-profile": DatasetProfile,
+    "source-profile": SourceProfile,
+    "correction-result": CorrectionResult,
     "capabilities": Capabilities,
     "artifact-manifest": ArtifactManifest,
     "project-config": ProjectConfig,
