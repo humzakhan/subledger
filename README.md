@@ -24,6 +24,10 @@ uv run subledger commands
 Extras:
 
 - `train`: scikit-learn, for the baseline recipes.
+- `cuda`: training on an NVIDIA GPU (Windows and Linux). It installs software under
+  NVIDIA's terms, which you accept by installing it. Subledger does not bundle or
+  redistribute that software
+  ([ADR-022](docs/adr/ADR-022-cuda-wheel-licence-exception.md)).
 - `mcp`: the MCP server (`subledger mcp serve --profile research` or `use`).
   It never exposes holdout rows, approval, promotion or budget changes.
 
