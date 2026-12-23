@@ -77,6 +77,19 @@ def test_req_001_38_agent_cannot_read_holdout_or_scorer() -> None:
     refused = _sudo(str(program), "model", "promote", "--task", "t", "--run", "run_0")
     assert refused.returncode == guard.EXIT_REFUSED_ARGS
     assert b"subledger-guard" in refused.stderr
+    # Without the guard the agent cannot promote either: the command line itself refuses.
+    projects = [path.parent for path in prefix.glob("projects/*/project.toml")]
+    assert projects, "the setup made no project"
+    for project in projects:
+        promote = ("model", "promote", "--task", "t", "--run", "run_0", "--json")
+        direct = subprocess.run(
+            [sys.executable, "-m", "subledger", *promote, "--project", str(project)],
+            capture_output=True,
+            check=False,
+            timeout=600,
+        )
+        assert direct.returncode != 0
+        assert b'"E_' in direct.stdout + direct.stderr, direct.stderr  # refused, not crashed
 
     # Neither the guard nor its interpreter, nor any directory above them, can be written.
     with program.open(encoding="utf-8") as handle:

@@ -88,6 +88,7 @@ class Step:
     argv: tuple[str, ...]
     stdin: str | None = None
     skip_if: tuple[str, ...] | None = None  # the step is left out when this command succeeds
+    only_rule: str | None = None  # `argv` lists `sudo` rules, and must list this one alone
 
 
 class _Ini(configparser.ConfigParser):
@@ -205,6 +206,7 @@ def _project_steps(settings: Settings) -> list[Step]:
     python = (*as_store, f"{prefix}/venv/bin/python", "-I")
     private = (home, data, f"{data}/protected", f"{data}/bindings")
     tasks = f"{project}/tasks"
+    made = ("test", "-f", f"{project}/project.toml")  # the project is there already
     steps = [
         Step(
             "The protected home and the binding records are mode 0700.",
@@ -215,28 +217,36 @@ def _project_steps(settings: Settings) -> list[Step]:
             ("install", "-d", "-m", "0755", "-o", STORE_USER, project),
         ),
         Step(
+            "Make its tasks directory.",
+            ("install", "-d", "-m", "0755", "-o", STORE_USER, tasks),
+            skip_if=made,
+        ),
+    ]
+    # Only here, on the empty directory and before the project is made. The agent can write below
+    # `tasks`, so a grant that walks it, or comes again later, could reach a file linked in there.
+    for user in (AGENT_USER, STORE_USER):
+        why = f"{user} may write every task file, whoever makes it."
+        if settings.platform == "wsl":
+            entry = f"u:{user}:rwX"
+            grant = ("setfacl", "-m", entry, "-m", f"d:{entry}", tasks)
+        else:
+            grant = ("chmod", "+a", f"user:{user} {_MAC_ACL}", tasks)
+        steps.append(Step(why, grant, skip_if=made))
+    steps += [
+        Step(
             "Make the project.",
             (*python, "-m", "subledger", "project", "init", project),
-            skip_if=("test", "-f", f"{project}/project.toml"),
+            skip_if=made,
         ),
         Step(
             "The agent reads neither the data nor the job logs.",
             ("chmod", "700", f"{project}/data", f"{project}/.subledger"),
         ),
-    ]
-    for user in (AGENT_USER, STORE_USER):
-        why = f"{user} may write every task file, whoever made it."
-        if settings.platform == "wsl":
-            entry = f"u:{user}:rwX"
-            steps.append(Step(why, ("setfacl", "-R", "-m", entry, "-m", f"d:{entry}", tasks)))
-        else:
-            steps.append(Step(why, ("chmod", "-R", "+a", f"user:{user} {_MAC_ACL}", tasks)))
-    steps.append(
         Step(
             "Record the agent user, which the T2 stamp needs.",
             (*python, "-c", _RECORD_AGENT, project, AGENT_USER),
-        )
-    )
+        ),
+    ]
     return steps
 
 
@@ -244,7 +254,8 @@ def _sudo_steps(settings: Settings) -> list[Step]:
     """The one `sudo` rule, checked before it is put in place."""
     prefix = PREFIXES[settings.platform]
     new = f"{prefix}/sudoers.new"
-    rule = f"{AGENT_USER} ALL=({STORE_USER}) NOPASSWD: {prefix}/bin/subledger-guard"
+    granted = f"({STORE_USER}) NOPASSWD: {prefix}/bin/subledger-guard"
+    rule = f"{AGENT_USER} ALL={granted}"
     content = (
         "# Written by the Subledger T2 setup. The agent user runs the guard as the store user.\n"
         f"Defaults:{AGENT_USER} env_reset\n"
@@ -256,7 +267,11 @@ def _sudo_steps(settings: Settings) -> list[Step]:
         Step("Read only, as sudo requires.", ("chmod", "440", new)),
         Step("Stop unless it parses.", ("visudo", "-cf", new)),
         Step("Put it in place.", ("mv", new, _SUDOERS)),
-        Step("Show every rule of the agent: the guard only.", ("sudo", "-l", "-U", AGENT_USER)),
+        Step(
+            "Stop unless sudo lists the guard, and no other command, for the agent.",
+            ("env", "LC_ALL=C", "sudo", "-l", "-U", AGENT_USER),
+            only_rule=granted,
+        ),
     ]
 
 
@@ -313,12 +328,27 @@ _AFTER: Final[dict[Platform, str]] = {
 }
 
 
+def _listed_rules(listing: str) -> str:
+    """The rules in the output of `sudo -l`, without its line wrapping."""
+    parts = re.split(r"may\s+run\s+the\s+following\s+commands\s+on\s+\S+:", listing)
+    _before, *after = parts
+    return " ".join(after[0].split()) if len(after) == 1 else ""
+
+
 def _execute(step: Step) -> None:
     """Run one step. `CalledProcessError` when it fails."""
     if step.skip_if is not None:
         found = subprocess.run(step.skip_if, capture_output=True, check=False)  # noqa: S603
         if found.returncode == 0:
             return
+    if step.only_rule is not None:
+        shown = subprocess.run(  # noqa: S603
+            step.argv, capture_output=True, encoding="utf-8", check=True
+        )
+        sys.stdout.write(shown.stdout)
+        if _listed_rules(shown.stdout) != step.only_rule:
+            raise subprocess.CalledProcessError(1, step.argv)
+        return
     subprocess.run(  # noqa: S603 - a fixed plan, no shell but the fixed `sh -c` scripts
         step.argv,
         input=step.stdin,
@@ -363,7 +393,10 @@ def main(
         wsl_conf.read_text(encoding="utf-8") if platform == "wsl" and wsl_conf.is_file() else ""
     )
     settings = Settings(platform, args.uv, args.wheel, args.requirements, args.project, present)
-    steps = plan(settings)
+    try:
+        steps = plan(settings)
+    except configparser.Error as error:
+        parser.error(f"{wsl_conf} does not parse: {error}")
     if not args.apply:
         sys.stdout.write(f"{_render(steps)}\n# Nothing was changed. {_AFTER[platform]}\n")
         return 0

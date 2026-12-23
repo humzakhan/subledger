@@ -41,7 +41,8 @@ LAUNCH: Final = ("-I", "-m", "subledger.surfaces.launcher")
 EXIT_REFUSED_ARGS: Final = 2
 EXIT_UNSAFE_INSTALL: Final = 3
 
-_PATH: Final = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/lib/wsl/lib"  # the last holds `nvidia-smi`
+_PATH: Final = "/usr/bin:/bin:/usr/sbin:/sbin"
+_WSL_PATH: Final = "/usr/lib/wsl/lib"  # holds `nvidia-smi` in WSL
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +157,7 @@ def parse(args: Sequence[str]) -> list[str] | None:
 class Status:
     uid: int
     mode: int  # permission bits
+    links: int  # hard links
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,7 +188,7 @@ def environment(name: str, home: str, platform: str) -> dict[str, str]:
         "USER": name,
         "LOGNAME": name,
         "LANG": "C.UTF-8",
-        "PATH": _PATH,
+        "PATH": f"{_PATH}:{_WSL_PATH}" if platform == "linux" else _PATH,
         # For the workers, which are started without `-I`.
         "PYTHONNOUSERSITE": "1",
         "PYTHONSAFEPATH": "1",
@@ -199,7 +201,8 @@ def unsafe_path(host: Host) -> Path | None:
     """Return a path that another user could change, or None (REQ-001-46).
 
     Checked: the interpreter, the guard, every `sys.path` entry, every directory above each of
-    them, and every link on the way with its own directories.
+    them, and every link on the way with its own directories. The interpreter and the guard must
+    also have one hard link: a second name could be in a directory where access is granted later.
     """
     entries = [Path(entry) for entry in host.search_path]
     pending = [host.executable, host.guard_file]
@@ -218,7 +221,9 @@ def unsafe_path(host: Host) -> Path | None:
         except OSError:
             return node  # what cannot be read is not trusted
         if status is not None and (
-            status.uid not in (0, host.euid) or status.mode & (stat.S_IWGRP | stat.S_IWOTH)
+            status.uid not in (0, host.euid)
+            or status.mode & (stat.S_IWGRP | stat.S_IWOTH)
+            or (node in (host.executable, host.guard_file) and status.links != 1)
         ):
             return node
         target = host.readlink(node)
@@ -239,7 +244,7 @@ def real_host(guard_file: Path) -> Host:
 
     def status(path: Path) -> Status:
         found = path.stat()
-        return Status(found.st_uid, stat.S_IMODE(found.st_mode))
+        return Status(found.st_uid, stat.S_IMODE(found.st_mode), found.st_nlink)
 
     def readlink(path: Path) -> Path | None:
         return path.readlink() if path.is_symlink() else None

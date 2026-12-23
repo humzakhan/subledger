@@ -25,6 +25,7 @@ class _Host:
     def __init__(self) -> None:
         self.status: dict[Path, tuple[int, int]] = {}  # (owner, mode); unlisted: root, 0755
         self.links: dict[Path, Path] = {}
+        self.hard_links: dict[Path, int] = {}  # unlisted: one
         self.missing: set[Path] = set()
         self.euid = _STORE_UID
         self.runs: list[tuple[str, list[str], dict[str, str]]] = []
@@ -34,7 +35,7 @@ class _Host:
             if path in self.missing:
                 raise FileNotFoundError(str(path))
             uid, mode = self.status.get(path, (0, 0o755))
-            return guard.Status(uid, mode)
+            return guard.Status(uid, mode, self.hard_links.get(path, 1))
 
         def readlink(path: Path) -> Path | None:
             return self.links.get(path)
@@ -200,6 +201,7 @@ def test_req_001_45_isolated_interpreter_and_clean_environment(
         "SUBLEDGER_PROTECTED_HOME": f"{_HOME}/.local/share/subledger/protected",
     }
     mac = guard.environment("subledger-store", "/Users/subledger-store", "darwin")
+    assert mac["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin"  # the WSL libraries are Linux only
     assert mac["SUBLEDGER_PROTECTED_HOME"] == (
         "/Users/subledger-store/Library/Application Support/subledger/protected"
     )
@@ -225,6 +227,12 @@ def _foreign(path: Path) -> _Host:
     return host
 
 
+def _hard_linked(path: Path) -> _Host:
+    host = _Host()
+    host.hard_links[path] = 2
+    return host
+
+
 def _linked_through_a_writable_directory() -> _Host:
     """The interpreter link passes through a directory that the final target does not name."""
     host = _writable(Path("/srv/shared"), 0o777)
@@ -236,8 +244,12 @@ def _linked_through_a_writable_directory() -> _Host:
 def test_req_001_46_refuses_a_writable_sys_path() -> None:
     """REQ-001-46: `subledger-guard` MUST run nothing when its interpreter, its own file, any
     `sys.path` entry or a parent directory of one is owned by a user other than the store user or
-    root, or is writable by group or others."""
+    root, is writable by group or others, or (for the interpreter and the guard file) has more
+    than one hard link. The T2 setup script MUST NOT grant access recursively over a directory the
+    agent can write; it sets the `tasks/` access on that directory only, with inherited entries,
+    when the project is first made."""
     safe = _Host()
+    safe.hard_links[_SITE] = 3  # a directory counts its subdirectories
     safe.status[_SITE] = (_STORE_UID, 0o700)  # the store user may own what it runs
     safe.missing = {Path("/opt/subledger/python/lib/python312.zip")}  # listed, never built
     assert _run("doctor", host=safe)[0] == 0
@@ -250,6 +262,8 @@ def test_req_001_46_refuses_a_writable_sys_path() -> None:
         "parent of the guard": _foreign(Path("/opt/subledger/bin")),
         "root directory": _writable(Path("/")),
         "link chain": _linked_through_a_writable_directory(),
+        "hard-linked interpreter": _hard_linked(_PYTHON),
+        "hard-linked guard file": _hard_linked(_GUARD),
     }
     for name, host in unsafe.items():
         code, _ = _run("doctor", host=host)
@@ -266,4 +280,5 @@ def test_req_001_46_refuses_a_writable_sys_path() -> None:
 
     if sys.platform != "win32":  # the real host reads the real mode bits
         real = guard.real_host(Path(guard.__file__))
-        assert real.status(Path(guard.__file__)).mode & stat.S_IRUSR
+        found = real.status(Path(guard.__file__))
+        assert (found.mode & stat.S_IRUSR, found.links) == (stat.S_IRUSR, 1)
