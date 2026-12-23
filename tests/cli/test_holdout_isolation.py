@@ -37,6 +37,11 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("predict", "run"): [
             *task, "--run", run_id, "--input", '{"date":"2024-01-01","description":"alpha memo"}'
         ],
+        ("job", "status"): ["job_0000000000000000"],
+        ("job", "wait"): ["job_0000000000000000"],
+        ("job", "events"): ["job_0000000000000000"],
+        ("job", "cancel"): ["job_0000000000000000"],
+        ("job", "list"): [],
         ("commands",): [],
         ("schema",): ["report"],
         ("doctor",): [],
