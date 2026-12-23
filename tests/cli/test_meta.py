@@ -9,6 +9,7 @@ from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
 from subledger.data.models import ImportResult
+from subledger.hardware.profile import HardwareProfile
 from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
@@ -132,3 +133,18 @@ def test_req_013_39_money_schema_and_hint(cli, tmp_path: Path) -> None:
     assert refused.error_code == "E_VALIDATION"
     assert "`subledger schema money`" in refused.envelope["errors"][0]["hint"]
     assert "42.50" not in refused.stdout + refused.stderr
+
+
+def test_req_013_24_model_hardware_backend_outputs(cli) -> None:
+    """REQ-013-24: `model list` MUST return verified entries by default and all entries with
+    `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table."""
+    verified = cli("model", "list", "--json").envelope["data"]["models"]
+    every = cli("model", "list", "--all", "--json").envelope["data"]["models"]
+    assert all(entry["verified"] for entry in verified)
+    assert {e["id"] for e in verified} < {e["id"] for e in every}
+    assert any(not entry["verified"] for entry in every)
+    shown = cli("hardware", "show", "--json").envelope["data"]
+    assert HardwareProfile.model_validate(shown).cpu_cores >= 1
+    # No `backend capabilities` command is in the tables of sections 1.3 and 1.11; its type is.
+    data = cli("schema", "capabilities", "--json").envelope["data"]
+    assert data == Capabilities.model_json_schema()

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from subledger.api import run as run_module
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data import holdout
 from subledger.data.models import CarveRequest
@@ -13,6 +14,8 @@ from subledger.storage.protected import ProtectedStore
 from subledger.storage.runs import RunStore
 from subledger.testing.project import DatasetRow, make_project, write_dataset
 from tests.cli.conftest import TASK, write_csv, write_task
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _STEPS = [
     (run_module, "load_task"),  # 1
@@ -134,3 +137,29 @@ def test_req_013_16_requires_locked_holdout(
         holdout.carve(project, request, scorer_hash="0" * 64, checkpoint=interrupt)
     assert project.protected().holdout_state(TASK).carve_state == "pending"
     refused()
+
+
+def test_req_013_42_rung_selection(locked) -> None:
+    """REQ-013-42: `run start` MUST take `--rung` (default `tfidf_logreg`), record it as
+    `serving_rung`, submit the job through the job runner to the backend the plan names, and
+    refuse a blocked rung before any file is written."""
+    project = locked()
+    base = ["--task", TASK, "--dataset", project.dataset_id]
+    for args, code in (
+        (["--rung", "reranker"], "E_BACKEND_UNAVAILABLE"),
+        (["--rung", "no-such-rung"], "E_VALIDATION"),
+    ):
+        refused = project.run("run", "start", *base, *args)
+        assert refused.error_code == code, refused.stdout
+        assert not _runs(project.root), args
+
+    for args, rung in (([], "tfidf_logreg"), (["--rung", "majority"], "majority")):
+        result = project.run("run", "start", *base, *args)
+        assert result.code == 0, result.stdout
+        run_dir = project.root / "runs" / result.envelope["run_id"]
+        config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+        assert (config["serving_rung"], config["backend"]) == (rung, "local-cpu")
+        assert config["rungs"][-1] == rung
+        assert set(config["rungs"]) >= {"majority", "keyword_rules", "payee_lookup"}
+        job = project.run("job", "status", result.envelope["job_id"]).envelope["data"]
+        assert (job["run_id"], job["state"]) == (result.envelope["run_id"], "succeeded")

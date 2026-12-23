@@ -6,8 +6,11 @@ import warnings
 import pytest
 
 from subledger.api.registry import COMMANDS
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.testing import leakscan
 from tests.cli.conftest import TASK, carve_project
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _SENTINEL = "zqholdoutsentinel"
 

@@ -7,9 +7,12 @@ import warnings
 import pytest
 
 from subledger.api import predict as predict_module
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.storage.project import Project
 from subledger.testing import leakscan
 from tests.cli.conftest import TASK, carve_project, write_task
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _LABELS = ("zqclassone", "zqclasstwo")
 _HEADER = "zqheader"
