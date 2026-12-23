@@ -17,7 +17,7 @@ from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
 from subledger.data.models import ImportResult
-from subledger.scoring.models import Report
+from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
 
@@ -40,6 +40,7 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "project-info": ProjectInfo,
     "predict-summary": PredictSummary,
     "report-ref": ReportRef,
+    "champion": Champion,
 }
 MONEY_SCHEMA: Final = "money"  # `$defs/money`, a definition with no model (REQ-013-39)
 SCHEMA_NAMES: Final = (*SCHEMA_MODELS, MONEY_SCHEMA)

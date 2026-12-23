@@ -4,12 +4,13 @@ SYNTHETIC: every row, label, payee, amount and artifact built here is made up fo
 marked `real` only exercise the evidence stamp. No client data.
 """
 
+import io
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Final, TextIO, override
 
 import duckdb
 import pytest
@@ -19,6 +20,7 @@ from pydantic import JsonValue
 from subledger.backends.base import ArtifactFile, ArtifactManifest
 from subledger.core.ids import canonical_json, content_id, sha256_file
 from subledger.core.operation import OpResult
+from subledger.scoring import console
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import RUNGS, Report
 from subledger.storage.project import Project
@@ -42,6 +44,63 @@ def right(_i: int, truth: str) -> tuple[str | None, float]:
 def right_first(n: int) -> Guess:
     """Right for the first `n` rows, then wrong."""
     return lambda i, truth: (truth if i < n else LABELS[(LABELS.index(truth) + 1) % 3], 0.9)
+
+
+# Environment fields of the synthetic serving artifact (REQ-007-46).
+ENVIRONMENT: Final[dict[str, object]] = {
+    "library_versions": {"scikit-learn": "0.0-synthetic"},
+    "gpu_name": "synthetic-gpu",
+    "driver_version": "000.00",
+    "seeds": {"split": 7, "train": 11},
+}
+
+
+class FakeTty(io.StringIO):
+    """A terminal that answers `typed` to every read and keeps what was shown."""
+
+    def __init__(self, typed: str, on_read: Callable[[], None] | None = None) -> None:
+        super().__init__()
+        self.typed = typed
+        self.on_read = on_read
+        self.shown = ""
+        self.reads = 0
+
+    @override
+    def write(self, s: str, /) -> int:
+        self.shown += s
+        return len(s)
+
+    @override
+    def readline(self, size: int | None = -1, /) -> str:
+        self.reads += 1
+        if self.on_read is not None:
+            self.on_read()
+        return self.typed
+
+
+class NoStdin(io.StringIO):
+    """Stands in for stdin: a confirmation must never be read from it."""
+
+    @override
+    def read(self, size: int | None = -1, /) -> str:
+        raise AssertionError("stdin was read")
+
+    @override
+    def readline(self, size: int | None = -1, /) -> str:
+        raise AssertionError("stdin was read")
+
+
+def no_console(name: str, mode: str) -> TextIO:
+    raise OSError("tests never open a real terminal")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No scorer test may block on the terminal of the person who runs the suite."""
+    monkeypatch.setattr(console, "open_device", no_console)
+    # A test worker may have no console window; the probe has its own case.
+    shown = console.ConsoleWindow(visible=True, class_name="ConsoleWindowClass")
+    monkeypatch.setattr(console, "console_window", lambda: shown)
 
 
 def payee_name(i: int) -> str:
@@ -156,7 +215,11 @@ class Bench:
 
 
 def write_artifact(
-    directory: Path, rung: str, threshold: float | None, labels: Sequence[str]
+    directory: Path,
+    rung: str,
+    threshold: float | None,
+    labels: Sequence[str],
+    environment: Mapping[str, object] | None = None,
 ) -> ArtifactManifest:
     """Write `decision.json` and a manifest that lists its real digest."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -172,25 +235,31 @@ def write_artifact(
             }
         )
     )
-    manifest = ArtifactManifest(
-        format_version=1,
-        files=[
+    manifest = ArtifactManifest.model_validate(
+        {**(environment or {}), **_manifest_fields(decision, rung, labels)}
+    )
+    (directory / "manifest.json").write_bytes(canonical_json(manifest.model_dump(mode="json")))
+    return manifest
+
+
+def _manifest_fields(decision: Path, rung: str, labels: Sequence[str]) -> dict[str, object]:
+    return {
+        "format_version": 1,
+        "files": [
             ArtifactFile(
                 path="decision.json",
                 sha256=sha256_file(decision),
                 bytes=decision.stat().st_size,
             )
         ],
-        base_model="synthetic-" + rung,
-        method=rung,
-        adapter_format="json",
-        predictor="local-cpu",
-        label_field="category",
-        labels=list(labels),
-        trained_on={"dataset_hash": "synthetic", "n_train": 1, "n_dev": 10, "dev_correct": 10},
-    )
-    (directory / "manifest.json").write_bytes(canonical_json(manifest.model_dump(mode="json")))
-    return manifest
+        "base_model": "synthetic-" + rung,
+        "method": rung,
+        "adapter_format": "json",
+        "predictor": "local-cpu",
+        "label_field": "category",
+        "labels": list(labels),
+        "trained_on": {"dataset_hash": "synthetic", "n_train": 1, "n_dev": 10, "dev_correct": 10},
+    }
 
 
 @dataclass(frozen=True)
@@ -207,6 +276,7 @@ class Setup:
     lock: bool = True
     carved: bool = False  # record a carve, which the lock then completes (tier T1)
     trained_spec_hash: str | None = None  # default: the frozen spec hash
+    serving: str | None = None  # `serving_rung` of the run config; None leaves it out
 
 
 DEFAULT_GUESSES: Final[dict[str, Guess]] = {
@@ -280,6 +350,7 @@ def build_bench(root: Path, setup: Setup) -> Bench:
             "dataset_hash": content_id("dh", DATASET_ID),
             "backend": "local-cpu",
             "recipe_id": "recipe_synthetic",
+            **({} if setup.serving is None else {"serving_rung": setup.serving}),
         },
         None,
     )
@@ -291,6 +362,7 @@ def build_bench(root: Path, setup: Setup) -> Bench:
             rung,
             setup.thresholds.get(rung, 0.5),
             LABELS,
+            ENVIRONMENT,
         )
         bench.predictors[rung] = Stub(
             manifest,
