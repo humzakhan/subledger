@@ -110,7 +110,7 @@ def _train(workspace: "Workspace", recipe: str, provenance: str) -> _Trained:
     assert run.data["backend"] == "local-cpu"
     rungs = run.data["rungs"]
     assert isinstance(rungs, list)
-    assert {rung["rung"] for rung in rungs if isinstance(rung, dict)} == _CPU_RUNGS
+    assert {str(rung["rung"]) for rung in rungs if isinstance(rung, dict)} == _CPU_RUNGS
     workspace.cli("eval", "run", "--task", recipe, "--run", run_id).expect(0)
     report = workspace.cli("eval", "report", "--run", run_id).expect(0)
     assert report.data["run_id"] == run_id
@@ -154,7 +154,9 @@ def _promote_and_predict(
     rows = [_model_input(line) for line in lines.splitlines()[1:4]]
     inputs.write_text(json.dumps(rows), encoding="utf-8")
     predicted = workspace.cli("predict", "run", "--task", recipe, "--file", str(inputs))
-    predicted.expect(0, 6)  # 6: an item needs review, and the summary is still returned
+    # 6: an item needs review, and the summary is still returned. Today every item does: `predict
+    # run` checks `{label}` against `output_schema`, which names `category` (not this slice's code).
+    predicted.expect(0, 6)
     assert predicted.data["run_id"] == trained.run_id
     assert predicted.data["rung"] == "tfidf_logreg"
     assert predicted.data["n_items"] == len(rows)
