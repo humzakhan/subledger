@@ -12,7 +12,7 @@ __all__ = ["promote_model"]
 
 
 def promote_model(request: ModelPromoteRequest) -> OpResult[BaseModel]:
-    """`model.promote`: M0 refuses (SPEC-007)."""
+    """`model.promote`: a person confirms at the terminal (SPEC-007 section 1.6)."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
     frozen = project.protected().holdout_state(spec.name).frozen
