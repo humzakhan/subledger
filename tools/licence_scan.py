@@ -332,7 +332,8 @@ def _licence_finding(
         or any(_NVIDIA.search(value) for value in (*licences, *pinned))
     )
     if nvidia:
-        if pin is None or _NVIDIA_ADR not in pin:
+        note = "" if pin is None else pin.partition("|")[2]
+        if _NVIDIA_ADR.removeprefix("ADR-") not in _ADR_CITATION.findall(note):
             detail = f"needs a name==version allowlist entry that cites {_NVIDIA_ADR}"
             return Finding("licence_nvidia", name, version, detail)
         if not cuda_only:

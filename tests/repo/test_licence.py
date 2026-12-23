@@ -164,6 +164,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     assert codes(cuda_only, "nvidia-fake: reviewed, ADR-022\n" + maconly) == {
         "nvidia-fake": "licence_nvidia"
     }
+    # The citation is a whole ADR id in the note, after `|`.
+    for wrong in ("| ADR-0221, ADR-025", "ADR-022 | ADR-025"):
+        allow = nvidia.replace("| ADR-022", wrong) + maconly
+        assert codes(cuda_only, allow) == {"nvidia-fake": "licence_nvidia"}, wrong
     from_core = _PLATFORM_LOCK.replace(
         "CORE_DEPENDENCIES", 'dependencies = [{ name = "nvidia-fake" }]'
     )
