@@ -7,7 +7,6 @@ without the `mlx` extra: on a Mac, missing weights fail them (`subledger model f
 """
 
 import ast
-import dataclasses
 import importlib
 import importlib.util
 import json
@@ -42,7 +41,6 @@ from subledger.backends.local_mlx import (
 )
 from subledger.backends.local_mlx import worker as mlx_worker
 from subledger.backends.local_mlx.lineage import DeviceRecord, read_device
-from subledger.backends.local_mlx.oom import report_out_of_memory
 from subledger.backends.local_mlx.runtime import ScoredIds
 from subledger.backends.proc import spawn_detached
 from subledger.backends.torch_common import backend as torch_backend
@@ -123,8 +121,6 @@ class _FakeSession:
 
     def step(self, groups: Sequence[Sequence[ScoredIds]], batch_size: int) -> float:
         time.sleep(self._step_seconds)
-        if self._error:
-            raise RuntimeError(self._error)
         shapes: list[list[int]] = []
         for group in groups:
             sizes = {(len(ids), scored) for ids, scored in group}
@@ -135,6 +131,9 @@ class _FakeSession:
         return float(batch_size)
 
     def save_adapter(self, path: Path) -> None:
+        if self._error:  # fail half way through the write
+            path.write_text("partial", encoding="utf-8")
+            raise RuntimeError(self._error)
         path.write_text(json.dumps({**self._record, "batches": self._batches}), encoding="utf-8")
 
 
@@ -392,27 +391,6 @@ def _cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not (root / "work" / "lora" / "manifest.json").exists()
 
 
-def _out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    refused = "[metal::malloc] Attempting to allocate 9 bytes which is greater than the maximum"
-    for error, message in ((refused, "insufficient_vram"), ("shapes differ", "RuntimeError")):
-        backend, root, _ = _fake_backend(tmp_path / message, monkeypatch, error=error)
-
-        handle = backend.submit(_spec(root))
-        status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
-
-        assert (status.state, status.message) == ("failed", message)
-        assert not (root / "work" / "lora" / "manifest.json").exists()
-        if message == "insufficient_vram":
-            assert not (root / "work" / "lora").exists()
-
-    def on_mps(_: object) -> dict[str, int]:  # the embedding head runs torch
-        raise RuntimeError("MPS backend out of memory (MPS allocated: 1 GB)")
-
-    method = report_out_of_memory(dataclasses.replace(EMBEDDING_HEAD, train=on_mps))
-    with pytest.raises(importlib.import_module("torch").OutOfMemoryError):
-        method.train(None)
-
-
 def _real_qwen(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -457,7 +435,6 @@ def _real_qwen(
     [
         pytest.param("offline_lineage", marks=pytest.mark.xdist_group(WORKER_GROUP)),
         pytest.param("cancel", marks=pytest.mark.xdist_group(WORKER_GROUP)),
-        pytest.param("out_of_memory", marks=pytest.mark.xdist_group(WORKER_GROUP)),
         pytest.param("real_qwen", marks=pytest.mark.gpu),
     ],
 )
@@ -474,10 +451,33 @@ def test_req_009_37_lora_offline_lineage(
         _offline_lineage(tmp_path, monkeypatch)
     elif case == "cancel":
         _cancel(tmp_path, monkeypatch)
-    elif case == "out_of_memory":
-        _out_of_memory(tmp_path, monkeypatch)
     else:
         _real_qwen(tmp_path, monkeypatch, record_property)
+
+
+@pytest.mark.xdist_group(WORKER_GROUP)
+def test_req_009_37_metal_oom_is_insufficient_vram(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-009-37: An out-of-memory error from Metal or MPS MUST end the job `failed` with reason
+    `insufficient_vram` and remove its partial files."""
+    metal = "[metal::malloc] Attempting to allocate 9 bytes which is greater than the maximum"
+    mps = "MPS backend out of memory (MPS allocated: 1 GB)"
+    cases = (
+        ("metal", metal, "insufficient_vram"),
+        ("mps", mps, "insufficient_vram"),
+        ("other", "shapes differ", "RuntimeError"),  # any other error keeps its own reason
+    )
+    for name, error, reason in cases:
+        backend, root, _ = _fake_backend(tmp_path / name, monkeypatch, error=error)
+
+        handle = backend.submit(_spec(root))
+        status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
+
+        assert (status.state, status.message) == ("failed", reason)
+        assert not (root / "work" / "lora" / "manifest.json").exists()
+        if reason == "insufficient_vram":
+            assert not (root / "work" / "lora").exists()  # the half-written adapter is gone
 
 
 def _never_imported() -> None:
