@@ -75,10 +75,21 @@ The extra `mcp` is declared in M0 ([ADR-020](../adr/ADR-020-mcp-server-in-m0.md)
 official MCP Python SDK (MIT). The S-M0-15 builder verifies the licence at the source on the day it locks it
 (AGENTS.md section 10). The environment for the checks is `uv sync --group dev --extra train --extra mcp`.
 
-The extras `mlx` (M1) and `cuda` (M5) are **not declared in M0**. Each is added by the milestone
-that first uses it, so the M0 lock holds no platform-specific package that the licence scan (REQ-001-30)
-could not read (R-03 F-03-12). Test tooling is a dependency group so that the `core-only` job can install
-it without the `train` extra.
+The extras `mlx` and `cuda` are **not declared in M0**: each is added by the milestone that first uses it, so the
+M0 lock holds no platform-specific package that the licence scan (REQ-001-30) could not read (R-03 F-03-12). M1
+adds both (table below, REQ-001-39). Test tooling is a dependency group so that the `core-only` job can install it
+without the `train` extra.
+
+M1 additions (ADR-021, ADR-022) to the dependency table above:
+
+| Group | Packages |
+|---|---|
+| extra `cuda` (`sys_platform != 'darwin'`) | `torch` (CUDA build), `transformers`, `peft`, `accelerate`, `bitsandbytes` |
+| extra `mlx` (`sys_platform == 'darwin' and platform_machine == 'arm64'`) | `mlx`, `mlx-lm`, `torch`, `transformers` |
+| dependency group `dev` | adds `pytest-xdist` |
+
+The builder verifies each licence at the source on the day it locks it (AGENTS.md section 10) and sets the
+minimum versions. M1 supports Linux, Windows and macOS arm64.
 
 - `torch`, `transformers`, `mlx` and `sentence-transformers` MUST NOT appear in `dependencies`.
 - CLI framework: Typer ([ADR-013](../adr/ADR-013-cli-framework.md), accepted). Typer brings click.
@@ -288,8 +299,8 @@ Parse formats the tool relies on (every spec and slice file MUST follow them):
 ### 1.4 The check runner (`tools/check.py`)
 
 GitHub Actions is disabled by owner decision. No `.github/workflows/` file exists or is created. "CI" in this
-repository means the check runner, run on a fresh Linux VM on Boat, where the merge candidate of each slice is verified
-before merge (`plans/M0-foundation/PLAN.md`, "When a slice fails"). M0 supported Linux only. M1 supports Linux,
+repository means the check runner, run on a fresh ext4 clone in WSL Ubuntu, where the merge candidate of each slice is
+verified before merge (`plans/M1-consolidated/PLAN.md`, "Gate"). M0 supported Linux only. M1 supports Linux,
 native Windows and macOS arm64 (ADR-021, REQ-001-42).
 
 Invocation: `python -m tools.check`, after `uv sync --group dev --extra train --extra mcp --locked` with Python 3.12
@@ -316,17 +327,6 @@ even after a failure, so one run shows all of them. It uses no secret and no net
 - **`core-only`.** It creates a separate environment with `uv sync --locked --group dev`, with the environment variable
   `UV_PROJECT_ENVIRONMENT` set to a new temporary directory, so there is no `train` extra in it. In that environment it runs
   `python -c "import subledger"` and `pytest tests/repo`. It then deletes the temporary directory.
-
-M1 additions (ADR-021, ADR-022) to the dependency table above:
-
-| Group | Packages |
-|---|---|
-| extra `cuda` (`sys_platform != 'darwin'`) | `torch` (CUDA build), `transformers`, `peft`, `accelerate`, `bitsandbytes` |
-| extra `mlx` (`sys_platform == 'darwin' and platform_machine == 'arm64'`) | `mlx`, `mlx-lm`, `torch`, `transformers` |
-| dependency group `dev` | adds `pytest-xdist` |
-
-The builder verifies each licence at the source on the day it locks it (AGENTS.md section 10) and sets the
-minimum versions. M1 supports Linux, Windows and macOS arm64.
 
 ### 1.5 Project directory (the user's data directory)
 
@@ -555,7 +555,7 @@ authoritative table in it. Everything else MUST be rebuildable by `reindex()`.
 
 Repository and tooling (S-M0-01). SC-02 to SC-09 and the other `[M1]` items are deferred with a trigger:
 
-- **REQ-001-01** `[M0 · S-M0-01]` A core-only install (no extras) MUST import `subledger` successfully when `torch`, `transformers`, `mlx` and `sklearn` are made unimportable, `pyproject.toml` MUST declare exactly the groups and packages in section 1.2, and `dependencies` MUST NOT contain `torch`, `transformers`, `mlx` or `sentence-transformers`.
+- **REQ-001-01** `[M0 · S-M0-01]` A core-only install (no extras) MUST import `subledger` successfully when `torch`, `transformers`, `mlx` and `sklearn` are made unimportable, `pyproject.toml` MUST declare exactly the M0 groups and packages in section 1.2, and `dependencies` MUST NOT contain `torch`, `transformers`, `mlx` or `sentence-transformers`. From M1 the declared extras are those of REQ-001-39.
 - **REQ-001-02** `[withdrawn]` Withdrawn, merged into REQ-001-01. The ID stays so links and tests keep resolving.
 - **REQ-001-03** `[M0 · S-M0-01]` No package named in `tools/banned_deps.txt` (it MUST list `pymupdf`, `fitz`, `mupdf`) MAY appear in `uv.lock`, and the test MUST fail if one is added.
 - **REQ-001-04** `[M0 · S-M0-01]` `tools/check.py`, run as `python -m tools.check`, MUST run the jobs `lint`, `types`, `boundaries`, `test`, `slow`, `spec`, `licence`, `e2e` and `core-only` in that order, each in its own subprocess, MUST print one line per job and MUST exit non-zero when any job failed; its source MUST NOT reference a token, key or secret; the repository MUST contain no `.github/workflows/` file; and `pyright` in strict mode MUST report zero errors on `src/` and `tools/`.
@@ -569,7 +569,7 @@ Repository and tooling (S-M0-01). SC-02 to SC-09 and the other `[M1]` items are 
 - **REQ-001-12** `[M1]` `spec_check` MUST report SC-07, SC-08 and SC-09 as defined in section 1.3. Trigger: a second author edits `docs/`, or the first spec reaches status `built`.
 - **REQ-001-13** `[withdrawn]` Withdrawn, merged into REQ-001-06. The ID stays so links and tests keep resolving.
 - **REQ-001-14** `[withdrawn]` Withdrawn, merged into REQ-001-30. The ID stays so links and tests keep resolving.
-- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` job of the check runner (`tools/licence_scan.py`) MUST read every `name==version` pair in `uv.lock` and the licence metadata of the installed distribution of exactly that version (`importlib.metadata`), MUST fail with `licence_metadata_missing` for a locked package that is not installed or whose installed version differs (so an uninstalled dependency is a failure, never a skip), and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata. `tools/licence_allowlist.txt` MAY exempt a package with a review note, but it MUST NOT exempt an AGPL package (AGENTS.md section 10). The name list in REQ-001-03 stays.
+- **REQ-001-30** `[M0 · S-M0-01]` The repository MUST contain an Apache-2.0 `LICENSE` file and `pyproject.toml` MUST declare `license = "Apache-2.0"`. The `licence` job of the check runner (`tools/licence_scan.py`) MUST read every `name==version` pair in `uv.lock` and the licence metadata of the installed distribution of exactly that version (`importlib.metadata`), MUST fail with `licence_metadata_missing` for a locked package that is not installed or whose installed version differs (so an uninstalled dependency is a failure, never a skip), and MUST fail when a package is AGPL or GPL (LGPL is not matched) or has no licence metadata. `tools/licence_allowlist.txt` MAY exempt a package with a review note, but it MUST NOT exempt an AGPL package (AGENTS.md section 10). The name list in REQ-001-03 stays. From M1, REQ-001-40 replaces the uninstalled-package rule for a locked package that the current platform cannot install.
 
 Project directory and protected store (S-M0-04):
 
@@ -594,17 +594,20 @@ Project directory and protected store (S-M0-04):
 
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
-- **REQ-001-34** `[M1 · S-M1-10]` On Windows, the T2 setup script MUST create a store user and an agent user without administrator rights in one WSL2 distro, set `[interop] enabled = false`, `appendWindowsPath = false` and `[automount] enabled = false`, and give the agent user a `sudo` rule for `subledger-guard` as the store user and no other (ADR-024).
-- **REQ-001-35** `[M1 · S-M1-10]` On macOS, the T2 setup script MUST create a separate store account and the same single `sudo` rule, and the protected home, binding records and installed package of the store account MUST be mode 0700 (ADR-024).
+- **REQ-001-34** `[M1 · S-M1-10]` On Windows, the T2 setup script MUST create a store user and a dedicated agent user without administrator rights (in none of `admin`, `sudo`, `wheel`) in one WSL2 distro, set `[interop] enabled = false`, `appendWindowsPath = false` and `[automount] enabled = false`, and give the agent user a `sudo` rule for `subledger-guard` as the store user and no other (ADR-024).
+- **REQ-001-35** `[M1 · S-M1-10]` On macOS, the T2 setup script MUST create a separate store account and a dedicated agent account without administrator rights (in none of `admin`, `sudo`, `wheel`), with the same single `sudo` rule, and the protected home, binding records and installed package of the store account MUST be mode 0700 (ADR-024).
 - **REQ-001-36** `[M1 · S-M1-10]` `subledger-guard` MUST set `SUBLEDGER_AGENT=1`, MUST run only the commands on its fixed allowlist, and MUST refuse `model promote`, a real `data carve`, `data import` and every other argument list without running it.
-- **REQ-001-37** `[M1 · S-M1-10]` With `SUBLEDGER_AGENT=1`, every caller-named input path MUST resolve, after links, inside the project directory and outside the protected home, and the check MUST apply to the opened file, so a swapped link cannot redirect it.
-- **REQ-001-38** `[M1 · S-M1-10]` On each of Windows (WSL) and macOS, a test run as the agent user MUST fail to read the protected store and the installed scorer and MUST fail to promote; it MUST be skipped with a stated reason when T2 is not set up (ADR-024).
+- **REQ-001-37** `[M1 · S-M1-01]` `core.inputs.open_caller_file(path, root)` (read) and its output twin `core.inputs.open_caller_output(path, root)` (write) MUST be the way every caller-named path is opened; with `SUBLEDGER_AGENT=1` each MUST refuse a path that, after links, is not inside the project directory and outside the protected home, MUST apply the check to the opened file, so a swapped link cannot redirect a read or a write, and the output twin MUST NOT truncate or write a file before the check passes.
+- **REQ-001-38** `[M1 · S-M1-10]` On each of Windows (WSL) and macOS, a test run as the agent user MUST fail to read the protected store and the installed scorer and MUST fail to promote, MUST assert that its uid is in none of `admin`, `sudo`, `wheel` and cannot write the guard's interpreter path, and on WSL MUST assert the interop and mount conditions of REQ-007-43; it MUST be skipped with a stated reason when T2 is not set up (ADR-024).
 - **REQ-001-39** `[M1 · S-M1-01]` `pyproject.toml` MUST declare the extras `cuda` and `mlx` with the packages and platform markers of section 1.2, `uv.lock` MUST resolve for Linux, Windows and macOS arm64, `mlx-embeddings` MUST be in `tools/banned_deps.txt`, and no extra's package MUST be importable from a core-only install.
 - **REQ-001-40** `[M1 · S-M1-01]` The `licence` job MUST apply ADR-022: an NVIDIA-licensed package passes only when allowlisted and reachable from `cuda` alone, and a locked package that the current platform cannot install MUST have a reviewed `name==version` licence entry, else the job fails. This replaces the uninstalled-package rule of REQ-001-30 for such packages only.
 - **REQ-001-41** `[M1 · S-M1-01]` `.gitattributes` MUST set `eol=lf` for every text file, and no tracked text file MUST contain a CR byte after a fresh checkout on Windows with `core.autocrlf=true`.
 - **REQ-001-42** `[M1 · S-M1-01]` `python -m tools.check` MUST run on Linux, native Windows and macOS, MUST run tests in parallel with `pytest-xdist` (MIT), and MUST exclude tests marked `gpu` unless `--gpu` is given.
 - **REQ-001-43** `[M1 · S-M1-01]` The protected schema MUST add the `approvals` and `receipts` tables of SPEC-007 section 1.6, and opening a store of an earlier version MUST add them without changing an existing row.
 - **REQ-001-44** `[M1 · S-M1-01]` Each feature MUST register its operations, commands and MCP tools in its own module under `subledger.api.features`, and `OPERATIONS`, `COMMANDS` and `TOOLS` MUST be built from those modules and MUST refuse a duplicate name.
+- **REQ-001-45** `[M1 · S-M1-10]` `subledger-guard` MUST run its Python by an absolute interpreter path with `-I`, in a cleared environment that holds only the variables the guard defines, so a caller's `PATH`, `HOME`, `PYTHON*`, `LD_*` or `DYLD_*` value and a module in the caller's directory have no effect.
+- **REQ-001-46** `[M1 · S-M1-10]` `subledger-guard` MUST run nothing when its interpreter, its own file, any `sys.path` entry or a parent directory of one is owned by a user other than the store user or root, or is writable by group or others.
+- **REQ-001-47** `[M1 · S-M1-10]` Every `sudo` rule the T2 setup script writes MUST keep `env_reset`, and MUST NOT hold `SETENV`, `env_keep` or `!env_reset`.
 
 ## 3 Acceptance
 
@@ -638,7 +641,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-001-34** `[REQ-001-34]` `tests/isolation/test_t2_setup.py::test_req_001_34_wsl_setup_plan`
 - **AC-001-35** `[REQ-001-35]` `tests/isolation/test_t2_setup.py::test_req_001_35_macos_setup_plan`
 - **AC-001-36** `[REQ-001-36]` `tests/isolation/test_guard.py::test_req_001_36_allowlist_and_agent_mode`
-- **AC-001-37** `[REQ-001-37]` `tests/isolation/test_guard.py::test_req_001_37_paths_confined`
+- **AC-001-37** `[REQ-001-37]` `tests/core/test_inputs.py::test_req_001_37_paths_confined`
 - **AC-001-38** `[REQ-001-38]` `tests/isolation/test_t2_proof.py::test_req_001_38_agent_cannot_read_holdout_or_scorer`
 - **AC-001-39** `[REQ-001-39]` `tests/repo/test_pyproject.py::test_req_001_39_extras_markers_and_banned`
 - **AC-001-40** `[REQ-001-40]` `tests/repo/test_licence.py::test_req_001_40_cuda_exception_and_other_platforms`
@@ -646,6 +649,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-001-42** `[REQ-001-42]` `tests/repo/test_check_runner.py::test_req_001_42_parallel_and_gpu_marker`
 - **AC-001-43** `[REQ-001-43]` `tests/storage/test_protected.py::test_req_001_43_new_tables_and_upgrade`
 - **AC-001-44** `[REQ-001-44]` `tests/core/test_feature_registry.py::test_req_001_44_features_compose_without_duplicates`
+- **AC-001-45** `[REQ-001-45]` `tests/isolation/test_guard.py::test_req_001_45_isolated_interpreter_and_clean_environment`
+- **AC-001-46** `[REQ-001-46]` `tests/isolation/test_guard.py::test_req_001_46_refuses_a_writable_sys_path`
+- **AC-001-47** `[REQ-001-47]` `tests/isolation/test_t2_setup.py::test_req_001_47_no_setenv_rule`
 
 ## 4 Failure modes
 

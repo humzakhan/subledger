@@ -36,6 +36,7 @@ class ModelEntry(BaseModel):                 # frozen, extra="forbid"
     shapes: list[Shape]                      # shapes this model serves (SPEC-004)
     source: str                              # "builtin", "hf:<org>/<repo>", or "unverified"
     revision: str | None                     # commit hash for hf sources, "builtin" for builtin, None while unverified
+    file_sha256: dict[str, str] = {}         # M1: file path at `revision` -> SHA-256; empty for builtin and unverified
     params_total: int | None                 # TOTAL parameters; for mixture-of-experts models the total, not the active count
     params_active: int | None                # informational only
     licence: str                             # SPDX id or "LicenseRef-<name>"; "unverified" only when verified is false
@@ -136,9 +137,10 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
-- **REQ-010-14** `[M1 · S-M1-03]` `subledger model fetch <id>` MUST download a verified entry at its pinned revision into a local cache, check each file against its recorded SHA-256, send no project data, and be the only operation that downloads weights.
-- **REQ-010-15** `[M1 · S-M1-03]` The packaged registry MUST hold verified entries for `classical-tfidf-logreg`, `classical-rules`, `qwen3-embedding-0.6b`, `qwen3.5-0.8b`, `qwen3.5-2b` and `qwen3.5-4b`, each checked at the source on the day, every other candidate of section 1.2 as unverified, and no `qwen3.5-9b`. A model whose licence or size fails that check stays unverified and is reported.
+- **REQ-010-14** `[M1 · S-M1-03]` `subledger model fetch <id>` MUST download a verified entry at its pinned revision into a local cache, check each file against its SHA-256 in `file_sha256` (REQ-010-17) and refuse a file that differs or is not listed, send no project data, and be the only operation that downloads weights.
+- **REQ-010-15** `[M1 · S-M1-03]` The packaged registry MUST mark each of `classical-tfidf-logreg`, `classical-rules`, `qwen3-embedding-0.6b`, `qwen3.5-0.8b`, `qwen3.5-2b` and `qwen3.5-4b` as verified when its licence and size pass a check at the source on the day, and as unverified and reported when they do not, MUST hold every other candidate of section 1.2 as unverified, and MUST NOT hold `qwen3.5-9b`.
 - **REQ-010-16** `[M1 · S-M1-03]` On Windows, `detect_hardware` MUST report an NVIDIA GPU and its memory from `nvidia-smi` and total RAM from the Win32 memory call, and `accelerator = "cpu"` when `nvidia-smi` is absent (this replaces the M5 rule of section 1.3).
+- **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
 
 ## 3 Acceptance
 
@@ -157,6 +159,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-010-14** `[REQ-010-14]` `tests/registry/test_fetch.py::test_req_010_14_fetch_pinned_and_hashed`
 - **AC-010-15** `[REQ-010-15]` `tests/registry/test_models_yaml.py::test_req_010_15_m1_verified_set`
 - **AC-010-16** `[REQ-010-16]` `tests/hardware/test_detect.py::test_req_010_16_windows`
+- **AC-010-17** `[REQ-010-17]` `tests/core/test_contracts.py::test_req_010_17_model_entry_file_hashes`
 
 ## 4 Failure modes
 
@@ -170,7 +173,6 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 ## 5 Out of scope
 
-- Downloading, caching and checksumming model files (M2 runtime, M4 desktop).
 - Choosing a rung or model for a task (SPEC-011).
 - Measuring real memory use by quantisation (M2).
 - Windows GPUs other than NVIDIA (M5).

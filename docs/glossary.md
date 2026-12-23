@@ -35,7 +35,8 @@ NVIDIA, or CPU only, plus RAM. The planner filters rungs by it.
 **Job.** One backend execution. A run can contain jobs.
 
 **Ladder.** Ordered rungs from cheapest to largest. The planner starts low and climbs
-only on a recorded plateau. Rungs include rules, embeddings plus a classifier head,
+only when the current rung is saturated (its recent runs stopped gaining on the dev split);
+it stops on a plateau (no dev-metric gain over several rungs). Rungs include rules, embeddings plus a classifier head,
 rerankers, LightGBM and LoRA on generative models.
 
 **Model pack.** A distributable bundle of adapter weights, task spec, scores, recipe

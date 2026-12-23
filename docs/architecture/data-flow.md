@@ -125,8 +125,8 @@ Output: a plan with an ordered list of rungs to try, the backend for each, the
 dataset hashes and split seed, the expected cost and time, and the
 privacy-relevant facts (which data would leave the machine, if any).
 
-- The planner starts at the lowest rung the hardware allows and climbs only on a
-  recorded plateau.
+- The planner starts at the lowest rung the hardware allows and climbs only when
+  that rung is saturated. It stops on a plateau across rungs.
 - A layout the profiler recognises goes to a **code parser** first. The LLM is
   the fallback.
 - `--dry-run` returns the plan and the cost estimate and changes nothing.
@@ -275,7 +275,8 @@ returned.
 
 A user correction (or an agent's `submit_correction` through the MCP `use`
 profile, which a human can review) is stored as a labelled row in a new,
-content-hashed dataset version. It inherits the task's privacy class. Corrections
+content-hashed dataset version. In M1 it names a train or dev row ID; any other ID is
+queued for a person and not applied (SPEC-006 REQ-006-26). It inherits the task's privacy class. Corrections
 never go into the existing holdout. A later holdout version may include
 corrected rows if a human marks them as ground truth.
 
