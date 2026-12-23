@@ -97,6 +97,10 @@ def test_req_008_16_partial_line_and_since(tmp_path: Path) -> None:
     # The next append drops the torn line, so the file stays readable.
     assert writer.append(_draft("d")).seq == 4
     assert [event.seq for event in read_events(path)] == [1, 2, 3, 4]
+    # A batch is numbered in order, and a line longer than one read from the end is found whole.
+    assert [event.seq for event in writer.extend([_draft("e"), _draft("x" * 20_000)])] == [5, 6]
+    assert writer.append(_draft("f")).seq == 7
+    assert [event.seq for event in read_events(path)] == [1, 2, 3, 4, 5, 6, 7]
     path.write_bytes(b"not json\n" + whole)
     with pytest.raises(SubledgerError) as raised:
         read_events(path)

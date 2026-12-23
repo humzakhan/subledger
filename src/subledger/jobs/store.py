@@ -63,7 +63,6 @@ __all__ = [
     "move",
     "now",
     "read_record",
-    "state_event",
     "sync_index",
     "update",
     "write_file",
@@ -166,14 +165,6 @@ def job_events(project: Project, job_id: str, since_seq: int = 0) -> list[Event]
     return [event for event in read_events(path, since_seq) if event.job_id == job_id]
 
 
-def state_event(events: list[Event], job_id: str) -> StateEvent | None:
-    """Return the last `StateEvent` of the job."""
-    for event in reversed(events):
-        if isinstance(event, StateEvent) and event.job_id == job_id:
-            return event
-    return None
-
-
 def _read_data(job: Job) -> JobData:
     path = job.directory / STATE_FILE
     return JobData.model_validate_json(_retry(path.read_bytes))
@@ -185,7 +176,7 @@ def _write_data(job: Job, data: JobData) -> None:
 
 def read_record(job: Job, log: EventLog) -> JobRecord:
     """The job as its events say, and `state.json` brought in step with them."""
-    event = state_event(log.events, job.job_id)
+    event = log.last_state(job.job_id)
     if event is None:
         raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "No job has this id.")
     stored = _read_data(job)
@@ -205,15 +196,16 @@ def update(job: Job, **changes: str | int | bool | tuple[int, int | None] | None
         _write_data(job, JobData.model_validate(document))
 
 
-def _write_cost(job: Job, log: EventLog, ending: JobState) -> None:
+def _write_cost(job: Job, ending: JobState) -> None:
     """`cost.json` of the run (section 1.6). There is no ledger, so the last cost is actual."""
     rows: list[JsonValue] = []
     total = 0
-    for job_id in sorted({event.job_id for event in log.events if event.job_id}):
+    events = read_events(job.events_path)
+    states = {event.job_id: event.state for event in events if isinstance(event, StateEvent)}
+    for job_id in sorted({event.job_id for event in events if event.job_id}):
         other = load_job(job.project, job_id)
         data = _read_data(other)
-        event = state_event(log.events, job_id)
-        state = ending if job_id == job.job_id or event is None else event.state
+        state = ending if job_id == job.job_id else states.get(job_id, ending)
         actual, quote = data.last_cost_micro_usd, data.quote_micro_usd
         total += actual
         rows.append(
@@ -251,7 +243,7 @@ def move(job: Job, target: JobState, *, reason: str | None = None, lost: bool = 
     `state.json` and `cost.json`, so a reader that sees it sees the final record.
     """
     with job.writer().locked() as log:
-        last = state_event(log.events, job.job_id)
+        last = log.last_state(job.job_id)
         current = None if last is None else last.state
         if current in TERMINAL_JOB_STATES:
             return False
@@ -267,7 +259,7 @@ def move(job: Job, target: JobState, *, reason: str | None = None, lost: bool = 
                 changes["unreconciled"] = True
             _write_data(job, data.model_copy(update=changes))
             if step in TERMINAL_JOB_STATES:
-                _write_cost(job, log, step)
+                _write_cost(job, step)
             log.append(
                 StateDraft(
                     run_id=job.spec.run_id,

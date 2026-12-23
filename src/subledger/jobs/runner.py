@@ -131,7 +131,7 @@ class _Supervisor:
     def _ended(self) -> bool:
         """True when another process ended the job: a cancel, or a `refresh` that lost us."""
         with self._job.writer().locked() as log:
-            event = store.state_event(log.events, self._job.job_id)
+            event = log.last_state(self._job.job_id)
         return event is not None and event.state in TERMINAL_JOB_STATES
 
     @contextlib.contextmanager
@@ -196,15 +196,18 @@ class _Supervisor:
 
     def _log(self, handle: JobHandle, offset: int) -> int:
         chunk = self._backend.logs(handle, offset)
-        for line in chunk.lines:
-            self._job.writer().append(
-                LogDraft(
-                    run_id=self._job.spec.run_id,
-                    job_id=self._job.job_id,
-                    level="info",
-                    message=line,
-                    source="backend",
-                )
+        if chunk.lines:
+            self._job.writer().extend(
+                [
+                    LogDraft(
+                        run_id=self._job.spec.run_id,
+                        job_id=self._job.job_id,
+                        level="info",
+                        message=line,
+                        source="backend",
+                    )
+                    for line in chunk.lines
+                ]
             )
         if chunk.next_offset != offset:
             store.update(self._job, last_log_offset=chunk.next_offset)

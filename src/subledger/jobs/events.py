@@ -2,10 +2,14 @@
 
 A writer passes an `EventDraft`; `EventWriter` adds `seq` and `ts` under an exclusive file lock.
 A line a writer did not finish is ignored by readers and dropped by the next append.
+
+A run can log thousands of lines, so a writer reads only the end of the file. `read_events`
+checks every line.
 """
 
 import contextlib
-from collections.abc import Callable, Generator
+import os
+from collections.abc import Callable, Generator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Final, Literal
@@ -43,6 +47,9 @@ __all__ = [
 ]
 
 _LOCK_WAIT_SECONDS: Final = 30.0
+_BLOCK_BYTES: Final = 8192
+# In every state event line, as `canonical_json` writes it. Inside a string the quotes are escaped.
+_STATE_MARK: Final = b'"type":"state"'
 # Milliseconds are required, unlike the general `UtcTimestamp`.
 _EventTime = Annotated[
     str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
@@ -126,31 +133,62 @@ Event = Annotated[
 _EVENT: Final[TypeAdapter[Event]] = TypeAdapter(Event)
 
 
-def _parse(data: bytes) -> tuple[list[Event], int]:
-    """Return the events and the length of the good part of the file.
+def _corrupt() -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, "events.jsonl holds a corrupt line.")
 
-    A last line that is torn (no newline) or not valid is left out of both.
-    """
+
+def _parse(data: bytes) -> list[Event]:
+    """Return the events. A last line that is torn (no newline) or not valid is left out."""
     lines = data.split(b"\n")[:-1]  # what follows the last newline was never finished
     events: list[Event] = []
-    good = 0
     for number, line in enumerate(lines, start=1):
         try:
             events.append(_EVENT.validate_json(line))
         except ValidationError as err:
             if number == len(lines):
                 break
-            raise SubledgerError(
-                ErrorCode.E_VALIDATION, "events.jsonl holds a corrupt line."
-            ) from err
-        good += len(line) + 1
-    return events, good
+            raise _corrupt() from err
+    return events
+
+
+def _lines_from_end(path: Path) -> Generator[tuple[bytes, int]]:
+    """Yield the finished lines, last first, each with the length of the file up to its end."""
+    if not path.is_file():
+        return
+    with path.open("rb") as handle:
+        position = end = handle.seek(0, os.SEEK_END)
+        head, finished = b"", False
+        while position > 0:
+            step = min(_BLOCK_BYTES, position)
+            position -= step
+            handle.seek(position)
+            head, *lines = (handle.read(step) + head).split(b"\n")
+            if lines and not finished:
+                end -= len(lines.pop())  # what follows the last newline was never finished
+                finished = True
+            for line in reversed(lines):
+                yield line, end
+                end -= len(line) + 1
+        if finished:
+            yield head, end
+
+
+def _tail(path: Path) -> tuple[int, int]:
+    """Return the `seq` of the last event and the length of the file up to the end of its line."""
+    with contextlib.closing(_lines_from_end(path)) as lines:
+        for number, (line, end) in enumerate(lines):
+            try:
+                return _EVENT.validate_json(line).seq, end
+            except ValidationError as err:
+                if number:  # only the last line can be one that a writer did not finish
+                    raise _corrupt() from err
+    return 0, 0
 
 
 def read_events(events_path: Path, since_seq: int = 0) -> list[Event]:
     """Return the events with a `seq` above `since_seq`, ignoring one trailing partial line."""
     data = events_path.read_bytes() if events_path.is_file() else b""
-    return [event for event in _parse(data)[0] if event.seq > since_seq]
+    return [event for event in _parse(data) if event.seq > since_seq]
 
 
 class EventLog:
@@ -159,24 +197,42 @@ class EventLog:
     def __init__(self, path: Path, clock: Callable[[], datetime]) -> None:
         self._path = path
         self._clock = clock
-        data = path.read_bytes() if path.is_file() else b""
-        self.events, self._good = _parse(data)
+        self._seq, self._good = _tail(path)
 
-    def append(self, draft: EventDraft) -> Event:
-        document = {
-            **draft.model_dump(mode="json"),
-            "seq": self.events[-1].seq + 1 if self.events else 1,
-            "ts": utc_now_iso(self._clock),
-        }
-        event = _EVENT.validate_json(canonical_json(document))
-        line = canonical_json(document) + b"\n"
+    def last_state(self, job_id: str) -> StateEvent | None:
+        """Return the last `StateEvent` of the job, looking from the end of the file."""
+        with contextlib.closing(_lines_from_end(self._path)) as lines:
+            for line, end in lines:
+                if end > self._good or _STATE_MARK not in line:
+                    continue
+                try:
+                    event = _EVENT.validate_json(line)
+                except ValidationError as err:
+                    raise _corrupt() from err
+                if isinstance(event, StateEvent) and event.job_id == job_id:
+                    return event
+        return None
+
+    def extend(self, drafts: Sequence[EventDraft]) -> list[Event]:
+        """Number the drafts from the last `seq` and write their lines in one append."""
+        events: list[Event] = []
+        lines: list[bytes] = []
+        ts = utc_now_iso(self._clock)
+        for seq, draft in enumerate(drafts, start=self._seq + 1):
+            line = canonical_json({**draft.model_dump(mode="json"), "seq": seq, "ts": ts})
+            events.append(_EVENT.validate_json(line))
+            lines.append(line + b"\n")
+        data = b"".join(lines)
         with self._path.open("ab") as handle:
             handle.truncate(self._good)  # drops a line that another writer did not finish
-            handle.write(line)
+            handle.write(data)
             handle.flush()
-        self._good += len(line)
-        self.events.append(event)
-        return event
+        self._seq += len(events)
+        self._good += len(data)
+        return events
+
+    def append(self, draft: EventDraft) -> Event:
+        return self.extend([draft])[0]
 
 
 class EventWriter:
@@ -199,3 +255,8 @@ class EventWriter:
         """Assign `seq` = last + 1, write one line and flush."""
         with self.locked() as log:
             return log.append(draft)
+
+    def extend(self, drafts: Sequence[EventDraft]) -> list[Event]:
+        """`append` for several events, under one lock and in one write."""
+        with self.locked() as log:
+            return log.extend(drafts)
