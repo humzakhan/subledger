@@ -56,7 +56,7 @@ Allowed transitions (anything else is an error, `E_INTERNAL`):
 ```
 jobs/<job_id>/jobspec.json     the JobSpec, written before the worker starts
 jobs/<job_id>/state.json       JobRecord without `state` (below), rewritten atomically by the worker
-jobs/<job_id>/heartbeat.json   {"pid": int, "ts": UtcTimestamp}, rewritten by the worker every poll
+jobs/<job_id>/heartbeat.json   {"pid": int, "ts": UtcTimestamp}, rewritten by the worker every second on its own timer
 jobs/<job_id>/cancel           empty marker file, created by `job cancel`
 jobs/<job_id>/worker.log       stdout and stderr of the worker process
 runs/<run_id>/events.jsonl     one event per line, append only; the source of truth for job state
@@ -71,7 +71,7 @@ The state of a job is the `state` of the last `StateEvent` for that job in
 class JobRecord(BaseModel):
     job_id: str; run_id: str; task: str; backend: str
     state: JobState                      # from the last StateEvent
-    reason: str | None                   # e.g. "budget_cap_hit", "worker_lost", a backend message
+    reason: str | None                   # a fixed code: "budget_cap_hit", "worker_lost", "dev_predictions_missing", a known backend code, else "backend_failed"; never row text
     handle: str | None                   # backend handle id; None until backend.submit returns
     worker_pid: int | None
     quote_micro_usd: int; reserved_micro_usd: int
@@ -200,14 +200,14 @@ command table in SPEC-013 closed (see ADR-015 as amended).
 `run_worker` order:
 
 1. `backend.submit(job_spec)`. On exception: ledger `release` (no cost was incurred), `StateEvent(failed, reason=<exception class and message>)`, stop. Otherwise store `handle`.
-2. Loop every `poll_interval_ms`: write `heartbeat.json`; if the `cancel` marker exists, call `backend.cancel(handle)` and move to `cancelling`; call `backend.status(handle)`; map to `JobState`; append one `StateEvent` per transition; one `ProgressEvent` when progress changed; one `CostEvent` when cost changed; one `LogEvent(source="backend")` per new log line from `backend.logs(handle, last_log_offset)`.
+2. Loop every `poll_interval_ms` (the heartbeat is written on its own 1 s timer, not in this loop): if the `cancel` marker exists, call `backend.cancel(handle)` and move to `cancelling`; call `backend.status(handle)`; map to `JobState`; append one `StateEvent` per transition; one `ProgressEvent` when progress changed; one `CostEvent` when cost changed; one `LogEvent(source="backend")` per new log line from `backend.logs(handle, last_log_offset)`.
 3. If `status.cost_micro_usd >= cap_micro_usd` and the job is not terminal: `backend.cancel`, then end the job as `failed` with reason `budget_cap_hit`.
-4. On `succeeded`: `backend.fetch_artifacts(handle, runs/<run_id>/artifacts)`, `verify_manifest`, copy `dev_predictions.parquet` to `runs/<run_id>/predictions.parquet`, set `artifacts_fetched`. A manifest failure ends the job as `failed` with reason `artifact_hash_mismatch`.
+4. On `succeeded`: `backend.fetch_artifacts(handle, runs/<run_id>/artifacts)`, `verify_manifest`, copy `dev_predictions.parquet` to `runs/<run_id>/predictions.parquet`, set `artifacts_fetched`. A manifest that lists no `dev_predictions.parquet` ends the job as `failed` with reason `dev_predictions_missing`. A manifest failure ends the job as `failed` with reason `artifact_hash_mismatch`.
 5. On any terminal state: `Ledger.settle` with the last reported cost, write `cost.json`, append the terminal `StateEvent` last, so a reader that sees the terminal state sees final cost and artifacts.
 6. On SIGTERM: behave as if the `cancel` marker was seen.
 
 `refresh` rules: state is the last `StateEvent`. If the state is not terminal and
-`heartbeat.json` is older than `max(10 * poll_interval_ms, 30_000)` ms, or is missing more than 120 s after the job was submitted (worker start-up on Windows can take over 10 s), whether or not the pid is alive. The heartbeat is written on its own timer, so a slow backend call does not stall it. Then: append `StateEvent(failed, reason="worker_lost")`,
+`heartbeat.json` is older than `max(10 * WORKER_POLL_MS, 30_000)` ms (the heartbeat beats every `WORKER_POLL_MS` = 1 s on its own timer, so a slow backend call does not stall it), or is missing more than 120 s after the job was submitted (worker start-up on Windows can take over 10 s), the worker is lost, whether or not the pid is alive. Then: append `StateEvent(failed, reason="worker_lost")`; if `worker.lock` is still held, end the worker's process tree as `job cancel` does, so the training slot is freed (REQ-008-33);
 call `backend.cancel(handle)` if a handle exists (errors ignored), settle the ledger at the reserved amount with `unreconciled` true, and write `cost.json`.
 (ADR-015 keeps the reservation held; settling at the reservation counts the same against the caps and needs no human step in M0. See ADR-015 as amended.)
 
@@ -298,21 +298,21 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-008-16** `[REQ-008-16]` `tests/jobs/test_events.py::test_req_008_16_partial_line_and_since`
 - **AC-008-17** `[REQ-008-17]` `tests/jobs/test_events.py::test_req_008_17_follow_stops_at_terminal`
 - **AC-008-18** `[REQ-008-18]` `tests/jobs/test_worker.py::test_req_008_18_no_duplicate_events`
-- **AC-008-19** `[REQ-008-19]` `tests/jobs/test_service.py::test_req_008_19_wait_result_mapping_and_timeout`
-- **AC-008-20** `[REQ-008-20]` `tests/jobs/test_service.py::test_req_008_20_cancel_idempotent`
+- **AC-008-19** `[REQ-008-19]` `tests/jobs/test_service.py::test_req_008_19_wait_result_mapping_and_timeout`, `tests/jobs/test_commands.py::test_req_008_19_job_wait_command`
+- **AC-008-20** `[REQ-008-20]` `tests/jobs/test_service.py::test_req_008_20_cancel_idempotent`, `tests/jobs/test_commands.py::test_req_008_20_job_cancel_command`
 - **AC-008-21** `[REQ-008-21]` `tests/jobs/test_service.py::test_req_008_21_submit_idempotency`
 - **AC-008-22** `[REQ-008-22]` `tests/jobs/test_worker.py::test_req_008_22_worker_lost_detected`
 - **AC-008-23** `[REQ-008-23]` `tests/jobs/test_events.py::test_req_008_23_core_events_have_no_dataset_values`
 - **AC-008-24** `[REQ-008-24]` `tests/jobs/test_service.py::test_req_008_24_dry_run_changes_nothing`
 - **AC-008-25** `[REQ-008-25]` `tests/jobs/test_worker.py::test_req_008_25_submit_exception_releases_reservation`
 - **AC-008-26** `[REQ-008-26]` `tests/jobs/test_subprocess_runner.py::test_req_008_26_worker_outlives_starter`
-- **AC-008-27** `[REQ-008-27]` `tests/jobs/test_worker.py::test_req_008_27_artifacts_fetched_before_terminal_event`
-- **AC-008-28** `[REQ-008-28]` `tests/jobs/test_service.py::test_req_008_28_state_from_events`
+- **AC-008-27** `[REQ-008-27]` `tests/jobs/test_worker.py::test_req_008_27_artifacts_fetched_before_terminal_event`, `tests/jobs/test_worker.py::test_req_008_27_missing_dev_predictions_fail_the_job`
+- **AC-008-28** `[REQ-008-28]` `tests/jobs/test_service.py::test_req_008_28_state_from_events`, `tests/jobs/test_commands.py::test_req_008_28_job_status_and_list_commands`
 - **AC-008-29** `[REQ-008-29]` `tests/jobs/test_service.py::test_req_008_29_backend_not_ready`
 - **AC-008-30** `[REQ-008-30]` `tests/jobs/test_events.py::test_req_008_30_log_sink_privacy`
 - **AC-008-31** `[REQ-008-31]` `tests/jobs/test_submit.py::test_req_008_31_local_jobs_quote_zero`
 - **AC-008-32** `[REQ-008-32]` `tests/jobs/test_process.py::test_req_008_32_detach_and_cancel_tree`
-- **AC-008-33** `[REQ-008-33]` `tests/jobs/test_process.py::test_req_008_33_one_training_job`
+- **AC-008-33** `[REQ-008-33]` `tests/jobs/test_process.py::test_req_008_33_one_training_job`, `tests/jobs/test_process.py::test_req_008_33_lost_worker_frees_the_training_slot`
 
 ## 4 Failure modes
 
