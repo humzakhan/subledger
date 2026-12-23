@@ -80,8 +80,9 @@ def test_req_010_01_loads_packaged_file(tmp_path: Path) -> None:
 
     uv = shutil.which("uv")
     assert uv is not None
+    # The build may fetch hatchling from the package index, as `uv sync` does.
     done = subprocess.run(
-        [uv, "build", "--offline", "--wheel", "--out-dir", str(tmp_path / "dist"), str(_ROOT)],
+        [uv, "build", "--wheel", "--out-dir", str(tmp_path / "dist"), str(_ROOT)],
         capture_output=True,
         text=True,
         check=False,
