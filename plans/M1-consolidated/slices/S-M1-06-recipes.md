@@ -65,6 +65,11 @@ Paths in `preset.yaml` are POSIX. Files are LF.
 - Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
   `core.inputs.open_caller_output` (REQ-001-37), passing `store=project.protected().root` whenever a project is open.
 
+## Owner overrides
+
+- The coordinator granted this slice an edit to `pyproject.toml`: a `[tool.hatch.build.targets.wheel.force-include]` entry that ships `presets/` in the wheel as `subledger/presets/packages`, so `preset list` works from an installed wheel (REQ-014-17; PR #25, Fable F-01).
+- Coordinator approved, as shared-expectation entries or needed wiring (PR #25, Fable F-12): registering `preset list` in `src/subledger/api/schemas.py` and `src/subledger/api/run.py`, rows in `tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py`, `tests/surfaces/test_mcp_manifest.py` and `tests/surfaces/test_mcp_server.py`, and the longer ladder assertion in `tests/registry/test_registry.py`.
+
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.
