@@ -189,6 +189,8 @@ class FakeRuntime:
         assert (adapter_dir / "adapters.safetensors").is_file()
         return _FakeScorer()
 
+    def limit_cache(self, limit_bytes: int) -> None: ...
+
     def peak_memory_bytes(self) -> int:
         return 3 * 2**20
 
@@ -474,19 +476,28 @@ def _map_with_path(
     }
 
 
-def _cast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    model = _Model()
+def _use_fake_mlx(
+    monkeypatch: pytest.MonkeyPatch, load_model: Callable[..., object]
+) -> SimpleNamespace:
+    """Stand in for the MLX modules that loading weights reads. Return `mlx.core`."""
+    core = SimpleNamespace(
+        bfloat16="bfloat16",
+        floating="floating",
+        issubdtype=lambda dtype, kind: dtype.startswith(("float", "bfloat")),
+    )
     modules = {
-        "mlx.core": SimpleNamespace(
-            bfloat16="bfloat16",
-            floating="floating",
-            issubdtype=lambda dtype, kind: dtype.startswith(("float", "bfloat")),
-        ),
+        "mlx.core": core,
         "mlx.utils": SimpleNamespace(tree_map_with_path=_map_with_path),
-        "mlx_lm.utils": SimpleNamespace(load_model=lambda *args, **kwargs: (model, {})),
+        "mlx_lm.utils": SimpleNamespace(load_model=load_model),
         "mlx_lm.tuner.utils": SimpleNamespace(load_adapters=lambda *args: None),
     }
     monkeypatch.setattr(mlx_runtime, "load_ml", modules.__getitem__)
+    return core
+
+
+def _cast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    model = _Model()
+    _use_fake_mlx(monkeypatch, lambda *args, **kwargs: (model, {}))
 
     AppleMlxRuntime().scorer(tmp_path, tmp_path, dtype="bfloat16")
 
@@ -589,6 +600,44 @@ def test_req_009_37_lora_offline_lineage(
         stand_in[case](tmp_path, monkeypatch)
     else:
         _real_qwen(case, tmp_path, monkeypatch, record_property)
+
+
+@pytest.mark.xdist_group(WORKER_GROUP)
+def test_req_009_37_cache_limit_set_before_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-009-37: The worker MUST cap the MLX buffer cache (`mx.set_cache_limit`, default
+    1 GiB) before it loads weights and MUST record the cap in the artifact manifest."""
+    calls: list[object] = []
+
+    def load_model(*args: object, **kwargs: object) -> tuple[_Model, dict[str, object]]:
+        calls.append("load weights")
+        return _Model(), {}
+
+    core = _use_fake_mlx(monkeypatch, load_model)
+    core.set_cache_limit = lambda limit: calls.append(("set_cache_limit", limit))
+    core.device_info = lambda: {}
+    runtime = AppleMlxRuntime()
+
+    def load_weights(argv: Sequence[str], **kwargs: object) -> int:
+        runtime.scorer(tmp_path, tmp_path, dtype="bfloat16")
+        return 0
+
+    monkeypatch.setattr(mlx_worker, "run_worker", load_weights)
+    handle_id = "mx_0123456789abcdef"
+    job_directory(tmp_path, "local-mlx", handle_id).mkdir(parents=True)
+
+    assert mlx_worker.main([str(tmp_path), handle_id, "", ""], runtime=runtime) == 0
+
+    assert calls == [("set_cache_limit", 2**30), "load weights"]
+
+    backend, root, _ = _fake_backend(tmp_path / "job", monkeypatch)
+    dest = root / "artifacts"
+
+    manifest, _ = run_job(backend, _spec(root, params={"max_length": 64}), dest)
+
+    assert manifest.trained_on["mlx_cache_limit_bytes"] == 2**30
+    assert verify_manifest(dest) == manifest
 
 
 def _caught_out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -715,7 +764,8 @@ def _worker_device(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(methods, Mapping)
     # The shared torch method, behind the out-of-memory guard.
     assert methods["embedding_head"].train.__wrapped__ is EMBEDDING_HEAD.train
-    assert read_device(job_dir) == FakeRuntime().device()
+    capped = FakeRuntime().device().model_copy(update={"cache_limit_bytes": 2**30})
+    assert read_device(job_dir) == capped
 
 
 def _real_embedding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
