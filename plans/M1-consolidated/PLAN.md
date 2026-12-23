@@ -13,7 +13,7 @@ batch-predicts.
 
 ## Scope
 
-A requirement is in this M1 only when its tag names an `S-M1-nn` slice (139 requirements). Other `[M1]`
+A requirement is in this M1 only when its tag names an `S-M1-nn` slice (141 requirements). Other `[M1]`
 requirements (ledger, paid backends, teachers, other shapes, `spec_check` SC-02 to SC-09) are not built now.
 Out: cloud backends, desktop, packaging.
 
