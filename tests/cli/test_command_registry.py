@@ -4,6 +4,7 @@ import typer
 import typer.main
 
 from subledger.api.registry import COMMANDS, OPERATIONS
+from subledger.api.schemas import SCHEMA_NAMES
 from subledger.cli.commands import build_app
 
 # SPEC-013 section 1.3: path -> (operation, mutating, costly)
@@ -30,6 +31,28 @@ _TABLE = {
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
     ("doctor",): ("meta.doctor", False, False),
+    ("task", "new"): ("task.new", True, False),
+    ("task", "plan"): ("task.plan", False, False),
+    ("eval", "report"): ("eval.report", False, False),
+}
+# SPEC-013 section 1.11: command -> (operation, mutating, MCP tool)
+_M1_TABLE = {
+    "preset list": ("preset.list", False, "preset_list"),
+    "task new": ("task.new", True, "task_new"),
+    "task plan": ("task.plan", False, "task_plan"),
+    "data profile": ("data.profile", False, "data_profile"),
+    "data import": ("data.import", True, None),
+    "data correct": ("data.correct", True, "submit_correction"),
+    "eval report": ("eval.report", False, "eval_report"),
+    "model list": ("model.list", False, "model_list"),
+    "model fetch": ("model.fetch", True, "model_fetch"),
+    "model champion": ("model.champion", False, "model_champion"),
+    "hardware show": ("hardware.show", False, "hardware_show"),
+    "job status": ("job.status", False, "job_status"),
+    "job wait": ("job.wait", False, "job_wait"),
+    "job events": ("job.events", False, "job_events"),
+    "job list": ("job.list", False, "job_list"),
+    "job cancel": ("job.cancel", True, "job_cancel"),
 }
 
 
@@ -66,3 +89,20 @@ def test_req_013_02_command_set_matches_table() -> None:
     assert found == _TABLE
     assert len(COMMANDS) == len(_TABLE)
     assert not any(c.supports_dry_run or c.supports_idempotency for c in COMMANDS)
+
+
+def test_req_013_12_output_types_and_exit_codes_valid() -> None:
+    """REQ-013-12: Every `CommandSpec` MUST carry `output_type` that is a name accepted by
+    `schema`, and `exit_codes` that list only codes from SPEC-002."""
+    for command in COMMANDS:
+        assert command.output_type in SCHEMA_NAMES, command.path
+        assert set(command.exit_codes) <= set(range(9)), command.path
+
+
+def test_req_013_40_m1_command_set() -> None:
+    """REQ-013-40: The set of command paths MUST equal the M0 table plus the M1 table of section
+    1.11, with matching `operation`, `mutating` and `costly`."""
+    found = {" ".join(c.path): (c.operation, c.mutating, c.mcp_tool) for c in COMMANDS}
+    assert {path: found[path] for path in _M1_TABLE} == _M1_TABLE
+    assert set(found) == {" ".join(path) for path in _TABLE}
+    assert not any(c.costly for c in COMMANDS)

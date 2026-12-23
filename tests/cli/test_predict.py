@@ -5,9 +5,12 @@ import json
 import pytest
 
 from subledger.api import predict as predict_module
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.threshold import load_decision
 from subledger.storage.project import Project
 from tests.cli.conftest import TASK
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 
 def test_req_013_19_predict_checks_and_needs_review(

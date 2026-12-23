@@ -66,7 +66,8 @@ class Server:
 
     def receive(self) -> dict[str, Any]:
         """Return the next message. Every line on stdout must be a protocol message."""
-        line = self._queue.get(timeout=60).decode("utf-8")
+        # A `run start` call trains four rungs in worker processes before it answers.
+        line = self._queue.get(timeout=180).decode("utf-8")
         self.lines.append(line)
         message = json.loads(line)
         assert message["jsonrpc"] == "2.0"

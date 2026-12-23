@@ -95,3 +95,21 @@ def test_req_013_04_exit_code_matches_envelope(
         result = cli("commands", "--json")
         assert result.error_code == code.value
         assert result.code == expected(result.envelope), code
+
+
+def test_req_013_22_human_mode(cli, tmp_path: Path) -> None:
+    """REQ-013-22: In human mode a command MUST print a one-line summary on success, MUST print
+    `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code
+    as JSON mode."""
+    root = str(tmp_path / "shown")
+    created = cli("project", "init", root)
+    assert (created.code, created.stdout.count("\n")) == (0, 1), created.stdout
+    assert created.stdout.startswith("ok: project_id=")
+    for call in (("commands",), ("schema", "report"), ("preset", "list", "--project", root)):
+        assert cli(*call).stdout.count("\n") == 1, call
+
+    failing = ("eval", "report", "--run", "run_0000000000000000", "--project", root)
+    human = cli(*failing)
+    assert human.code == cli(*failing, "--json").code != 0
+    assert human.stderr.startswith("error[E_RUN_NOT_FOUND]: ")
+    assert "\nhint: " in human.stderr

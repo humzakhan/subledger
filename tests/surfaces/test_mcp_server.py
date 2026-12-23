@@ -4,17 +4,25 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.surfaces.mcp_calls import delimit
 from subledger.testing import leakscan
 from subledger.testing.project import make_project
 from tests.cli.conftest import TASK, write_task
 from tests.surfaces.conftest import Serve, trained_project, write_rows
 
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
 _RESEARCH = [
     "project_init",
     "data_carve",
     "data_profile",
+    "task_new",
+    "task_plan",
     "task_run",
+    "eval_report",
     "eval_run",
     "model_champion",
     "job_status",

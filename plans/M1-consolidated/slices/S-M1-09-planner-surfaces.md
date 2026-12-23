@@ -74,6 +74,10 @@ M. Budget: 60 agent minutes.
 - Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
   `core.inputs.open_caller_output` (REQ-001-37), passing `store=project.protected().root` whenever a project is open.
 
+## Owner overrides
+
+- `tests/e2e/test_gate_flow.py` (outside Owns), coordinator-approved after Fable R-#32: the jobspec sentinel scan exempts only `params.labels_json` in `.subledger/jobs/<job_id>/jobspec.json`, and only when it equals exactly the task's declared labels.
+
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.

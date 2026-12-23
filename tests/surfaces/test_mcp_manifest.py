@@ -32,12 +32,21 @@ _TABLE = [
         "task dataset? file? mapping_file? project?",
     ),
     (
+        "task_new",
+        "research",
+        "task.new",
+        "task new",
+        "recipe? name? description? labels? project?",
+    ),
+    ("task_plan", "research", "task.plan", "task plan", "task family? project?"),
+    (
         "task_run",
         "research",
         "run.start",
         "run start",
-        "task datasets backend? seed? params? project?",
+        "task datasets backend? seed? rung? params? project?",
     ),
+    ("eval_report", "research", "eval.report", "eval report", "run project?"),
     ("eval_run", "research", "eval.run", "eval run", "task run project?"),
     ("model_champion", "research", "model.champion", "model champion", "task project?"),
     ("job_status", "research", "job.status", "job status", "job project?"),
@@ -116,3 +125,16 @@ def test_req_013_28_no_mcp_import() -> None:
     """REQ-013-28: `mcp_manifest.py` MUST NOT import the `mcp` package."""
     done = subprocess.run([sys.executable, "-c", _NO_MCP], capture_output=True, check=False)
     assert done.returncode == 0, done.stderr
+
+
+def test_req_013_41_m1_tool_set() -> None:
+    """REQ-013-41: `TOOLS` MUST hold the M0 tools plus the tools of section 1.11; `model.promote`,
+    `approval.issue`, `ledger.show` and `data.import` MUST have none; REQ-013-26 and REQ-013-31
+    MUST hold for the new tools."""
+    named = {tool.name for tool in TOOLS}
+    assert named == {row[0] for row in _TABLE}
+    assert {"task_new", "task_plan", "eval_report", "preset_list", "submit_correction"} <= named
+    assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS
+    for tool in TOOLS:
+        schema = input_schema(tool)
+        assert schema["additionalProperties"] is False, tool.name
