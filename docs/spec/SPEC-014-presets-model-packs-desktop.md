@@ -39,9 +39,9 @@ class StarterModel(BaseModel):
     evidence: Literal["smoke"]           # never "real"; real evidence comes only from the user's own holdout
 ```
 
-Day-one presets (M1): statement to transactions (Extract), transaction categorisation (Classify).
-M3: bank reconciliation (Match), invoice and receipt extraction (Extract), sales-tax code for GST, QST, HST and US (Classify),
-duplicate payments (Detect), vendor cleanup (Match).
+M1 recipes (ADR-021), all Classify: transaction categorisation, sales-tax code, business or personal, capitalise or expense.
+Later: statement to transactions (Extract), bank reconciliation (Match), invoice and receipt extraction (Extract),
+duplicate payments (Detect), vendor cleanup (Match) and the other Transform and Explain recipes.
 
 ### 1.2 Model pack (M7)
 
@@ -63,10 +63,10 @@ downloaded on first use and checksummed. Approval is a native dialog.
 
 ## 2 Requirements
 
-- **REQ-014-01** `[M1]` A preset's `preset.yaml` MUST validate against `PresetManifest`, and its `task.yaml` MUST load with the SPEC-003 loader and pass `validate_check_refs`.
-- **REQ-014-02** `[M1]` The repository MUST ship the two day-one presets, `statement-to-transactions` and `transaction-categorisation`.
+- **REQ-014-01** `[M1 · S-M1-06]` A preset's `preset.yaml` MUST validate against `PresetManifest`, and its `task.yaml` MUST load with the SPEC-003 loader and pass `validate_check_refs`.
+- **REQ-014-02** `[withdrawn]` Withdrawn, replaced by REQ-014-15. The ID stays so links keep resolving.
 - **REQ-014-03** `[M1]` A starter model is OPTIONAL and MUST NEVER be required by a preset. When one exists it MUST be built from synthetic or public data only, MUST carry `evidence = "smoke"`, and every surface MUST show it as a smoke result until the user's own holdout evaluates the model. A preset MUST work with no starter model, from the user's imported history. Trigger: the first preset that benefits from a zero-label baseline.
-- **REQ-014-04** `[M1]` Installing a preset MUST copy its task spec and context into the project and MUST NOT modify files inside the preset.
+- **REQ-014-04** `[M1 · S-M1-06]` Installing a preset MUST copy its task spec and context into the project and MUST NOT modify files inside the preset.
 - **REQ-014-05** `[M3]` Each preset listed in section 1.1 for M3 MUST validate as in REQ-014-01.
 - **REQ-014-06** `[M7]` Importing a model pack MUST recompute every file hash in `pack.json`, MUST refuse a pack whose base model is unverified or above 9,000,000,000 total parameters, and MUST record the licence.
 - **REQ-014-07** `[M7]` A model pack MUST contain no data file, as checked by an allow-list of file types and a scan for dataset and holdout paths.
@@ -77,10 +77,16 @@ downloaded on first use and checksummed. Approval is a native dialog.
 - **REQ-014-12** `[M4]` The review screen MUST show a default batch of 30 items, configurable by the user, and the screen is for label verification of the holdout and for corrections, not a source of the training set.
 - **REQ-014-13** `[M4]` Promotion in the desktop MUST need a click in a native dialog and MUST NOT be reachable through the local API.
 
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-014-15** `[M1 · S-M1-06]` The repository MUST ship four Classify recipes: `transaction-categorisation`, `sales-tax-code`, `business-or-personal` and `capitalise-or-expense` (ADR-021); this replaces REQ-014-02.
+- **REQ-014-16** `[M1 · S-M1-06]` Each recipe MUST have a generator that gives identical synthetic data for the same seed, with integer minor units, an ISO currency and `provenance = synthetic`, and no real name or account.
+- **REQ-014-17** `[M1 · S-M1-06]` `preset list` MUST return each recipe with the rungs this machine can train and a reason for each rung it cannot, using the registry and the hardware profile, without reading project data.
+- **REQ-014-18** `[M1 · S-M1-06]` Each `preset.yaml` MUST state `metric_tolerance_bp`, an integer number of basis points of the primary metric that a repeat run may differ by, and a custom task, which has no recipe, MUST get the default of 100.
+
 ## 3 Acceptance
 
 - **AC-014-01** `[REQ-014-01]` `tests/presets/test_manifest.py::test_req_014_01_manifest_and_task_load`
-- **AC-014-02** `[REQ-014-02]` `tests/presets/test_manifest.py::test_req_014_02_day_one_presets_present`
 - **AC-014-03** `[REQ-014-03]` `tests/presets/test_starter.py::test_req_014_03_starter_evidence_label`
 - **AC-014-04** `[REQ-014-04]` `tests/presets/test_install.py::test_req_014_04_install_copies_and_never_mutates`
 - **AC-014-05** `[REQ-014-05]` `tests/presets/test_manifest.py::test_req_014_05_m3_presets_validate`
@@ -92,6 +98,10 @@ downloaded on first use and checksummed. Approval is a native dialog.
 - **AC-014-11** `[REQ-014-11]` `tests/presets/test_offline.py::test_req_014_11_local_only_training_offline`
 - **AC-014-12** `[REQ-014-12]` `desktop/tests/review.test.ts::req_014_12_default_batch_size`
 - **AC-014-13** `[REQ-014-13]` `desktop/tests/approval.test.ts::req_014_13_promotion_needs_native_dialog`
+- **AC-014-15** `[REQ-014-15]` `tests/presets/test_recipes.py::test_req_014_15_four_recipes`
+- **AC-014-16** `[REQ-014-16]` `tests/presets/test_generators.py::test_req_014_16_deterministic_synthetic`
+- **AC-014-17** `[REQ-014-17]` `tests/presets/test_list.py::test_req_014_17_trainable_on_this_machine`
+- **AC-014-18** `[REQ-014-18]` `tests/presets/test_recipes.py::test_req_014_18_tolerance_declared`
 
 ## 4 Failure modes
 

@@ -88,6 +88,7 @@ raised in M1.
 | `E_DATASET_NOT_FOUND` | 2 | no | |
 | `E_RUN_NOT_FOUND` | 2 | no | |
 | `E_JOB_NOT_FOUND` | 2 | no | |
+| `E_CHAMPION_NOT_FOUND` | 2 | no | `predict run` without `--run` and the task has no champion (M1) |
 | `E_MODEL_UNKNOWN` | 2 | no | registry id not found |
 | `E_MODEL_UNVERIFIED` | 2 | no | registry entry has `verified: false` |
 | `E_MODEL_TOO_LARGE` | 2 | no | total parameters above 9,000,000,000 |
@@ -262,7 +263,7 @@ Changing either file is a contract change and needs a note in the pull request.
 
 - **REQ-002-01** `[M0 · S-M0-01]` `Envelope` MUST have exactly the fields `ok, data, warnings, errors, run_id, job_id, cost_usd`, MUST reject extra fields, MUST fail validation when `ok` is true with a non-empty `errors` or false with an empty `errors` (warnings are allowed with either), and its field list and the error-code table MUST equal literal lists typed in the test from sections 1.2 and 1.3 (the files under `tests/core/snapshots/` are written from them).
 - **REQ-002-02** `[withdrawn]` Withdrawn, merged into REQ-002-01. The ID stays so links and tests keep resolving.
-- **REQ-002-03** `[M1]` `ErrorItem.code` MUST be an `ErrorCode` member and `ErrorItem.hint` MUST be non-empty for every code (`DEFAULT_HINTS` covers all codes). Trigger: the first consumer of `to_json_line` other than the CLI, and the first manifest check.
+- **REQ-002-03** `[M1 · S-M1-01]` `ErrorItem.code` MUST be an `ErrorCode` member and `ErrorItem.hint` MUST be non-empty for every code (`DEFAULT_HINTS` covers all codes). Trigger: the first consumer of `to_json_line` other than the CLI, and the first manifest check.
 - **REQ-002-04** `[withdrawn]` Withdrawn, merged into REQ-002-05. The ID stays so links and tests keep resolving.
 - **REQ-002-05** `[M0 · S-M0-01]` `ExitCode` values MUST equal 0, 1, 2, 3, 4, 5, 6, 7, 8 for OK, INTERNAL, USAGE, CHECK_FAILED, GATE_FAILED, BUDGET, NEEDS_REVIEW, BACKEND, PRIVACY, and each `ErrorCode` MUST map to exactly one exit code, the one in the table in section 1.3 (`E_APPROVAL_REQUIRED` maps to 6).
 - **REQ-002-06** `[M0 · S-M0-01]` `exit_code_for` MUST return 0 for no errors and otherwise the highest-precedence exit code under `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
@@ -288,6 +289,10 @@ Changing either file is a contract change and needs a note in the pull request.
 - **REQ-002-26** `[M1]` `atomic_write_bytes` MUST leave the previous file content intact and no temp file behind when the write is interrupted before `os.replace`. Trigger: the first atomic write that two writers can contend for.
 - **REQ-002-27** `[withdrawn]` Withdrawn, merged into REQ-002-01. The ID stays so links and tests keep resolving.
 
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-002-28** `[M1 · S-M1-01]` `ErrorCode` MUST include `E_CHAMPION_NOT_FOUND` (exit 2, not retryable), and the error-code snapshot MUST include it.
+
 ## 3 Acceptance
 
 - **AC-002-01** `[REQ-002-01]` `tests/core/test_envelope.py::test_req_002_01_exact_fields_no_extras`
@@ -310,6 +315,7 @@ Changing either file is a contract change and needs a note in the pull request.
 - **AC-002-24** `[REQ-002-24]` `tests/core/test_privacy.py::test_req_002_24_policy_defaults_and_validation`
 - **AC-002-25** `[REQ-002-25]` `tests/core/test_operation.py::test_req_002_25_cost_usd_string`
 - **AC-002-26** `[REQ-002-26]` `tests/core/test_fsio.py::test_req_002_26_atomic_write_keeps_old_content`
+- **AC-002-28** `[REQ-002-28]` `tests/core/test_errors.py::test_req_002_28_champion_not_found`
 
 ## 4 Failure modes
 

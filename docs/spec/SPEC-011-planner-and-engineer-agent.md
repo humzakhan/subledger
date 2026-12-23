@@ -26,8 +26,9 @@ class DataProfile(BaseModel):            # from SPEC-006 profile_dataset, train 
 class RunSummary(BaseModel):             # one finished run, from its DEV results (`runs/<run_id>/dev_metrics.json`, SPEC-013). Never from a holdout report
     run_id: str; rung_order: int; primary_metric: str; dev_primary: float; cost_micro_usd: int
 
-class PlateauRule(BaseModel):            # in task.yaml under `planner`, defaults set in M1 (Q-011-1)
-    window: int; min_gain: float
+class PlannerRule(BaseModel):            # in task.yaml under `planner`, defaults set in M1 (Q-011-1)
+    window: int; min_gain: float         # saturation: when to climb (REQ-011-03)
+    plateau_rungs: int                   # plateau: when to stop (REQ-011-15)
 
 class PlanRung(BaseModel):
     rung: RungDescriptor                 # SPEC-004
@@ -35,7 +36,7 @@ class PlanRung(BaseModel):
     est_quote_micro_usd: int | None
     fit: FitResult | None                # SPEC-010
     status: Literal["next", "later", "blocked"]
-    reason: str                          # for blocked: not_implemented, unverified_model, does_not_fit, over_budget, privacy, backend_missing
+    reason: str                          # for blocked: not_implemented, unverified_model, does_not_fit, over_budget, privacy, backend_missing, not_available
 
 class Plan(BaseModel):
     task: str; task_spec_hash: str; hardware: HardwareProfile
@@ -65,11 +66,11 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 
 ## 2 Requirements
 
-- **REQ-011-01** `[M1]` `plan` MUST be a pure function: equal inputs give an equal `Plan`, with no clock, randomness, network or filesystem access.
-- **REQ-011-02** `[M1]` `plan` MUST start at the lowest rung that is implemented, has a verified model and fits the hardware, and MUST mark every rung it cannot use `blocked` with a reason from the list in section 1.1.
-- **REQ-011-03** `[M1]` `plan` MUST move to a higher rung only when the last `window` runs on the current rung gained less than `min_gain` on the primary DEV metric. The planner MUST NOT read any holdout report: the holdout is scored once per final candidate (ADR-019, R-01 F-01-10).
-- **REQ-011-04** `[M1]` `plan` MUST block every rung whose backend has `data_leaves_machine` true when the task is `local_only`, with reason `privacy`.
-- **REQ-011-05** `[M1]` `plan` MUST block a rung whose model is unverified or above 9,000,000,000 total parameters.
+- **REQ-011-01** `[M1 · S-M1-09]` `plan` MUST be a pure function: equal inputs give an equal `Plan`, with no clock, randomness, network or filesystem access.
+- **REQ-011-02** `[M1 · S-M1-09]` `plan` MUST start at the lowest rung that is implemented, has a verified model and fits the hardware, and MUST mark every rung it cannot use `blocked` with a reason from the list in section 1.1.
+- **REQ-011-03** `[M1 · S-M1-09]` `plan` MUST move to the next rung only when the current rung is saturated, that is when its last `window` runs gained less than `min_gain` on the primary DEV metric. The planner MUST NOT read any holdout report: the holdout is scored once per final candidate (ADR-019, R-01 F-01-10).
+- **REQ-011-04** `[M1 · S-M1-09]` `plan` MUST block every rung whose backend has `data_leaves_machine` true when the task is `local_only`, with reason `privacy`.
+- **REQ-011-05** `[M1 · S-M1-09]` `plan` MUST block a rung whose model is unverified or above 9,000,000,000 total parameters.
 - **REQ-011-06** `[M1]` `plan` MUST block a rung whose reserve (SPEC-008) does not fit the task's remaining budget, with reason `over_budget`.
 - **REQ-011-07** `[M1]` Teacher selection MUST follow the order in section 1.1 and MUST NOT choose a cloud teacher for a `local_only` task.
 - **REQ-011-08** `[M6]` The engineer agent MUST call only operations in `allowed_operations`, and each call MUST be appended to `agent.jsonl` with its envelope.
@@ -80,11 +81,16 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - **REQ-011-13** `[M6]` Document text MUST reach the agent only in a delimited data field (SPEC-013 section 1.9) and never in instruction position.
 - **REQ-011-14** `[M1]` A teacher prompt MUST put document text only in a delimited data field with a fresh nonce per prompt, MUST never put it in instruction position, and teacher output MUST be accepted only after the label checks pass; a planted-injection fixture (a document that says to ignore the instructions and output a chosen label) MUST NOT change the accepted labels. Trigger: the first cloud or local teacher.
 
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-011-15** `[M1 · S-M1-09]` The planner MUST try rungs cheapest first and MUST stop (no `next` rung) when a rung's DEV metrics meet every `gate.floors` value and its comparator margin, or on a plateau: the best primary DEV metric gained less than `min_gain` over the last `plateau_rungs` rungs (`plateau_reached` true). It MUST NOT read a holdout report; the chosen candidate is then scored on the holdout once.
+- **REQ-011-16** `[M1 · S-M1-09]` The plan MUST accept `auto` or one pinned family (`classic`, `embedding_head`, `encoder_finetune`, `reranker`, `lora`); a pinned family with no backend on this machine MUST be `blocked` with reason `not_available`, never replaced by another family.
+
 ## 3 Acceptance
 
 - **AC-011-01** `[REQ-011-01]` `tests/planner/test_plan.py::test_req_011_01_plan_is_pure`
 - **AC-011-02** `[REQ-011-02]` `tests/planner/test_plan.py::test_req_011_02_starts_at_lowest_usable_rung`
-- **AC-011-03** `[REQ-011-03]` `tests/planner/test_plan.py::test_req_011_03_climbs_only_on_plateau`
+- **AC-011-03** `[REQ-011-03]` `tests/planner/test_plan.py::test_req_011_03_climbs_only_when_saturated`
 - **AC-011-04** `[REQ-011-04]` `tests/planner/test_plan.py::test_req_011_04_privacy_blocks_cloud_rungs`
 - **AC-011-05** `[REQ-011-05]` `tests/planner/test_plan.py::test_req_011_05_unverified_and_oversize_blocked`
 - **AC-011-06** `[REQ-011-06]` `tests/planner/test_plan.py::test_req_011_06_over_budget_blocked`
@@ -96,6 +102,8 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - **AC-011-12** `[REQ-011-12]` `tests/agent/test_sandbox.py::test_req_011_12_protected_store_denied`
 - **AC-011-13** `[REQ-011-13]` `tests/agent/test_privacy.py::test_req_011_13_document_text_in_data_position`
 - **AC-011-14** `[REQ-011-14]` `tests/planner/test_teacher_prompt.py::test_req_011_14_injection_fixture_does_not_change_labels`
+- **AC-011-15** `[REQ-011-15]` `tests/planner/test_plan.py::test_req_011_15_stop_on_dev_only`
+- **AC-011-16** `[REQ-011-16]` `tests/planner/test_plan.py::test_req_011_16_pinned_family`
 
 ## 4 Failure modes
 
@@ -105,7 +113,7 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - [RISK-05](../risks.md#risk-05) Prompt injection through documents. REQ-011-13.
 - [RISK-06](../risks.md#risk-06) Scope sprawl. The agent is M6, after presets work without it.
 - [RISK-07](../risks.md#risk-07) Shapes do not fit. The planner reports `blocked` reasons so a shape gap shows as data.
-- Planner climbs too early on noisy runs. The plateau rule uses a window of several runs, not one (REQ-011-03).
+- Planner climbs too early on noisy runs. Saturation uses a window of several runs, not one (REQ-011-03).
 
 ## 5 Out of scope
 
@@ -115,5 +123,5 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 
 ## 6 Open questions
 
-- **Q-011-1** What default `window` and `min_gain` for the plateau rule? Set from the first M1 runs. Owner: coordinator. Due: M1.
+- **Q-011-1** What default `window`, `min_gain` and `plateau_rungs`? Placeholders 2, 0.01 and 2; set from the first M1 runs. Owner: coordinator. Due: M1.
 - **Q-011-2** How does a human approve a protected-field diff in the CLI and in the desktop? Owner: coordinator. Due: M6 planning.

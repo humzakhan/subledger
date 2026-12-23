@@ -136,26 +136,32 @@ Registry API: `get_check(name) -> type[Check]`, `list_checks() -> list[str]`,
 
 ## 2 Requirements
 
-- **REQ-005-01** `[M1]` `CheckResult` MUST have `code` set when `status` is `fail` and `None` when it is `pass`, and its `status` MUST be only `pass` or `fail`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-01** `[M1 · S-M1-04]` `CheckResult` MUST have `code` set when `status` is `fail` and `None` when it is `pass`, and its `status` MUST be only `pass` or `fail`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-02** `[M1]` The registry MUST contain exactly the six built-in checks in section 1.2, with the listed names and targets. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-03** `[M1]` `get_check` MUST raise `E_CHECK_UNKNOWN` for an unknown name, and the hint MUST list the known names. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-03** `[M1 · S-M1-04]` `get_check` MUST raise `E_CHECK_UNKNOWN` for an unknown name, and the hint MUST list the known names. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-04** `[M1]` `load_check_plugins` MUST accept a plugin check only if its name contains a dot and MUST NOT let a plugin replace a built-in name. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-05** `[M1]` `validate_check_refs` MUST report an issue for each of: an unknown check name, params that fail the check's `ParamsModel` (including unknown keys), a target the check does not support, and a required context table that the task does not declare. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-06** `[M1]` Modules under `src/subledger/checks/builtin/` MUST NOT import `socket`, `http`, `urllib`, `requests`, `random`, `secrets`, `subprocess`, `sqlite3` or `time`, and MUST NOT call `datetime.now`, `datetime.utcnow` or `date.today`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-07** `[M1]` Running any built-in check twice on the same context MUST give equal results, and MUST give the same result when `time.time`, `random.random` and `os.environ` are replaced by functions that raise. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-08** `[M1]` `schema_valid` MUST fail with `schema_invalid` and the JSON pointer of the offending field for a value that violates `output_schema`, including a Money with a float `amount_minor`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-09** `[M1]` `label_in_set` MUST pass only for an exact, case-sensitive member of the label set, and MUST fail with `label_missing` when the field is absent. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-10** `[M1]` `money_wellformed` MUST fail for `amount_minor` that is a float, a bool or a string, and for an unknown currency, and MUST pass for a valid Money. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-05** `[M1 · S-M1-04]` `validate_check_refs` MUST report an issue for each of: an unknown check name, params that fail the check's `ParamsModel` (including unknown keys), a target the check does not support, and a required context table that the task does not declare. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-06** `[M1 · S-M1-04]` Modules under `src/subledger/checks/builtin/` MUST NOT import `socket`, `http`, `urllib`, `requests`, `random`, `secrets`, `subprocess`, `sqlite3` or `time`, and MUST NOT call `datetime.now`, `datetime.utcnow` or `date.today`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-07** `[M1 · S-M1-04]` Running any built-in check twice on the same context MUST give equal results, and MUST give the same result when `time.time`, `random.random` and `os.environ` are replaced by functions that raise. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-08** `[M1 · S-M1-04]` `schema_valid` MUST fail with `schema_invalid` and the JSON pointer of the offending field for a value that violates `output_schema`, including a Money with a float `amount_minor`. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-09** `[M1 · S-M1-04]` `label_in_set` MUST pass only for an exact, case-sensitive member of the label set, and MUST fail with `label_missing` when the field is absent. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-10** `[M1 · S-M1-04]` `money_wellformed` MUST fail for `amount_minor` that is a float, a bool or a string, and for an unknown currency, and MUST pass for a valid Money. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-11** `[M1]` `amount_in_source` MUST return the pass/fail result in every row of the vector table in section 1.3. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-12** `[M1]` `amount_in_source` MUST NOT use `float()` or any float arithmetic, and MUST accept amounts of 15 or more digits without loss. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-13** `[M1]` `balance_reconciles` in `statement` mode MUST pass when `opening + sum(items) == closing` per currency and otherwise fail with `balance_mismatch` and `detail.difference_minor` equal to the exact integer difference. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-14** `[M1]` `balance_reconciles` in `journal` mode MUST fail with `journal_unbalanced` when debits and credits differ in any one currency, even if the totals across currencies are equal. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-15** `[M1]` `account_exists` MUST pass only when the value is a key in the named context table, and MUST fail with `account_missing` when the field is absent. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-16** `[M1]` `run_checks` MUST turn an exception inside a check into a `fail` result with code `check_error` and MUST NOT pass the row. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-17** `[M1]` `run_checks` MUST apply the checks for the target in the order they appear in `task.yaml`, and `pass_rate_bp` MUST equal `ratio_bp(n_rows_all_pass, n_items)` with half-up integer rounding. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-18** `[M1]` `CheckReport.uncovered_fields` MUST list every `output_schema` property that no configured check of the target covers. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
-- **REQ-005-19** `[M1]` `CheckReport` MUST contain no `detail` and no row values, and `CheckResult.detail` MUST be dropped by `CheckResult.public()` which every surface uses. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-16** `[M1 · S-M1-04]` `run_checks` MUST turn an exception inside a check into a `fail` result with code `check_error` and MUST NOT pass the row. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-17** `[M1 · S-M1-04]` `run_checks` MUST apply the checks for the target in the order they appear in `task.yaml`, and `pass_rate_bp` MUST equal `ratio_bp(n_rows_all_pass, n_items)` with half-up integer rounding. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-18** `[M1 · S-M1-04]` `CheckReport.uncovered_fields` MUST list every `output_schema` property that no configured check of the target covers. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+- **REQ-005-19** `[M1 · S-M1-04]` `CheckReport` MUST contain no `detail` and no row values, and `CheckResult.detail` MUST be dropped by `CheckResult.public()` which every surface uses. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
 - **REQ-005-20** `[M1]` `load_context_tables` MUST read `.csv`, `.json` and `.parquet` sources, MUST raise `E_VALIDATION` when the file or the `key_column` is missing, and MUST resolve the path inside the project root only. Trigger: the first task that needs an output check or a shape other than Classify (Extract in M1).
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-005-21** `[M1 · S-M1-04]` This M1 registers the built-ins `schema_valid`, `label_in_set` and `money_wellformed` only (the others of REQ-005-02 follow with Extract). For a Classify task all three MUST run on every imported label and every `predict run` output without being listed in `task.yaml`, and a failing output MUST be `needs_review`.
+- **REQ-005-22** `[M1 · S-M1-04]` Each new data input path that takes money (`data import`, `data correct`, `data profile`) MUST reject a float `amount_minor` with `E_MONEY_FLOAT` or a quarantine reason, and MUST NOT round it.
+- **REQ-005-23** `[M1 · S-M1-06]` Each recipe generator MUST reject a float `amount_minor` with `E_MONEY_FLOAT`, and MUST NOT round it.
 
 ## 3 Acceptance
 
@@ -179,6 +185,9 @@ Registry API: `get_check(name) -> type[Check]`, `list_checks() -> list[str]`,
 - **AC-005-18** `[REQ-005-18]` `tests/checks/test_runner.py::test_req_005_18_uncovered_fields`
 - **AC-005-19** `[REQ-005-19]` `tests/checks/test_runner.py::test_req_005_19_report_has_no_row_values`
 - **AC-005-20** `[REQ-005-20]` `tests/checks/test_context.py::test_req_005_20_context_tables`
+- **AC-005-21** `[REQ-005-21]` `tests/checks/test_classify_defaults.py::test_req_005_21_three_checks_run_without_listing`
+- **AC-005-22** `[REQ-005-22]` `tests/checks/test_money_paths.py::test_req_005_22_float_rejected_on_new_paths`
+- **AC-005-23** `[REQ-005-23]` `tests/presets/test_generators.py::test_req_005_23_float_rejected`
 
 ## 4 Failure modes
 
