@@ -53,7 +53,7 @@ def read_csv_bytes(content: bytes) -> tuple[list[str], list[tuple[object, ...]]]
     def refuse(row: _InvalidRow) -> str:
         wrong.append(
             "A row has a different number of fields than the header: "
-            f"row {row.number - 1} has {row.actual_columns}, "
+            f"data row {row.number - 1} has {row.actual_columns}, "
             f"the header has {row.expected_columns}."
         )
         return "error"
@@ -86,8 +86,9 @@ def read_csv_bytes(content: bytes) -> tuple[list[str], list[tuple[object, ...]]]
             return [str(name) for name in relation.columns], relation.fetchall()
         finally:
             con.close()
-    except (pa.ArrowException, duckdb.Error, UnicodeError) as err:
-        # The parser's message quotes the offending line, so it is not passed on.
-        if wrong:
-            raise CsvError(wrong[0]) from None
-        raise CsvError("The file is not a readable UTF-8 CSV with a header row.") from err
+    except (pa.ArrowException, duckdb.Error, UnicodeError):
+        # A parser message quotes the offending line and a decode error holds the whole source.
+        # The new error is raised after this block, so that neither stays as its context.
+        unreadable = "The file is not a readable UTF-8 CSV with a header row."
+        message = wrong[0] if wrong else unreadable
+    raise CsvError(message) from None
