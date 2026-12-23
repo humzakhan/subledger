@@ -23,6 +23,7 @@ from typing import Final, Protocol
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.registry.loader import COMMIT, Registry
 from subledger.registry.models import ModelEntry
+from subledger.storage.binding import user_cache_dir
 
 __all__ = [
     "ByteStream",
@@ -60,8 +61,9 @@ class FetchResult:
 
 
 def default_cache_dir() -> Path:
-    """The local model cache of this user, the same place on every platform."""
-    return Path.home() / ".cache" / "subledger" / "models"
+    """`$SUBLEDGER_MODEL_CACHE` when set, otherwise `models` in the user cache directory."""
+    chosen = os.environ.get("SUBLEDGER_MODEL_CACHE")
+    return Path(chosen) if chosen else user_cache_dir("subledger") / "models"
 
 
 def model_dir(entry: ModelEntry, cache_dir: Path) -> Path:

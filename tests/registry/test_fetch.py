@@ -13,9 +13,10 @@ import pytest
 
 import subledger
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.registry.fetch import OpenUrl, fetch_model
+from subledger.registry.fetch import OpenUrl, default_cache_dir, fetch_model
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry
+from subledger.storage.binding import user_cache_dir
 
 _REVISION = "b" * 40
 _FILES = {"config.json": b'{"synthetic": true}', "1_Pooling/a b.json": b"{}"}
@@ -107,7 +108,20 @@ def _check_errors(tmp_path: Path) -> None:
         assert list((tmp_path / name / ".partial").iterdir()) == [], name
 
 
-def test_req_010_14_fetch_pinned_and_hashed(tmp_path: Path) -> None:
+def _check_cache_location(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`$SUBLEDGER_MODEL_CACHE` when set, otherwise the user cache directory from `storage`."""
+    monkeypatch.delenv("SUBLEDGER_MODEL_CACHE", raising=False)
+    assert default_cache_dir() == user_cache_dir("subledger") / "models"
+
+    chosen = tmp_path / "chosen"
+    monkeypatch.setenv("SUBLEDGER_MODEL_CACHE", str(chosen))
+    result = fetch_model(_registry(), "synthetic-model", open_url=_Hub(_FILES))
+    assert result.directory == chosen / "synthetic-model" / _REVISION
+
+
+def test_req_010_14_fetch_pinned_and_hashed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """REQ-010-14: `subledger model fetch <id>` MUST download a verified entry at its pinned
     revision into a local cache, check each file against its SHA-256 in `file_sha256` and refuse a
     file that differs or is not listed, send no project data, and be the only operation that
@@ -136,6 +150,7 @@ def test_req_010_14_fetch_pinned_and_hashed(tmp_path: Path) -> None:
     assert _refusal(_registry(), cache, hub) is ErrorCode.E_CHECK_FAILED
 
     _check_errors(tmp_path)
+    _check_cache_location(tmp_path, monkeypatch)
 
     # A file that differs is refused and leaves nothing behind.
     other = tmp_path / "other"
