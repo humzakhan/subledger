@@ -17,8 +17,10 @@ def test_req_014_15_four_recipes() -> None:
     presets = load_presets()
     assert {preset.manifest.id for preset in presets} == _RECIPES
     assert {preset.task.shape for preset in presets} == {Shape.CLASSIFY}
-    tax = next(p for p in presets if p.manifest.id == "sales-tax-code")
-    assert "not tax advice" in tax.task.description
+    descriptions = {preset.manifest.id: preset.task.description for preset in presets}
+    assert "not tax advice" in descriptions["sales-tax-code"]
+    assert "not accounting advice" in descriptions["capitalise-or-expense"]
+    assert "ignores amount thresholds" in descriptions["capitalise-or-expense"]
 
 
 def test_req_014_18_tolerance_declared() -> None:

@@ -3,7 +3,7 @@ spec_version: 1
 name: capitalise-or-expense
 version: 1
 shape: classify
-description: Say whether a purchase is capitalised as an asset or expensed. The labels are examples, not accounting advice; your own policy decides.
+description: Say whether a purchase is capitalised as an asset or expensed. The labels are examples, not accounting advice; your own policy decides. The example ignores amount thresholds.
 shape_config:
   label_field: treatment
   text_fields: [description]

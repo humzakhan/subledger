@@ -69,6 +69,7 @@ _PURPOSE = _profile(
     },
 )
 
+# Example data, not accounting advice: it ignores amount thresholds, which a real policy often has.
 _TREATMENT = _profile(
     "treatment",
     {
