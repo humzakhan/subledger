@@ -13,6 +13,7 @@ from subledger.storage.records import (
     ProtectedControls,
     Provenance,
     Receipt,
+    SplitKeys,
 )
 from subledger.storage.runs import RunRecord, RunStore
 
@@ -34,5 +35,6 @@ __all__ = [
     "Receipt",
     "RunRecord",
     "RunStore",
+    "SplitKeys",
     "StoreBinding",
 ]
