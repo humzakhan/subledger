@@ -1,5 +1,6 @@
 """Backend types, the Backend and Predictor protocols and artifact verification (SPEC-009 1.1)."""
 
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final, Literal, Protocol, Self, runtime_checkable
@@ -28,6 +29,7 @@ __all__ = [
     "DECISION_FILE",
     "MANIFEST_FILE",
     "MAX_PARAMS",
+    "TERMINAL_STATES",
     "ArtifactFile",
     "ArtifactManifest",
     "BackendProtocol",
@@ -39,12 +41,15 @@ __all__ = [
     "LogChunk",
     "Predictor",
     "job_spec_id",
+    "resolve_output_dir",
     "verify_manifest",
+    "wait_for_job",
 ]
 
 MAX_PARAMS: Final = 9_000_000_000
 MANIFEST_FILE: Final = "manifest.json"
 DECISION_FILE: Final = "decision.json"
+TERMINAL_STATES: Final = frozenset({"succeeded", "failed", "cancelled"})
 
 
 class _Frozen(BaseModel):
@@ -165,6 +170,28 @@ class Predictor(Protocol):
 def job_spec_id(spec: JobSpec) -> str:
     """Return `content_id("js", spec dump)`."""
     return content_id("js", spec.model_dump(mode="json"))
+
+
+def resolve_output_dir(project_root: Path, output_dir: str) -> Path:
+    """Return `output_dir` under the project root. Raise `E_VALIDATION` when it leads outside."""
+    root = project_root.resolve()
+    target = (root / output_dir).resolve()
+    if not target.is_relative_to(root):
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The output directory is outside the project.")
+    return target
+
+
+def wait_for_job(
+    backend: BackendProtocol, handle: JobHandle, *, poll_seconds: float = 0.05
+) -> JobStatus:
+    """Poll `status` until the job ends. An interrupt cancels the job, then propagates."""
+    try:
+        while (status := backend.status(handle)).state not in TERMINAL_STATES:
+            time.sleep(poll_seconds)
+    except BaseException:
+        backend.cancel(handle)
+        raise
+    return status
 
 
 def _mismatch() -> SubledgerError:
