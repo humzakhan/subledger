@@ -3,7 +3,7 @@
 import os
 import sys
 
-from subledger.backends.proc import is_locked
+from subledger.backends.proc import is_locked, terminate_tree
 from subledger.jobs.models import JobState
 from subledger.jobs.runner import SubprocessRunner
 from subledger.jobs.service import cancel_job, refresh, wait_job
@@ -59,3 +59,25 @@ def test_req_008_33_one_training_job(bench) -> None:
     one.join(timeout=60)
     assert wait_job(bench.project, second.job_id, timeout_s=60).state is JobState.SUCCEEDED
     two.join(timeout=60)
+
+
+def test_req_008_33_lost_worker_frees_the_training_slot(bench, plugin) -> None:
+    """REQ-008-33: At most one local training job MUST run at a time per machine; a second job
+    MUST stay queued until the first is terminal or its worker is lost."""
+    plugin()  # the `gate` backend runs until it is told otherwise
+    spec = bench.spec(bench.new_run(), backend="gate")
+    first = bench.submit(spec, Predicting(), SubprocessRunner())
+    lock = bench.project.paths().job_dir(first.job_id) / "worker.lock"
+    until(lambda: JobState.RUNNING in bench.states(first))
+    backend = Predicting()
+    second = bench.queue(backend)
+    two = bench.work_in_thread(second.job_id, backend)
+    two.join(timeout=0.5)
+    assert bench.states(second) == [JobState.QUEUED]
+
+    assert first.worker_pid is not None
+    terminate_tree(first.worker_pid, is_running=lambda: is_locked(lock), grace_seconds=0)
+    two.join(timeout=60)
+    assert not two.is_alive()
+    assert bench.states(second)[-1] is JobState.SUCCEEDED
+    assert bench.states(first)[-1] is JobState.RUNNING  # nothing ended the first job
