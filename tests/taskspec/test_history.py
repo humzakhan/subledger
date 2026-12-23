@@ -117,3 +117,28 @@ def test_req_003_23_hand_edit_blocks_a_new_version(tmp_path: Path) -> None:
     assert first.path.read_bytes() == edit
     assert [p.name for p in first.history_path.parent.iterdir()] == ["v1.yaml"]
     assert first.history_path.read_bytes() == saved
+
+
+def test_req_003_23_unreadable_file_is_named(tmp_path: Path) -> None:
+    """REQ-003-23: a `task.yaml` or history file that cannot be read as a task spec raises
+    `E_TASK_SPEC_INVALID` that names the file, without its content, and nothing is written."""
+    spec = load_task_file(EXAMPLE)
+    first = save_task(tmp_path, spec)
+    good = first.path.read_bytes()
+
+    first.path.write_bytes(b"description: \xff secret-row\n")
+    with pytest.raises(TaskSpecError) as refused:
+        save_task(tmp_path, spec)
+    assert refused.value.code is ErrorCode.E_TASK_SPEC_INVALID
+    assert refused.value.message.startswith("task.yaml ")
+    assert "secret-row" not in f"{refused.value.message} {refused.value.issues}"
+    assert refused.value.__suppress_context__
+
+    first.path.write_bytes(good)
+    first.history_path.chmod(0o644)
+    first.history_path.write_bytes(good[:40])  # cut short
+    with pytest.raises(TaskSpecError) as damaged:
+        save_task(tmp_path, spec.model_copy(update={"version": 2}))
+    assert damaged.value.message.startswith("history/v1.yaml ")
+    assert first.path.read_bytes() == good
+    assert [p.name for p in first.history_path.parent.iterdir()] == ["v1.yaml"]

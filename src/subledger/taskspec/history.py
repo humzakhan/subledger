@@ -52,6 +52,18 @@ def _latest(history: Path) -> Path | None:
     return found[max(found)] if found else None
 
 
+def _read(data: bytes, task: str, label: str) -> TaskSpec:
+    """Load the file called `label`, so that an error names the file it is about."""
+    try:
+        return load_task_text(data.decode("utf-8"), task)
+    except UnicodeDecodeError:  # `from None`: the decode error holds the file's bytes
+        message = f"{label} is not UTF-8 text."
+        issue = TaskSpecIssue(path="", code="yaml_syntax", message=message)
+        raise TaskSpecError(ErrorCode.E_TASK_SPEC_INVALID, message, [issue]) from None
+    except TaskSpecError as err:
+        raise TaskSpecError(err.code, f"{label} is not a valid task spec.", err.issues) from err
+
+
 def _write_version(path: Path, data: bytes) -> None:
     """Create a history file. One that exists is never replaced."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,11 +99,11 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
     new_hash = spec_hash(load_task_text(data.decode(), spec.name))  # invalid: nothing is written
 
     on_disk = current.read_bytes() if current.is_file() else None
-    edited = None if on_disk is None else load_task_text(on_disk.decode("utf-8"), spec.name)
+    edited = None if on_disk is None else _read(on_disk, spec.name, "task.yaml")
     unsaved = edited is not None and not (history / f"v{edited.version}.yaml").exists()
 
     base = _latest(history)
-    previous = None if base is None else load_task_text(base.read_text("utf-8"), spec.name)
+    previous = None if base is None else _read(base.read_bytes(), spec.name, f"history/{base.name}")
     if edited is not None and unsaved and (previous is None or edited.version > previous.version):
         base, previous = current, edited  # written by hand or copied in: it is the latest
     history_path = history / f"v{spec.version}.yaml"
