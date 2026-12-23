@@ -207,7 +207,7 @@ command table in SPEC-013 closed (see ADR-015 as amended).
 6. On SIGTERM: behave as if the `cancel` marker was seen.
 
 `refresh` rules: state is the last `StateEvent`. If the state is not terminal and
-`heartbeat.json` is older than `max(10 * poll_interval_ms, 10_000)` ms (or missing), whether or not the pid is alive: append `StateEvent(failed, reason="worker_lost")`,
+`heartbeat.json` is older than `max(10 * poll_interval_ms, 30_000)` ms, or is missing more than 120 s after the job was submitted (worker start-up on Windows can take over 10 s), whether or not the pid is alive. The heartbeat is written on its own timer, so a slow backend call does not stall it. Then: append `StateEvent(failed, reason="worker_lost")`,
 call `backend.cancel(handle)` if a handle exists (errors ignored), settle the ledger at the reserved amount with `unreconciled` true, and write `cost.json`.
 (ADR-015 keeps the reservation held; settling at the reservation counts the same against the caps and needs no human step in M0. See ADR-015 as amended.)
 
