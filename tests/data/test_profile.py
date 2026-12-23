@@ -63,6 +63,7 @@ def test_req_006_27_precarve_profile_is_aggregate_only(carved: Carved, tmp_path:
     for counts, balance in (
         ((3, 1), "skewed"),  # exactly 3 times
         ((29, 10), "balanced"),  # just under 3 times
+        ((99, 10), "skewed"),  # just under 10 times
         ((10, 1), "very_skewed"),  # exactly 10 times
         ((4,), "very_skewed"),  # one class
     ):
