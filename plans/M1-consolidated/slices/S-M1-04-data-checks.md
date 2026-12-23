@@ -4,7 +4,7 @@
 - Status: ready
 - Sensitive: yes (holdout exclusion, privacy, money)
 
-Aggregate-only profiling, imports after the lock that reveal no membership, train-only corrections, and the three Classify checks.
+Aggregate-only profiling, imports after the lock that reveal no membership, corrections that keep their source row's split, and the three Classify checks.
 
 ## Builds
 
@@ -73,7 +73,7 @@ No platform code. CSV fixtures must read the same with CRLF input.
 - REQ-006-15 and REQ-006-26 each need the neighbouring-holdouts test.
 - `data correct` takes a `row_id` and decides from the visible rows only (REQ-006-26).
 - Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
-  `core.inputs.open_caller_output` (REQ-001-37).
+  `core.inputs.open_caller_output` (REQ-001-37), passing `store=project.protected().root` whenever a project is open.
 
 ## Done when
 

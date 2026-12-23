@@ -97,8 +97,9 @@ class Predictor(Protocol):
 def job_spec_id(spec: JobSpec) -> str                 # content_id("js", spec dump)
 def verify_manifest(artifact_dir: Path) -> ArtifactManifest   # recomputes every sha256, raises E_VALIDATION("artifact_hash_mismatch")
 def wait_for_job(backend: BackendProtocol, handle: JobHandle, *, timeout_s: float, poll_s: float = 0.5) -> JobStatus
-    # interim blocking wait until the S-M1-02 job runner replaces it; on timeout it tries cancel and raises
-    # E_JOB_TIMEOUT; an error raised by that cancel never replaces the first error
+    # interim blocking wait in backends/base.py for `run start`, until the S-M1-02 job runner replaces it.
+    # Unlike `job wait` (SPEC-002, where the job keeps running), its caller owns the job, so on timeout it
+    # tries cancel and then raises E_JOB_TIMEOUT; an error raised by that cancel never replaces the first error
 ```
 
 `cancel` on the backend means "stop the work". The core `cancelling` state
@@ -115,7 +116,7 @@ def load_predictor(artifact_dir: Path) -> Predictor                      # verif
 
 M0 has no entry points: `local-cpu` is registered in code. The `subledger.backends` and
 `subledger.predictors` entry-point groups arrive with the second backend (REQ-009-03, M1).
-An entry point in `subledger.backends` names a factory `(project_root: Path) -> Backend`, never a
+An entry point in `subledger.backends` names a factory `(project_root: Path) -> BackendProtocol`, never a
 backend class whose constructor takes other arguments. The fake backend's factory is
 `subledger.testing.fake_backend:make_fake_backend`, which returns `FakeBackend()` with its defaults.
 The planner never selects `fake`.
