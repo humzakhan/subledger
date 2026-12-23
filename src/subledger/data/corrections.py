@@ -11,7 +11,7 @@ import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Literal
+from typing import BinaryIO, Final, Literal
 
 import duckdb
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -147,6 +147,18 @@ def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str,
     return None
 
 
+def _whole_lines(handle: BinaryIO, size: int) -> int:
+    """The bytes up to and with the last line end, read back from the end. 0 with no line end."""
+    while size:
+        start = max(0, size - 4096)
+        handle.seek(start)
+        found = handle.read(size - start).rfind(b"\n")
+        if found >= 0:
+            return start + found + 1
+        size = start
+    return 0
+
+
 def _append(project: Project, task: str, name: str, line: bytes) -> None:
     """Add one line. The caller holds the project lock.
 
@@ -155,10 +167,11 @@ def _append(project: Project, task: str, name: str, line: bytes) -> None:
     path = project.root / "data" / task / name
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:  # every write goes to the end
-        handle.seek(0)
-        content = handle.read()
-        if content and not content.endswith(b"\n"):
-            handle.truncate(content.rfind(b"\n") + 1)
+        size = handle.seek(0, os.SEEK_END)
+        if size:
+            handle.seek(size - 1)
+            if handle.read(1) != b"\n":
+                handle.truncate(_whole_lines(handle, size))
         handle.write(line + b"\n")
         handle.flush()
         os.fsync(handle.fileno())

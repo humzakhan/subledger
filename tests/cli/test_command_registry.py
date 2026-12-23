@@ -26,6 +26,7 @@ _TABLE = {
     ("job", "events"): ("job.events", False, False),
     ("job", "cancel"): ("job.cancel", True, False),
     ("job", "list"): ("job.list", False, False),
+    ("preset", "list"): ("preset.list", False, False),
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
     ("doctor",): ("meta.doctor", False, False),

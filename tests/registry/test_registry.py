@@ -66,8 +66,8 @@ def _code(tmp_path: Path, *entries: dict[str, object], **top: object) -> ErrorCo
 
 
 def _check_build_backend_pin() -> None:
-    """The wheel is built with `--no-build-isolation --offline`, so the build backend is a pinned
-    dev dependency (AGENTS section 6)."""
+    """Tests make no network calls (AGENTS section 6), so the wheel is built with
+    `--no-build-isolation --offline` and the build backend is a pinned dev dependency."""
     project = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     pins = [e for e in project["dependency-groups"]["dev"] if e.startswith("hatchling")]
     assert len(pins) == 1
@@ -195,7 +195,15 @@ def test_req_010_07_ladder_refs_exist(tmp_path: Path) -> None:
     the ladders of SPEC-004 exists in the registry."""
     registry = load_registry()
     assert check_ladders(registry) == []
-    assert check_ladders(_load(tmp_path, _fields())) == ["classical-tfidf-logreg"]
+    assert check_ladders(_load(tmp_path, _fields())) == [
+        "classical-tfidf-logreg",
+        "modernbert-base",
+        "qwen3-embedding-0.6b",
+        "qwen3-reranker-0.6b",
+        "qwen3.5-0.8b",
+        "qwen3.5-2b",
+        "qwen3.5-4b",
+    ]
     # The model_ref values of the SPEC-004 section 1.2 table. Only Classify has a built ladder.
     table = {
         "glm-ocr-0.9b",

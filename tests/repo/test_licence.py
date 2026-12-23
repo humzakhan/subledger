@@ -164,6 +164,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     assert codes(cuda_only, "nvidia-fake: reviewed, ADR-022\n" + maconly) == {
         "nvidia-fake": "licence_nvidia"
     }
+    # The citation is a whole ADR id in the note, after `|`.
+    for wrong in ("| ADR-0221, ADR-025", "ADR-022 | ADR-025"):
+        allow = nvidia.replace("| ADR-022", wrong) + maconly
+        assert codes(cuda_only, allow) == {"nvidia-fake": "licence_nvidia"}, wrong
     from_core = _PLATFORM_LOCK.replace(
         "CORE_DEPENDENCIES", 'dependencies = [{ name = "nvidia-fake" }]'
     )
@@ -178,6 +182,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
         "maconly": "licence_agpl"
     }
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
+    # ADR-025 there too: a line that records no declared licence needs an ADR.
+    undeclared = "maconly==1.0: none declared | reviewed\n"
+    assert codes(cuda_only, nvidia + undeclared) == {"maconly": "licence_unknown"}
+    assert codes(cuda_only, nvidia + undeclared.replace("reviewed", "ADR-025")) == {}
     with pytest.raises(ValueError, match="licence \\| review note"):
         licence_scan.parse_allowlist("maconly==1.0: MIT\n")
 
