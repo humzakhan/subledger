@@ -9,12 +9,42 @@ from pydantic import JsonValue
 
 from subledger.api import predict as predict_module
 from subledger.api.models import PredictSummary
+from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
+from subledger.core.ids import sha256_file
 from subledger.scoring import receipt
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import promote
 from subledger.taskspec.models import TaskSpec
 from tests.scoring.conftest import TASK, Bench, FakeTty, Stub, right_first
+
+
+def _check_tampering_refused(run_dir: Path, refusal: Callable[[], ErrorCode]) -> None:
+    """An edited report or a swapped artifact stops champion serving."""
+    report = run_dir / "report.json"
+    written = report.read_bytes()
+    report.write_bytes(written + b"\n")
+    assert refusal() is ErrorCode.E_APPROVAL_REQUIRED
+    report.write_bytes(written)
+
+    # A swapped artifact with a matching manifest passes the manifest check, not the receipt.
+    directory = run_dir / "artifacts" / "tfidf_logreg"
+    decision, manifest = directory / "decision.json", directory / MANIFEST_FILE
+    scored = decision.read_bytes(), manifest.read_bytes()
+    decision.write_bytes(scored[0].replace(b"0.5", b"0.1"))
+    listed = ArtifactManifest.model_validate_json(scored[1])
+    files = [
+        entry.model_copy(update={"sha256": sha256_file(decision)})
+        if entry.path == decision.name
+        else entry
+        for entry in listed.files
+    ]
+    manifest.write_text(listed.model_copy(update={"files": files}).model_dump_json(), "utf-8")
+    verify_manifest(directory)
+    assert refusal() is ErrorCode.E_APPROVAL_REQUIRED
+
+    manifest.write_bytes(scored[1])  # only the decision differs from the manifest now
+    assert refusal() is ErrorCode.E_VALIDATION
 
 
 def test_req_007_45_predict_uses_verified_champion(
@@ -77,8 +107,6 @@ def test_req_007_45_predict_uses_verified_champion(
         promote(bench.project, TASK, bench.run_id, tty=FakeTty(f"promote {bench.run_id}\n"))
     assert stale_scorer.value.errors[0].code is ErrorCode.E_APPROVAL_REQUIRED
 
-    decision = bench.run_dir / "artifacts" / "tfidf_logreg" / "decision.json"
-    decision.write_bytes(decision.read_bytes().replace(b"0.5", b"0.1"))
     loaded.clear()
-    assert refusal() is ErrorCode.E_VALIDATION
+    _check_tampering_refused(bench.run_dir, refusal)
     assert loaded == []

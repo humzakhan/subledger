@@ -43,7 +43,8 @@ class HostFacts:
     platform: str  # a `sys.platform` value
     ruid: int
     euid: int
-    account: Callable[[str], Account]  # KeyError for no such user
+    uid: Callable[[str], int]  # KeyError for no such user
+    account: Callable[[str], Account]  # KeyError for no such user or a gid with no group entry
     status: Callable[[Path], Status]
     resolve: Callable[[Path], Path]
     executable: Path
@@ -53,6 +54,9 @@ class HostFacts:
 
 
 if sys.platform != "win32":
+
+    def _uid(name: str) -> int:
+        return pwd.getpwnam(name).pw_uid
 
     def _account(name: str) -> Account:
         entry = pwd.getpwnam(name)
@@ -74,6 +78,7 @@ def host_facts() -> HostFacts | None:
         platform=sys.platform,
         ruid=os.getuid(),
         euid=os.geteuid(),
+        uid=_uid,
         account=_account,
         status=_status,
         resolve=Path.resolve,
@@ -89,7 +94,7 @@ def is_agent_principal(facts: HostFacts | None, agent_user: str | None) -> bool:
     if facts is None or agent_user is None:
         return False
     try:
-        uid = facts.account(agent_user).uid
+        uid = facts.uid(agent_user)  # no group lookup: a gid with no entry also raises KeyError
     except KeyError:
         return False  # no such user, so this process is not it
     except OSError:

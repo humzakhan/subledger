@@ -10,20 +10,24 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, TextIO
+from typing import Final, Literal, TextIO
 
 from subledger.core.errors import ErrorCode, SubledgerError
 
 __all__ = [
     "Console",
+    "ConsoleWindow",
     "Opener",
+    "console_window",
     "device_names",
-    "has_console_window",
     "open_console",
     "open_device",
 ]
 
 Opener = Callable[[str, Literal["r", "w"]], TextIO]
+
+# The window that Windows Terminal and other ConPTY hosts give a console. It is never visible.
+_PSEUDO_CLASS: Final = "PseudoConsoleWindow"
 
 
 def _required(message: str) -> SubledgerError:
@@ -40,16 +44,36 @@ def open_device(name: str, mode: Literal["r", "w"]) -> TextIO:
     return Path(name).open(mode, encoding="utf-8")
 
 
-def has_console_window() -> bool:
-    """Whether this Windows process has a console window. Always true elsewhere.
+@dataclass(frozen=True, slots=True)
+class ConsoleWindow:
+    """What Windows says about the console window of this process."""
 
-    A process started without a window can still open `CONIN$`, and a read from it never returns.
-    """
+    visible: bool
+    class_name: str
+
+
+def console_window() -> ConsoleWindow | None:
+    """Return the console window of this Windows process, else None."""
     if sys.platform != "win32":
-        return True
+        return None
     get_window = ctypes.WinDLL("kernel32").GetConsoleWindow
     get_window.restype = ctypes.c_void_p
-    return get_window() is not None
+    handle = get_window()
+    if handle is None:
+        return None
+    user32 = ctypes.WinDLL("user32")
+    window = ctypes.c_void_p(handle)
+    class_name = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(window, class_name, len(class_name))
+    return ConsoleWindow(bool(user32.IsWindowVisible(window)), class_name.value)
+
+
+def _can_type_into(window: ConsoleWindow | None) -> bool:
+    """A process with no window, or a hidden one, still opens `CONIN$`, and its read never returns.
+
+    A pseudo console's window is always hidden while a person types into the terminal that hosts it.
+    """
+    return window is not None and (window.visible or window.class_name == _PSEUDO_CLASS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,16 +108,16 @@ def _open(opener: Opener, name: str, mode: Literal["r", "w"]) -> TextIO:
 def open_console(
     platform: str | None = None,
     opener: Opener | None = None,
-    has_window: Callable[[], bool] | None = None,
+    window: Callable[[], ConsoleWindow | None] | None = None,
 ) -> Generator[Console]:
     """Open the controlling terminal, or raise `E_APPROVAL_REQUIRED`.
 
-    The arguments default to this process's platform, `open_device` and `has_console_window`.
+    The arguments default to this process's platform, `open_device` and `console_window`.
     """
     platform = platform or sys.platform
     opener = opener or open_device
-    if platform == "win32" and not (has_window or has_console_window)():
-        raise _required("This process has no console window for a person to type into.")
+    if platform == "win32" and not _can_type_into((window or console_window)()):
+        raise _required("This process has no visible console for a person to type into.")
     keyboard, screen = device_names(platform)
     with _open(opener, keyboard, "r") as reader, _open(opener, screen, "w") as writer:
         yield Console(reader, writer)

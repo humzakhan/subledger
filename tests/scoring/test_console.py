@@ -5,14 +5,15 @@ from typing import TextIO
 import pytest
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.scoring.console import open_console
+from subledger.scoring.console import ConsoleWindow, open_console
 from tests.scoring.conftest import FakeTty, NoStdin
 
 
 def test_req_007_41_windows_console_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-007-41: on Windows, `promote` MUST open the console devices `CONIN$` and `CONOUT$`,
     require the same typed text, never read stdin, and refuse `E_APPROVAL_REQUIRED` when either
-    cannot be opened. With no console window nobody can type, so it refuses instead of waiting."""
+    cannot be opened. With no console window, or a hidden one that is not a pseudo console, nobody
+    can type, so it refuses instead of waiting."""
     monkeypatch.setattr("sys.stdin", NoStdin())
     opened: list[tuple[str, str]] = []
     handles: list[FakeTty] = []
@@ -34,12 +35,17 @@ def test_req_007_41_windows_console_only(monkeypatch: pytest.MonkeyPatch) -> Non
     def never_opened(name: str, _mode: str) -> TextIO:
         raise AssertionError(f"{name} was opened")
 
-    with (
-        pytest.raises(SubledgerError) as windowless,
-        open_console("win32", never_opened, lambda: False),
-    ):
-        pytest.fail("the console opened")
-    assert windowless.value.code is ErrorCode.E_APPROVAL_REQUIRED
+    for unusable in (None, ConsoleWindow(visible=False, class_name="ConsoleWindowClass")):
+        with (
+            pytest.raises(SubledgerError) as windowless,
+            open_console("win32", never_opened, lambda found=unusable: found),
+        ):
+            pytest.fail("the console opened")
+        assert windowless.value.code is ErrorCode.E_APPROVAL_REQUIRED, unusable
+
+    terminal = ConsoleWindow(visible=False, class_name="PseudoConsoleWindow")
+    with open_console("win32", opener, lambda: terminal) as console:
+        console.confirm("summary", "promote run_1")
 
     for typed in ("promote run_2\n", "promote run_1 \n", " promote run_1\n", "y\n", ""):
         with (

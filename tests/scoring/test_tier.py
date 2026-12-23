@@ -48,6 +48,7 @@ class _Host:
         default_factory=lambda: {_PYTHON: _REAL_PYTHON, Path(): Path("/work")}
     )
     account: Account = _AGENT
+    groups_listed: bool = True  # False: the agent holds a gid with no group entry
     path: tuple[str, ...] = (str(_SITE), "/usr/lib/python312.zip", "")
     platform: str = "linux"
     euid: int = 1000
@@ -58,9 +59,15 @@ class _Host:
                 raise FileNotFoundError(str(path))
             return self.files[path]
 
-        def account(name: str) -> Account:
+        def uid(name: str) -> int:
             if name != "agent":
                 raise KeyError(name)
+            return self.account.uid
+
+        def account(name: str) -> Account:
+            uid(name)
+            if not self.groups_listed:
+                raise KeyError("getgrgid(): gid not found")
             return self.account
 
         def list_dir(path: Path) -> list[str]:
@@ -72,6 +79,7 @@ class _Host:
             platform=self.platform,
             ruid=1000,
             euid=self.euid,
+            uid=uid,
             account=account,
             status=status,
             resolve=lambda path: self.links.get(path, path),
@@ -164,6 +172,12 @@ def test_req_007_43_t2_stamp_rules(
     }
     for name, host in cases.items():
         assert _stamp(host) == "T1", name
+
+    # A gid with no group entry hides the agent's groups, not who the agent is.
+    unlisted = replace(_Host(), groups_listed=False)
+    assert _stamp(unlisted) == "T1"
+    assert not tier.is_agent_principal(unlisted.facts(), "agent")
+    assert tier.is_agent_principal(replace(unlisted, euid=1001).facts(), "agent")
 
     # `eval run` records what the stamp says.
     bench = make_bench(carved=True)

@@ -412,6 +412,7 @@ def _facts_of(uid: int) -> tier.HostFacts:
         platform="linux",
         ruid=uid,
         euid=uid,
+        uid=lambda _name: 1001,
         account=lambda _name: tier.Account(uid=1001, gids=frozenset(), groups=frozenset()),
         status=lambda path: tier.Status(1000, 1000, 0o700),
         resolve=lambda path: path,

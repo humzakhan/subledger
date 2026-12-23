@@ -99,7 +99,8 @@ def _no_real_console(monkeypatch: pytest.MonkeyPatch) -> None:
     """No scorer test may block on the terminal of the person who runs the suite."""
     monkeypatch.setattr(console, "open_device", no_console)
     # A test worker may have no console window; the probe has its own case.
-    monkeypatch.setattr(console, "has_console_window", lambda: True)
+    shown = console.ConsoleWindow(visible=True, class_name="ConsoleWindowClass")
+    monkeypatch.setattr(console, "console_window", lambda: shown)
 
 
 def payee_name(i: int) -> str:
