@@ -43,8 +43,11 @@ _NVIDIA_EXTRA = "cuda"
 _NVIDIA_ADR = "ADR-022"
 _ADR_CITATION = re.compile(r"\bADR-\d{3}\b")
 _EXPRESSION_JOIN = re.compile(r"\s+(?:AND|OR)\s+")
-# The licences that a reviewed line may record for a package this platform cannot install, besides
-# those that the patterns above judge. A new one is added here after review (REQ-001-40).
+# A licence id that a pattern above judges. It must be the whole part of an expression, so that
+# free text which only mentions one is not accepted (REQ-001-40).
+_JUDGED_ID = re.compile(r"LicenseRef-[\w.-]+|A?GPL-[23]\.0(?:-only|-or-later|\+)?", re.IGNORECASE)
+# The other licences that a reviewed line may record for a package this platform cannot install. A
+# new one is added here after review.
 _KNOWN_LICENCES = frozenset(
     {
         "apache software license",
@@ -60,6 +63,7 @@ _KNOWN_LICENCES = frozenset(
         "lgpl-3.0-or-later",
         "mit",
         "mpl-2.0",
+        "nvidia proprietary software",
         "psf-2.0",
         "python software foundation license",
         "zlib",
@@ -288,13 +292,12 @@ def _cites_adr(note: str) -> bool:
 
 
 def _classifiable(text: str) -> bool:
-    """Whether `text` is a licence expression that the job can judge."""
-    if any(p.search(text) for p in (_AGPL, _GPL, _PROPRIETARY, _LICENCE_REF)):
-        return True
-    return all(
-        part.strip("() ").removesuffix(" WITH LLVM-exception").lower() in _KNOWN_LICENCES
+    """Whether every part of the expression `text` is a licence that the job can judge."""
+    parts = (
+        part.strip("() ").removesuffix(" WITH LLVM-exception")
         for part in _EXPRESSION_JOIN.split(text)
     )
+    return all(_JUDGED_ID.fullmatch(part) or part.lower() in _KNOWN_LICENCES for part in parts)
 
 
 def _classify(licences: list[str], *, cited: bool, stands_in: bool) -> str | None:

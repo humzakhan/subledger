@@ -183,7 +183,8 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     }
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
     # Only a licence expression the job can classify, or exactly `none declared` (case ignored).
-    for text in ("undeclared", "none declared (metapackage)", "MIT or so"):
+    free = "undeclared, maybe proprietary"
+    for text in ("undeclared", "none declared (metapackage)", "MIT or so", free):
         unread = f"maconly==1.0: {text} | ADR-025\n"
         assert codes(cuda_only, nvidia + unread) == {"maconly": "licence_unreviewed"}, text
     for text in ("NONE DECLARED", "(MIT OR Apache-2.0) AND Apache-2.0 WITH LLVM-exception"):
