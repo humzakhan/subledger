@@ -203,9 +203,16 @@ def profile_dataset(project: Project, task: str, dataset_id: str) -> DatasetProf
 
 `select_rows` unions the visible rows (train and dev only) of the datasets, removes duplicate `row_id`s, drops
 every row of an `input_hash` that has two different labels across datasets (counted in `n_conflicts_dropped`), and sorts by `row_id`.
+An applied correction is not a conflict: it supersedes its source row. `select_rows` first replaces each source row that has
+applied corrections with its latest correction (by correction time, then correction ID), and only then applies the conflict rule.
+The correction takes the split of its source row, so correcting a dev row never moves it out of dev.
 `run start` calls it once, puts `selection.dataset_hash` into the run config, and passes the same `Selection` to
 `materialize`. No second computation of the hash exists, so there is nothing to disagree with. In M0 a post-lock import does not
 exist (REQ-006-15), so there is no protected filtering step in `select_rows`. Output columns: `row_id, input_json, label_json`.
+
+`data.correct` validates `correct_output` against `output_schema` before it looks at any row. The queue is
+`data/<task>/correction_queue.jsonl`. It holds only what the caller sent, no profile or `dataset_hash` counts it, and in this M1
+no command reads it: a person handles it by hand.
 
 `DatasetProfile` (M1) holds: `n_rows_visible`, `n_train`, `n_dev`, `n_holdout`
 (a total only), `label_counts` (train and dev rows only), `quarantine_by_reason`,
@@ -218,6 +225,7 @@ exist (REQ-006-15), so there is no protected filtering step in `select_rows`. Ou
 | `data.carve` | `CarveRequest` | `ImportResult` | yes | no |
 | `data.import` (M1) | `ImportRequest` | `ImportResult` | yes | no |
 | `data.profile` (M1) | `{task, dataset}` | `DatasetProfile` | no | no |
+| `data.correct` (M1) | `{task, row_id, correct_output}` | `CorrectionResult` (`{task, row_id, status: "received"}`) | yes | no |
 | `data.list` (M1) | `{task}` | list of `{ds_id, provenance, n_rows, n_quarantined, created_at}` | no | no |
 
 ## 2 Requirements
@@ -250,7 +258,7 @@ exist (REQ-006-15), so there is no protected filtering step in `select_rows`. Ou
 
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
-- **REQ-006-26** `[M1 · S-M1-04]` `data.correct` (MCP `submit_correction`) MUST store a corrected label as a train-only row with provenance of the source row, MUST apply the post-lock exclusion rule of REQ-006-15, MUST never write to the protected store, and its output MUST NOT differ by holdout membership.
+- **REQ-006-26** `[M1 · S-M1-04]` `data.correct` (MCP `submit_correction`) MUST take a `row_id`, MUST apply the correction (a train-only row with provenance of the source row, under the post-lock exclusion rule of REQ-006-15) only when that ID is a train or dev row already visible to the agent, MUST queue every other ID for a person without applying it, MUST decide which from the visible rows alone without reading the protected store, MUST never write to the protected store, and MUST return the same response in both cases, and MUST make an applied correction supersede its source row in `select_rows` (latest correction wins, never counted as a label conflict); the test MUST submit the same correction over neighbouring holdouts and find all observable agent state identical: `data profile` counts, `dataset_hash`, visible rows and the tool response.
 - **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value; after carve, per-class counts cover train and dev only (REQ-006-20).
 
 ## 3 Acceptance

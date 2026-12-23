@@ -286,7 +286,7 @@ Changing either file is a contract change and needs a note in the pull request.
 - **REQ-002-23** `[withdrawn]` Withdrawn, merged into REQ-002-22. The ID stays so links and tests keep resolving.
 - **REQ-002-24** `[M0 · S-M0-01]` `PrivacyPolicy()` MUST default to `local_only` with an empty `allow`, `cloud_allowed` with an empty `allow` MUST fail validation, `local_only` or `public` with a non-empty `allow` MUST fail validation, and a missing `privacy` key in a task spec MUST load as `local_only`.
 - **REQ-002-25** `[M1]` `Envelope.cost_usd` MUST be built from integer micro-USD with `format_usd_micro` and MUST be `None` when `OpResult.cost_micro_usd` is `None`. Trigger: the first paid backend (cost reaches the envelope).
-- **REQ-002-26** `[M1]` `atomic_write_bytes` MUST leave the previous file content intact and no temp file behind when the write is interrupted before `os.replace`. Trigger: the first atomic write that two writers can contend for.
+- **REQ-002-26** `[M1 · S-M1-01]` `atomic_write_bytes` MUST leave the previous file content intact and no temp file behind when the write is interrupted before `os.replace`. Trigger: the first atomic write that two writers can contend for.
 - **REQ-002-27** `[withdrawn]` Withdrawn, merged into REQ-002-01. The ID stays so links and tests keep resolving.
 
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):

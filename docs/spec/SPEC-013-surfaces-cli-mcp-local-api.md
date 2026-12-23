@@ -226,7 +226,7 @@ M1 tools, built with their operations:
 
 | Tool | Profile | Operation | Input | Output |
 |---|---|---|---|---|
-| `submit_correction` | use | `data.correct` | `{task, input, correct_output}` | `CorrectionResult` |
+| `submit_correction` | use | `data.correct` | `{task, row_id, correct_output}` | `CorrectionResult` |
 | `task_plan` | research | `task.plan` | `{task}` | `Plan` (SPEC-011) |
 | `eval_report` | research | `eval.report` | `{run}` | `Report` |
 | `job_status` | research | `job.status` | `{job}` | `JobRecord` |
@@ -304,13 +304,17 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 | `job status`, `job wait`, `job events`, `job list` | `job.*` | no | `job_status`, `job_wait`, `job_events`, `job_list` |
 | `job cancel` | `job.cancel` | yes | `job_cancel` |
 
+`data correct` and `submit_correction` take a `row_id`. Only a train or dev row ID that the caller can already see is
+applied. Every other ID is queued for a person and not applied. The response is the same in both cases
+(REQ-006-26), so it does not tell whether an ID is in the holdout.
+
 No command is `costly`: this M1 has no paid backend. All new tools are in profile `research`. `predict` stays
 in profile `use` and its `run` input becomes optional (the champion).
 
 ## 2 Requirements
 
 - **REQ-013-01** `[M0 · S-M0-10]` The Typer/click command tree MUST be generated from `COMMANDS`, and `subledger commands --json` MUST return the same list, with `catalog_version = 1`, so that an agent can find every M0 command, its arguments, its output type and its exit codes from that one call.
-- **REQ-013-02** `[M0 · S-M0-10]` The set of command paths MUST equal the M0 table in section 1.3, and each command's `operation`, `mutating` and `costly` MUST match the table; `supports_dry_run` and `supports_idempotency` MUST be false for every M0 command.
+- **REQ-013-02** `[M0 · S-M0-10]` The command paths, with each command's `operation`, `mutating` and `costly`, MUST match the M0 table in section 1.3, and `supports_dry_run` and `supports_idempotency` MUST be false for every M0 command. From M1 the rule that the set equals that table is replaced by REQ-013-40.
 - **REQ-013-03** `[M0 · S-M0-10]` With `--json`, every command MUST write exactly one envelope line to stdout (compact JSON, one trailing newline, no NaN) and nothing else, and library warnings, `print` calls and log records MUST go to stderr or be suppressed so that stdout parses as that one line.
 - **REQ-013-04** `[M0 · S-M0-10]` The process exit code MUST equal `exit_code_for` of the envelope, for success and for each error code that the commands in the table can return.
 - **REQ-013-05** `[withdrawn]` Withdrawn, merged into REQ-013-03. The ID stays so links and tests keep resolving.
@@ -333,7 +337,7 @@ in profile `use` and its `run` input becomes optional (the champion).
 - **REQ-013-22** `[M1 · S-M1-09]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-23** `[M1 · S-M1-09]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-24** `[M1 · S-M1-09]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold exactly one tool for each operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`.
+- **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold one tool for each M0 operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`. From M1 the rule that `TOOLS` holds exactly those tools is replaced by REQ-013-41.
 - **REQ-013-26** `[M0 · S-M0-15]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
 - **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation, and that command's `mcp_tool` MUST equal the tool's name and MUST be null for a command with no tool.
 - **REQ-013-28** `[M0 · S-M0-15]` `mcp_manifest.py` MUST NOT import the `mcp` package.
@@ -355,7 +359,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show` and `data.import` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
 - **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written.
 - **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
-- **REQ-013-44** `[M1 · S-M1-10]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs.
+- **REQ-013-44** `[M1 · S-M1-12]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs.
 
 ## 3 Acceptance
 
