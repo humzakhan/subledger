@@ -145,6 +145,9 @@ deleted. A trigger that fires and is ignored is a review finding.
 
 ## M1 Two presets, promotion, MCP and T2
 
+**Replaced on 2026-12-23** by the consolidated M1 ([ADR-021](../docs/adr/ADR-021-consolidated-m1.md),
+[plan](M1-consolidated/PLAN.md)). The text below is the earlier scope.
+
 **Outcome.** Two presets run end to end through the CLI, each with a real-holdout gate:
 
 1. Transaction categorisation (Classify) on CPU.
@@ -278,6 +281,9 @@ non-developer can complete a preset with guidance. Otherwise the plan is revised
 ---
 
 ## M5 Windows, NVIDIA and CPU-only
+
+**Note (2026-12-23):** Windows and NVIDIA training, Windows process control and T2 on Windows moved
+to the consolidated M1 (ADR-021). CPU-only presets, measured memory and the desktop on Windows stay here.
 
 **Outcome.** The product works on Windows, on NVIDIA GPUs and on CPU-only machines.
 
