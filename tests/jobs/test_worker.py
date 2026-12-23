@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -10,13 +11,14 @@ import pytest
 
 from subledger.backends.base import MANIFEST_FILE, ArtifactFile
 from subledger.backends.predictions import DEV_PREDICTIONS_FILE
+from subledger.backends.proc import is_locked, spawn_detached
 from subledger.core import ErrorCode, SubledgerError, canonical_json, sha256_file, utc_now_iso
-from subledger.jobs import runner
+from subledger.jobs import runner, store
 from subledger.jobs.events import CostEvent, ProgressEvent
 from subledger.jobs.models import JobState
 from subledger.jobs.service import refresh, wait_job
 from subledger.testing.fake_backend import FakeBackend
-from tests.jobs.conftest import until
+from tests.jobs.conftest import HOLD_LOCK, until
 
 _PREDICTIONS = b"synthetic predictions"
 
@@ -133,6 +135,18 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
             first = heartbeat(record).read_bytes()
             until(lambda: heartbeat(record).read_bytes() != first)
             return super().submit(job)
+
+    # A hung worker still holds its lock, and the machine's training lock with it: it is ended.
+    hung = bench.queue()
+    lock = bench.project.paths().job_dir(hung.job_id) / "worker.lock"
+    holder = spawn_detached(
+        [sys.executable, "-c", HOLD_LOCK, str(lock)], log_path=bench.root / "holder.log"
+    )
+    store.update(store.load_job(bench.project, hung.job_id), worker_pid=holder.pid)
+    until(lambda: is_locked(lock))
+    assert state_at(hung, 121) is JobState.FAILED
+    holder.wait(timeout=20)
+    assert not is_locked(lock)
 
     record = bench.queue()
     done = runner.run_worker(bench.project, record.job_id, Slow(), poll_interval_ms=1)

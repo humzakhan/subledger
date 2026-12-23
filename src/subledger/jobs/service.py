@@ -177,6 +177,18 @@ def _backend_cancel(job: store.Job, record: JobRecord, load: BackendLoader) -> N
             load(job.spec.backend, project_root=job.project.root).cancel(handle)
 
 
+def _end_worker(job: store.Job, record: JobRecord, grace_seconds: float) -> None:
+    """End the process tree of a worker that still holds its lock."""
+    lock = job.directory / store.WORKER_LOCK_FILE
+    # The held lock shows that the pid still names the worker.
+    if record.worker_pid is not None and is_locked(lock):
+        terminate_tree(
+            record.worker_pid,
+            is_running=lambda: is_locked(lock),
+            grace_seconds=grace_seconds,
+        )
+
+
 def _is_lost(job: store.Job, record: JobRecord, at: datetime) -> bool:
     """True when the heartbeat is stale, or was never written long after the submission."""
     beat = store.heartbeat_time(job)
@@ -200,6 +212,7 @@ def refresh(
     lost = store.move(job, JobState.FAILED, reason="worker_lost", lost=True)
     record = _current(job)
     if lost:
+        _end_worker(job, record, _CANCEL_GRACE_SECONDS)  # a hung worker keeps the training lock
         _backend_cancel(job, record, load)
     return record
 
@@ -249,14 +262,7 @@ def cancel_job(
         time.sleep(_CANCEL_POLL_SECONDS)
         record = refresh(project, job_id)
     if record.state not in TERMINAL_JOB_STATES:
-        lock = job.directory / store.WORKER_LOCK_FILE
-        # The held lock shows that the pid still names the worker.
-        if record.worker_pid is not None and is_locked(lock):
-            terminate_tree(
-                record.worker_pid,
-                is_running=lambda: is_locked(lock),
-                grace_seconds=grace_seconds,
-            )
+        _end_worker(job, record, grace_seconds)
         _backend_cancel(job, record, load_backend)
         store.move(job, JobState.CANCELLED)
         record = _current(job)
