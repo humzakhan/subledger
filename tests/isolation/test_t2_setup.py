@@ -145,13 +145,18 @@ def test_req_001_34_wsl_setup_plan(tmp_path: Path, capsys: pytest.CaptureFixture
     assert ran == list(t2_setup.plan(Settings("wsl", "/u", "/w.whl", "/r.txt", "books", _WSL_CONF)))
 
 
+def _records(ran: list[tuple[str, ...]]) -> bool:
+    """Whether the store was told the agent user, which is what the T2 stamp needs."""
+    return any("set_agent_user" in " ".join(argv) for argv in ran)
+
+
 def test_req_001_34_apply_stops_when_the_agent_has_another_rule(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """REQ-001-34: the agent user gets a `sudo` rule for `subledger-guard` as the store user and
     no other, so `--apply` stops when `sudo -l` lists anything else."""
     code, ran = _apply(monkeypatch, tmp_path, _LISTING)
-    assert (code, ran[-1]) == (0, ("tee", "/etc/wsl.conf"))
+    assert (code, ran[-1], _records(ran)) == (0, ("tee", "/etc/wsl.conf"), True)
 
     others = (
         f"{_LISTING}    (ALL : ALL) ALL\n",
@@ -164,6 +169,7 @@ def test_req_001_34_apply_stops_when_the_agent_has_another_rule(
         code, ran = _apply(monkeypatch, tmp_path, listing)
         assert code == 1, listing
         assert ran[-1][-4:] == ("sudo", "-l", "-U", "subledger-agent")  # nothing ran after it
+        assert not _records(ran)  # so a stopped setup cannot stamp T2
         assert "Stopped at" in capsys.readouterr().err
 
 

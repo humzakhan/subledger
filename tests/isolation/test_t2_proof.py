@@ -6,6 +6,7 @@ It skips, with the reason, on any host or user where T2 is not set up. It reads 
 store: where a read could succeed it only learns that it did, and prints no name or content.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -13,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from subledger.core.errors import ErrorCode
+from subledger.core.exitcodes import ExitCode
 from tools.isolation import guard
 from tools.isolation.t2_setup import AGENT_USER, PREFIXES, STORE_USER, Platform
 
@@ -77,7 +80,9 @@ def test_req_001_38_agent_cannot_read_holdout_or_scorer() -> None:
     refused = _sudo(str(program), "model", "promote", "--task", "t", "--run", "run_0")
     assert refused.returncode == guard.EXIT_REFUSED_ARGS
     assert b"subledger-guard" in refused.stderr
-    # Without the guard the agent cannot promote either: the command line itself refuses.
+    # Without the guard the agent cannot promote either. It has no binding record, so the command
+    # line refuses before the store is opened, and before the refusal of an agent session
+    # (`E_APPROVAL_REQUIRED`, REQ-007-44), which only a caller that opened the store would get.
     projects = [path.parent for path in prefix.glob("projects/*/project.toml")]
     assert projects, "the setup made no project"
     for project in projects:
@@ -88,8 +93,10 @@ def test_req_001_38_agent_cannot_read_holdout_or_scorer() -> None:
             check=False,
             timeout=600,
         )
-        assert direct.returncode != 0
-        assert b'"E_' in direct.stdout + direct.stderr, direct.stderr  # refused, not crashed
+        assert direct.returncode == ExitCode.USAGE, direct.stderr
+        [error] = json.loads(direct.stdout)["errors"]
+        assert error["code"] == ErrorCode.E_VALIDATION
+        assert "binding record" in error["message"]
 
     # Neither the guard nor its interpreter, nor any directory above them, can be written.
     with program.open(encoding="utf-8") as handle:

@@ -196,14 +196,24 @@ def _install_steps(settings: Settings) -> list[Step]:
     ]
 
 
+def _as_store(settings: Settings) -> tuple[str, ...]:
+    """Run what follows as the store user, in an empty environment."""
+    home = f"{_HOMES[settings.platform]}/{STORE_USER}"
+    return ("sudo", "-u", STORE_USER, "env", "-i", f"HOME={home}")
+
+
+def _store_python(settings: Settings) -> tuple[str, ...]:
+    return (*_as_store(settings), f"{PREFIXES[settings.platform]}/venv/bin/python", "-I")
+
+
 def _project_steps(settings: Settings) -> list[Step]:
     """The private directories of the store user and one project."""
     prefix = PREFIXES[settings.platform]
     home = f"{_HOMES[settings.platform]}/{STORE_USER}"
     data = guard.data_dir(home, _SYS_PLATFORM[settings.platform])
     project = f"{prefix}/projects/{settings.project}"
-    as_store = ("sudo", "-u", STORE_USER, "env", "-i", f"HOME={home}")
-    python = (*as_store, f"{prefix}/venv/bin/python", "-I")
+    as_store = _as_store(settings)
+    python = _store_python(settings)
     private = (home, data, f"{data}/protected", f"{data}/bindings")
     tasks = f"{project}/tasks"
     made = ("test", "-f", f"{project}/project.toml")  # the project is there already
@@ -242,10 +252,6 @@ def _project_steps(settings: Settings) -> list[Step]:
             "The agent reads neither the data nor the job logs.",
             ("chmod", "700", f"{project}/data", f"{project}/.subledger"),
         ),
-        Step(
-            "Record the agent user, which the T2 stamp needs.",
-            (*python, "-c", _RECORD_AGENT, project, AGENT_USER),
-        ),
     ]
     return steps
 
@@ -275,6 +281,15 @@ def _sudo_steps(settings: Settings) -> list[Step]:
     ]
 
 
+def _record_step(settings: Settings) -> Step:
+    """The stamp of T2, so it follows the check of the agent's `sudo` rules."""
+    project = f"{PREFIXES[settings.platform]}/projects/{settings.project}"
+    return Step(
+        "Record the agent user, which the T2 stamp needs.",
+        (*_store_python(settings), "-c", _RECORD_AGENT, project, AGENT_USER),
+    )
+
+
 def plan(settings: Settings) -> tuple[Step, ...]:
     """Every step of the setup, in order."""
     if settings.platform == "wsl":
@@ -291,7 +306,7 @@ def plan(settings: Settings) -> tuple[Step, ...]:
             Step("Stop unless sudo reads sudoers.d.", ("grep", "-Eq", include, "/etc/sudoers"))
         ]
     steps = [*checks, *_account_steps(settings), *_install_steps(settings)]
-    steps += [*_project_steps(settings), *_sudo_steps(settings)]
+    steps += [*_project_steps(settings), *_sudo_steps(settings), _record_step(settings)]
     if settings.platform == "wsl":
         backup = f"{_WSL_CONF}.before-subledger"
         keep = f"test ! -f {_WSL_CONF} || test -e {backup} || cp {_WSL_CONF} {backup}"
