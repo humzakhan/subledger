@@ -185,7 +185,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-005-18** `[REQ-005-18]` `tests/checks/test_runner.py::test_req_005_18_uncovered_fields`
 - **AC-005-19** `[REQ-005-19]` `tests/checks/test_runner.py::test_req_005_19_report_has_no_row_values`
 - **AC-005-20** `[REQ-005-20]` `tests/checks/test_context.py::test_req_005_20_context_tables`
-- **AC-005-21** `[REQ-005-21]` `tests/checks/test_classify_defaults.py::test_req_005_21_three_checks_run_without_listing`
+- **AC-005-21** `[REQ-005-21]` `tests/checks/test_classify_defaults.py::test_req_005_21_three_checks_run_without_listing`, `tests/cli/test_predict.py::test_req_005_21_predict_checks_the_task_field`
 - **AC-005-22** `[REQ-005-22]` `tests/checks/test_money_paths.py::test_req_005_22_float_rejected_on_new_paths`
 - **AC-005-23** `[REQ-005-23]` `tests/presets/test_generators.py::test_req_005_23_float_rejected`
 
