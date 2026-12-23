@@ -13,6 +13,7 @@ from tests.surfaces.conftest import Serve, trained_project, write_rows
 _RESEARCH = [
     "project_init",
     "data_carve",
+    "preset_list",
     "data_profile",
     "task_run",
     "eval_run",

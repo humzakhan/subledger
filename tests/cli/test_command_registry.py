@@ -20,6 +20,7 @@ _TABLE = {
     ("model", "list"): ("model.list", False, False),
     ("model", "fetch"): ("model.fetch", True, False),
     ("hardware", "show"): ("hardware.show", False, False),
+    ("preset", "list"): ("preset.list", False, False),
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
     ("doctor",): ("meta.doctor", False, False),

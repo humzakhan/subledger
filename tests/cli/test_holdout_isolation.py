@@ -45,6 +45,7 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("model", "list"): [],
         ("model", "fetch"): ["classical-rules"],  # built in: no download
         ("hardware", "show"): [],
+        ("preset", "list"): [],
         ("commands",): [],
         ("schema",): ["report"],
         ("doctor",): [],
