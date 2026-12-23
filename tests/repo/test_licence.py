@@ -100,6 +100,10 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         # An ADR that does not exist, and a longer word that only holds the letters.
         cited.replace("ADR-025", "ADR-999"): unpinned,
         cited.replace("ADR-025", "BADR-1234x"): unpinned,
+        # The citation belongs in the note, after `|`.
+        cited.replace("Proprietary | reviewed, ADR-025", "Proprietary ADR-025 | reviewed"): {
+            "fakeclosed": "licence_proprietary"
+        },
     }
     for pins, refused in expected.items():
         allowlist = licence_scan.parse_allowlist(names + pins)
