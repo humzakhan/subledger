@@ -57,6 +57,8 @@ and column `currency` for the currency.
 class ImportRequest(BaseModel):
     task: str
     file: Path                                 # .csv (UTF-8, header row, BOM allowed) or .parquet
+                                               # CSV is read as RFC 4180, every field a string: the header is the first line,
+                                               # spaces are data, and a row with a different field count fails the file (M1)
     provenance: Literal["real", "synthetic"]   # required, no default
     mapping: ImportMapping | None = None
     strict: bool = False                       # M1: any quarantined row -> E_CHECK_FAILED (exit 3)
