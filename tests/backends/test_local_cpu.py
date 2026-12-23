@@ -264,10 +264,26 @@ def test_req_009_17_cancel_ends_process_group(bench, tmp_path, sklearn_extra) ->
     _wait_until(lambda: not _alive(child))
 
 
-def test_req_009_18_worker_death_reported(bench, sklearn_extra) -> None:
+def test_req_009_18_worker_death_reported(bench, monkeypatch, sklearn_extra) -> None:
     """REQ-009-18: When the worker process dies without writing a terminal state, `status` MUST
-    report `failed` with message `worker_died`."""
+    report `failed` with message `worker_died`.
+
+    A terminal state that Windows cannot open for a moment is still read, not taken as absent."""
     backend = load_backend("local-cpu", project_root=bench.root)
+    finished = backend.submit(bench.spec("majority"))
+    wait_for_job(backend, finished)
+    read_bytes, refused = Path.read_bytes, list[Path]()
+
+    def refuse_once(path: Path) -> bytes:
+        if path.name == "done.json" and not refused:
+            refused.append(path)
+            raise PermissionError(path)
+        return read_bytes(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", refuse_once)
+        assert backend.status(finished).state == "succeeded"
+    assert refused
     handle = backend.submit(_slow_spec(bench))
     try:
         pid = _worker_pid(bench.root, handle)
