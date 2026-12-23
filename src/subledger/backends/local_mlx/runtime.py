@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Final, Protocol
 
 from subledger.backends.local_mlx.lineage import DeviceRecord
+from subledger.backends.torch_common.device import Dtype
 from subledger.backends.torch_common.ml import Dynamic, load_ml
 
 __all__ = [
@@ -65,21 +66,24 @@ class MlxRuntime(Protocol):
         weights_dir: Path,
         lora_parameters: Mapping[str, int],
         *,
+        dtype: Dtype,
         learning_rate: float,
         seed: int,
     ) -> TrainSession: ...
 
-    def scorer(self, weights_dir: Path, adapter_dir: Path) -> Scorer: ...
+    def scorer(self, weights_dir: Path, adapter_dir: Path, *, dtype: Dtype) -> Scorer: ...
 
     def peak_memory_bytes(self) -> int: ...
 
     def device(self) -> DeviceRecord: ...
 
 
-def _load_model(directory: Path) -> Dynamic:
+def _load_model(directory: Path, dtype: Dtype) -> Dynamic:
+    mx = load_ml("mlx.core")
     utils = load_ml("mlx_lm.utils")
     # `load_model` reads local files only. `mlx_lm.load` could reach for the hub.
     model, _ = utils.load_model(directory, lazy=False, strict=True, trust_remote_code=False)
+    model.set_dtype(getattr(mx, dtype))  # floating tensors only, as `local-cuda` loads them
     return model
 
 
@@ -147,12 +151,13 @@ class AppleMlxRuntime:
         weights_dir: Path,
         lora_parameters: Mapping[str, int],
         *,
+        dtype: Dtype,
         learning_rate: float,
         seed: int,
     ) -> TrainSession:
         mx, optimizers = load_ml("mlx.core"), load_ml("mlx.optimizers")
         mx.random.seed(seed)  # before the adapter is initialised
-        model = _load_model(weights_dir)
+        model = _load_model(weights_dir, dtype)
         model.freeze()
         num_layers = len(model.layers)
         load_ml("mlx_lm.tuner.utils").linear_to_lora_layers(
@@ -164,8 +169,8 @@ class AppleMlxRuntime:
         optimiser = optimizers.AdamW(learning_rate=learning_rate, bias_correction=True)
         return _AppleTrainSession(model, optimiser, num_layers)
 
-    def scorer(self, weights_dir: Path, adapter_dir: Path) -> Scorer:
-        model = _load_model(weights_dir)
+    def scorer(self, weights_dir: Path, adapter_dir: Path, *, dtype: Dtype) -> Scorer:
+        model = _load_model(weights_dir, dtype)
         load_ml("mlx_lm.tuner.utils").load_adapters(model, str(adapter_dir))
         model.freeze()
         model.eval()

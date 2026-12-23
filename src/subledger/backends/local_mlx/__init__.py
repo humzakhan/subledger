@@ -22,6 +22,7 @@ from subledger.backends.local_mlx.lineage import read_device
 from subledger.backends.local_mlx.lora import mlx_lora
 from subledger.backends.local_mlx.runtime import AppleMlxRuntime, MlxRuntime
 from subledger.backends.torch_common.backend import TorchBackend
+from subledger.backends.torch_common.device import make_deterministic
 from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
 from subledger.backends.torch_common.method import Method, load_method_predictor
 from subledger.backends.torch_common.ml import load_ml
@@ -94,6 +95,7 @@ def load_mlx_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Predic
         raise SubledgerError(
             ErrorCode.E_BACKEND_UNAVAILABLE, "local-mlx cannot predict here.", reason
         )
+    make_deterministic("mps")  # as in the worker, so the same rows get the same answers
     return load_method_predictor(
         artifact_dir, manifest, METHODS, device="mps", source=ModelSource()
     )

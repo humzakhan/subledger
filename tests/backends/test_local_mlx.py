@@ -151,14 +151,17 @@ class FakeRuntime:
         weights_dir: Path,
         lora_parameters: Mapping[str, int],
         *,
+        dtype: str,
         learning_rate: float,
         seed: int,
     ) -> _FakeSession:
         assert (weights_dir / "model.safetensors").is_file()  # the local, fetched copy
         record = {"lora": dict(lora_parameters), "learning_rate": learning_rate, "seed": seed}
+        record["dtype"] = dtype
         return _FakeSession(record, self._step_seconds)
 
-    def scorer(self, weights_dir: Path, adapter_dir: Path) -> _FakeScorer:
+    def scorer(self, weights_dir: Path, adapter_dir: Path, *, dtype: str) -> _FakeScorer:
+        assert dtype == "bfloat16"  # what the job recorded
         assert (weights_dir / "model.safetensors").is_file()
         assert (adapter_dir / "adapters.safetensors").is_file()
         return _FakeScorer()
@@ -300,7 +303,8 @@ def _offline_lineage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     n_train = int(manifest.trained_on["n_train"])
     batches: list[list[list[int]]] = asked["batches"]
     assert sum(rows for batch in batches for rows, _, _ in batch) == 2 * n_train
-    assert "trained classes=4 peak_memory_mb=3" in log
+    assert "trained labels=5 dtype=bfloat16 peak_memory_mb=3" in log
+    assert asked["dtype"] == json.loads((dest / "model.json").read_bytes())["dtype"] == "bfloat16"
 
     assert (manifest.gpu_name, manifest.driver_version) == ("Stand-in GPU", "macOS 0.0")
     assert {"python", "torch", "transformers", "tokenizers", "pydantic"} <= set(
@@ -346,7 +350,7 @@ def _cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     deadline = time.monotonic() + 120
     while not any(line.startswith("rows ") for line in backend.logs(handle).lines):
         assert time.monotonic() < deadline, "the worker did not reach training"
-        assert backend.status(handle).state == "running"
+        assert backend.status(handle).state in ("queued", "running")  # queued: device lock
         time.sleep(0.1)
 
     backend.cancel(handle)

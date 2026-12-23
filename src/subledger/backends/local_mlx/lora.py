@@ -14,12 +14,8 @@ from pathlib import Path
 from typing import Final
 
 from subledger.backends.local_mlx.runtime import MlxRuntime, ScoredIds
-
-# Private in `torch_common`, which this slice does not own. A copy would let the prompts drift.
-from subledger.backends.torch_common.lora import (
-    _by_length,  # pyright: ignore[reportPrivateUsage] - see above
-    _Prompt,  # pyright: ignore[reportPrivateUsage] - see above
-)
+from subledger.backends.torch_common.device import Dtype, compute_dtype
+from subledger.backends.torch_common.lora import Prompt, group_by_length
 from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
@@ -29,7 +25,7 @@ from subledger.backends.torch_common.method import (
 )
 from subledger.backends.torch_common.weights import Weights
 from subledger.core import JsonValue, atomic_write_bytes, canonical_json
-from subledger.registry.models import ModelKind
+from subledger.registry.models import ModelEntry, ModelKind, Quant
 
 __all__ = ["ADAPTER_CONFIG", "ADAPTER_WEIGHTS", "mlx_lora"]
 
@@ -40,11 +36,16 @@ ADAPTER_WEIGHTS: Final = "adapters.safetensors"
 _SCALE: Final = 2
 
 
+def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
+    return "fp32" if dtype == "float32" else "fp16"
+
+
 def _train(job: TrainJob, *, runtime: MlxRuntime) -> dict[str, int]:
     params = job.settings.params
     entry = job.weights.entry
+    dtype = compute_dtype(job.device)
     # The prompt lists every configured label, so it does not depend on the train rows.
-    prompt = _Prompt(job.weights.directory, job.settings.labels, params.max_length)
+    prompt = Prompt(job.weights.directory, job.settings.labels, params.max_length)
     texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
     sequences: list[ScoredIds] = []
     for row, text in zip(job.train, texts, strict=True):
@@ -55,6 +56,7 @@ def _train(job: TrainJob, *, runtime: MlxRuntime) -> dict[str, int]:
     session = runtime.train_session(
         job.weights.directory,
         lora_parameters,
+        dtype=dtype,
         learning_rate=params.learning_rate_micro / 1e6,
         seed=job.seed,
     )
@@ -65,7 +67,7 @@ def _train(job: TrainJob, *, runtime: MlxRuntime) -> dict[str, int]:
         total = 0.0
         for start in range(0, len(order), params.batch_size):
             batch = [sequences[index] for index in order[start : start + params.batch_size]]
-            groups = [[batch[i] for i in group] for group in _by_length(batch)]
+            groups = [[batch[i] for i in group] for group in group_by_length(batch)]
             total += session.step(groups, len(batch))
         job.log(f"epoch={epoch + 1} mean_row_loss={total / len(order):.4f}")
 
@@ -88,11 +90,11 @@ def _train(job: TrainJob, *, runtime: MlxRuntime) -> dict[str, int]:
             classes=job.settings.labels,
             max_length=params.max_length,
             batch_size=params.batch_size,
+            dtype=dtype,
         ),
     )
-    present = {row.label for row in job.train}
     peak = runtime.peak_memory_bytes() // 2**20
-    job.log(f"trained classes={len(present)} peak_memory_mb={peak}")
+    job.log(f"trained labels={len(job.settings.labels)} dtype={dtype} peak_memory_mb={peak}")
     del session
     gc.collect()
     return {"mlx": job.seed, "shuffle": job.seed}
@@ -114,9 +116,9 @@ class _AdapterClassifier:
         weights: Weights,
         runtime: MlxRuntime,
     ) -> None:
-        self._scorer = runtime.scorer(weights.directory, artifact_dir)
+        self._scorer = runtime.scorer(weights.directory, artifact_dir, dtype=config.dtype)
         self._config = config
-        self._prompt = _Prompt(weights.directory, config.classes, config.max_length)
+        self._prompt = Prompt(weights.directory, config.classes, config.max_length)
 
     def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
         labels = self._prompt.labels
@@ -127,7 +129,7 @@ class _AdapterClassifier:
         ]
         scores = [0.0] * len(sequences)
         size = self._config.batch_size
-        for group in _by_length(sequences):
+        for group in group_by_length(sequences):
             for start in range(0, len(group), size):
                 part = group[start : start + size]
                 found = self._scorer.log_likelihoods([sequences[i] for i in part])
@@ -152,6 +154,7 @@ def mlx_lora(runtime: MlxRuntime) -> Method:
         kind=ModelKind.GENERATIVE,
         files=(ADAPTER_CONFIG, ADAPTER_WEIGHTS),
         libraries=runtime.libraries,
+        quant=_quant,
         train=partial(_train, runtime=runtime),
         load=load,
     )
