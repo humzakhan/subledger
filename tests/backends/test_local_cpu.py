@@ -1,10 +1,13 @@
 import json
 import os
+import platform
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
+from importlib.metadata import version
 from pathlib import Path
 
 import pyarrow as pa
@@ -15,14 +18,18 @@ from conftest import METHODS
 from subledger.backends import (
     JobHandle,
     JobSpec,
+    job_spec_id,
     load_backend,
     read_dev_predictions,
     verify_manifest,
 )
 from subledger.backends import local_cpu as local_cpu_module
 from subledger.backends.base import wait_for_job
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.proc import spawn_detached, terminate_tree
 from subledger.core import ErrorCode, SubledgerError, sha256_file
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 MODEL_FILES = {
     "majority": {"majority.json"},
@@ -191,7 +198,7 @@ def test_req_009_11_dataset_hash_mismatch_fails(bench, sklearn_extra) -> None:
     for field in ("train_sha256", "dev_sha256"):
         spec = bench.spec("majority").model_copy(update={field: "0" * 64, "output_dir": field})
         handle = backend.submit(spec)
-        status = wait_for_job(backend, handle)
+        status = wait_for_job(backend, handle, timeout_s=120, poll_s=0.05)
         assert (status.state, status.message) == ("failed", "dataset_hash_mismatch")
         assert not (bench.root / field).exists()
         with pytest.raises(SubledgerError) as caught:
@@ -271,7 +278,7 @@ def test_req_009_18_worker_death_reported(bench, monkeypatch, sklearn_extra) -> 
     A terminal state that Windows cannot open for a moment is still read, not taken as absent."""
     backend = load_backend("local-cpu", project_root=bench.root)
     finished = backend.submit(bench.spec("majority"))
-    wait_for_job(backend, finished)
+    wait_for_job(backend, finished, timeout_s=120, poll_s=0.05)
     read_bytes, refused = Path.read_bytes, list[Path]()
 
     def refuse_once(path: Path) -> bytes:
@@ -333,3 +340,65 @@ def test_req_009_20_output_dir_confined(bench, sklearn_extra) -> None:
             backend.submit(spec)
         assert caught.value.code is ErrorCode.E_VALIDATION
         assert _tree(bench.root.parent) == before
+
+
+# The worker, started only after a pause: `cancel` arrives before `started.json` exists.
+_LATE_WORKER = """
+import runpy, sys, time
+
+time.sleep(2)
+sys.argv = sys.argv[1:]
+runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)
+"""
+
+
+def test_req_009_17_cancel_before_start_stops_the_job(bench, monkeypatch, sklearn_extra) -> None:
+    """REQ-009-17: `cancel` MUST leave the job `cancelled`, also before the worker has started."""
+
+    def late_worker(argv, **kwargs):
+        module = argv.index("-m")
+        return spawn_detached([*argv[:module], "-c", _LATE_WORKER, *argv[module + 1 :]], **kwargs)
+
+    monkeypatch.setattr(local_cpu_module, "spawn_detached", late_worker)
+    spec = bench.spec("tfidf_logreg")
+    handle = JobHandle(backend="local-cpu", handle_id="lc_" + job_spec_id(spec)[3:])
+    directory = bench.root / ".subledger" / "backends" / "local-cpu" / handle.handle_id
+    submitter = load_backend("local-cpu", project_root=bench.root)
+    thread = threading.Thread(target=submitter.submit, args=(spec,))
+    thread.start()
+    try:
+        _wait_until((directory / "job.json").exists)
+        assert not (directory / "started.json").exists()
+        backend = load_backend("local-cpu", project_root=bench.root)
+        backend.cancel(handle)
+        assert backend.status(handle).state == "cancelled"
+    finally:
+        thread.join()
+    assert backend.status(handle).state == "cancelled"
+    assert not (bench.root / spec.output_dir).exists()
+
+
+def test_req_009_18_unreadable_job_spec_fails_the_job(bench, monkeypatch, sklearn_extra) -> None:
+    """REQ-009-18: a worker that cannot parse its `JobSpec` writes a terminal state, so `status`
+    names the error and does not report `worker_died`."""
+
+    def garbled(argv, **kwargs):
+        return spawn_detached(argv, **{**kwargs, "input_data": b"{"})
+
+    monkeypatch.setattr(local_cpu_module, "spawn_detached", garbled)
+    backend = load_backend("local-cpu", project_root=bench.root)
+    status = wait_for_job(backend, backend.submit(bench.spec("majority")), timeout_s=60)
+    assert (status.state, status.message) == ("failed", "ValidationError")
+
+
+def test_req_009_39_manifest_records_versions_and_seeds(bench, sklearn_extra) -> None:
+    """REQ-009-39: The `local-cpu` backend MUST record `library_versions` (at least `python`,
+    `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest."""
+    for method in METHODS:
+        _, dest, manifest = bench.run(method)
+        versions = manifest.library_versions
+        assert versions["python"] == platform.python_version()
+        assert versions["scikit-learn"] == version("scikit-learn")
+        assert versions["numpy"] == version("numpy")
+        assert manifest.seeds == {"seed": 7}
+        assert verify_manifest(dest) == manifest

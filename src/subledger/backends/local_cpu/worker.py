@@ -6,8 +6,10 @@ dev files of the job and no other data.
 """
 
 import os
+import platform
 import sys
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 from typing import Final
 
@@ -41,19 +43,22 @@ __all__ = ["main"]
 
 # A status probe may hold the lock for an instant, so the worker waits for it.
 _LOCK_WAIT_SECONDS: Final = 5.0
+_LIBRARIES: Final = ("scikit-learn", "numpy", "scipy")  # they decide the fitted numbers
 
 
 def main(argv: Sequence[str]) -> int:
     """Run the job `argv[1]` of the project at `argv[0]`. Return the exit code."""
     project_root, handle_id = Path(argv[0]), argv[1]
     directory = jobfiles.job_dir(project_root, handle_id)
-    spec = JobSpec.model_validate_json(sys.stdin.buffer.read())
     with hold_lock(directory / jobfiles.LOCK_FILE, wait_seconds=_LOCK_WAIT_SECONDS) as taken:
         if not taken:
             return 1
         jobfiles.write_started(directory, os.getpid())
-        jobfiles.append_log(directory, f"started method={spec.method}")
+        if (directory / jobfiles.CANCEL_FILE).exists():
+            return 0  # cancelled while this process was starting
         try:
+            spec = JobSpec.model_validate_json(sys.stdin.buffer.read())
+            jobfiles.append_log(directory, f"started method={spec.method}")
             done = _train(project_root, spec, directory)
         except Exception as err:  # noqa: BLE001 - SPEC-009 1.4: `status` reports the class
             done = jobfiles.Done(state="failed", message=type(err).__name__)
@@ -107,6 +112,11 @@ def _write_manifest(
         method=spec.method,
         adapter_format="safetensors" if spec.method == "tfidf_logreg" else "json",
         predictor=spec.backend,
+        library_versions={
+            "python": platform.python_version(),
+            **{name: version(name) for name in _LIBRARIES},
+        },
+        seeds={"seed": spec.seed},
         label_field=settings.params.label_field,
         labels=settings.labels,
         trained_on={
