@@ -66,12 +66,17 @@ def _changed() -> SubledgerError:
 
 
 def read_corrections(project: Project, task: str) -> list[Correction]:
-    """The applied corrections of a task, oldest first: by time, then by correction ID."""
+    """The applied corrections of a task, oldest first: by time, then by correction ID.
+
+    A last line with no line end is an append that is under way or was cut off: it is not read.
+    """
     path = project.root / "data" / task / _APPLIED
     if not path.is_file():
         return []
+    content = path.read_bytes()
+    lines = content[: content.rfind(b"\n") + 1].splitlines()
     try:
-        found = [Correction.model_validate_json(line) for line in path.read_bytes().splitlines()]
+        found = [Correction.model_validate_json(line) for line in lines]
         for item in found:
             input_hash = content_id("in", json.loads(item.input_json))
             label_hash = content_id("lb", json.loads(item.label_json))
@@ -143,10 +148,17 @@ def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str,
 
 
 def _append(project: Project, task: str, name: str, line: bytes) -> None:
-    """Add one line. The caller holds the project lock."""
+    """Add one line. The caller holds the project lock.
+
+    A last line with no line end is cut first, so that a torn append does not spoil the next one.
+    """
     path = project.root / "data" / task / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("ab") as handle:
+    with path.open("a+b") as handle:  # every write goes to the end
+        handle.seek(0)
+        content = handle.read()
+        if content and not content.endswith(b"\n"):
+            handle.truncate(content.rfind(b"\n") + 1)
         handle.write(line + b"\n")
         handle.flush()
         os.fsync(handle.fileno())

@@ -8,7 +8,7 @@ from pydantic import JsonValue
 
 from subledger.core.ids import content_id
 from subledger.data import materialize, select_rows
-from subledger.data.corrections import correct
+from subledger.data.corrections import correct, read_corrections
 from subledger.data.profile import profile_dataset
 from subledger.storage.parquet import read_parquet
 from tests.data.conftest import GROUP, TASK, Carved, dated
@@ -109,3 +109,23 @@ def test_req_006_26_correction_never_reveals_holdout(tmp_path: Path) -> None:
         queue = c.project.root / "data" / TASK / "correction_queue.jsonl"
         queued = [json.loads(line) for line in queue.read_text("utf-8").splitlines()]
         assert queued == [{"row_id": hidden, "correct_output": {"category": "travel"}}]
+
+
+def test_req_006_26_torn_append_does_not_block(carved: Carved) -> None:
+    """REQ-006-26: an applied correction MUST supersede its source row; an append that was cut
+    off leaves part of a line, which MUST NOT stop later reads or corrections."""
+    before = select_rows(carved.project, TASK, [carved.ds_id])
+    first, second = before.train_ids[:2]
+    correct(carved.project, TASK, first, {"category": "travel"})
+    path = carved.project.root / "data" / TASK / "corrections.jsonl"
+    whole = path.read_bytes()
+    with path.open("ab") as handle:
+        handle.write(whole[:40])  # no line end
+
+    torn = select_rows(carved.project, TASK, [carved.ds_id])
+    assert first not in torn.train_ids
+    correct(carved.project, TASK, second, {"category": "travel"})
+    assert path.read_bytes().startswith(whole)
+    assert len(path.read_bytes().splitlines()) == 2
+    applied = [item.source_row_id for item in read_corrections(carved.project, TASK)]
+    assert applied == [first, second]
