@@ -332,3 +332,7 @@ def test_req_009_34_jobs_queue_for_the_device(
     status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
 
     assert status.state == "succeeded", status.message
+    # The device entry comes from the environment: only safe characters reach the file name.
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "../GPU-1a_2 *?,1")
+    lock = device_lock_path("cuda")
+    assert (lock.name, lock.parent) == ("cuda-GPU-1a_2.lock", device_lock_path("cpu").parent)
