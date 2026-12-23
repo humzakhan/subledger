@@ -62,6 +62,10 @@ Windows: RAM via `ctypes` `GlobalMemoryStatusEx`. macOS: unified memory. WSL: `n
 - Verify each model's licence, revision, size and parameter count at the source on the day. Do not guess a value; a model that fails stays unverified.
 - Tests stub the network; no test downloads weights.
 
+## Owner overrides
+
+- Coordinator sign-off, for S-M1-01 as owner since that slice is done: the follow-up fixes to `tools/licence_scan.py`, `tools/licence_allowlist.txt` and `tests/repo/test_licence.py` (PR #27, Fable F-02; PR #29, Fable F-03).
+
 ## Done when
 
 - [ ] Every REQ above has its AC test, named as in the spec, and it passes.

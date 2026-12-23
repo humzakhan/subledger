@@ -246,7 +246,7 @@ Fake backend (M1; `subledger.testing.fake_backend.FakeBackend`): in-process; con
 arguments `data_leaves_machine: bool = False`, `quote_micro_usd: int = 0`, `cost_steps: list[int]`
 (cost reported at each `status` call), `fail_at: int | None`, `transient_error_on_submit: bool = False`,
 `finish_after_polls: int = 3`. It passes C-01 to C-13. It writes a valid artifact set (a stub
-`weights.safetensors` and a manifest) so artifact handling can be tested without training.
+`weights.safetensors`, a `dev_predictions.parquet` with no rows, and a manifest) so artifact handling can be tested without training.
 
 M1 items: HTTP fixture harness (`recorded_http` pytest fixture, fixtures under `tests/fixtures/http/`,
 replay only, no network); first paid backends; `local-mlx`.
@@ -289,10 +289,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-009-32** `[M1 · S-M1-07]` The `local-cuda` backend MUST pass the conformance suite on Linux and Windows, MUST declare `data_leaves_machine = False`, MUST refuse nothing a `local_only` task needs, and MUST be `ready = False` with a reason when CUDA or the extra is absent.
 - **REQ-009-33** `[M1 · S-M1-07]` The `embedding_head` method MUST train a classifier on frozen `qwen3-embedding-0.6b` embeddings, write safetensors only, and give dev predictions and a `decision.json` as REQ-009-31 requires.
-- **REQ-009-34** `[M1 · S-M1-07]` The `lora` method on `local-cuda` MUST train adapters for qwen3.5-0.8b and qwen3.5-2b, and for qwen3.5-4b as 4-bit QLoRA, within 12 GB of video memory, predicting only configured labels. A job's memory cap MUST be the lesser of 12 GB and the device's free memory less a margin; a job that cannot fit MUST end `failed` with reason `insufficient_vram` before it loads weights, and a job for a device another job holds MUST wait as `queued`.
+- **REQ-009-34** `[M1 · S-M1-07]` The `lora` method on `local-cuda` MUST train adapters for qwen3.5-0.8b and qwen3.5-2b, and for qwen3.5-4b as 4-bit QLoRA, within 12 GB of video memory, predicting only configured labels. A job's memory cap MUST be the lesser of 12 GB and the device's free memory less a margin; a job that cannot fit MUST end `failed` with reason `insufficient_vram` before it loads weights, and a job for a device another job holds MUST wait as `queued`. On a GPU without native bf16, `local-cuda` MUST leave `lora` out of its capability `methods` and MUST refuse a `lora` job with `E_BACKEND_UNAVAILABLE`.
 - **REQ-009-35** `[M1 · S-M1-07]` Training and prediction MUST load weights only from the fetched, hash-checked local copy (REQ-010-14), MUST run with hub access offline, MUST succeed with sockets blocked, and MUST raise `E_BACKEND_UNAVAILABLE` naming `subledger model fetch` when weights are missing.
 - **REQ-009-36** `[M1 · S-M1-07]` Each GPU job MUST record library versions, GPU name, driver version and every seed in its artifact manifest (REQ-007-46), from which `eval run` copies them into lineage, and a repeat with the same spec, data and machine MUST give a primary dev metric within the recipe's tolerance.
-- **REQ-009-37** `[M1 · S-M1-08]` The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights as REQ-009-35 requires.
+- **REQ-009-37** `[M1 · S-M1-08]` The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights as REQ-009-35 requires. An out-of-memory error from Metal or MPS MUST end the job `failed` with reason `insufficient_vram` and remove its partial files; its readiness check MUST NOT import `torch` or `mlx` in the calling process.
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 - **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
 
@@ -328,10 +328,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-31** `[REQ-009-31]` `tests/backends/test_threshold.py::test_req_009_31_select_threshold_and_decide`
 - **AC-009-32** `[REQ-009-32]` `tests/backends/test_local_cuda.py::test_req_009_32_conformance_privacy_readiness`
 - **AC-009-33** `[REQ-009-33]` `tests/backends/test_torch_common.py::test_req_009_33_embedding_head_artifacts`
-- **AC-009-34** `[REQ-009-34]` `tests/backends/test_local_cuda.py::test_req_009_34_lora_smoke`, `tests/backends/test_torch_common.py::test_req_009_34_insufficient_vram`, `tests/backends/test_torch_common.py::test_req_009_34_jobs_queue_for_the_device`
+- **AC-009-34** `[REQ-009-34]` `tests/backends/test_local_cuda.py::test_req_009_34_lora_smoke`, `tests/backends/test_torch_common.py::test_req_009_34_insufficient_vram`, `tests/backends/test_torch_common.py::test_req_009_34_jobs_queue_for_the_device`, `tests/backends/test_torch_common.py::test_req_009_34_lora_needs_bf16`
 - **AC-009-35** `[REQ-009-35]` `tests/backends/test_torch_common.py::test_req_009_35_offline_weights`
 - **AC-009-36** `[REQ-009-36]` `tests/backends/test_local_cuda.py::test_req_009_36_lineage_and_tolerance`
-- **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`
+- **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`, `tests/backends/test_local_mlx.py::test_req_009_37_metal_oom_is_insufficient_vram`
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 - **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
 

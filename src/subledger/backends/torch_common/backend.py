@@ -37,7 +37,7 @@ from subledger.backends.local_cpu import jobfiles
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
 from subledger.backends.torch_common.device import CUBLAS_ENV
-from subledger.backends.torch_common.method import Method
+from subledger.backends.torch_common.method import USE_ANOTHER_METHOD, Method
 from subledger.backends.torch_common.ml import OFFLINE_ENV
 from subledger.backends.torch_common.params import load_settings
 from subledger.backends.torch_common.weights import ModelSource
@@ -92,14 +92,19 @@ class TorchBackend:
         """Why this machine cannot run a job, or None when it can."""
         raise NotImplementedError
 
+    def unavailable_methods(self) -> Mapping[str, str]:
+        """The methods a ready machine still cannot run, each with the reason."""
+        return {}
+
     def capabilities(self) -> Capabilities:
         reason = self.not_ready_reason()
+        unavailable = self.unavailable_methods()
         return Capabilities(
             name=self.name,
             version=_VERSION,
             data_leaves_machine=False,
             requires_network=False,
-            methods=list(self.methods),
+            methods=[name for name in self.methods if name not in unavailable],
             hardware=list(self.hardware),
             max_params=MAX_PARAMS,
             supports_cancel=True,
@@ -129,6 +134,9 @@ class TorchBackend:
             raise SubledgerError(
                 ErrorCode.E_BACKEND_UNAVAILABLE, f"{self.name} is not ready.", reason
             )
+        refusal = self.unavailable_methods().get(job.method)
+        if refusal is not None:
+            raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, refusal, USE_ANOTHER_METHOD)
         self._source.present(entry)  # the worker checks the hashes
         if self.estimate(job).quote_micro_usd > job.budget_cap_micro_usd:
             raise SubledgerError(

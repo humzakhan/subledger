@@ -25,6 +25,7 @@ from subledger.data import (
     carve,
     select_rows,
 )
+from subledger.data.csv_bytes import CsvError, read_csv_bytes
 from subledger.data.importer import SourceTable, read_source, validate_rows
 from subledger.data.later_import import import_rows
 from subledger.data.lock import project_lock
@@ -387,5 +388,12 @@ def test_req_006_28_csv_reading_rule(tmp_path: Path) -> None:
     refused = _fails(project, trailing)
     assert refused.code is ErrorCode.E_VALIDATION
     assert refused.message == (  # the whole message, so it holds no row text
-        "A row has a different number of fields than the header: row 3 has 6, the header has 5."
+        "A row has a different number of fields than the header: "
+        "data row 3 has 6, the header has 5."
     )
+
+    with pytest.raises(CsvError) as undecodable:
+        read_csv_bytes(b"a,b\n\xff,2\n")
+    assert undecodable.value.__cause__ is None  # the decode error holds the whole source
+    assert undecodable.value.__suppress_context__
+    assert undecodable.value.__context__ is None

@@ -17,6 +17,7 @@ from typing import Final
 
 from subledger.backends.torch_common.device import Dtype, compute_dtype
 from subledger.backends.torch_common.method import (
+    USE_ANOTHER_METHOD,
     Method,
     ModelConfig,
     TrainJob,
@@ -28,15 +29,24 @@ from subledger.backends.torch_common.weights import Weights
 from subledger.core import ErrorCode, JsonValue, SubledgerError
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 
-__all__ = ["LORA", "LORA_FILES", "Prompt", "group_by_length", "needs_four_bit"]
+__all__ = ["LORA", "LORA_FILES", "NEEDS_BF16", "Prompt", "group_by_length", "needs_four_bit"]
 
 LORA_FILES: Final = ("adapter_config.json", "adapter_model.safetensors")
+# Training in float16 has no loss scaling and AdamW's `eps` rounds to zero in it: untested.
+NEEDS_BF16: Final = "lora needs a GPU with native bf16 (bfloat16): NVIDIA Ampere or newer."
 # Above this many parameters the base model trains as 4-bit QLoRA: the 4B one, not the 2B one.
 _FOUR_BIT_ABOVE: Final = 3_000_000_000
 
 
 def needs_four_bit(params_total: int | None) -> bool:
     return params_total is not None and params_total > _FOUR_BIT_ABOVE
+
+
+def _require_bf16(device: str) -> Dtype:
+    dtype = compute_dtype(device)
+    if dtype != "bfloat16":
+        raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, NEEDS_BF16, USE_ANOTHER_METHOD)
+    return dtype
 
 
 def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
@@ -130,7 +140,7 @@ def _train(job: TrainJob) -> dict[str, int]:
     params = job.settings.params
     entry = job.weights.entry
     four_bit = needs_four_bit(entry.params_total)
-    dtype = compute_dtype(job.device)
+    dtype = _require_bf16(job.device)
     # The prompt lists every configured label, so it does not depend on the train rows.
     prompt = Prompt(job.weights.directory, job.settings.labels, params.max_length)
     texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
@@ -199,12 +209,7 @@ class _AdapterClassifier:
         self, artifact_dir: Path, config: ModelConfig, weights: Weights, device: str
     ) -> None:
         peft = load_ml("peft")
-        if config.dtype == "bfloat16" and compute_dtype(device) != "bfloat16":
-            raise SubledgerError(
-                ErrorCode.E_BACKEND_UNAVAILABLE,
-                "The adapter was trained in bfloat16, which this GPU does not support.",
-                "Train again on this machine.",
-            )
+        _require_bf16(device)  # an adapter from another machine
         base = _load_base(weights.directory, device, config.dtype, four_bit=config.four_bit)
         model = peft.PeftModel.from_pretrained(base, artifact_dir, local_files_only=True)
         self._model = model.eval()

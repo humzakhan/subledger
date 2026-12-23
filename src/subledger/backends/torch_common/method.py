@@ -28,6 +28,7 @@ from subledger.registry.models import ModelEntry, ModelKind, Quant
 
 __all__ = [
     "CONFIG_FILE",
+    "USE_ANOTHER_METHOD",
     "Classifier",
     "ClassifierPredictor",
     "Method",
@@ -40,6 +41,7 @@ __all__ = [
 ]
 
 CONFIG_FILE: Final = "model.json"
+USE_ANOTHER_METHOD: Final = "Use another method on this machine."  # the hint of a refusal
 
 
 class ModelConfig(BaseModel):

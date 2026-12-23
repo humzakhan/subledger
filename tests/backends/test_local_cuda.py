@@ -213,8 +213,7 @@ def test_req_009_34_lora_smoke(
     predictions = read_dev_predictions(dest / "dev_predictions.parquet")
     assert len(predictions) == 10
     assert {prediction.label for prediction in predictions} <= set(LABELS)
-    if not four_bit:  # it learned: chance is one in five
-        assert int(manifest.trained_on["dev_correct"]) >= 9
+    assert int(manifest.trained_on["dev_correct"]) >= 9  # it learned: chance is one in five
     peak = _peak_vram_mb(log)
     assert 0 < peak <= 12 * 1024
 

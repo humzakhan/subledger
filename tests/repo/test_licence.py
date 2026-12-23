@@ -182,6 +182,20 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
         "maconly": "licence_agpl"
     }
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
+    # Only a licence expression the job can classify, or exactly `none declared` (case ignored).
+    free = "undeclared, maybe proprietary"
+    for text in ("undeclared", "none declared (metapackage)", "MIT or so", free):
+        unread = f"maconly==1.0: {text} | ADR-025\n"
+        assert codes(cuda_only, nvidia + unread) == {"maconly": "licence_unreviewed"}, text
+    for text in ("NONE DECLARED", "(MIT OR Apache-2.0) AND Apache-2.0 WITH LLVM-exception"):
+        assert codes(cuda_only, nvidia + f"maconly==1.0: {text} | ADR-025\n") == {}, text
+    unread = licence_scan.parse_allowlist(nvidia + "maconly==1.0: undeclared | read\n")
+    (finding,) = licence_scan.scan(cuda_only, unread, [str(site)], environment=linux)
+    assert "licence expression" in finding.detail
+    assert "'none declared'" in finding.detail
+    # A line whose note names NVIDIA is held to ADR-022, whatever its licence text says.
+    noted = "maconly==1.0: MIT | holds NVIDIA libraries\n"
+    assert codes(cuda_only, nvidia + noted) == {"maconly": "licence_nvidia"}
     # ADR-025 there too: a line that records no declared licence needs an ADR.
     undeclared = "maconly==1.0: none declared | reviewed\n"
     assert codes(cuda_only, nvidia + undeclared) == {"maconly": "licence_unknown"}
@@ -196,7 +210,8 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     )
     toolkit = [note for key, note in repository.items() if key.startswith("cuda-toolkit==")]
     assert len(toolkit) == 1
-    assert toolkit[0].startswith("none declared (NVIDIA metapackage) | ADR-025")
+    assert toolkit[0].startswith("none declared | ADR-025")
+    assert "NVIDIA" in toolkit[0]  # which holds it to the ADR-022 rule
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "NVIDIA's terms" in readme
     assert "ADR-022" in readme

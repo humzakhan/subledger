@@ -1,7 +1,5 @@
 """The job command handlers, called through `invoke` as every surface calls them."""
 
-import pytest
-
 from subledger.api.registry import invoke
 from subledger.core import Envelope, ErrorCode
 from subledger.jobs.models import JobState
@@ -71,13 +69,10 @@ def test_req_008_20_job_cancel_command(bench) -> None:
     assert bench.states(record)[-1] is JobState.CANCELLED
 
 
-@pytest.mark.parametrize("privacy_class", ["local_only", "public"])
-def test_req_013_31_job_events_withholds_backend_log_text(bench, privacy_class: str) -> None:
+def test_req_013_31_job_events_withholds_backend_log_text(bench) -> None:
     """REQ-013-31: For a `local_only` task, MCP results MUST contain no row text. Backend log
     text may quote a row (REQ-013-30, SPEC-008 RISK-04), so `job events` withholds it for every
     privacy class; the run directory keeps it."""
-    task = write_task(bench.project, "classify-logged", privacy_class=privacy_class)
-    bench = Bench(bench.project, load_task_file(task), bench.submitted)
     sentinel = "zqrowsentinel"
 
     class Talkative(FakeBackend):
@@ -86,18 +81,21 @@ def test_req_013_31_job_events_withholds_backend_log_text(bench, privacy_class: 
             lines = [f"{line} {sentinel}" for line in chunk.lines]
             return chunk.model_copy(update={"lines": lines})
 
-    record = bench.submit(bench.spec(bench.new_run()), Talkative())
-    stored = bench.events(record)
-    logged = [event.seq for event in stored if sentinel in getattr(event, "message", "")]
-    assert logged
+    for privacy_class in ("local_only", "public"):
+        task = write_task(bench.project, "classify-logged", privacy_class=privacy_class)
+        logged_bench = Bench(bench.project, load_task_file(task), bench.submitted)
+        record = logged_bench.submit(logged_bench.spec(logged_bench.new_run()), Talkative())
+        stored = logged_bench.events(record)
+        logged = [event.seq for event in stored if sentinel in getattr(event, "message", "")]
+        assert logged
 
-    envelope = _call(bench, "job.events", job=record.job_id)
-    assert envelope.ok, envelope.errors
-    assert sentinel not in envelope.model_dump_json()
-    assert isinstance(envelope.data, dict)
-    shown = {event["seq"]: event for event in envelope.data["events"]}
-    assert list(shown) == [event.seq for event in stored]
-    assert [shown[seq]["message"] for seq in logged] == ["withheld"] * len(logged)
+        envelope = _call(logged_bench, "job.events", job=record.job_id)
+        assert envelope.ok, envelope.errors
+        assert sentinel not in envelope.model_dump_json()
+        assert isinstance(envelope.data, dict)
+        shown = {event["seq"]: event for event in envelope.data["events"]}
+        assert list(shown) == [event.seq for event in stored]
+        assert [shown[seq]["message"] for seq in logged] == ["withheld"] * len(logged)
 
-    after_last = _call(bench, "job.events", job=record.job_id, since=stored[-1].seq)
-    assert after_last.data == {"events": []}
+        after_last = _call(logged_bench, "job.events", job=record.job_id, since=stored[-1].seq)
+        assert after_last.data == {"events": []}
