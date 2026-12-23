@@ -4,18 +4,19 @@ import sys
 import textwrap
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Generator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
 from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.backends.proc import is_locked, terminate_tree
 from subledger.core import canonical_json, sha256_file
 from subledger.jobs.events import Event, StateEvent, read_events
 from subledger.jobs.models import JobRecord, JobState, SubmitRequest
 from subledger.jobs.runner import InlineRunner, run_worker
-from subledger.jobs.service import submit_job
+from subledger.jobs.service import cancel_job, submit_job
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -25,6 +26,15 @@ from subledger.testing.project import make_project, write_task
 from subledger.testing.splits import write_split_pair
 
 LABELS = ["meals", "office_supplies", "software", "travel", "utilities"]
+
+# A process that holds the lock named by its first argument until it is killed.
+HOLD_LOCK = (
+    "import sys, time; from pathlib import Path; from subledger.backends.proc import hold_lock\n"
+    "with hold_lock(Path(sys.argv[1]), wait_seconds=5) as taken:\n"
+    "    if not taken:\n"
+    "        sys.exit(1)\n"
+    "    time.sleep(120)\n"
+)
 
 # A backend that a worker process can load through a real entry point. It trains nothing:
 # a job runs until `<project>/gate` exists. With `<project>/hang`, `cancel` does nothing and
@@ -36,11 +46,7 @@ from pathlib import Path
 
 from subledger.testing.fake_backend import FakeBackend
 
-_CHILD = (
-    "import sys, time; from pathlib import Path; from subledger.backends.proc import hold_lock\\n"
-    "with hold_lock(Path(sys.argv[1])):\\n"
-    "    time.sleep(120)\\n"
-)
+_CHILD = @HOLD_LOCK@
 
 
 class GateBackend(FakeBackend):
@@ -77,6 +83,7 @@ class SlowBackend(GateBackend):
 class Bench:
     project: Project
     task: TaskSpec
+    submitted: list[str] = field(default_factory=list[str])
 
     @property
     def root(self) -> Path:
@@ -128,7 +135,21 @@ class Bench:
             runner or InlineRunner(backend, poll_interval_ms=1),
         )
         assert isinstance(result.data, JobRecord)
+        self.submitted.append(result.data.job_id)
         return result.data
+
+    def end_jobs(self) -> None:
+        """Leave no process behind, however far the test got."""
+        for job_id in self.submitted:
+            record = cancel_job(self.project, job_id, grace_seconds=0).data
+            lock = self.project.paths().job_dir(job_id) / "worker.lock"
+            # An ended job can still have a worker, one that stopped answering for instance.
+            if record is not None and record.worker_pid is not None and is_locked(lock):
+                terminate_tree(
+                    record.worker_pid,
+                    is_running=lambda path=lock: is_locked(path),
+                    grace_seconds=0,
+                )
 
     def queue(self, backend: BackendProtocol | None = None) -> JobRecord:
         """Submit with a runner that starts nothing, so the job stays `queued`."""
@@ -168,9 +189,11 @@ def until(done: Callable[[], bool], seconds: float = 60.0) -> None:
 
 
 @pytest.fixture
-def bench(tmp_path: Path) -> Bench:
+def bench(tmp_path: Path) -> Generator[Bench]:
     project = make_project(tmp_path)
-    return Bench(project, load_task_file(write_task(project)))
+    made = Bench(project, load_task_file(write_task(project)))
+    yield made
+    made.end_jobs()
 
 
 @pytest.fixture
@@ -181,7 +204,9 @@ def plugin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], None
         home = tmp_path / "plugin"
         info = home / "subledger_job_plugin-1.0.dist-info"
         info.mkdir(parents=True)
-        (home / "subledger_job_plugin.py").write_text(textwrap.dedent(_PLUGIN), encoding="utf-8")
+        (home / "subledger_job_plugin.py").write_text(
+            textwrap.dedent(_PLUGIN.replace("@HOLD_LOCK@", repr(HOLD_LOCK))), encoding="utf-8"
+        )
         (info / "METADATA").write_text("Name: subledger-job-plugin\nVersion: 1.0\n", "utf-8")
         (info / "entry_points.txt").write_text(
             "[subledger.backends]\n"

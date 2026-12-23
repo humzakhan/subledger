@@ -77,7 +77,7 @@ def test_req_013_31_job_events_withholds_backend_log_text(bench, privacy_class: 
     text may quote a row (REQ-013-30, SPEC-008 RISK-04), so `job events` withholds it for every
     privacy class; the run directory keeps it."""
     task = write_task(bench.project, "classify-logged", privacy_class=privacy_class)
-    bench = Bench(bench.project, load_task_file(task))
+    bench = Bench(bench.project, load_task_file(task), bench.submitted)
     sentinel = "zqrowsentinel"
 
     class Talkative(FakeBackend):
