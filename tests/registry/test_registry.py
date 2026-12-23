@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -81,9 +82,18 @@ def test_req_010_01_loads_packaged_file(tmp_path: Path) -> None:
 
     uv = shutil.which("uv")
     assert uv is not None
-    # The build may fetch hatchling from the package index, as `uv sync` does.
+    # No download: hatchling is locked in the dev group, so this environment builds the wheel.
+    build = [
+        uv,
+        "build",
+        "--wheel",
+        "--no-build-isolation",
+        "--offline",
+        "--python",
+        sys.executable,
+    ]
     done = subprocess.run(
-        [uv, "build", "--wheel", "--out-dir", str(tmp_path / "dist"), str(_ROOT)],
+        [*build, "--out-dir", str(tmp_path / "dist"), str(_ROOT)],
         capture_output=True,
         text=True,
         check=False,

@@ -10,7 +10,14 @@ from subledger.core.fsio import atomic_write_text
 from subledger.core.ids import sha256_bytes
 from subledger.storage.fsperm import private_mkdir
 
-__all__ = ["StoreBinding", "binding_path", "read_binding", "user_data_dir", "write_binding"]
+__all__ = [
+    "StoreBinding",
+    "binding_path",
+    "read_binding",
+    "user_cache_dir",
+    "user_data_dir",
+    "write_binding",
+]
 
 
 class StoreBinding(BaseModel):
@@ -26,6 +33,11 @@ class StoreBinding(BaseModel):
 def user_data_dir() -> Path:
     """Return the fixed per-user data directory of Subledger."""
     return Path(platformdirs.user_data_dir("subledger"))
+
+
+def user_cache_dir(app: str) -> Path:
+    """Return the per-user cache directory of `app`. Nothing is created."""
+    return Path(platformdirs.user_cache_dir(app))
 
 
 def binding_path(root: Path) -> Path:
