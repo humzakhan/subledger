@@ -1,1 +1,1 @@
-"""Job support. M0 holds the budget reservation arithmetic only; the rest is M1."""
+"""Training jobs: their files, events, worker and service (SPEC-008). No budget ledger yet."""

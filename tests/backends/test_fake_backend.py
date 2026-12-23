@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from subledger.backends import JobSpec, load_predictor, verify_manifest
+from subledger.backends import JobSpec, load_predictor, read_dev_predictions, verify_manifest
+from subledger.backends.predictions import DEV_PREDICTIONS_FILE
 from subledger.core import ErrorCode, SubledgerError, canonical_json
 from subledger.testing.fake_backend import FakeBackend, make_fake_backend
 
@@ -89,5 +90,8 @@ def test_req_009_22_fake_backend_controls(tmp_path: Path) -> None:
         manifests.append((handle, (dest / "manifest.json").read_bytes()))
     assert manifests[0] == manifests[1]
     assert (tmp_path / "first" / "weights.safetensors").is_file()
+    # A successful job hands over dev predictions (REQ-008-27). No row is read, so it holds none.
+    assert DEV_PREDICTIONS_FILE in [entry.path for entry in manifest.files]
+    assert read_dev_predictions(tmp_path / "first" / DEV_PREDICTIONS_FILE) == []
     predictor = load_predictor(tmp_path / "first")  # through the registered entry point
     assert predictor.predict([{"description": "x"}]) == [{"label": "meals", "confidence": 1.0}]

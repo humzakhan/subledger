@@ -190,7 +190,7 @@ tool, except the excluded ones.
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
-EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show"})
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
@@ -231,9 +231,9 @@ M1 tools, built with their operations:
 | `eval_report` | research | `eval.report` | `{run}` | `Report` |
 | `job_status` | research | `job.status` | `{job}` | `JobRecord` |
 | `job_wait` | research | `job.wait` | `{job, timeout_s?}` | `JobRecord` |
-| `job_events` | research | `job.events` | `{job, since?}` | `list[Event]` |
+| `job_events` | research | `job.events` | `{job, since?}` | `{events: list[Event]}`, backend log text withheld for every privacy class (REQ-013-30) |
 | `job_cancel` | research | `job.cancel` | `{job}` | `JobRecord` |
-| `job_list` | research | `job.list` | `{run?}` | `list[JobRecord]` |
+| `job_list` | research | `job.list` | `{run?}` | `{jobs: list[JobRecord]}` |
 
 Any other operation that a later milestone adds to `OPERATIONS` also gets a tool, unless it is on the
 excluded list.
@@ -390,7 +390,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-013-28** `[REQ-013-28]` `tests/surfaces/test_mcp_manifest.py::test_req_013_28_no_mcp_import`
 - **AC-013-29** `[REQ-013-29]` `tests/surfaces/test_mcp_server.py::test_req_013_29_stdio_server_profiles`
 - **AC-013-30** `[REQ-013-30]` `tests/surfaces/test_mcp_server.py::test_req_013_30_delimited_data_field`
-- **AC-013-31** `[REQ-013-31]` `tests/surfaces/test_mcp_server.py::test_req_013_31_local_only_results_have_no_row_text`
+- **AC-013-31** `[REQ-013-31]` `tests/surfaces/test_mcp_server.py::test_req_013_31_local_only_results_have_no_row_text`, `tests/jobs/test_commands.py::test_req_013_31_job_events_withholds_backend_log_text`
 - **AC-013-32** `[REQ-013-32]` `tests/surfaces/test_mcp_server.py::test_req_013_32_resources_limited`
 - **AC-013-33** `[REQ-013-33]` `tests/surfaces/test_local_api.py::test_req_013_33_localhost_and_token`
 - **AC-013-34** `[REQ-013-34]` `tests/surfaces/test_local_api.py::test_req_013_34_envelope_bodies_no_approval_route`

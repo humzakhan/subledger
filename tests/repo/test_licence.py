@@ -80,22 +80,35 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         "fakeref": "licence_unknown",
     }
 
-    # A pinned line admits them, for its own version only.
-    pins = (
+    # A pinned line admits them, for its own version only, and only when its note cites an ADR.
+    uncited = (
         "fakenone==1.0: none declared | reviewed\n"
         "fakeclosed==1.0: Proprietary | reviewed\n"
-        "fakeref==0.9: LicenseRef-Vendor | an older version\n"
+        "fakeref==1.0: LicenseRef-Vendor | reviewed\n"
     )
-    codes = {
-        f.package: f.code
-        for f in licence_scan.scan(lock, licence_scan.parse_allowlist(names + pins), path)
-    }
-    assert codes == {
-        "fakeagpl": "licence_agpl",
-        "fakegone": "licence_metadata_missing",
-        "fakeold": "licence_metadata_missing",
+    cited = uncited.replace("| reviewed", "| reviewed, ADR-025")
+    absent = {"fakegone": "licence_metadata_missing", "fakeold": "licence_metadata_missing"}
+    unpinned = {
+        "fakenone": "licence_unknown",
+        "fakeclosed": "licence_proprietary",
         "fakeref": "licence_unknown",
     }
+    expected = {
+        uncited: unpinned,
+        cited: {},
+        cited.replace("fakeref==1.0", "fakeref==0.9"): {"fakeref": "licence_unknown"},
+        # An ADR that does not exist, and a longer word that only holds the letters.
+        cited.replace("ADR-025", "ADR-999"): unpinned,
+        cited.replace("ADR-025", "BADR-1234x"): unpinned,
+        # The citation belongs in the note, after `|`.
+        cited.replace("Proprietary | reviewed, ADR-025", "Proprietary ADR-025 | reviewed"): {
+            "fakeclosed": "licence_proprietary"
+        },
+    }
+    for pins, refused in expected.items():
+        allowlist = licence_scan.parse_allowlist(names + pins)
+        codes = {f.package: f.code for f in licence_scan.scan(lock, allowlist, path)}
+        assert codes == {"fakeagpl": "licence_agpl", **absent, **refused}
 
     with pytest.raises(ValueError, match="review note"):
         licence_scan.parse_allowlist("fakegpl\n")
@@ -151,6 +164,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     assert codes(cuda_only, "nvidia-fake: reviewed, ADR-022\n" + maconly) == {
         "nvidia-fake": "licence_nvidia"
     }
+    # The citation is a whole ADR id in the note, after `|`.
+    for wrong in ("| ADR-0221, ADR-025", "ADR-022 | ADR-025"):
+        allow = nvidia.replace("| ADR-022", wrong) + maconly
+        assert codes(cuda_only, allow) == {"nvidia-fake": "licence_nvidia"}, wrong
     from_core = _PLATFORM_LOCK.replace(
         "CORE_DEPENDENCIES", 'dependencies = [{ name = "nvidia-fake" }]'
     )
@@ -165,6 +182,10 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
         "maconly": "licence_agpl"
     }
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
+    # ADR-025 there too: a line that records no declared licence needs an ADR.
+    undeclared = "maconly==1.0: none declared | reviewed\n"
+    assert codes(cuda_only, nvidia + undeclared) == {"maconly": "licence_unknown"}
+    assert codes(cuda_only, nvidia + undeclared.replace("reviewed", "ADR-025")) == {}
     with pytest.raises(ValueError, match="licence \\| review note"):
         licence_scan.parse_allowlist("maconly==1.0: MIT\n")
 

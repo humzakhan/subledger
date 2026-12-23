@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -64,6 +65,17 @@ def _code(tmp_path: Path, *entries: dict[str, object], **top: object) -> ErrorCo
     return caught.value.code
 
 
+def _check_build_backend_pin() -> None:
+    """Tests make no network calls (AGENTS section 6), so the wheel is built with
+    `--no-build-isolation --offline` and the build backend is a pinned dev dependency."""
+    project = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    pins = [e for e in project["dependency-groups"]["dev"] if e.startswith("hatchling")]
+    assert len(pins) == 1
+    name, _, version = pins[0].partition("==")
+    lock = tomllib.loads((_ROOT / "uv.lock").read_text(encoding="utf-8"))
+    assert [p["version"] for p in lock["package"] if p["name"] == name] == [version]
+
+
 def test_req_010_01_loads_packaged_file(tmp_path: Path) -> None:
     """REQ-010-01: `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry`
     objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed
@@ -80,6 +92,7 @@ def test_req_010_01_loads_packaged_file(tmp_path: Path) -> None:
     with pytest.raises(SubledgerError, match="duplicate key"):
         load_registry(twice)
 
+    _check_build_backend_pin()
     uv = shutil.which("uv")
     assert uv is not None
     # No download: hatchling is locked in the dev group, so this environment builds the wheel.
