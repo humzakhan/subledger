@@ -79,3 +79,22 @@ def test_req_003_23_history_is_never_lost(tmp_path: Path, monkeypatch: pytest.Mo
         save_task(tmp_path, spec.model_copy(update={"version": 4}))
     assert refused.value.code is ErrorCode.E_VALIDATION
     assert (history / "v4.yaml").read_bytes() == b"of another save"
+
+
+def test_req_003_23_hand_edit_is_not_saved_over(tmp_path: Path) -> None:
+    """REQ-003-23: saving an unchanged spec refuses when `task.yaml` was edited by hand without a
+    new version, and leaves the edit in place."""
+    spec = load_task_file(EXAMPLE)
+    first = save_task(tmp_path, spec)
+    # A comment is not an edit of the task.
+    first.path.write_bytes(b"# a note\n" + first.path.read_bytes())
+    assert not save_task(tmp_path, spec).created
+
+    edited = load_task_file(first.path).model_copy(update={"description": "Edited by hand."})
+    other = save_task(tmp_path / "scratch", edited).path.read_bytes()
+    first.path.write_bytes(other)
+    with pytest.raises(SubledgerError) as refused:
+        save_task(tmp_path, spec)
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert "history/v1.yaml" in refused.value.message
+    assert first.path.read_bytes() == other
