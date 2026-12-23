@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,8 +13,10 @@ from subledger.data import holdout
 from subledger.data.models import CarveRequest
 from subledger.storage.protected import ProtectedStore
 from subledger.storage.runs import RunStore
+from subledger.surfaces.mcp_calls import call_tool
+from subledger.surfaces.mcp_manifest import TOOLS
 from subledger.testing.project import DatasetRow, make_project, write_dataset
-from tests.cli.conftest import TASK, write_csv, write_task
+from tests.cli.conftest import TASK, LockedProject, write_csv, write_task
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
@@ -43,6 +46,14 @@ def _spy(monkeypatch: pytest.MonkeyPatch, owner: object, name: str, calls: list[
 
 def _runs(root: Path) -> list[Path]:
     return [p for p in (root / "runs").rglob("*") if p.is_file()]
+
+
+def _tool(project: LockedProject, name: str, **arguments: object) -> dict[str, Any]:
+    """The envelope of one MCP tool call, without the stdio transport."""
+    tool = next(tool for tool in TOOLS if tool.name == name)
+    arguments["project"] = str(project.root)
+    line, _ = call_tool(tool, arguments, on_unexpected=lambda _: None)
+    return json.loads(line)
 
 
 def test_req_013_14_step_order_and_codes(locked, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -142,7 +153,8 @@ def test_req_013_16_requires_locked_holdout(
 def test_req_013_42_rung_selection(locked) -> None:
     """REQ-013-42: `run start` MUST take `--rung` (default `tfidf_logreg`), record it as
     `serving_rung`, submit the job through the job runner to the backend the plan names, and
-    refuse a blocked rung before any file is written."""
+    refuse a blocked rung before any file is written. The MCP `task_run` tool MUST take the same
+    `rung`, and `task_plan` MUST take `family` as `task plan --family` does."""
     project = locked()
     base = ["--task", TASK, "--dataset", project.dataset_id]
     for args, code in (
@@ -152,6 +164,16 @@ def test_req_013_42_rung_selection(locked) -> None:
         refused = project.run("run", "start", *base, *args)
         assert refused.error_code == code, refused.stdout
         assert not _runs(project.root), args
+
+    tool_run = {"task": TASK, "datasets": [project.dataset_id]}
+    blocked = _tool(project, "task_run", **tool_run, rung="reranker")
+    assert blocked["errors"][0]["code"] == "E_BACKEND_UNAVAILABLE", blocked
+    assert not _runs(project.root)
+
+    pinned = _tool(project, "task_plan", task=TASK, family="reranker")["data"]["rungs"]
+    command = project.run("task", "plan", "--task", TASK, "--family", "reranker")
+    assert pinned == command.envelope["data"]["rungs"]  # `hardware` holds live memory readings
+    assert pinned != _tool(project, "task_plan", task=TASK)["data"]["rungs"]
 
     for args, rung in (([], "tfidf_logreg"), (["--rung", "majority"], "majority")):
         result = project.run("run", "start", *base, *args)
@@ -163,3 +185,11 @@ def test_req_013_42_rung_selection(locked) -> None:
         assert set(config["rungs"]) >= {"majority", "keyword_rules", "payee_lookup"}
         job = project.run("job", "status", result.envelope["job_id"]).envelope["data"]
         assert (job["run_id"], job["state"]) == (result.envelope["run_id"], "succeeded")
+
+    started = _tool(project, "task_run", **tool_run, rung="payee_lookup")
+    assert started["ok"], started
+    run_dir = project.root / "runs" / started["run_id"]
+    config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    assert (config["serving_rung"], config["rungs"][-1]) == ("payee_lookup", "payee_lookup")
+    assert "tfidf_logreg" not in config["rungs"]
+    assert (run_dir / "artifacts" / "payee_lookup" / "manifest.json").is_file()

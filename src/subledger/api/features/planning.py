@@ -207,18 +207,21 @@ FEATURE = Feature(
             "task_plan",
             "task.plan",
             "task plan",
-            "{task, project?}",
+            "{task, family?, project?}",
             "Plan",
-            "Show which rungs this machine can train and which one is next. Trains nothing.",
+            "Show which rungs this machine can train and which one is next. family pins one model "
+            "family (default auto). Trains nothing.",
             milestone="M1",
         ),
         tool(
             "task_run",
             "run.start",
             "run start",
-            "{task, datasets, backend?, seed?, params?, project?}",
+            "{task, datasets, backend?, seed?, rung?, params?, project?}",
             "RunStartResult",
-            "Train the models of a task on one or more datasets. params holds KEY=VALUE strings.",
+            "Train the comparators and one rung of a task on one or more datasets. rung is a "
+            "method or model id of task_plan, or auto (default tfidf_logreg). params holds "
+            "KEY=VALUE strings.",
         ),
         tool(
             "eval_report",
