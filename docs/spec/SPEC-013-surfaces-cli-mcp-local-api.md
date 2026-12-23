@@ -64,7 +64,7 @@ All commands accept `--json` and `--project`. `Out` is the Pydantic type of `dat
 |---|---|---|---|---|---|
 | `project init` | `PATH`, `--name TEXT`, `--budget-usd DECIMAL`, `--eval-quota INT`, `--min-cell-size INT` | `project.init` | y | n | `ProjectInfo` |
 | `data carve` | `--task`, `FILE` (omitted with `--resume`), `--provenance real\|synthetic`, `--mapping-file PATH`, `--resume` | `data.carve` | y | n | `ImportResult` |
-| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--seed INT` (default 1337), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | n | `RunStartResult` |
+| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--seed INT` (default 1337), `--rung NAME` (default `tfidf_logreg`), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | n | `RunStartResult` |
 | `eval run` | `--task`, `--run` | `eval.run` | y | n | `Report` (`ReportRef` in `--json` and human output for a `local_only` task) |
 | `model promote` | `--task`, `--run` | `model.promote` | y | n | M0: refusal only (`E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL` or `E_APPROVAL_REQUIRED`; SPEC-007) |
 | `predict run` | `--task`, `--run`, `--input JSON` or `--file PATH` (JSON object, JSON array, or JSON Lines) | `predict.run` | y (writes the protected output file) | n | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
@@ -201,7 +201,7 @@ M0 tools:
 | `predict` | use | `predict.run` | `predict run` | `{task, run, input?, file?, project?}` | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
 | `project_init` | research | `project.init` | `project init` | `{path, name?}` | `ProjectInfo` |
 | `data_carve` | research | `data.carve` | `data carve` | `{task, file?, provenance, mapping_file?, resume?, project?}` | `ImportResult` |
-| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, params?, project?}` (`params`: a list of `"KEY=VALUE"` strings, as `--param`; R-10 F-10-10) | `RunStartResult` |
+| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, rung?, params?, project?}` (`rung`: as `--rung`; `params`: a list of `"KEY=VALUE"` strings, as `--param`; R-10 F-10-10) | `RunStartResult` |
 | `eval_run` | research | `eval.run` | `eval run` | `{task, run, project?}` | `ReportRef` for a `local_only` task, `Report` otherwise |
 | `commands` | research | `meta.commands` | `commands` | `{}` | `CommandCatalog` |
 | `schema` | research | `meta.schema` | `schema` | `{type}` | JSON Schema object |
@@ -227,7 +227,7 @@ M1 tools, built with their operations:
 | Tool | Profile | Operation | Input | Output |
 |---|---|---|---|---|
 | `submit_correction` | use | `data.correct` | `{task, row_id, correct_output}` | `CorrectionResult` |
-| `task_plan` | research | `task.plan` | `{task}` | `Plan` (SPEC-011) |
+| `task_plan` | research | `task.plan` | `{task, family?}` (as `--family`) | `Plan` (SPEC-011) |
 | `eval_report` | research | `eval.report` | `{run}` | `Report` |
 | `job_status` | research | `job.status` | `{job}` | `JobRecord` |
 | `job_wait` | research | `job.wait` | `{job, timeout_s?}` | `JobRecord` |
@@ -329,7 +329,7 @@ in profile `use` and its `run` input becomes optional (the champion).
 - **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run the binding check (step 4), privacy (step 7) and every validation before `RunStore.create`, MUST NOT write any file under `runs/` for a failure in steps 1 to 9, MUST write `runs/<run_id>/failed.json` for a failure after `RunStore.create`, and MUST let `RunStore.create` generate the only run ID.
 - **REQ-013-15** `[M1]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-16** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST fail with `E_HOLDOUT_NOT_LOCKED` when the task has no completed carve (including a pending one), and `run start` MUST NOT materialize a dataset in that case.
-- **REQ-013-17** `[M1 · S-M1-09]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-17** `[M1 · S-M1-09]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/<rung>/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-18** `[M1 · S-M1-09]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-19** `[M0 · S-M0-10]` `predict run` MUST validate inputs against `input_schema` (an error message never holds an input value), MUST flag `needs_review` with the same `decide` function and the same stored dev threshold that `eval run` uses, MUST return `E_NEEDS_REVIEW` (exit 6) when any item is flagged, and for a `local_only` task MUST return a `PredictSummary` with counts and a `result_ref` and print no label or input text, writing the raw items only under the protected `outputs/` directory (REQ-013-35).
 - **REQ-013-20** `[withdrawn]` Withdrawn, merged into REQ-007-19 (ADR-017). The ID stays so links and tests keep resolving.
@@ -357,7 +357,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-013-40** `[M1 · S-M1-09]` The command paths MUST equal the M0 table of section 1.3 plus the M1 table of section 1.11, with matching `operation`, `mutating` and `costly`; this replaces the set rule of REQ-013-02.
 - **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show` and `data.import` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
-- **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written.
+- **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written. The MCP `task_run` tool MUST take the same `rung`, and `task_plan` MUST take `family` as `task plan --family` does, so an agent can train every rung the plan allows.
 - **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
 - **REQ-013-44** `[M1 · S-M1-12]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs.
 
