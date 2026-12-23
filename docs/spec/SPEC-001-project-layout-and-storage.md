@@ -606,7 +606,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-001-43** `[M1 · S-M1-01]` The protected schema MUST add the `approvals` and `receipts` tables of SPEC-007 section 1.6, and opening a store of an earlier version MUST add them without changing an existing row.
 - **REQ-001-44** `[M1 · S-M1-01]` Each feature MUST register its operations, commands and MCP tools in its own module under `subledger.api.features`, and `OPERATIONS`, `COMMANDS` and `TOOLS` MUST be built from those modules and MUST refuse a duplicate name.
 - **REQ-001-45** `[M1 · S-M1-10]` `subledger-guard` MUST run its Python by an absolute interpreter path with `-I`, in a cleared environment that holds only the variables the guard defines, so a caller's `PATH`, `HOME`, `PYTHON*`, `LD_*` or `DYLD_*` value and a module in the caller's directory have no effect.
-- **REQ-001-46** `[M1 · S-M1-10]` `subledger-guard` MUST run nothing when its interpreter, its own file, any `sys.path` entry or a parent directory of one is owned by a user other than the store user or root, or is writable by group or others.
+- **REQ-001-46** `[M1 · S-M1-10]` `subledger-guard` MUST run nothing when its interpreter, its own file, any `sys.path` entry or a parent directory of one is owned by a user other than the store user or root, is writable by group or others, or (for the interpreter and the guard file) has more than one hard link. The T2 setup script MUST NOT grant access recursively over a directory the agent can write; it sets the `tasks/` access on that directory only, with inherited entries, when the project is first made.
 - **REQ-001-47** `[M1 · S-M1-10]` Every `sudo` rule the T2 setup script writes MUST keep `env_reset`, and MUST NOT hold `SETENV`, `env_keep` or `!env_reset`.
 
 ## 3 Acceptance
@@ -638,10 +638,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-001-31** `[REQ-001-31]` `tests/storage/test_protected.py::test_req_001_31_binding_record_reopen_and_exchanged_ids`
 - **AC-001-32** `[REQ-001-32]` `tests/storage/test_protected.py::test_req_001_32_controls_and_frozen_gate_in_protected_store`
 - **AC-001-33** `[REQ-001-33]` `tests/storage/test_leakscan.py::test_req_001_33_finds_sentinel_in_snappy_parquet_and_sqlite`
-- **AC-001-34** `[REQ-001-34]` `tests/isolation/test_t2_setup.py::test_req_001_34_wsl_setup_plan`
+- **AC-001-34** `[REQ-001-34]` `tests/isolation/test_t2_setup.py::test_req_001_34_wsl_setup_plan`, `tests/isolation/test_t2_setup.py::test_req_001_34_apply_stops_when_the_agent_has_another_rule`, `tests/isolation/test_t2_setup.py::test_req_001_34_a_second_apply_grants_nothing`, `tests/isolation/test_t2_setup.py::test_req_001_34_a_broken_wsl_conf_is_a_usage_error`
 - **AC-001-35** `[REQ-001-35]` `tests/isolation/test_t2_setup.py::test_req_001_35_macos_setup_plan`
 - **AC-001-36** `[REQ-001-36]` `tests/isolation/test_guard.py::test_req_001_36_allowlist_and_agent_mode`
-- **AC-001-37** `[REQ-001-37]` `tests/core/test_inputs.py::test_req_001_37_paths_confined`
+- **AC-001-37** `[REQ-001-37]` `tests/core/test_inputs.py::test_req_001_37_paths_confined`, `tests/cli/test_task_paths.py::test_req_001_37_task_files_confined`, `tests/cli/test_task_paths.py::test_req_001_37_leftover_temp_does_not_block`, `tests/cli/test_task_paths.py::test_req_001_37_missing_and_new_folders`
 - **AC-001-38** `[REQ-001-38]` `tests/isolation/test_t2_proof.py::test_req_001_38_agent_cannot_read_holdout_or_scorer`
 - **AC-001-39** `[REQ-001-39]` `tests/repo/test_pyproject.py::test_req_001_39_extras_markers_and_banned`
 - **AC-001-40** `[REQ-001-40]` `tests/repo/test_licence.py::test_req_001_40_cuda_exception_and_other_platforms`

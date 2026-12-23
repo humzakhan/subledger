@@ -286,3 +286,21 @@ def test_req_013_37_unknown_arguments_rejected(serve: Serve, tmp_path: Path) -> 
         assert "987654" not in json.dumps(envelope)
         assert not target.exists()
     server.close()
+
+
+def test_req_013_45_no_project_init_under_guard(
+    serve: Serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-013-45: When `SUBLEDGER_AGENT=1` is already in its environment at start, as under
+    `subledger-guard`, `mcp serve` MUST NOT list or run `project_init`: a call to it returns
+    `E_APPROVAL_REQUIRED` and creates nothing."""
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+    server = serve("--profile", "research")
+    listed = [t["name"] for t in server.request("tools/list")["result"]["tools"]]
+    assert listed == [name for name in _RESEARCH if name != "project_init"]
+    target = tmp_path / "new-project"
+    envelope = server.call("project_init", {"path": str(target)})
+    [error] = envelope["errors"]
+    assert error["code"] == "E_APPROVAL_REQUIRED"
+    assert not target.exists()
+    server.close()

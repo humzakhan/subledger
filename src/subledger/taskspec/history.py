@@ -1,6 +1,5 @@
 """Save a task spec with an immutable copy of every version (SPEC-003 section 1.1)."""
 
-import os
 import re
 from pathlib import Path
 from typing import Final, override
@@ -9,7 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.core.fsio import atomic_write_bytes
+from subledger.taskspec.files import read_task_bytes, remove_stale_temps, write_task_bytes
 from subledger.taskspec.loader import TaskSpecError, TaskSpecIssue, load_task_text, spec_hash
 from subledger.taskspec.models import TaskSpec
 
@@ -64,36 +63,29 @@ def _read(data: bytes, task: str, label: str) -> TaskSpec:
         raise TaskSpecError(err.code, f"{label} is not a valid task spec.", err.issues) from err
 
 
-def _write_version(path: Path, data: bytes) -> None:
+def _write_version(path: Path, data: bytes, *, root: Path, store: Path | None) -> None:
     """Create a history file. One that exists is never replaced."""
-    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        handle = path.open("xb")
+        write_task_bytes(path, data, root=root, store=store, exclusive=True)
     except FileExistsError as err:
         message = (
             f"history/{path.name} was written by another save, so nothing was written. Read it, "
             "then save with a higher version if the two differ."
         )
         raise SubledgerError(ErrorCode.E_VALIDATION, message) from err
-    try:
-        with handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-    except BaseException:
-        path.unlink(missing_ok=True)  # half a file would block every later save
-        raise
     path.chmod(0o444)  # read-only; on Windows this sets the read-only attribute
 
 
-def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
+def save_task(project_root: Path, spec: TaskSpec, *, store: Path | None = None) -> SavedTask:
     """Write `tasks/<name>/task.yaml` and `history/v<version>.yaml` (REQ-003-23).
 
     An unchanged spec writes no new version. A changed spec needs a higher version than the
     latest one, else `TaskSpecError` with `version_not_incremented`. A version in `task.yaml`
     with no history file counts as saved, and gets its file before `task.yaml` is written. A
     `task.yaml` that differs from the history file of its version in more than comments and
-    layout raises `E_VALIDATION`, and nothing is written.
+    layout raises `E_VALIDATION`, and nothing is written. `store` is the project's protected
+    store: an agent session refuses a task file that leads there or out of the project
+    (REQ-001-37).
     """
     folder = project_root / "tasks" / spec.name
     current = folder / "task.yaml"
@@ -101,20 +93,23 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
     data = _render(spec)
     new_hash = spec_hash(load_task_text(data.decode(), spec.name))  # invalid: nothing is written
 
-    on_disk = current.read_bytes() if current.is_file() else None
+    on_disk = read_task_bytes(current, root=project_root, store=store)
+    remove_stale_temps(history, root=project_root, store=store)  # before a history file is read
     edited = None if on_disk is None else _read(on_disk, spec.name, "task.yaml")
     base = _latest(history)
-    previous = None if base is None else _read(base.read_bytes(), spec.name, f"history/{base.name}")
+    previous = None
+    if base is not None:
+        kept = read_task_bytes(base, root=project_root, store=store) or b""  # b"" fails to load
+        previous = _read(kept, spec.name, f"history/{base.name}")
     unkept: Path | None = None  # the history file that the version in `task.yaml` still lacks
     if edited is not None:
         own = history / f"v{edited.version}.yaml"
-        if not own.exists():
+        own_bytes = read_task_bytes(own, root=project_root, store=store)
+        if own_bytes is None:
             unkept = own
             if previous is None or edited.version > previous.version:
                 base, previous = current, edited  # written by hand or copied in: it is the latest
-        elif spec_hash(_read(own.read_bytes(), spec.name, f"history/{own.name}")) != spec_hash(
-            edited
-        ):
+        elif spec_hash(_read(own_bytes, spec.name, f"history/{own.name}")) != spec_hash(edited):
             message = (
                 f"task.yaml was edited by hand and differs from history/{own.name}. Give it a "
                 "higher version, or restore it from that file."
@@ -129,14 +124,15 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
         raise TaskSpecError(ErrorCode.E_TASK_SPEC_INVALID, message, [issue])
 
     if unkept is not None and on_disk is not None:
-        _write_version(unkept, on_disk)
+        _write_version(unkept, on_disk, root=project_root, store=store)
     if not unchanged:
         # The history file goes first and is created exclusively: the loser of a race between
         # two saves stops here. After a crash `task.yaml` is behind, and saving again completes it.
-        _write_version(history_path, data)
-        atomic_write_bytes(current, data)
+        _write_version(history_path, data, root=project_root, store=store)
+        write_task_bytes(current, data, root=project_root, store=store)
     elif edited is None or spec_hash(edited) != new_hash:
-        atomic_write_bytes(current, history_path.read_bytes())  # missing, or behind its history
+        kept = read_task_bytes(history_path, root=project_root, store=store)
+        write_task_bytes(current, kept or data, root=project_root, store=store)  # same content
     return SavedTask(
         path=current, history_path=history_path, spec_hash=new_hash, created=not unchanged
     )
