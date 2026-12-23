@@ -92,14 +92,19 @@ class TorchBackend:
         """Why this machine cannot run a job, or None when it can."""
         raise NotImplementedError
 
+    def unavailable_methods(self) -> Mapping[str, str]:
+        """The methods a ready machine still cannot run, each with the reason."""
+        return {}
+
     def capabilities(self) -> Capabilities:
         reason = self.not_ready_reason()
+        unavailable = self.unavailable_methods()
         return Capabilities(
             name=self.name,
             version=_VERSION,
             data_leaves_machine=False,
             requires_network=False,
-            methods=list(self.methods),
+            methods=[name for name in self.methods if name not in unavailable],
             hardware=list(self.hardware),
             max_params=MAX_PARAMS,
             supports_cancel=True,
@@ -128,6 +133,11 @@ class TorchBackend:
         if reason is not None:
             raise SubledgerError(
                 ErrorCode.E_BACKEND_UNAVAILABLE, f"{self.name} is not ready.", reason
+            )
+        refusal = self.unavailable_methods().get(job.method)
+        if refusal is not None:
+            raise SubledgerError(
+                ErrorCode.E_BACKEND_UNAVAILABLE, refusal, "Use another method on this machine."
             )
         self._source.present(entry)  # the worker checks the hashes
         if self.estimate(job).quote_micro_usd > job.budget_cap_micro_usd:

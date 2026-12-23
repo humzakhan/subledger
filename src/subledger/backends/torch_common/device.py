@@ -52,7 +52,9 @@ def limit_vram() -> int:
 
 
 def compute_dtype(device: str) -> Dtype:
-    """`bfloat16`, or `float16` on a CUDA card without native `bfloat16` (before Ampere)."""
+    """`bfloat16`, or `float16` on a CUDA card without native `bfloat16` (before Ampere).
+
+    `lora` refuses a `float16` card."""
     if device != "cuda":
         return "bfloat16"
     torch = load_ml("torch")

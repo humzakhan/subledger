@@ -21,7 +21,7 @@ from subledger.backends import (
 )
 from subledger.backends.base import wait_for_job
 from subledger.backends.conformance import WORKER_GROUP
-from subledger.backends.local_cuda import METHODS, LocalCudaBackend
+from subledger.backends.local_cuda import METHODS, LocalCudaBackend, probe_cuda
 from subledger.backends.proc import hold_lock, spawn_detached
 from subledger.backends.torch_common import backend as torch_backend
 from subledger.backends.torch_common.device import device_lock_path
@@ -336,3 +336,38 @@ def test_req_009_34_jobs_queue_for_the_device(
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "../GPU-1a_2 *?,1")
     lock = device_lock_path("cuda")
     assert (lock.name, lock.parent) == ("cuda-GPU-1a_2.lock", device_lock_path("cpu").parent)
+
+
+# What the CUDA probe subprocess imports instead of PyTorch: a card without native bf16.
+_NO_BF16_TORCH = """
+from types import SimpleNamespace
+
+cuda = SimpleNamespace(is_available=lambda: True, is_bf16_supported=lambda **kwargs: False)
+"""
+
+
+def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-009-34: `lora` MUST train adapters within 12 GB of video memory. On a card without
+    native bf16 `local-cuda` does not offer `lora` and refuses a `lora` job."""
+    require_extra()
+    pytest.importorskip("bitsandbytes")
+    registry, cache = tiny_models(tmp_path / "models")
+    root = tmp_path / "project"
+    write_split_pair(root / "inputs")
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "torch.py").write_text(_NO_BF16_TORCH, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(fake))  # read by the subprocess, not by this process
+    backend = LocalCudaBackend(root, registry_path=registry, cache_dir=cache)
+    probe_cuda.cache_clear()
+    try:
+        capabilities = backend.capabilities()
+        with pytest.raises(SubledgerError) as caught:
+            backend.submit(job_spec(root, method="lora", base_model=GENERATIVE))
+    finally:
+        probe_cuda.cache_clear()
+
+    assert (capabilities.ready, capabilities.methods) == (True, ["embedding_head"])
+    assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
+    assert "bf16" in caught.value.message
+    assert not (root / ".subledger").exists()
