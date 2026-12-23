@@ -204,6 +204,12 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "planner_reads_no_holdout"
+type = "forbidden"
+source_modules = ["subledger.planner"]
+forbidden_modules = ["subledger.scoring"]
+
+[[tool.importlinter.contracts]]
 name = "core_is_pure"
 type = "forbidden"
 source_modules = ["subledger.core"]
