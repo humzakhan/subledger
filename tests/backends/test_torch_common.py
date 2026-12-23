@@ -23,9 +23,12 @@ from subledger.backends.base import wait_for_job
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.local_cuda import METHODS, LocalCudaBackend, probe_cuda
 from subledger.backends.proc import hold_lock, spawn_detached
+from subledger.backends.rows import read_rows
 from subledger.backends.torch_common import backend as torch_backend
 from subledger.backends.torch_common.device import device_lock_path
-from subledger.backends.torch_common.method import load_method_predictor
+from subledger.backends.torch_common.lora import LORA
+from subledger.backends.torch_common.method import ModelConfig, TrainJob, load_method_predictor
+from subledger.backends.torch_common.params import load_settings
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, PrivacyClass, SubledgerError, canonical_json, sha256_file
 from subledger.testing.splits import write_split_pair
@@ -348,7 +351,8 @@ cuda = SimpleNamespace(is_available=lambda: True, is_bf16_supported=lambda **kwa
 
 def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-009-34: `lora` MUST train adapters within 12 GB of video memory. On a card without
-    native bf16 `local-cuda` does not offer `lora` and refuses a `lora` job."""
+    native bf16 `local-cuda` does not offer `lora`, and refuses a `lora` job, its training and
+    the load of its adapter."""
     require_extra()
     pytest.importorskip("bitsandbytes")
     registry, cache = tiny_models(tmp_path / "models")
@@ -371,3 +375,30 @@ def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
     assert "bf16" in caught.value.message
     assert not (root / ".subledger").exists()
+
+    # Past `submit`: training and adapter load refuse such a card themselves.
+    monkeypatch.setattr(
+        "subledger.backends.torch_common.lora.compute_dtype", lambda device: "float16"
+    )
+    settings = load_settings(job_spec(root, method="lora", base_model=GENERATIVE))
+    source = ModelSource(registry, cache)
+    weights = source.verified(source.entry(GENERATIVE))
+    rows = read_rows(root / "inputs" / "train.parquet", "category", settings.labels)
+    job = TrainJob(settings, weights, rows, tmp_path / "out", "cpu", 7, log=lambda line: None)
+    config = ModelConfig(
+        base_model=GENERATIVE,
+        revision=str(weights.entry.revision),
+        text_fields=settings.text_fields,
+        classes=settings.labels,
+        max_length=64,
+        batch_size=8,
+        dtype="bfloat16",
+    )
+    for call in (
+        lambda: LORA.train(job),
+        lambda: LORA.load(tmp_path / "out", config, weights, "cpu"),
+    ):
+        with pytest.raises(SubledgerError) as refused:
+            call()
+        assert refused.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
+        assert refused.value.hint == caught.value.hint

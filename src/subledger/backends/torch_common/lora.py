@@ -17,6 +17,7 @@ from typing import Final
 
 from subledger.backends.torch_common.device import Dtype, compute_dtype
 from subledger.backends.torch_common.method import (
+    USE_ANOTHER_METHOD,
     Method,
     ModelConfig,
     TrainJob,
@@ -44,7 +45,7 @@ def needs_four_bit(params_total: int | None) -> bool:
 def _require_bf16(device: str) -> Dtype:
     dtype = compute_dtype(device)
     if dtype != "bfloat16":
-        raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, NEEDS_BF16)
+        raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, NEEDS_BF16, USE_ANOTHER_METHOD)
     return dtype
 
 

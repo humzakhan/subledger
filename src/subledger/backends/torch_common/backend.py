@@ -37,7 +37,7 @@ from subledger.backends.local_cpu import jobfiles
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
 from subledger.backends.torch_common.device import CUBLAS_ENV
-from subledger.backends.torch_common.method import Method
+from subledger.backends.torch_common.method import USE_ANOTHER_METHOD, Method
 from subledger.backends.torch_common.ml import OFFLINE_ENV
 from subledger.backends.torch_common.params import load_settings
 from subledger.backends.torch_common.weights import ModelSource
@@ -136,9 +136,7 @@ class TorchBackend:
             )
         refusal = self.unavailable_methods().get(job.method)
         if refusal is not None:
-            raise SubledgerError(
-                ErrorCode.E_BACKEND_UNAVAILABLE, refusal, "Use another method on this machine."
-            )
+            raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, refusal, USE_ANOTHER_METHOD)
         self._source.present(entry)  # the worker checks the hashes
         if self.estimate(job).quote_micro_usd > job.budget_cap_micro_usd:
             raise SubledgerError(
