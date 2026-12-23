@@ -1,4 +1,4 @@
-"""REQ-001-30: the licence scan denies AGPL, GPL, unknown and uninstalled packages."""
+"""REQ-001-30 and REQ-001-40: denied and uninstalled licences, NVIDIA and other platforms."""
 
 import tomllib
 from pathlib import Path
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _install_fake(site: Path, name: str, version: str, headers: list[str]) -> None:
-    dist_info = site / f"{name}-{version}.dist-info"
+    dist_info = site / f"{name.replace('-', '_')}-{version}.dist-info"
     dist_info.mkdir(parents=True)
     lines = ["Metadata-Version: 2.1", f"Name: {name}", f"Version: {version}", *headers]
     (dist_info / "METADATA").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -68,3 +68,81 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
 
     with pytest.raises(ValueError, match="review note"):
         licence_scan.parse_allowlist("fakegpl\n")
+
+
+_PLATFORM_LOCK = """
+[[package]]
+name = "proj"
+version = "1"
+source = { editable = "." }
+dependencies = [{ name = "corelib" }]
+
+[package.optional-dependencies]
+cuda = [{ name = "nvidia-fake", marker = "sys_platform == 'linux'" }]
+mlx = [{ name = "maconly", marker = "sys_platform == 'darwin'" }]
+
+[[package]]
+name = "corelib"
+version = "1.0"
+CORE_DEPENDENCIES
+
+[[package]]
+name = "nvidia-fake"
+version = "1.0"
+
+[[package]]
+name = "maconly"
+version = "1.0"
+"""
+
+
+def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
+    """REQ-001-40: The `licence` job MUST apply ADR-022: an NVIDIA-licensed package passes only
+    when allowlisted and reachable from `cuda` alone, and a locked package that the current
+    platform cannot install MUST have a reviewed `name==version` licence entry, else the job
+    fails."""
+    site = tmp_path / "site"
+    _install_fake(site, "corelib", "1.0", ["License-Expression: MIT"])
+    _install_fake(site, "nvidia-fake", "1.0", ["License-Expression: LicenseRef-NVIDIA-Proprietary"])
+    linux = licence_scan.marker_environment("linux", "x86_64")
+    cuda_only = _PLATFORM_LOCK.replace("CORE_DEPENDENCIES", "")
+    nvidia = "nvidia-fake==1.0: LicenseRef-NVIDIA-Proprietary | ADR-022\n"
+    maconly = "maconly==1.0: MIT | installed on macOS\n"
+
+    def codes(lock: str, allow: str) -> dict[str, str]:
+        allowed = licence_scan.parse_allowlist(allow)
+        found = licence_scan.scan(lock, allowed, [str(site)], environment=linux)
+        return {finding.package: finding.code for finding in found}
+
+    assert codes(cuda_only, nvidia + maconly) == {}
+    # NVIDIA: no line, a line without the ADR, and reachable from the core install.
+    assert codes(cuda_only, maconly) == {"nvidia-fake": "licence_nvidia"}
+    assert codes(cuda_only, "nvidia-fake: reviewed, ADR-022\n" + maconly) == {
+        "nvidia-fake": "licence_nvidia"
+    }
+    from_core = _PLATFORM_LOCK.replace(
+        "CORE_DEPENDENCIES", 'dependencies = [{ name = "nvidia-fake" }]'
+    )
+    assert codes(from_core, nvidia + maconly) == {"nvidia-fake": "licence_nvidia"}
+
+    # Another platform: no line, a line of another version, and a line with a denied licence.
+    assert codes(cuda_only, nvidia) == {"maconly": "licence_unreviewed"}
+    assert codes(cuda_only, nvidia + "maconly==0.9: MIT | old\n") == {
+        "maconly": "licence_unreviewed"
+    }
+    assert codes(cuda_only, nvidia + "maconly==1.0: AGPL-3.0 | read\n") == {
+        "maconly": "licence_agpl"
+    }
+    assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
+    with pytest.raises(ValueError, match="licence \\| review note"):
+        licence_scan.parse_allowlist("maconly==1.0: MIT\n")
+
+    # The repository allowlist covers every package that each target platform cannot install, and
+    # every NVIDIA package. Nothing is installed here, so only the metadata findings remain.
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    text = (ROOT / "tools" / "licence_allowlist.txt").read_text(encoding="utf-8")
+    for environment in licence_scan.TARGET_ENVIRONMENTS:
+        found = licence_scan.scan(
+            lock, licence_scan.parse_allowlist(text), [], environment=environment
+        )
+        assert {f.code for f in found} == {"licence_metadata_missing"}, found
