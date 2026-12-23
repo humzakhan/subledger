@@ -311,11 +311,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-13** `[REQ-009-13]` `tests/backends/test_local_cpu.py::test_req_009_13_no_pickle_in_artifacts`
 - **AC-009-14** `[REQ-009-14]` `tests/backends/test_featurizer.py::test_req_009_14_vectors_and_normalisation`
 - **AC-009-15** `[REQ-009-15]` `tests/backends/test_predictor.py::test_req_009_15_predictor_needs_no_sklearn`, `tests/backends/test_predictor.py::test_req_009_15_probabilities_match_after_reload`, `tests/backends/test_predictor.py::test_req_009_15_idf_train_only_and_missing_class`
-- **AC-009-17** `[REQ-009-17]` `tests/backends/test_local_cpu.py::test_req_009_17_cancel_ends_process_group`
-- **AC-009-18** `[REQ-009-18]` `tests/backends/test_local_cpu.py::test_req_009_18_worker_death_reported`
+- **AC-009-17** `[REQ-009-17]` `tests/backends/test_local_cpu.py::test_req_009_17_cancel_ends_process_group`, `tests/backends/test_local_cpu.py::test_req_009_17_cancel_before_start_stops_the_job`, `tests/backends/test_base.py::test_req_009_17_wait_for_job_cancels_on_timeout`
+- **AC-009-18** `[REQ-009-18]` `tests/backends/test_local_cpu.py::test_req_009_18_worker_death_reported`, `tests/backends/test_local_cpu.py::test_req_009_18_unreadable_job_spec_fails_the_job`
 - **AC-009-19** `[REQ-009-19]` `tests/backends/test_local_cpu.py::test_req_009_19_works_offline`
 - **AC-009-20** `[REQ-009-20]` `tests/backends/test_local_cpu.py::test_req_009_20_output_dir_confined`
-- **AC-009-21** `[REQ-009-21]` `tests/backends/test_conformance.py::test_req_009_21_fake_and_local_cpu_pass_suite`
+- **AC-009-21** `[REQ-009-21]` `tests/backends/test_conformance.py::test_req_009_21_fake_and_local_cpu_pass_suite`, `tests/backends/test_conformance.py::test_req_009_21_unknown_backend_fails_the_suite`, `tests/backends/test_conformance.py::test_req_009_21_params_override_removes_keys`
 - **AC-009-22** `[REQ-009-22]` `tests/backends/test_fake_backend.py::test_req_009_22_fake_backend_controls`
 - **AC-009-23** `[REQ-009-23]` `tests/backends/test_registry.py::test_req_009_23_import_is_light`
 - **AC-009-24** `[REQ-009-24]` `tests/backends/test_http_fixtures.py::test_req_009_24_replay_only`
