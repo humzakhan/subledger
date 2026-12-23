@@ -1,7 +1,8 @@
 """The detached `local-cpu` worker: `python -m subledger.backends.local_cpu.worker ROOT HANDLE`.
 
-It holds the job lock, checks the data files, trains, writes the artifacts to `output_dir` and
-records how the job ended. It reads the train and dev files of the job and no other data.
+It reads the `JobSpec` from stdin, holds the job lock, checks the data files, trains, writes the
+artifacts and their manifest to `output_dir` and records how the job ended. It reads the train and
+dev files of the job and no other data.
 """
 
 import os
@@ -10,7 +11,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
-from subledger.backends.base import JobSpec, resolve_output_dir
+from subledger.backends.base import (
+    MANIFEST_FILE,
+    ArtifactFile,
+    ArtifactManifest,
+    JobSpec,
+    resolve_output_dir,
+)
 from subledger.backends.local_cpu import jobfiles
 from subledger.backends.local_cpu.baselines import (
     TrainRow,
@@ -40,9 +47,7 @@ def main(argv: Sequence[str]) -> int:
     """Run the job `argv[1]` of the project at `argv[0]`. Return the exit code."""
     project_root, handle_id = Path(argv[0]), argv[1]
     directory = jobfiles.job_dir(project_root, handle_id)
-    spec = jobfiles.read_spec(directory)
-    if spec is None:
-        return 1
+    spec = JobSpec.model_validate_json(sys.stdin.buffer.read())
     with hold_lock(directory / jobfiles.LOCK_FILE, wait_seconds=_LOCK_WAIT_SECONDS) as taken:
         if not taken:
             return 1
@@ -79,7 +84,39 @@ def _train(project_root: Path, spec: JobSpec, directory: Path) -> jobfiles.Done:
         predictions.append(DevPrediction(row.row_id, label, confidence))
         outcomes.append((confidence, label == row.label))
     write_dev_predictions(out_dir / DEV_PREDICTIONS_FILE, predictions)
-    return jobfiles.Done(state="succeeded", n_train=len(train), dev=outcomes)
+    _write_manifest(spec, settings, len(train), outcomes, out_dir)
+    return jobfiles.Done(state="succeeded", dev=outcomes)
+
+
+def _write_manifest(
+    spec: JobSpec, settings: Settings, n_train: int, dev: list[tuple[float, bool]], out_dir: Path
+) -> None:
+    """The manifest of the trained files. `fetch_artifacts` adds the decision file to it."""
+    names = sorted([*MODEL_FILES[spec.method], DEV_PREDICTIONS_FILE])
+    manifest = ArtifactManifest(
+        format_version=1,
+        files=[
+            ArtifactFile(
+                path=name,
+                sha256=sha256_file(out_dir / name),
+                bytes=(out_dir / name).stat().st_size,
+            )
+            for name in names
+        ],
+        base_model=spec.base_model,
+        method=spec.method,
+        adapter_format="safetensors" if spec.method == "tfidf_logreg" else "json",
+        predictor=spec.backend,
+        label_field=settings.params.label_field,
+        labels=settings.labels,
+        trained_on={
+            "dataset_hash": spec.dataset_hash,
+            "n_train": n_train,
+            "n_dev": len(dev),
+            "dev_correct": sum(correct for _, correct in dev),
+        },
+    )
+    atomic_write_bytes(out_dir / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
 
 
 def _fit(spec: JobSpec, settings: Settings, rows: list[TrainRow], out_dir: Path) -> None:

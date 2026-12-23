@@ -3,7 +3,8 @@
 The JSON files are written once, so no reader can block a writer on Windows. Windows may still
 refuse to open one for a moment while its rename finishes, so reading it retries.
 
-- `job.json`: the `JobSpec`, written by `submit`.
+- `job.json`: what `fetch_artifacts` needs, written by `submit`. It holds no label and no row:
+  the worker gets the `JobSpec` on stdin, and the class list goes only into the artifacts.
 - `worker.lock`: held by the worker for its lifetime.
 - `started.json`: the worker's process id, written once it holds the lock.
 - `log.txt`: progress lines with counts only, appended by the worker.
@@ -18,7 +19,6 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from subledger.backends.base import JobSpec
 from subledger.core import atomic_write_bytes, canonical_json
 
 __all__ = [
@@ -26,19 +26,20 @@ __all__ = [
     "LOCK_FILE",
     "WORKER_LOG_FILE",
     "Done",
+    "Job",
     "Started",
     "append_log",
     "job_dir",
     "read_done",
+    "read_job",
     "read_log",
-    "read_spec",
     "read_started",
     "write_done",
-    "write_spec",
+    "write_job",
     "write_started",
 ]
 
-_SPEC_FILE: Final = "job.json"
+_JOB_FILE: Final = "job.json"
 _STARTED_FILE: Final = "started.json"
 _LOG_FILE: Final = "log.txt"
 _DONE_FILE: Final = "done.json"
@@ -46,6 +47,13 @@ CANCEL_FILE: Final = "cancel"
 LOCK_FILE: Final = "worker.lock"
 WORKER_LOG_FILE: Final = "worker.log"
 _OPEN_WAIT_SECONDS: Final = 5.0
+
+
+class Job(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    output_dir: str  # relative to the project root
+    max_accepted_error: str
 
 
 class Started(BaseModel):
@@ -61,7 +69,6 @@ class Done(BaseModel):
 
     state: Literal["succeeded", "failed"]
     message: str | None = None
-    n_train: int = 0
     dev: list[tuple[float, bool]] = []
 
 
@@ -87,14 +94,14 @@ def _read(path: Path) -> bytes | None:
             time.sleep(0.01)
 
 
-def write_spec(directory: Path, spec: JobSpec) -> None:
-    _write(directory / _SPEC_FILE, spec)
+def write_job(directory: Path, job: Job) -> None:
+    _write(directory / _JOB_FILE, job)
 
 
-def read_spec(directory: Path) -> JobSpec | None:
+def read_job(directory: Path) -> Job | None:
     """Return None when the directory holds no job."""
-    data = _read(directory / _SPEC_FILE)
-    return None if data is None else JobSpec.model_validate_json(data)
+    data = _read(directory / _JOB_FILE)
+    return None if data is None else Job.model_validate_json(data)
 
 
 def write_started(directory: Path, pid: int) -> None:

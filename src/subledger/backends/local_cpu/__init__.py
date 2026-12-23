@@ -34,11 +34,10 @@ from subledger.backends.base import (
     LogChunk,
     job_spec_id,
     resolve_output_dir,
+    verify_manifest,
 )
 from subledger.backends.local_cpu import jobfiles
 from subledger.backends.local_cpu.params import load_settings
-from subledger.backends.local_cpu.predictor import MODEL_FILES
-from subledger.backends.predictions import DEV_PREDICTIONS_FILE
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
 from subledger.core import (
@@ -99,7 +98,7 @@ class LocalCpuBackend:
         resolve_output_dir(self._root, job.output_dir)  # first: a refusal writes nothing
         if job.method not in METHODS:
             raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown training method.")
-        load_settings(job)
+        settings = load_settings(job)
         if not _has_sklearn():
             raise SubledgerError(
                 ErrorCode.E_BACKEND_UNAVAILABLE,
@@ -117,8 +116,11 @@ class LocalCpuBackend:
         if directory.exists():
             shutil.rmtree(directory)
         directory.mkdir(parents=True)
-        jobfiles.write_spec(directory, job)
-        self._start(handle, directory)
+        record = jobfiles.Job(
+            output_dir=job.output_dir, max_accepted_error=settings.params.max_accepted_error
+        )
+        jobfiles.write_job(directory, record)
+        self._start(handle, directory, job)
         return handle
 
     def status(self, handle: JobHandle) -> JobStatus:
@@ -171,44 +173,29 @@ class LocalCpuBackend:
             raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, "The job has not finished.")
         if state.state == "cancelled":
             raise SubledgerError(ErrorCode.E_JOB_CANCELLED, "The job was cancelled.")
-        directory, spec = self._job(handle)
+        directory, job = self._job(handle)
         done = jobfiles.read_done(directory)
         if done is None or done.state == "failed":
             raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The job failed: {state.message}.")
-        settings = load_settings(spec)
-        source = resolve_output_dir(self._root, spec.output_dir)
+        source = resolve_output_dir(self._root, job.output_dir)
+        trained = verify_manifest(source)
+        files = [entry for entry in trained.files if entry.path != DECISION_FILE]
         dest.mkdir(parents=True, exist_ok=True)
-        names = [*MODEL_FILES[spec.method], DEV_PREDICTIONS_FILE]
         if source != dest.resolve():
-            for name in names:
-                shutil.copyfile(source / name, dest / name)
-        _write_decision(settings.params.max_accepted_error, done.dev, dest)
-        files = [
+            for entry in files:
+                shutil.copyfile(source / entry.path, dest / entry.path)
+        _write_decision(job.max_accepted_error, done.dev, dest)
+        decision = dest / DECISION_FILE
+        files.append(
             ArtifactFile(
-                path=name, sha256=sha256_file(dest / name), bytes=(dest / name).stat().st_size
+                path=DECISION_FILE, sha256=sha256_file(decision), bytes=decision.stat().st_size
             )
-            for name in sorted([*names, DECISION_FILE])
-        ]
-        manifest = ArtifactManifest(
-            format_version=1,
-            files=files,
-            base_model=spec.base_model,
-            method=spec.method,
-            adapter_format="safetensors" if spec.method == "tfidf_logreg" else "json",
-            predictor=BACKEND_NAME,
-            label_field=settings.params.label_field,
-            labels=settings.labels,
-            trained_on={
-                "dataset_hash": spec.dataset_hash,
-                "n_train": done.n_train,
-                "n_dev": len(done.dev),
-                "dev_correct": sum(correct for _, correct in done.dev),
-            },
         )
+        manifest = trained.model_copy(update={"files": sorted(files, key=lambda f: f.path)})
         atomic_write_bytes(dest / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
         return manifest
 
-    def _start(self, handle: JobHandle, directory: Path) -> None:
+    def _start(self, handle: JobHandle, directory: Path, job: JobSpec) -> None:
         """Start the worker and return once it holds the lock, or has ended."""
         root = str(self._root.resolve())
         # `-P`: the working directory, which may be the project, never supplies modules.
@@ -216,6 +203,7 @@ class LocalCpuBackend:
             [sys.executable, "-P", "-m", _WORKER_MODULE, root, handle.handle_id],
             log_path=directory / jobfiles.WORKER_LOG_FILE,
             env={**os.environ, **_THREADS},
+            input_data=job.model_dump_json().encode("utf-8"),
         )
         self._processes[handle.handle_id] = process
         deadline = time.monotonic() + _START_SECONDS
@@ -235,14 +223,14 @@ class LocalCpuBackend:
                 process.wait(timeout=_STOP_SECONDS)
             del self._processes[handle_id]
 
-    def _job(self, handle: JobHandle) -> tuple[Path, JobSpec]:
-        """Return the directory and spec of a known job, else raise `E_JOB_NOT_FOUND`."""
+    def _job(self, handle: JobHandle) -> tuple[Path, jobfiles.Job]:
+        """Return the directory and record of a known job, else raise `E_JOB_NOT_FOUND`."""
         # The pattern keeps a made-up handle id from naming a path.
         if handle.backend == BACKEND_NAME and _HANDLE_ID.fullmatch(handle.handle_id):
             directory = jobfiles.job_dir(self._root, handle.handle_id)
-            spec = jobfiles.read_spec(directory)
-            if spec is not None:
-                return directory, spec
+            job = jobfiles.read_job(directory)
+            if job is not None:
+                return directory, job
         raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "No job has this handle.")
 
 

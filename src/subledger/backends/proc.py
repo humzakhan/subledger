@@ -27,34 +27,47 @@ _GRACE_SECONDS: Final = 2.0
 
 
 def spawn_detached(
-    argv: Sequence[str], *, log_path: Path, env: Mapping[str, str] | None = None
+    argv: Sequence[str],
+    *,
+    log_path: Path,
+    env: Mapping[str, str] | None = None,
+    input_data: bytes | None = None,
 ) -> subprocess.Popen[bytes]:
     """Start `argv` in its own process group, apart from the caller's console or session.
 
-    stdin is closed. stdout and stderr append to `log_path`. The process outlives the caller.
+    stdin holds `input_data`, or nothing. A program given input must read it first: a large one
+    blocks this call until then. stdout and stderr append to `log_path`. The process outlives the
+    caller.
     """
     environment = None if env is None else dict(env)
+    stdin = subprocess.DEVNULL if input_data is None else subprocess.PIPE
     with log_path.open("ab") as log:
         if sys.platform == "win32":
             # CREATE_NO_WINDOW rather than DETACHED_PROCESS: a venv `python.exe` starts the real
             # interpreter as a child, which would open a console window of its own.
             flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
-            return subprocess.Popen(  # noqa: S603 - the caller builds argv, no shell
+            process = subprocess.Popen(  # noqa: S603 - the caller builds argv, no shell
                 list(argv),
-                stdin=subprocess.DEVNULL,
+                stdin=stdin,
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 env=environment,
                 creationflags=flags,
             )
-        return subprocess.Popen(  # noqa: S603 - the caller builds argv, no shell
-            list(argv),
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env=environment,
-            start_new_session=True,
-        )
+        else:
+            process = subprocess.Popen(  # noqa: S603 - the caller builds argv, no shell
+                list(argv),
+                stdin=stdin,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=environment,
+                start_new_session=True,
+            )
+    if input_data is not None and process.stdin is not None:
+        # A child that ended before it read shows that through its exit code.
+        with contextlib.suppress(OSError), process.stdin as pipe:
+            pipe.write(input_data)
+    return process
 
 
 def terminate_tree(
