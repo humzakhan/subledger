@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from subledger.core.errors import ErrorCode
+from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.fsio import atomic_write_bytes
 from subledger.taskspec.history import save_task
 from subledger.taskspec.loader import TaskSpecError, load_task_file, spec_hash
 from tests.taskspec.conftest import EXAMPLE
@@ -50,3 +51,31 @@ def test_req_003_23_save_and_version_rule(tmp_path: Path) -> None:
         save_task(other, changed)
     saved = save_task(other, changed.model_copy(update={"version": 2}))
     assert (saved.history_path.parent / "v1.yaml").read_bytes() == EXAMPLE.read_bytes()
+
+
+def test_req_003_23_history_is_never_lost(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-003-23: a version in `task.yaml` that has no history file gets one before a new version
+    is written, and a history file that exists is never replaced."""
+    spec = load_task_file(EXAMPLE)
+    first = save_task(tmp_path, spec)
+    history = first.history_path.parent
+
+    # Version 2 written by hand: it is the latest version, and it is kept before version 3.
+    by_hand = first.path.read_bytes().replace(b"\nversion: 1\n", b"\nversion: 2\n")
+    first.path.write_bytes(by_hand)
+    with pytest.raises(TaskSpecError):  # other content needs a version above 2
+        save_task(tmp_path, spec.model_copy(update={"version": 2, "description": "Other."}))
+    save_task(tmp_path, spec.model_copy(update={"version": 3}))
+    assert (history / "v2.yaml").read_bytes() == by_hand
+    assert sorted(p.name for p in history.iterdir()) == ["v1.yaml", "v2.yaml", "v3.yaml"]
+
+    # Another save creates the history file of this version first: it keeps that content.
+    def write_after_another_save(path: Path, data: bytes, mode: int = 0o644) -> None:
+        (history / "v4.yaml").write_bytes(b"of another save")
+        atomic_write_bytes(path, data, mode=mode)
+
+    monkeypatch.setattr("subledger.taskspec.history.atomic_write_bytes", write_after_another_save)
+    with pytest.raises(SubledgerError) as refused:
+        save_task(tmp_path, spec.model_copy(update={"version": 4}))
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert (history / "v4.yaml").read_bytes() == b"of another save"

@@ -1,5 +1,6 @@
 """Save a task spec with an immutable copy of every version (SPEC-003 section 1.1)."""
 
+import os
 import re
 from pathlib import Path
 from typing import Final, override
@@ -7,7 +8,7 @@ from typing import Final, override
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-from subledger.core.errors import ErrorCode
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.taskspec.loader import TaskSpecError, TaskSpecIssue, load_task_text, spec_hash
 from subledger.taskspec.models import TaskSpec
@@ -52,16 +53,30 @@ def _latest(history: Path) -> Path | None:
 
 
 def _write_version(path: Path, data: bytes) -> None:
+    """Create a history file. One that exists is never replaced."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(path, data, mode=0o444)
-    path.chmod(0o444)  # Windows has no mode bits: this sets the read-only attribute
+    try:
+        handle = path.open("xb")
+    except FileExistsError as err:
+        message = f"history/{path.name} was written by another save. Save the task again."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message) from err
+    try:
+        with handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        path.unlink(missing_ok=True)  # half a file would block every later save
+        raise
+    path.chmod(0o444)  # read-only; on Windows this sets the read-only attribute
 
 
 def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
     """Write `tasks/<name>/task.yaml` and `history/v<version>.yaml` (REQ-003-23).
 
-    An unchanged spec writes nothing. A changed spec needs a higher version than the latest
-    one, else `TaskSpecError` with `version_not_incremented`.
+    An unchanged spec writes no new version. A changed spec needs a higher version than the
+    latest one, else `TaskSpecError` with `version_not_incremented`. A version in `task.yaml`
+    with no history file counts as saved, and gets its file before a new one is written.
     """
     folder = project_root / "tasks" / spec.name
     current = folder / "task.yaml"
@@ -69,16 +84,20 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
     data = _render(spec)
     new_hash = spec_hash(load_task_text(data.decode(), spec.name))  # invalid: nothing is written
 
-    latest = _latest(history)
-    # A file that was copied in or written by hand has no history yet: it is the latest version.
-    base = latest or (current if current.is_file() else None)
+    on_disk = current.read_bytes() if current.is_file() else None
+    edited = None if on_disk is None else load_task_text(on_disk.decode("utf-8"), spec.name)
+    unsaved = edited is not None and not (history / f"v{edited.version}.yaml").exists()
+
+    base = _latest(history)
     previous = None if base is None else load_task_text(base.read_text("utf-8"), spec.name)
+    if edited is not None and unsaved and (previous is None or edited.version > previous.version):
+        base, previous = current, edited  # written by hand or copied in: it is the latest
     history_path = history / f"v{spec.version}.yaml"
 
     if base is not None and previous is not None and spec_hash(previous) == new_hash:
         if not history_path.exists():
             _write_version(history_path, base.read_bytes())
-        if not current.exists():
+        if on_disk is None:
             atomic_write_bytes(current, base.read_bytes())
         return SavedTask(path=current, history_path=history_path, spec_hash=new_hash, created=False)
 
@@ -88,8 +107,8 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
         raise TaskSpecError(ErrorCode.E_TASK_SPEC_INVALID, message, [issue])
 
     folder.mkdir(parents=True, exist_ok=True)
-    if latest is None and previous is not None:
-        _write_version(history / f"v{previous.version}.yaml", current.read_bytes())
+    if on_disk is not None and edited is not None and unsaved:
+        _write_version(history / f"v{edited.version}.yaml", on_disk)
     # `task.yaml` goes first: after a crash the history is behind, and the next save completes it.
     atomic_write_bytes(current, data)
     _write_version(history_path, data)
