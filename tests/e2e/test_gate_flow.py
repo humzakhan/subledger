@@ -157,6 +157,15 @@ def test_req_004_16_privacy_refusal_exit_8_and_no_side_effects(
         assert not [path for path in (workspace.project / "runs").rglob("*") if path.is_file()]
 
 
+def _only_in_class_list(path: Path, sentinel: str) -> bool:
+    """True for a job spec that holds `sentinel` in the declared class list and nowhere else."""
+    if path.name != "jobspec.json":
+        return False
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    spec["params"].pop("labels_json", None)
+    return sentinel not in json.dumps(spec)
+
+
 def _plant_sentinels(workspace: "Workspace") -> int:
     """Mark the rows of the last month (all in the holdout of a 70/15/15 time split) with a text
     and a label sentinel, and the rows of the first month (train) with another text sentinel.
@@ -219,13 +228,14 @@ def test_req_004_17_holdout_rows_absent_from_project_dir(
         stderr="".join(command.stderr for command in commands),
     )
     assert not [hit for hit in hits if hit.sentinel == "zzholdouttext"]
-    # The label sentinel is a declared class name, so the task file and the models' class lists
-    # may hold it. Nothing else may.
+    # The label sentinel is a declared class name, so the task file, the models' class lists and
+    # the class list a job spec passes to its training worker may hold it. Nothing else may.
     assert not [
         hit
         for hit in hits
         if hit.sentinel == "zzholdoutlabel"
         and not (hit.where.endswith(".yaml") or "artifacts" in Path(hit.where).parts)
+        and not _only_in_class_list(Path(hit.where), hit.sentinel)
     ]
     # Train rows do belong in the dataset, which shows the scan sees it, but never in output.
     train_hits = [hit for hit in hits if hit.sentinel == "zztraintext"]
