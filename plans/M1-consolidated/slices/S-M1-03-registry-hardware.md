@@ -64,7 +64,7 @@ Windows: RAM via `ctypes` `GlobalMemoryStatusEx`. macOS: unified memory. WSL: `n
 
 ## Owner overrides
 
-- Coordinator sign-off, for S-M1-01 as owner since that slice is done: the follow-up fixes to `tools/licence_scan.py` and `tests/repo/test_licence.py` (PR #27, Fable F-02).
+- Coordinator sign-off, for S-M1-01 as owner since that slice is done: the follow-up fixes to `tools/licence_scan.py`, `tools/licence_allowlist.txt` and `tests/repo/test_licence.py` (PR #27, Fable F-02; PR #29, Fable F-03).
 
 ## Done when
 
