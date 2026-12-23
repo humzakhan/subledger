@@ -63,7 +63,8 @@ Entry rules (`validate_entry` issue codes in brackets):
 - `params_total`, when set, must be `<= MAX_PARAMS_TOTAL` [`too_large`].
 - `verified: true` requires `params_total` (an int, or 0 for `kind` `rules` and `classical`), `revision`, `verified_on`, a `licence` other than `unverified`, and a non-empty `memory_mb` unless the kind is `rules` or `classical` [`incomplete_verified`].
 - `verified: false` requires `licence: unverified` and `params_total: null` [`unverified_shape`]. A name is not trusted until it is verified.
-- `source: "builtin"` requires `revision: "builtin"`.
+- `source: "builtin"` requires `revision: "builtin"` [`builtin_revision`].
+- `verified: true` with `source: "hf"` requires `revision` to be a 40-character lowercase hex commit and a non-empty `file_sha256` [`incomplete_verified`].
 
 ### 1.2 `models.yaml` content in M0
 
@@ -122,7 +123,7 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 ## 2 Requirements
 
 - **REQ-010-01** `[M1 · S-M1-03]` `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry` objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed wheel. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-02** `[M1 · S-M1-03]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-02** `[M1 · S-M1-03]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`, or, for `source: hf`, that lacks a 40-character hex `revision` or a non-empty `file_sha256`. Trigger: the first downloaded model (MLX LoRA in M1).
 - **REQ-010-03** `[M1 · S-M1-03]` `load_registry` MUST fail with `E_MODEL_TOO_LARGE` for any entry whose `params_total` is above 9,000,000,000, and a test entry with 26,000,000,000 total and 3,000,000,000 active parameters MUST be refused. Trigger: the first downloaded model (MLX LoRA in M1).
 - **REQ-010-04** `[M1 · S-M1-03]` `validate_entry` MUST return `unverified_shape` for an unverified entry that has a `params_total` or a licence other than `unverified`. Trigger: the first downloaded model (MLX LoRA in M1).
 - **REQ-010-05** `[M1 · S-M1-03]` `Registry.resolve_for_job` MUST raise `E_MODEL_UNVERIFIED` for an unverified entry and `E_MODEL_UNKNOWN` for an unknown id, each with a hint that says what to do. Trigger: the first downloaded model (MLX LoRA in M1).
@@ -137,7 +138,7 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
-- **REQ-010-14** `[M1 · S-M1-03]` `subledger model fetch <id>` MUST download a verified entry at its pinned revision into a local cache, check each file against its SHA-256 in `file_sha256` (REQ-010-17) and refuse a file that differs or is not listed, send no project data, and be the only operation that downloads weights.
+- **REQ-010-14** `[M1 · S-M1-03]` `subledger model fetch <id>` MUST download a verified entry at its pinned revision into a local cache, check each file against its SHA-256 in `file_sha256` (REQ-010-17) and refuse a file that differs or is not listed, send no project data, and be the only operation that downloads weights. The cache is `$SUBLEDGER_MODEL_CACHE` when set, otherwise `user_cache_dir("subledger")/models` from `storage`. A hash mismatch or an unlisted file MUST raise `E_CHECK_FAILED`; an HTTP 4xx MUST raise `E_VALIDATION` (not retryable); a network failure or HTTP 5xx MUST raise `E_BACKEND_TRANSIENT`; a local write error MUST surface as itself. A failed fetch MUST leave no partial file in the cache.
 - **REQ-010-15** `[M1 · S-M1-03]` The packaged registry MUST mark each of `classical-tfidf-logreg`, `classical-rules`, `qwen3-embedding-0.6b`, `qwen3.5-0.8b`, `qwen3.5-2b` and `qwen3.5-4b` as verified when its licence and size pass a check at the source on the day, and as unverified and reported when they do not, MUST hold every other candidate of section 1.2 as unverified, and MUST NOT hold `qwen3.5-9b`.
 - **REQ-010-16** `[M1 · S-M1-03]` On Windows, `detect_hardware` MUST report an NVIDIA GPU and its memory from `nvidia-smi` and total RAM from the Win32 memory call, and `accelerator = "cpu"` when `nvidia-smi` is absent (this replaces the M5 rule of section 1.3).
 - **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
