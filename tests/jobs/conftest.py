@@ -1,0 +1,196 @@
+"""A tiny project with one run for job tests. All data is the synthetic `testing.splits` fixture."""
+
+import sys
+import textwrap
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.core import canonical_json, sha256_file
+from subledger.jobs.events import Event, StateEvent, read_events
+from subledger.jobs.models import JobRecord, JobState, SubmitRequest
+from subledger.jobs.runner import InlineRunner, run_worker
+from subledger.jobs.service import submit_job
+from subledger.storage.project import Project
+from subledger.storage.runs import RunStore
+from subledger.taskspec.loader import load_task_file, spec_hash
+from subledger.taskspec.models import TaskSpec
+from subledger.testing.fake_backend import FakeBackend
+from subledger.testing.project import make_project, write_task
+from subledger.testing.splits import write_split_pair
+
+LABELS = ["meals", "office_supplies", "software", "travel", "utilities"]
+
+# A backend that a worker process can load through a real entry point. It trains nothing:
+# a job runs until `<project>/gate` exists. With `<project>/hang`, `cancel` does nothing and
+# `submit` also starts a plain child process that holds `<project>/child.lock`.
+_PLUGIN = """
+import subprocess
+import sys
+from pathlib import Path
+
+from subledger.testing.fake_backend import FakeBackend
+
+_CHILD = (
+    "import sys, time; from pathlib import Path; from subledger.backends.proc import hold_lock\\n"
+    "with hold_lock(Path(sys.argv[1])):\\n"
+    "    time.sleep(120)\\n"
+)
+
+
+class GateBackend(FakeBackend):
+    def __init__(self, root: Path) -> None:
+        super().__init__(finish_after_polls=1)
+        self._root = root
+
+    def submit(self, job):
+        handle = super().submit(job)
+        if (self._root / "hang").exists():
+            subprocess.Popen([sys.executable, "-c", _CHILD, str(self._root / "child.lock")])
+        return handle
+
+    def status(self, handle):
+        if (self._root / "gate").exists():
+            return super().status(handle)
+        return super().status(handle).model_copy(update={"state": "running", "progress": None})
+
+    def cancel(self, handle):
+        if not (self._root / "hang").exists():
+            super().cancel(handle)
+
+
+class SlowBackend(GateBackend):
+    def status(self, handle):
+        status = super().status(handle)
+        if (self._root / "hang").exists() and status.state == "cancelled":
+            return status.model_copy(update={"state": "running"})
+        return status
+"""
+
+
+@dataclass(frozen=True)
+class Bench:
+    project: Project
+    task: TaskSpec
+
+    @property
+    def root(self) -> Path:
+        return self.project.root
+
+    def new_run(self) -> str:
+        run_id = (
+            RunStore(self.project).create(self.task.name, {"task": self.task.name}, None).run_id
+        )
+        write_split_pair(self.root / "runs" / run_id / "inputs")
+        return run_id
+
+    def spec(self, run_id: str, *, backend: str = "fake", method: str = "fake") -> JobSpec:
+        inputs = self.root / "runs" / run_id / "inputs"
+        return JobSpec(
+            schema_version=1,
+            run_id=run_id,
+            task=self.task.name,
+            task_version=self.task.version,
+            task_spec_hash=spec_hash(self.task),
+            privacy_class=self.task.privacy.privacy_class,
+            backend=backend,
+            base_model="none",
+            method=method,
+            params={
+                "text_fields": "description",
+                "label_field": "category",
+                "labels_json": canonical_json(LABELS).decode(),
+                "payee_field": "description",
+                "max_accepted_error": "0.1",
+            },
+            dataset_hash="dh_synthetic",
+            train_path=f"runs/{run_id}/inputs/train.parquet",
+            dev_path=f"runs/{run_id}/inputs/dev.parquet",
+            train_sha256=sha256_file(inputs / "train.parquet"),
+            dev_sha256=sha256_file(inputs / "dev.parquet"),
+            output_dir=f"runs/{run_id}/artifacts/{method}",
+            seed=7,
+            budget_cap_micro_usd=0,
+        )
+
+    def submit(self, spec: JobSpec, backend: BackendProtocol, runner=None) -> JobRecord:
+        """Submit and, unless another runner is given, run the worker in this process."""
+        result = submit_job(
+            self.project,
+            SubmitRequest(run_id=spec.run_id, job_spec=spec),
+            self.task,
+            backend,
+            runner or InlineRunner(backend, poll_interval_ms=1),
+        )
+        assert isinstance(result.data, JobRecord)
+        return result.data
+
+    def queue(self, backend: BackendProtocol | None = None) -> JobRecord:
+        """Submit with a runner that starts nothing, so the job stays `queued`."""
+        return self.submit(self.spec(self.new_run()), backend or FakeBackend(), NullRunner())
+
+    def work_in_thread(self, job_id: str, backend: BackendProtocol) -> threading.Thread:
+        thread = threading.Thread(
+            target=run_worker,
+            args=(self.project, job_id, backend),
+            kwargs={"poll_interval_ms": 10},
+            daemon=True,
+        )
+        thread.start()
+        return thread
+
+    def events(self, record: JobRecord) -> list[Event]:
+        return read_events(self.root / "runs" / record.run_id / "events.jsonl")
+
+    def states(self, record: JobRecord) -> list[JobState]:
+        return [
+            event.state
+            for event in self.events(record)
+            if isinstance(event, StateEvent) and event.job_id == record.job_id
+        ]
+
+
+class NullRunner:
+    def start(self, project_root: Path, job_id: str) -> int | None:
+        return None
+
+
+def until(done: Callable[[], bool], seconds: float = 60.0) -> None:
+    deadline = time.monotonic() + seconds
+    while not done():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+@pytest.fixture
+def bench(tmp_path: Path) -> Bench:
+    project = make_project(tmp_path)
+    return Bench(project, load_task_file(write_task(project)))
+
+
+@pytest.fixture
+def plugin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], None]:
+    """Install the `gate` and `slow` backends for this process and the workers it starts."""
+
+    def install() -> None:
+        home = tmp_path / "plugin"
+        info = home / "subledger_job_plugin-1.0.dist-info"
+        info.mkdir(parents=True)
+        (home / "subledger_job_plugin.py").write_text(textwrap.dedent(_PLUGIN), encoding="utf-8")
+        (info / "METADATA").write_text("Name: subledger-job-plugin\nVersion: 1.0\n", "utf-8")
+        (info / "entry_points.txt").write_text(
+            "[subledger.backends]\n"
+            "gate = subledger_job_plugin:GateBackend\n"
+            "slow = subledger_job_plugin:SlowBackend\n",
+            "utf-8",
+        )
+        monkeypatch.setenv("PYTHONPATH", str(home))
+        monkeypatch.syspath_prepend(str(home))
+        monkeypatch.delitem(sys.modules, "subledger_job_plugin", raising=False)
+
+    return install
