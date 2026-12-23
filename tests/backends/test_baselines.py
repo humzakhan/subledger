@@ -11,7 +11,7 @@ from subledger.backends.local_cpu.predictor import load_model
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 
-def test_req_009_26_majority_baseline(bench) -> None:
+def test_req_009_26_majority_baseline(bench, sklearn_extra) -> None:
     """REQ-009-26: the most frequent train label (ties: `labels` order) with its share."""
     _, dest, _ = bench.run("majority")
     stored = json.loads((dest / "majority.json").read_text())
