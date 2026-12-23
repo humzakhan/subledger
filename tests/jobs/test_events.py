@@ -15,7 +15,7 @@ from subledger.core import ErrorCode, SubledgerError
 from subledger.jobs.events import Event, EventWriter, LogDraft, StateEvent, read_events
 from subledger.jobs.models import JobState
 from subledger.jobs.service import follow_events
-from tests.jobs.conftest import Predicting
+from subledger.testing.fake_backend import FakeBackend
 
 _WRITE_50 = """
 import sys
@@ -110,7 +110,7 @@ def test_req_008_16_partial_line_and_since(tmp_path: Path) -> None:
 def test_req_008_17_follow_stops_at_terminal(bench) -> None:
     """REQ-008-17: `follow_events` MUST yield every event once and MUST stop after the terminal
     `StateEvent` of the job."""
-    backend = Predicting()
+    backend = FakeBackend()
     record = bench.queue(backend)
     seen: list[Event] = []
 
@@ -135,11 +135,11 @@ def test_req_008_23_core_events_have_no_dataset_values(bench) -> None:
     dataset, as checked with sentinel strings in the rows."""
     sentinel = "zqrowsentinel"
 
-    class Leaky(Predicting):
+    class Leaky(FakeBackend):
         def submit(self, job):
             raise ValueError(f"bad row {sentinel}")
 
-    class LeakyStatus(Predicting):
+    class LeakyStatus(FakeBackend):
         def __init__(self, message: str) -> None:
             super().__init__()
             self._message = message

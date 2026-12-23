@@ -1,6 +1,5 @@
 """A tiny project with one run for job tests. All data is the synthetic `testing.splits` fixture."""
 
-import os
 import sys
 import textwrap
 import threading
@@ -11,8 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from subledger.backends.base import MANIFEST_FILE, ArtifactFile, BackendProtocol, JobSpec
-from subledger.backends.predictions import DEV_PREDICTIONS_FILE
+from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.proc import is_locked, terminate_tree
 from subledger.core import canonical_json, sha256_file
 from subledger.jobs.events import Event, StateEvent, read_events
@@ -28,7 +26,6 @@ from subledger.testing.project import make_project, write_task
 from subledger.testing.splits import write_split_pair
 
 LABELS = ["meals", "office_supplies", "software", "travel", "utilities"]
-PREDICTIONS = b"synthetic predictions"
 
 # A process that holds the lock named by its first argument until it is killed.
 HOLD_LOCK = (
@@ -47,12 +44,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.jobs.conftest import Predicting
+from subledger.testing.fake_backend import FakeBackend
 
 _CHILD = @HOLD_LOCK@
 
 
-class GateBackend(Predicting):
+class GateBackend(FakeBackend):
     def __init__(self, root: Path) -> None:
         super().__init__(finish_after_polls=1)
         self._root = root
@@ -80,21 +77,6 @@ class SlowBackend(GateBackend):
             return status.model_copy(update={"state": "running"})
         return status
 """
-
-
-class Predicting(FakeBackend):
-    """The fake, with the dev predictions that a successful job hands over (REQ-008-27)."""
-
-    def fetch_artifacts(self, handle, dest):
-        manifest = super().fetch_artifacts(handle, dest)
-        target = dest / DEV_PREDICTIONS_FILE
-        target.write_bytes(PREDICTIONS)
-        entry = ArtifactFile(
-            path=DEV_PREDICTIONS_FILE, sha256=sha256_file(target), bytes=len(PREDICTIONS)
-        )
-        manifest = manifest.model_copy(update={"files": [*manifest.files, entry]})
-        (dest / MANIFEST_FILE).write_bytes(canonical_json(manifest.model_dump(mode="json")))
-        return manifest
 
 
 @dataclass(frozen=True)
@@ -171,7 +153,7 @@ class Bench:
 
     def queue(self, backend: BackendProtocol | None = None) -> JobRecord:
         """Submit with a runner that starts nothing, so the job stays `queued`."""
-        return self.submit(self.spec(self.new_run()), backend or Predicting(), NullRunner())
+        return self.submit(self.spec(self.new_run()), backend or FakeBackend(), NullRunner())
 
     def work_in_thread(self, job_id: str, backend: BackendProtocol) -> threading.Thread:
         thread = threading.Thread(
@@ -232,8 +214,7 @@ def plugin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], None
             "slow = subledger_job_plugin:SlowBackend\n",
             "utf-8",
         )
-        repo = Path(__file__).parents[2]  # the plugin imports `Predicting` from this file
-        monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(home), str(repo)]))
+        monkeypatch.setenv("PYTHONPATH", str(home))
         monkeypatch.syspath_prepend(str(home))
         monkeypatch.delitem(sys.modules, "subledger_job_plugin", raising=False)
 

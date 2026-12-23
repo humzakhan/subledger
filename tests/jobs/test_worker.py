@@ -12,16 +12,16 @@ import pytest
 from subledger.backends.base import MANIFEST_FILE
 from subledger.backends.predictions import DEV_PREDICTIONS_FILE
 from subledger.backends.proc import is_locked, spawn_detached
-from subledger.core import ErrorCode, SubledgerError, utc_now_iso
+from subledger.core import ErrorCode, SubledgerError, canonical_json, utc_now_iso
 from subledger.jobs import runner, store
 from subledger.jobs.events import CostEvent, ProgressEvent
 from subledger.jobs.models import JobState
 from subledger.jobs.service import refresh, wait_job
 from subledger.testing.fake_backend import FakeBackend
-from tests.jobs.conftest import HOLD_LOCK, PREDICTIONS, Predicting, until
+from tests.jobs.conftest import HOLD_LOCK, until
 
 
-class _Tampered(Predicting):
+class _Tampered(FakeBackend):
     """Changes the dev predictions after the manifest was written."""
 
     def fetch_artifacts(self, handle, dest):
@@ -30,11 +30,22 @@ class _Tampered(Predicting):
         return manifest
 
 
+class _Unlisted(FakeBackend):
+    """Leaves the dev predictions out of the manifest."""
+
+    def fetch_artifacts(self, handle, dest):
+        manifest = super().fetch_artifacts(handle, dest)
+        files = [entry for entry in manifest.files if entry.path != DEV_PREDICTIONS_FILE]
+        manifest = manifest.model_copy(update={"files": files})
+        (dest / MANIFEST_FILE).write_bytes(canonical_json(manifest.model_dump(mode="json")))
+        return manifest
+
+
 def test_req_008_18_no_duplicate_events(bench) -> None:
     """REQ-008-18: `run_worker` MUST write exactly one `StateEvent` per state transition and MUST
     NOT write a progress or cost event when the value has not changed since the previous one."""
 
-    class Steady(Predicting):
+    class Steady(FakeBackend):
         """Reports the same progress and cost twice before each change."""
 
         def status(self, handle):
@@ -58,7 +69,7 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
     heartbeat is written on its own timer."""
     cancelled: list[str] = []
 
-    class Spy(Predicting):
+    class Spy(FakeBackend):
         def cancel(self, handle):
             cancelled.append(handle.handle_id)
             raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "gone")  # errors are ignored
@@ -116,7 +127,7 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
     # The beat has its own timer, so a slow backend call does not stop it.
     monkeypatch.setattr(runner, "_HEARTBEAT_SECONDS", 0.01)
 
-    class Slow(Predicting):
+    class Slow(FakeBackend):
         def submit(self, job):
             first = heartbeat(record).read_bytes()
             until(lambda: heartbeat(record).read_bytes() != first)
@@ -139,7 +150,7 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
     assert done.state is JobState.SUCCEEDED
 
     # With a handle, the lost job's backend is asked to stop; its errors do not matter.
-    class Holder(Predicting):
+    class Holder(FakeBackend):
         def status(self, handle):
             raise KeyboardInterrupt  # the worker dies here, after `submit`
 
@@ -155,7 +166,7 @@ def test_req_008_25_submit_exception_releases_reservation(bench) -> None:
     """REQ-008-25: When `backend.submit` raises inside the worker, the job MUST end `failed` with
     the exception class in `reason`, the reservation MUST be released with no spend, and
     `wait_job` MUST return `E_JOB_FAILED`."""
-    backend = Predicting(transient_error_on_submit=True)
+    backend = FakeBackend(transient_error_on_submit=True)
     record = bench.submit(bench.spec(bench.new_run()), backend)
     assert record.state is JobState.FAILED
     assert record.reason == "SubledgerError:E_BACKEND_TRANSIENT"
@@ -183,10 +194,11 @@ def test_req_008_27_artifacts_fetched_before_terminal_event(
         real(path, data)
 
     monkeypatch.setattr(runner, "atomic_write_bytes", spy)
-    record = bench.submit(bench.spec(bench.new_run()), Predicting())
+    record = bench.submit(bench.spec(bench.new_run()), FakeBackend())
     run_dir = bench.root / "runs" / record.run_id
     assert (record.state, record.artifacts_fetched) == (JobState.SUCCEEDED, True)
-    assert (run_dir / "predictions.parquet").read_bytes() == PREDICTIONS
+    fetched = run_dir / "artifacts" / "fake" / DEV_PREDICTIONS_FILE
+    assert (run_dir / "predictions.parquet").read_bytes() == fetched.read_bytes()
     assert (run_dir / "artifacts" / "fake" / MANIFEST_FILE).is_file()
     assert len(seen) == 1
     assert "succeeded" not in seen[0]
@@ -199,7 +211,7 @@ def test_req_008_27_artifacts_fetched_before_terminal_event(
 def test_req_008_27_missing_dev_predictions_fail_the_job(bench) -> None:
     """REQ-008-27: `run_worker` MUST write `predictions.parquet` before it appends the terminal
     `StateEvent`; a manifest with no dev predictions cannot end the job `succeeded`."""
-    record = bench.submit(bench.spec(bench.new_run()), FakeBackend())
+    record = bench.submit(bench.spec(bench.new_run()), _Unlisted())
     assert (record.state, record.reason) == (JobState.FAILED, "dev_predictions_missing")
     assert not record.artifacts_fetched
     assert not (bench.root / "runs" / record.run_id / "predictions.parquet").exists()
