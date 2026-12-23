@@ -77,9 +77,9 @@ class ArtifactManifest(BaseModel):
     predictor: str                           # entry-point name in group "subledger.predictors"
     label_field: str; labels: list[str]
     trained_on: dict[str, int | str]         # {"dataset_hash": ..., "n_train": N, "n_dev": M, "dev_correct": K}
-    library_versions: dict[str, str] = {}    # M1 (REQ-007-46), written at training time
+    library_versions: dict[str, str] = {}    # M1 (REQ-007-46), written at training time by every real backend
     gpu_name: str | None = None; driver_version: str | None = None
-    seeds: dict[str, int] = {}
+    seeds: dict[str, int] = {}               # every seed the training used, by name; empty only for the fake
 
 class BackendProtocol(Protocol):             # @runtime_checkable
     def capabilities(self) -> Capabilities: ...
@@ -112,6 +112,10 @@ def load_predictor(artifact_dir: Path) -> Predictor                      # verif
 
 M0 has no entry points: `local-cpu` is registered in code. The `subledger.backends` and
 `subledger.predictors` entry-point groups arrive with the second backend (REQ-009-03, M1).
+An entry point in `subledger.backends` names a factory `(project_root: Path) -> Backend`, never a
+backend class whose constructor takes other arguments. The fake backend's factory is
+`subledger.testing.fake_backend:make_fake_backend`, which returns `FakeBackend()` with its defaults.
+The planner never selects `fake`.
 
 ### 1.3 Artifact format
 
@@ -182,8 +186,8 @@ Baselines (`baselines.py`, no sklearn, integer counting):
 
 Dev metrics for each rung are computed by `scoring.metrics` (SPEC-007) from `dev_predictions.parquet` and never read the holdout. The run operation in `subledger.api` (S-M0-10) calls `scoring.metrics`; `subledger.backends` writes `dev_predictions.parquet` and never imports `subledger.scoring` (SPEC-001 section 1.2 layers).
 
-`LocalCpuBackend.submit` trains in the calling process (the detached worker is M1, ADR-015)
-and returns `JobHandle(handle_id="lc_" + job_spec_id(spec)[3:])`; `status` then reports `succeeded` or
+In M0 `LocalCpuBackend.submit` trained in the calling process. From M1 it starts the detached worker
+(ADR-015), passes the `JobSpec` on the worker's stdin, and returns while the job runs. It returns `JobHandle(handle_id="lc_" + job_spec_id(spec)[3:])`; `status` then reports `succeeded` or
 `failed` with the exception class as `message`; `cancel` is a no-op on a terminal job. `estimate` returns
 `quote_micro_usd = 0`, `exact`, basis `"local cpu, no vendor cost"`. When `sklearn` is missing,
 `submit` for `tfidf_logreg` raises `E_BACKEND_UNAVAILABLE` with the hint `pip install "subledger[train]"`.

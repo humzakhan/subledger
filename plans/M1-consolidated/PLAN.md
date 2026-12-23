@@ -13,7 +13,7 @@ batch-predicts.
 
 ## Scope
 
-A requirement is in this M1 only when its tag names an `S-M1-nn` slice (139 requirements). Other `[M1]`
+A requirement is in this M1 only when its tag names an `S-M1-nn` slice (141 requirements). Other `[M1]`
 requirements (ledger, paid backends, teachers, other shapes, `spec_check` SC-02 to SC-09) are not built now.
 Out: cloud backends, desktop, packaging.
 
@@ -57,6 +57,12 @@ W4  S-M1-10  ||  S-M1-12
 
 Paths are disjoint inside a wave. A later slice may own a file that an earlier, merged slice wrote. A slice
 that needs a file it does not own stops and reports.
+
+Shared expectation files. A slice that owns a feature module (`src/subledger/api/features/<name>.py`)
+registers that module's operations itself. It may add the expected entries those operations create to
+`tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py` and
+`tests/surfaces/test_mcp_manifest.py`. It edits only the expected entries, never the test logic. The coordinator
+resolves merge conflicts in these files. S-M1-09 keeps the test logic.
 
 | Slice | Paths |
 |---|---|
