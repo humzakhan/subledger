@@ -77,7 +77,8 @@ def test_req_004_10_recipe_descriptor() -> None:
     assert recipe.recipe_id == "classify/v1"
     assert recipe.training_methods == ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]
     assert recipe.backends == ["local-cpu"]
-    assert [(r.order, r.kind, r.model_ref, r.min_milestone) for r in descriptor.ladder] == [
+    in_m0 = [r for r in descriptor.ladder if r.min_milestone == "M0"]
+    assert [(r.order, r.kind, r.model_ref, r.min_milestone) for r in in_m0] == [
         (0, RungKind.BASELINE, None, "M0"),
         (1, RungKind.RULES, None, "M0"),
         (2, RungKind.RULES, None, "M0"),
@@ -86,3 +87,25 @@ def test_req_004_10_recipe_descriptor() -> None:
     assert payee_key("STARBUCKS #4821") == "starbucks"
     assert payee_key("Uber *Trip 8F3K") == "uber trip"
     assert payee_key("  ") == ""
+
+
+def test_req_004_25_m1_ladder() -> None:
+    """REQ-004-25: the Classify ladder in this M1 is the four M0 rungs, the embedding head, then
+    LoRA on qwen3.5 0.8b, 2b and 4b; encoder and reranker rungs stay M3; no qwen3.5-9b."""
+    ladder = require_implemented(Shape.CLASSIFY).ladder
+    assert [rung.order for rung in ladder] == list(range(len(ladder)))
+    assert [(r.kind, r.model_ref) for r in ladder if r.min_milestone in ("M0", "M1")] == [
+        (RungKind.BASELINE, None),
+        (RungKind.RULES, None),
+        (RungKind.RULES, None),
+        (RungKind.CLASSICAL, "classical-tfidf-logreg"),
+        (RungKind.EMBEDDING_HEAD, "qwen3-embedding-0.6b"),
+        (RungKind.LORA, "qwen3.5-0.8b"),
+        (RungKind.LORA, "qwen3.5-2b"),
+        (RungKind.LORA, "qwen3.5-4b"),
+    ]
+    later = {(r.kind, r.min_milestone) for r in ladder if r.min_milestone not in ("M0", "M1")}
+    assert later == {(RungKind.ENCODER_FINETUNE, "M3"), (RungKind.RERANKER, "M3")}
+    for shape in Shape:
+        if shape is Shape.CLASSIFY:
+            assert all(rung.model_ref != "qwen3.5-9b" for rung in ladder)

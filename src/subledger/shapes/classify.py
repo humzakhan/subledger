@@ -102,8 +102,10 @@ def validate_config(
     return issues
 
 
-def _rung(order: int, kind: RungKind, model_ref: str | None = None) -> RungDescriptor:
-    return RungDescriptor(order=order, kind=kind, model_ref=model_ref, min_milestone="M0")
+def _rung(
+    order: int, kind: RungKind, model_ref: str | None = None, milestone: str = "M0"
+) -> RungDescriptor:
+    return RungDescriptor(order=order, kind=kind, model_ref=model_ref, min_milestone=milestone)
 
 
 CLASSIFY_DESCRIPTOR: Final = ShapeDescriptor(
@@ -122,6 +124,12 @@ CLASSIFY_DESCRIPTOR: Final = ShapeDescriptor(
         _rung(1, RungKind.RULES),  # keyword rules
         _rung(2, RungKind.RULES),  # recurring-payee lookup
         _rung(3, RungKind.CLASSICAL, "classical-tfidf-logreg"),
+        _rung(4, RungKind.EMBEDDING_HEAD, "qwen3-embedding-0.6b", "M1"),
+        _rung(5, RungKind.ENCODER_FINETUNE, "modernbert-base", "M3"),
+        _rung(6, RungKind.RERANKER, "qwen3-reranker-0.6b", "M3"),
+        _rung(7, RungKind.LORA, "qwen3.5-0.8b", "M1"),
+        _rung(8, RungKind.LORA, "qwen3.5-2b", "M1"),
+        _rung(9, RungKind.LORA, "qwen3.5-4b", "M1"),
     ],
     recipe=RecipeDescriptor(
         recipe_id="classify/v1",
