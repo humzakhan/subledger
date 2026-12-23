@@ -9,6 +9,7 @@ A source holds rows that go to the holdout, so it is never written to a file to 
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 import unicodedata
+from typing import Protocol
 
 import duckdb
 import pyarrow as pa
@@ -19,6 +20,14 @@ __all__ = ["CsvError", "read_csv_bytes"]
 
 class CsvError(ValueError):
     """The content is not a readable UTF-8 CSV with a header row."""
+
+
+class _InvalidRow(Protocol):
+    """What pyarrow tells of a row with a wrong field count. Its text is never used."""
+
+    number: int  # the header is record 1; known because one thread reads
+    expected_columns: int
+    actual_columns: int
 
 
 def _column_name(header: str, index: int, count: int) -> str:
@@ -39,12 +48,31 @@ def read_csv_bytes(content: bytes) -> tuple[list[str], list[tuple[object, ...]]]
     if not data.endswith((b"\n", b"\r")):
         data += b"\n"  # pyarrow needs the line end of a header with no rows
     read = pa_csv.ReadOptions(use_threads=False, block_size=len(data) + 1)  # no row is split
+    wrong: list[str] = []
+
+    def refuse(row: _InvalidRow) -> str:
+        wrong.append(
+            "A row has a different number of fields than the header: "
+            f"row {row.number - 1} has {row.actual_columns}, "
+            f"the header has {row.expected_columns}."
+        )
+        return "error"
+
+    def skip(row: _InvalidRow) -> str:
+        return "skip"
+
     try:
-        parse = pa_csv.ParseOptions(newlines_in_values=True)
+        data.decode()  # pyarrow prints a traceback when it cannot decode a row that it refuses
+        # This pass reads the names only; the next one numbers the rows and refuses them.
+        parse = pa_csv.ParseOptions(newlines_in_values=True, invalid_row_handler=skip)
         with pa_csv.open_csv(pa.BufferReader(data), read, parse) as reader:
             headers: list[str] = reader.schema.names
         # A blank line is a row only when there is one column: its empty cell.
-        parse = pa_csv.ParseOptions(newlines_in_values=True, ignore_empty_lines=len(headers) > 1)
+        parse = pa_csv.ParseOptions(
+            newlines_in_values=True,
+            ignore_empty_lines=len(headers) > 1,
+            invalid_row_handler=refuse,
+        )
         convert = pa_csv.ConvertOptions(
             column_types=dict.fromkeys(headers, pa.string()),
             null_values=[""],
@@ -60,4 +88,6 @@ def read_csv_bytes(content: bytes) -> tuple[list[str], list[tuple[object, ...]]]
             con.close()
     except (pa.ArrowException, duckdb.Error, UnicodeError) as err:
         # The parser's message quotes the offending line, so it is not passed on.
+        if wrong:
+            raise CsvError(wrong[0]) from None
         raise CsvError("The file is not a readable UTF-8 CSV with a header row.") from err

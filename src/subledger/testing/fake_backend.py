@@ -30,6 +30,7 @@ from subledger.backends.base import (
     Predictor,
     job_spec_id,
 )
+from subledger.backends.predictions import DEV_PREDICTIONS_FILE, write_dev_predictions
 from subledger.core import (
     ErrorCode,
     JsonValue,
@@ -177,18 +178,22 @@ class FakeBackend:
 
 
 def _write_artifacts(spec: JobSpec, dest: Path) -> ArtifactManifest:
-    """A stub weight file and the manifest. No row was read, so every row count is zero."""
+    """A stub weight file, the dev predictions and the manifest.
+
+    No row was read, so every row count is zero and the predictions hold no row.
+    """
     dest.mkdir(parents=True, exist_ok=True)
     np = importlib.import_module("numpy")
     safetensors = importlib.import_module("safetensors.numpy")
     weights = dest / _WEIGHTS_FILE
     safetensors.save_file({"stub": np.zeros(1, dtype=np.float32)}, weights)
+    predictions = dest / DEV_PREDICTIONS_FILE
+    write_dev_predictions(predictions, [])
     manifest = ArtifactManifest(
         format_version=1,
         files=[
-            ArtifactFile(
-                path=_WEIGHTS_FILE, sha256=sha256_file(weights), bytes=weights.stat().st_size
-            )
+            ArtifactFile(path=path.name, sha256=sha256_file(path), bytes=path.stat().st_size)
+            for path in (predictions, weights)
         ],
         base_model=spec.base_model,
         method=spec.method,

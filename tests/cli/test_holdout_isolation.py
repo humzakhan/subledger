@@ -46,6 +46,11 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("model", "list"): [],
         ("model", "fetch"): ["classical-rules"],  # built in: no download
         ("hardware", "show"): [],
+        ("job", "status"): ["job_0000000000000000"],
+        ("job", "wait"): ["job_0000000000000000"],
+        ("job", "events"): ["job_0000000000000000"],
+        ("job", "cancel"): ["job_0000000000000000"],
+        ("job", "list"): [],
         ("preset", "list"): [],
         ("commands",): [],
         ("schema",): ["report"],
