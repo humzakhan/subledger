@@ -43,6 +43,7 @@ class ErrorCode(StrEnum):
     E_DATASET_NOT_FOUND = "E_DATASET_NOT_FOUND"
     E_RUN_NOT_FOUND = "E_RUN_NOT_FOUND"
     E_JOB_NOT_FOUND = "E_JOB_NOT_FOUND"
+    E_CHAMPION_NOT_FOUND = "E_CHAMPION_NOT_FOUND"
     E_MODEL_UNKNOWN = "E_MODEL_UNKNOWN"
     E_MODEL_UNVERIFIED = "E_MODEL_UNVERIFIED"
     E_MODEL_TOO_LARGE = "E_MODEL_TOO_LARGE"
@@ -114,6 +115,7 @@ DEFAULT_HINTS: Final[dict[ErrorCode, str]] = {
     ErrorCode.E_DATASET_NOT_FOUND: "List the datasets of the task and use one of those ids.",
     ErrorCode.E_RUN_NOT_FOUND: "List the runs of the project and use one of those ids.",
     ErrorCode.E_JOB_NOT_FOUND: "List the jobs of the project and use one of those ids.",
+    ErrorCode.E_CHAMPION_NOT_FOUND: "Promote a run of this task first, or name one with --run.",
     ErrorCode.E_MODEL_UNKNOWN: "Use a model id that the registry lists.",
     ErrorCode.E_MODEL_UNVERIFIED: "Verify the model at its source, then set verified to true.",
     ErrorCode.E_MODEL_TOO_LARGE: "Choose a model with at most 9,000,000,000 total parameters.",

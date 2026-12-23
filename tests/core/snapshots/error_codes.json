@@ -17,6 +17,7 @@
   "E_DATASET_NOT_FOUND": {"exit": 2, "retryable": false},
   "E_RUN_NOT_FOUND": {"exit": 2, "retryable": false},
   "E_JOB_NOT_FOUND": {"exit": 2, "retryable": false},
+  "E_CHAMPION_NOT_FOUND": {"exit": 2, "retryable": false},
   "E_MODEL_UNKNOWN": {"exit": 2, "retryable": false},
   "E_MODEL_UNVERIFIED": {"exit": 2, "retryable": false},
   "E_MODEL_TOO_LARGE": {"exit": 2, "retryable": false},

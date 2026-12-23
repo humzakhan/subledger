@@ -42,6 +42,7 @@ EXIT_FOR_ERROR: Final[dict[ErrorCode, ExitCode]] = {
     ErrorCode.E_DATASET_NOT_FOUND: ExitCode.USAGE,
     ErrorCode.E_RUN_NOT_FOUND: ExitCode.USAGE,
     ErrorCode.E_JOB_NOT_FOUND: ExitCode.USAGE,
+    ErrorCode.E_CHAMPION_NOT_FOUND: ExitCode.USAGE,
     ErrorCode.E_MODEL_UNKNOWN: ExitCode.USAGE,
     ErrorCode.E_MODEL_UNVERIFIED: ExitCode.USAGE,
     ErrorCode.E_MODEL_TOO_LARGE: ExitCode.USAGE,

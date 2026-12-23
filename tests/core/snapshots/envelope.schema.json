@@ -21,6 +21,7 @@
         "E_DATASET_NOT_FOUND",
         "E_RUN_NOT_FOUND",
         "E_JOB_NOT_FOUND",
+        "E_CHAMPION_NOT_FOUND",
         "E_MODEL_UNKNOWN",
         "E_MODEL_UNVERIFIED",
         "E_MODEL_TOO_LARGE",
