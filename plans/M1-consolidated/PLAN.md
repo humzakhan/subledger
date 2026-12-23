@@ -13,33 +13,32 @@ batch-predicts.
 
 ## Scope
 
-A requirement is in this M1 only when its tag names an `S-M1-nn` slice (139 requirements). Other `[M1]`
+A requirement is in this M1 only when its tag names an `S-M1-nn` slice (142 requirements). Other `[M1]`
 requirements (ledger, paid backends, teachers, other shapes, `spec_check` SC-02 to SC-09) are not built now.
 Out: cloud backends, desktop, packaging.
 
-Deferred, no slice in this M1: REQ-003-21 (all task file issues in one call) and REQ-002-26 (atomic write
-survives an interrupt). Both functions exist from M0. Their triggers (a task written by an agent or from a
-preset; two writers on one file) do occur in this M1, so their tests are owed next.
+REQ-002-26 (atomic write survives an interrupt) is built in S-M1-01 and REQ-003-21 (all task file issues in one
+call) in S-M1-06. Both functions exist from M0; their triggers occur in this M1.
 
 ## Slices
 
 | Slice | Title | Min | Depends | Sensitive | Specs | REQs |
 |---|---|---|---|---|---|---|
-| [S-M1-01](slices/S-M1-01-contracts.md) | Contracts: extras, lock, registration, protected tables, check runner | 60 | none | yes | SPEC-001, SPEC-002, SPEC-007, SPEC-009, SPEC-010 | 13 |
+| [S-M1-01](slices/S-M1-01-contracts.md) | Contracts: extras, lock, registration, protected tables, check runner | 60 | none | yes | SPEC-001, SPEC-002, SPEC-007, SPEC-009, SPEC-010 | 14 |
 | [S-M1-02](slices/S-M1-02-job-runner.md) | Job runner | 55 | S-M1-01, S-M1-11 | yes | SPEC-008 | 19 |
 | [S-M1-03](slices/S-M1-03-registry-hardware.md) | Model registry, hardware profile and model fetch | 45 | S-M1-01 | no | SPEC-010 | 15 |
 | [S-M1-04](slices/S-M1-04-data-checks.md) | Data profile, later import, corrections and checks | 55 | S-M1-01 | yes | SPEC-005, SPEC-006 | 25 |
 | [S-M1-05](slices/S-M1-05-promotion.md) | Console promotion, receipt, champion and serving-rung evaluation | 60 | S-M1-01 | yes | SPEC-007 | 13 |
-| [S-M1-06](slices/S-M1-06-recipes.md) | Four Classify recipes, generators and preset list | 60 | S-M1-01, S-M1-03, S-M1-04 | no | SPEC-003, SPEC-004, SPEC-005, SPEC-014 | 10 |
+| [S-M1-06](slices/S-M1-06-recipes.md) | Four Classify recipes, generators and preset list | 60 | S-M1-01, S-M1-03, S-M1-04 | no | SPEC-003, SPEC-004, SPEC-005, SPEC-014 | 11 |
 | [S-M1-07](slices/S-M1-07-cuda.md) | CUDA backend: embedding head and LoRA | 60 | S-M1-03, S-M1-11 | yes | SPEC-009 | 5 |
 | [S-M1-08](slices/S-M1-08-mlx.md) | MLX backend: LoRA with mlx-lm, embeddings on MPS | 45 | S-M1-03, S-M1-07, S-M1-11 | yes | SPEC-009 | 3 |
 | [S-M1-09](slices/S-M1-09-planner-surfaces.md) | Planner, intake, run-start rungs, CLI and MCP tables | 60 | S-M1-02, S-M1-03, S-M1-04, S-M1-05, S-M1-06 | yes | SPEC-011, SPEC-013 | 18 |
 | [S-M1-10](slices/S-M1-10-isolation.md) | T2 isolation: guard, setup and proof tests | 50 | S-M1-01, S-M1-05, S-M1-09 | yes | SPEC-001 | 7 |
-| [S-M1-11](slices/S-M1-11-backend-conformance.md) | Fake backend and conformance suite | 45 | S-M1-01 | yes | SPEC-009 | 10 |
+| [S-M1-11](slices/S-M1-11-backend-conformance.md) | Fake backend and conformance suite | 45 | S-M1-01 | yes | SPEC-009 | 11 |
 | [S-M1-12](slices/S-M1-12-e2e-smoke.md) | End-to-end flow and GPU smoke runs | 45 | S-M1-01, S-M1-02, S-M1-03, S-M1-04, S-M1-05, S-M1-06, S-M1-07, S-M1-08, S-M1-09, S-M1-11 | no | SPEC-013 | 1 |
 
-S-M1-01 builder started from ad28588; these two fields are added in S-M1-01 follow-up if not already present.
-The two fields are `ModelEntry.file_sha256` (REQ-010-17) and the `Lineage` environment fields (REQ-007-46).
+Two contract fields were added after the S-M1-01 builder started from ad28588: `ModelEntry.file_sha256`
+(REQ-010-17) and the `Lineage` environment fields (REQ-007-46). A S-M1-01 follow-up adds them if missing.
 The path confinement of REQ-001-37 also moved to S-M1-01 and goes in the same follow-up.
 
 ## Waves
@@ -59,9 +58,17 @@ W4  S-M1-10  ||  S-M1-12
 Paths are disjoint inside a wave. A later slice may own a file that an earlier, merged slice wrote. A slice
 that needs a file it does not own stops and reports.
 
+Shared expectation files. A slice that owns a feature module (`src/subledger/api/features/<name>.py`)
+registers that module's operations itself. It may add the expected entries those operations create to
+`tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py` and
+`tests/surfaces/test_mcp_manifest.py`. It may also add its operations' output types to `src/subledger/api/schemas.py`, their entries to
+`src/subledger/surfaces/mcp_manifest.py` and their expected entries to `tests/surfaces/test_mcp_server.py`.
+It edits only these entries, never the test logic. The coordinator
+resolves merge conflicts in these files. S-M1-09 keeps the test logic.
+
 | Slice | Paths |
 |---|---|
-| S-M1-01 | `pyproject.toml`, `uv.lock`, `.gitattributes`, `tools/check.py`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tools/banned_deps.txt`, `src/subledger/core/**`, `src/subledger/storage/**`, `src/subledger/api/features/**`, `src/subledger/api/catalog.py`, `src/subledger/api/registry.py`, `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/backends/registry.py`, `src/subledger/backends/base.py`, `src/subledger/scoring/models.py`, `src/subledger/registry/models.py`, `src/subledger/checks/__init__.py`, `src/subledger/registry/__init__.py`, `src/subledger/hardware/__init__.py`, `src/subledger/planner/__init__.py`, `src/subledger/presets/__init__.py`, `tests/conftest.py`, `tests/repo/**`, `tests/core/**`, `tests/storage/**` |
+| S-M1-01 | `pyproject.toml`, `uv.lock`, `.gitattributes`, `tools/check.py`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tools/banned_deps.txt`, `src/subledger/core/**`, `src/subledger/storage/**`, `src/subledger/api/features/**`, `src/subledger/api/catalog.py`, `src/subledger/api/registry.py`, `src/subledger/api/meta.py`, `src/subledger/api/predict.py`, `src/subledger/api/schemas.py` (import-cycle break only), `tests/backends/test_registry.py`, `README.md` (NVIDIA note only), `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/backends/registry.py`, `src/subledger/backends/base.py`, `src/subledger/scoring/models.py`, `src/subledger/registry/models.py`, `src/subledger/checks/__init__.py`, `src/subledger/registry/__init__.py`, `src/subledger/hardware/__init__.py`, `src/subledger/planner/__init__.py`, `src/subledger/presets/__init__.py`, `tests/conftest.py`, `tests/repo/**`, `tests/core/**`, `tests/storage/**` |
 | S-M1-02 | `src/subledger/jobs/**`, `src/subledger/api/features/jobs.py`, `tests/jobs/**` |
 | S-M1-03 | `src/subledger/registry/**`, `src/subledger/hardware/**`, `src/subledger/api/features/hardware.py`, `tests/registry/**`, `tests/hardware/**` |
 | S-M1-04 | `src/subledger/data/**`, `src/subledger/checks/**`, `src/subledger/api/data.py`, `src/subledger/api/features/data.py`, `tests/data/**`, `tests/checks/**` |

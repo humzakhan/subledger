@@ -199,15 +199,21 @@ revalidates all of them against the current files before it inserts the champion
 it, so an edited report or a swapped artifact is refused. At T2 only the human-side process holds promotion authority;
 an agent principal cannot commit even with a terminal.
 
+Identical runs share a `report_id` (REQ-007-15), so receipts are keyed by `(report_id, run_id)`. Each
+fresh `eval.run` score replaces the receipt for its key. A report returned from the store by the
+REQ-007-03 replay never writes one. Serving the champion (REQ-007-45) checks every receipt binding
+except the scorer hash, so a scorer upgrade does not stop serving; promoting a new candidate still
+needs a report under the current scorer.
+
 M1 tables in `protected.sqlite` (S-M1-01 adds them, REQ-001-43):
 
 ```sql
 CREATE TABLE approvals(seq INTEGER PRIMARY KEY AUTOINCREMENT, record_sha256 TEXT NOT NULL,
   task TEXT NOT NULL, run_id TEXT NOT NULL, report_id TEXT NOT NULL, confirmed_at TEXT NOT NULL);
-CREATE TABLE receipts(report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEXT NOT NULL,
+CREATE TABLE receipts(report_id TEXT NOT NULL, task TEXT NOT NULL, run_id TEXT NOT NULL,
   project_id TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
   report_sha256 TEXT NOT NULL, artifact_sha256 TEXT NOT NULL, threshold TEXT,
-  created_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, PRIMARY KEY(report_id, run_id));
 ```
 
 `threshold` holds the canonical JSON of the decision threshold, or NULL when there is none.
@@ -230,7 +236,7 @@ CREATE TABLE receipts(report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEX
 - **REQ-007-14** `[M0 · S-M0-07]` `Report.evidence` MUST be `smoke` when any holdout row has provenance `synthetic`, `promotable` MUST be false whenever `evidence` is `smoke` or the gate failed, a smoke report MUST carry the `smoke_evidence` warning, and `report.md` MUST have the line order in section 1.3.
 - **REQ-007-15** `[M0 · S-M0-07]` `report_id` MUST be computed over a body that holds no `run_id`, `job_id`, `generated_at` or absolute path, so two `eval.run` calls on the same holdout and the same trained artifacts MUST give the same `report_id` and the same metrics. Replaying a stored protected score MUST NOT charge the quota again (REQ-007-03).
 - **REQ-007-16** `[withdrawn]` Withdrawn, merged into REQ-007-14. The ID stays so links and tests keep resolving.
-- **REQ-007-17** `[M1 · S-M1-05]` `Lineage` MUST be complete: every field set, with `library_versions`, `gpu_name`, `driver_version` and `seeds` copied from the candidate's artifact manifest, except `cost_usd`, which is `None` only when the job had no cost record, and `gpu_name` and `driver_version`, which are `None` only for a job that used no GPU. Trigger: the first report shown to a person other than the owner, or the first promotion.
+- **REQ-007-17** `[M1 · S-M1-05]` `Lineage` MUST be complete: every field set, with `library_versions`, `gpu_name`, `driver_version` and `seeds` copied from the candidate's artifact manifest, except `gpu_name` and `driver_version`, which are `None` only for a job that used no GPU. Trigger: the first report shown to a person other than the owner, or the first promotion.
 - **REQ-007-18** `[withdrawn]` Withdrawn, merged into ADR-019 (metrics may be floats). The ID stays so links and tests keep resolving.
 - **REQ-007-19** `[M1 · S-M1-05]` `promote` MUST read the confirmation from `/dev/tty`, MUST refuse with `E_APPROVAL_REQUIRED` when `/dev/tty` cannot be opened or when the typed text is not exactly `promote <run_id>`, and MUST NOT read stdin for the confirmation. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
 - **REQ-007-20** `[M1 · S-M1-05]` The audit row in `approvals` MUST hold the SHA-256 of a random record id, `(task, run_id, report_id)` and `confirmed_at` only, and no value from it MUST ever be accepted as authority by any command. Trigger: the first real gate pass (ADR-017).
@@ -259,9 +265,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-007-41** `[M1 · S-M1-05]` On Windows, `promote` MUST open `CONIN$` and `CONOUT$` where REQ-007-19 and REQ-007-35 say `/dev/tty`, with the same typed text, MUST NOT read stdin, and MUST refuse with `E_APPROVAL_REQUIRED` when either cannot be opened (ADR-023).
 - **REQ-007-42** `[M1 · S-M1-05]` The report `candidate` MUST be the `serving_rung` recorded in the run config (any implemented rung, `tfidf_logreg` by default), scored through its registered predictor with its dev threshold, against the same three comparators; this replaces the fixed candidate of REQ-007-30.
-- **REQ-007-43** `[M1 · S-M1-05]` `eval run` MUST stamp `T2` only when all of these hold at run time: the protected store records an agent user whose identity differs from the process user; the store is owned by the process user with mode 0700; the agent uid is in none of the groups `admin`, `sudo` and `wheel` and cannot write the guard's interpreter or any directory on its path; and, on WSL, there is no `WSLInterop*` binfmt_misc entry and no Windows drive mount (type `drvfs`, or `9p` or `virtiofs` that names `drvfs`). A fact that cannot be read MUST count against `T2`, and native Windows MUST never be stamped `T2` (ADR-024).
+- **REQ-007-43** `[M1 · S-M1-05]` `eval run` MUST stamp `T2` only when all of these hold at run time: the protected store records an agent user whose identity differs from the process user; the store is owned by the process user with mode 0700; the agent uid is in none of the groups `admin`, `sudo` and `wheel` and cannot write the resolved `sys.executable` of the stamping process, any `sys.path` entry (directory or file, with `''` meaning the working directory, symlinks resolved) or any parent directory of these; and, on WSL, there is no `WSLInterop*` binfmt_misc entry and no Windows drive mount (type `drvfs`, or `9p` or `virtiofs` that names `drvfs`). A fact that cannot be read MUST count against `T2`, and native Windows MUST never be stamped `T2` (ADR-024). Write access is judged from owner, group and mode bits; ACLs are not read.
 - **REQ-007-44** `[M1 · S-M1-05]` With `SUBLEDGER_AGENT=1`, `promote` MUST refuse with `E_APPROVAL_REQUIRED` even when a console opens. Row 5 of the M0 precedence table (REQ-007-33) is replaced by the M1 promotion of REQ-007-35.
-- **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first, MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
+- **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first (every binding except the scorer hash), MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
 - **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
 
 ## 3 Acceptance
@@ -327,4 +333,4 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **Q-007-2** The default `holdout_eval_quota = 20` and `min_cell_size = 10` are placeholders. Set them from the first real task. Owner: coordinator. Due: M1. The values live in the protected `controls` table (REQ-001-32).
 - **Q-007-3** Should `eval.run` on smoke evidence exit non-zero instead of exit 0 with a `smoke_evidence` warning? Resolved (2026-12-22, coordinator decision): keep exit 0 with the `smoke_evidence` warning; exit 4 is reserved for the gate result. Owner: coordinator. Due: before S-M0-07 starts (done).
 - **Q-007-4** Wilson intervals treat rows as independent; a recurring payee makes that optimistic. M0 guards with `min_units` and unit-bootstrap for `macro_f1` and the increments. Should M1 move every interval to the unit bootstrap? Owner: coordinator. Due: after the first real report.
-- **Q-007-5** Should `eval.run` warn or refuse when `scorer_hash()` differs from the frozen `scorer_hash` (R-09 F-09-10)? M0 answer: neither; the report stamps the current hash and the frozen one stays in the store. Owner: coordinator. Due: M1, before the first real gate pass.
+- **Q-007-5** Should `eval.run` warn or refuse when `scorer_hash()` differs from the frozen `scorer_hash` (R-09 F-09-10)? M0 answer: neither; the report stamps the current hash and the frozen one stays in the store. M1 answer: promotion refuses a receipt whose scorer hash differs (REQ-007-39); serving the champion does not compare it (REQ-007-45). Resolved.
