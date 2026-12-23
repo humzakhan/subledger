@@ -1,4 +1,4 @@
-"""Read the preset packages under `presets/` of the repository."""
+"""Read the preset packages: in the wheel, or under `presets/` of a repository checkout."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,8 +15,12 @@ from subledger.taskspec.yamlread import read_yaml
 
 __all__ = ["PRESETS_ROOT", "Preset", "load_presets"]
 
-# `src/subledger/presets/loader.py` is three directories below the repository root.
-PRESETS_ROOT: Final = Path(__file__).resolve().parents[3] / "presets"
+# The wheel holds a copy next to this file (pyproject.toml). A checkout does not: there this
+# file is three directories below the repository root.
+_PACKAGED: Final = Path(__file__).resolve().parent / "packages"
+PRESETS_ROOT: Final = (
+    _PACKAGED if _PACKAGED.is_dir() else Path(__file__).resolve().parents[3] / "presets"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,5 +50,5 @@ def _load(folder: Path) -> Preset:
 def load_presets(root: Path = PRESETS_ROOT) -> list[Preset]:
     """Every preset, by id. Raises `E_VALIDATION` when `root` or a package is not valid."""
     if not root.is_dir():
-        raise _invalid("The presets directory was not found. Run from a repository checkout.")
+        raise _invalid("The presets directory was not found. Reinstall Subledger.")
     return [_load(folder) for folder in sorted(root.iterdir()) if folder.is_dir()]

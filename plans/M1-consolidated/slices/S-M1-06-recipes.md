@@ -32,6 +32,11 @@ The recipe packages, their synthetic generators, the Classify ladder for this M1
 - `tests/shapes/**`
 - `tests/taskspec/**`
 
+## Owner overrides
+
+- 2026-12-23: the slice may also edit `pyproject.toml`, for the packaging entry that ships
+  `presets/**` in the wheel, and nothing else in that file.
+
 ## Reads
 
 - plans/M1-consolidated/INPUT.md
