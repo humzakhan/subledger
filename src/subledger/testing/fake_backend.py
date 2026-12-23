@@ -2,18 +2,20 @@
 
 A job advances one step per `status` call, so tests control time. There is no clock and no
 randomness: the same calls give the same states, costs and artifacts.
+
+The fake has no project root, so it reads no dataset file. It checks `output_dir` by its path
+alone, and the all-zero digest, which no file has, stands for a wrong dataset hash.
 """
 
 import importlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Final, Literal, override
 
 from pydantic import TypeAdapter
 
 from subledger.backends.base import (
-    DECISION_FILE,
     MANIFEST_FILE,
     MAX_PARAMS,
     TERMINAL_STATES,
@@ -27,15 +29,7 @@ from subledger.backends.base import (
     LogChunk,
     Predictor,
     job_spec_id,
-    resolve_output_dir,
 )
-from subledger.backends.predictions import (
-    DEV_PREDICTIONS_FILE,
-    DevPrediction,
-    write_dev_predictions,
-)
-from subledger.backends.rows import read_rows
-from subledger.backends.threshold import Decision
 from subledger.core import (
     ErrorCode,
     JsonValue,
@@ -45,10 +39,11 @@ from subledger.core import (
     sha256_file,
 )
 
-__all__ = ["BACKEND_NAME", "FakeBackend", "load_fake_predictor"]
+__all__ = ["BACKEND_NAME", "FakeBackend", "load_fake_predictor", "make_fake_backend"]
 
 BACKEND_NAME: Final = "fake"
 _WEIGHTS_FILE: Final = "weights.safetensors"
+_WRONG_DIGEST: Final = "0" * 64
 _LABELS = TypeAdapter(list[str])
 _State = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 
@@ -56,7 +51,7 @@ _State = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 @dataclass(slots=True)
 class _Job:
     spec: JobSpec
-    hashes_match: bool
+    bad_hash: bool
     state: _State = "queued"
     polls: int = 0
     message: str | None = None
@@ -73,7 +68,6 @@ class FakeBackend:
 
     def __init__(  # noqa: PLR0913 - the options of SPEC-009 1.5
         self,
-        project_root: Path,
         *,
         data_leaves_machine: bool = False,
         quote_micro_usd: int = 0,
@@ -82,7 +76,6 @@ class FakeBackend:
         transient_error_on_submit: bool = False,
         finish_after_polls: int = 3,
     ) -> None:
-        self._root = project_root
         self._leaves = data_leaves_machine
         self._quote = quote_micro_usd
         self._cost_steps = tuple(cost_steps)
@@ -110,7 +103,9 @@ class FakeBackend:
         return CostEstimate(quote_micro_usd=self._quote, confidence="exact", basis="fake backend")
 
     def submit(self, job: JobSpec) -> JobHandle:
-        resolve_output_dir(self._root, job.output_dir)
+        output = PurePath(job.output_dir)
+        if output.anchor or ".." in output.parts:
+            raise SubledgerError(ErrorCode.E_VALIDATION, "output_dir is outside the project root.")
         if self._transient:
             self._transient = False
             raise SubledgerError(ErrorCode.E_BACKEND_TRANSIENT, "Injected transient error.")
@@ -119,14 +114,8 @@ class FakeBackend:
                 ErrorCode.E_BUDGET_WOULD_EXCEED, "The quote is above the budget cap."
             )
         handle = JobHandle(backend=BACKEND_NAME, handle_id="fk_" + job_spec_id(job)[3:])
-        hashes_match = all(
-            sha256_file(self._root / path) == expected
-            for path, expected in (
-                (job.train_path, job.train_sha256),
-                (job.dev_path, job.dev_sha256),
-            )
-        )
-        self._jobs[handle.handle_id] = _Job(job, hashes_match, lines=["submitted"])
+        bad_hash = _WRONG_DIGEST in (job.train_sha256, job.dev_sha256)
+        self._jobs[handle.handle_id] = _Job(job, bad_hash, lines=["submitted"])
         return handle
 
     def status(self, handle: JobHandle) -> JobStatus:
@@ -161,16 +150,16 @@ class FakeBackend:
             raise SubledgerError(ErrorCode.E_JOB_FAILED, f"The job failed: {job.message}.")
         if job.state != "succeeded":
             raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, "The job has not finished.")
-        return _write_artifacts(self._root, job.spec, dest)
+        return _write_artifacts(job.spec, dest)
 
     def _advance(self, job: _Job) -> None:
         if self._fail_at is not None and job.polls >= self._fail_at:
             job.state, job.message = "failed", "injected_failure"
         elif job.polls >= self._finish:
-            if job.hashes_match:
-                job.state = "succeeded"
-            else:
+            if job.bad_hash:
                 job.state, job.message = "failed", "dataset_hash_mismatch"
+            else:
+                job.state = "succeeded"
         elif job.polls > 1:
             job.state = "running"
 
@@ -187,45 +176,31 @@ class FakeBackend:
         return job
 
 
-def _write_artifacts(project_root: Path, spec: JobSpec, dest: Path) -> ArtifactManifest:
-    """A stub weight file, predictions of the first label for every dev row, and the manifest."""
-    label_field = str(spec.params["label_field"])
-    labels = _LABELS.validate_json(str(spec.params["labels_json"]))
-    train = read_rows(project_root / spec.train_path, label_field, labels)
-    dev = read_rows(project_root / spec.dev_path, label_field, labels)
+def _write_artifacts(spec: JobSpec, dest: Path) -> ArtifactManifest:
+    """A stub weight file and the manifest. No row was read, so every row count is zero."""
     dest.mkdir(parents=True, exist_ok=True)
     np = importlib.import_module("numpy")
     safetensors = importlib.import_module("safetensors.numpy")
-    safetensors.save_file({"stub": np.zeros(1, dtype=np.float32)}, dest / _WEIGHTS_FILE)
-    write_dev_predictions(
-        dest / DEV_PREDICTIONS_FILE,
-        [DevPrediction(row.row_id, labels[0], 1.0) for row in dev],
-    )
-    # No threshold: every row of a model that learned nothing goes to review.
-    decision = Decision(
-        threshold=None, max_accepted_error="0", n_dev=len(dev), dev_accepted=0, dev_errors=0
-    )
-    atomic_write_bytes(dest / DECISION_FILE, canonical_json(decision.model_dump()))
-    names = sorted([_WEIGHTS_FILE, DEV_PREDICTIONS_FILE, DECISION_FILE])
+    weights = dest / _WEIGHTS_FILE
+    safetensors.save_file({"stub": np.zeros(1, dtype=np.float32)}, weights)
     manifest = ArtifactManifest(
         format_version=1,
         files=[
             ArtifactFile(
-                path=name, sha256=sha256_file(dest / name), bytes=(dest / name).stat().st_size
+                path=_WEIGHTS_FILE, sha256=sha256_file(weights), bytes=weights.stat().st_size
             )
-            for name in names
         ],
         base_model=spec.base_model,
         method=spec.method,
         adapter_format="safetensors",
         predictor=BACKEND_NAME,
-        label_field=label_field,
-        labels=labels,
+        label_field=str(spec.params["label_field"]),
+        labels=_LABELS.validate_json(str(spec.params["labels_json"])),
         trained_on={
             "dataset_hash": spec.dataset_hash,
-            "n_train": len(train),
-            "n_dev": len(dev),
-            "dev_correct": sum(row.label == labels[0] for row in dev),
+            "n_train": 0,
+            "n_dev": 0,
+            "dev_correct": 0,
         },
     )
     atomic_write_bytes(dest / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
@@ -239,6 +214,11 @@ class _FakePredictor(Predictor):
     @override
     def predict(self, inputs: Sequence[Mapping[str, JsonValue]]) -> list[dict[str, JsonValue]]:
         return [{"label": self.manifest.labels[0], "confidence": 1.0} for _ in inputs]
+
+
+def make_fake_backend(project_root: Path) -> FakeBackend:
+    """The factory of the `fake` entry point (SPEC-009 1.2): `FakeBackend()` with its defaults."""
+    return FakeBackend()
 
 
 def load_fake_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Predictor:

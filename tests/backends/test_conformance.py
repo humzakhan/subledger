@@ -10,7 +10,7 @@ import pytest
 
 from subledger.backends import BackendProtocol
 from subledger.backends.conformance import BackendConformance
-from subledger.testing.fake_backend import FakeBackend
+from subledger.testing.fake_backend import make_fake_backend
 
 
 class FakeConformance(BackendConformance):
@@ -19,7 +19,7 @@ class FakeConformance(BackendConformance):
 
     @override
     def make_backend(self, tmp_path: Path) -> BackendProtocol:
-        return FakeBackend(self.allowed_root)
+        return make_fake_backend(self.allowed_root)
 
 
 class LocalCpuConformance(BackendConformance):
