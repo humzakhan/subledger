@@ -63,7 +63,7 @@ Paths in `preset.yaml` are POSIX. Files are LF.
 - The sales-tax code list is example data, not tax advice; say so in the recipe.
 - A custom task has no recipe: its `metric_tolerance_bp` is 100 (REQ-014-18).
 - Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
-  `core.inputs.open_caller_output` (REQ-001-37).
+  `core.inputs.open_caller_output` (REQ-001-37), passing `store=project.protected().root` whenever a project is open.
 
 ## Done when
 

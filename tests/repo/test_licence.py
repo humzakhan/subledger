@@ -22,7 +22,8 @@ def _lock(*packages: tuple[str, str]) -> str:
 
 
 def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path) -> None:
-    """REQ-001-30: AGPL, GPL, no licence and a missing install fail; LGPL and allowlist behave."""
+    """REQ-001-30: AGPL, GPL, no licence and a missing install fail; LGPL and allowlist behave.
+    ADR-025: no licence, a proprietary one and an unknown `LicenseRef-` need a pinned line."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["license"] == "Apache-2.0"
     assert "Apache License" in (ROOT / "LICENSE").read_text(encoding="utf-8")
@@ -34,6 +35,9 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
     _install_fake(site, "fakelgpl", "1.0", ["License-Expression: LGPL-3.0-or-later"])
     _install_fake(site, "fakemit", "1.0", ["License-Expression: MIT"])
     _install_fake(site, "fakeold", "1.0", [])
+    proprietary = "Classifier: License :: Other/Proprietary License"
+    _install_fake(site, "fakeclosed", "1.0", [proprietary])
+    _install_fake(site, "fakeref", "1.0", ["License-Expression: MIT AND LicenseRef-Vendor"])
     lock = _lock(
         ("fakeagpl", "1.0"),
         ("fakegpl", "1.0"),
@@ -42,6 +46,8 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         ("fakemit", "1.0"),
         ("fakegone", "1.0"),  # locked but not installed
         ("fakeold", "2.0"),  # installed at another version
+        ("fakeclosed", "1.0"),
+        ("fakeref", "1.0"),
     )
     path = [str(site)]
 
@@ -52,18 +58,43 @@ def test_req_001_30_scan_denies_agpl_gpl_unknown_and_uninstalled(tmp_path: Path)
         "fakenone": "licence_unknown",
         "fakegone": "licence_metadata_missing",
         "fakeold": "licence_metadata_missing",
+        "fakeclosed": "licence_proprietary",
+        "fakeref": "licence_unknown",
     }  # LGPL and MIT pass
 
-    # The allowlist may exempt GPL and unknown packages, never AGPL, and never a missing install.
-    allow = licence_scan.parse_allowlist(
-        "# review notes\nfakeagpl: reviewed\nfakegpl: reviewed, tool only\nfakenone: reviewed\n"
-        "fakegone: reviewed\n"
+    # A name line exempts GPL only: never AGPL, a missing install, or what ADR-025 pins.
+    names = "".join(
+        f"{name}: reviewed\n"
+        for name in ("fakeagpl", "fakegpl", "fakenone", "fakegone", "fakeclosed", "fakeref")
     )
-    codes = {f.package: f.code for f in licence_scan.scan(lock, allow, path)}
+    codes = {
+        f.package: f.code
+        for f in licence_scan.scan(lock, licence_scan.parse_allowlist(names), path)
+    }
+    assert codes == {
+        "fakeagpl": "licence_agpl",
+        "fakenone": "licence_unknown",
+        "fakegone": "licence_metadata_missing",
+        "fakeold": "licence_metadata_missing",
+        "fakeclosed": "licence_proprietary",
+        "fakeref": "licence_unknown",
+    }
+
+    # A pinned line admits them, for its own version only.
+    pins = (
+        "fakenone==1.0: none declared | reviewed\n"
+        "fakeclosed==1.0: Proprietary | reviewed\n"
+        "fakeref==0.9: LicenseRef-Vendor | an older version\n"
+    )
+    codes = {
+        f.package: f.code
+        for f in licence_scan.scan(lock, licence_scan.parse_allowlist(names + pins), path)
+    }
     assert codes == {
         "fakeagpl": "licence_agpl",
         "fakegone": "licence_metadata_missing",
         "fakeold": "licence_metadata_missing",
+        "fakeref": "licence_unknown",
     }
 
     with pytest.raises(ValueError, match="review note"):
@@ -136,6 +167,18 @@ def test_req_001_40_cuda_exception_and_other_platforms(tmp_path: Path) -> None:
     assert codes(cuda_only, nvidia + "maconly==1.0: GPL-3.0 | read\n") == {"maconly": "licence_gpl"}
     with pytest.raises(ValueError, match="licence \\| review note"):
         licence_scan.parse_allowlist("maconly==1.0: MIT\n")
+
+    # ADR-025: cuda-toolkit declares no licence, and its pinned line says so. ADR-022 item 1 asks
+    # for the README note.
+    repository = licence_scan.parse_allowlist(
+        (ROOT / "tools" / "licence_allowlist.txt").read_text(encoding="utf-8")
+    )
+    toolkit = [note for key, note in repository.items() if key.startswith("cuda-toolkit==")]
+    assert len(toolkit) == 1
+    assert toolkit[0].startswith("none declared (NVIDIA metapackage) | ADR-025")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "NVIDIA's terms" in readme
+    assert "ADR-022" in readme
 
     # The repository allowlist covers every package that each target platform cannot install, and
     # every NVIDIA package. Nothing is installed here, so only the metadata findings remain.

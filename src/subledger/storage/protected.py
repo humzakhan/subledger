@@ -28,6 +28,7 @@ from subledger.storage.records import (
     HoldoutState,
     ProtectedControls,
     Receipt,
+    SplitKeys,
 )
 
 __all__ = [
@@ -40,6 +41,7 @@ __all__ = [
     "ProtectedControls",
     "ProtectedStore",
     "Receipt",
+    "SplitKeys",
 ]
 
 # Added in M1 (SPEC-007 section 1.6). `open` adds them to an older store (REQ-001-43).
@@ -48,10 +50,10 @@ CREATE TABLE IF NOT EXISTS approvals(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, record_sha256 TEXT NOT NULL,
   task TEXT NOT NULL, run_id TEXT NOT NULL, report_id TEXT NOT NULL, confirmed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS receipts(
-  report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEXT NOT NULL,
+  report_id TEXT NOT NULL, task TEXT NOT NULL, run_id TEXT NOT NULL,
   project_id TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
   report_sha256 TEXT NOT NULL, artifact_sha256 TEXT NOT NULL, threshold TEXT,
-  created_at TEXT NOT NULL);
+  created_at TEXT NOT NULL, PRIMARY KEY(report_id, run_id));
 """
 
 _M0_DDL: Final = """
@@ -489,12 +491,13 @@ class ProtectedStore:
 
     # The later import (SPEC-006 section 1.4). Only `subledger.data` calls this.
 
-    def filter_excluded(self, task: str, keys: Sequence[str]) -> list[bool]:
-        """Say, per split key, whether the frozen split sends a later row to the holdout.
+    def filter_excluded(self, task: str, rows: Sequence[SplitKeys]) -> list[bool]:
+        """Say, per row, whether the frozen split sends a later row to the holdout.
 
-        The key is the row's `time_field` value for `time`, its group key for `group` and its row
-        id for `random`. The answer follows from the frozen split and the salt alone. No holdout
-        row is read, so it says nothing about what the holdout holds (REQ-006-15).
+        The frozen split method picks the key: the time value for `time`, the group key for `group`
+        and the row id for `random`. A `time` split raises `E_VALIDATION` for a row with no time.
+        The answer follows from the frozen split and the salt alone. No holdout row is read, so it
+        says nothing about what the holdout holds (REQ-006-15).
         """
         locked = self._frozen(task)
         if locked is None:
@@ -502,40 +505,50 @@ class ProtectedStore:
                 ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout of this task is not locked."
             )
         split = locked[0].split
-        if split["method"] == "time":
-            cutoff = split["cutoff"]
+        method = split.get("method")
+        if method == "time":
+            cutoff = split.get("cutoff")
             if not isinstance(cutoff, dict):
                 raise _invalid("The frozen time split has no cutoff.")
             holdout_cut = str(cutoff["holdout_cut"])
-            return [key >= holdout_cut for key in keys]
+            times = [row.time for row in rows if row.time is not None]
+            if len(times) != len(rows):
+                raise _invalid("A row has no time value, and the frozen split is by time.")
+            return [time >= holdout_cut for time in times]
+        if method == "group":
+            keys = [row.group_key for row in rows]
+        elif method == "random":
+            keys = [row.row_id for row in rows]
+        else:
+            raise _invalid("The frozen split names no known method.")
         start = int(str(split["train"])) + int(str(split["dev"]))
         return [self.bucket(key) >= start for key in keys]
 
     # Promotion (SPEC-007 section 1.6). Only `subledger.scoring` calls these.
 
     def write_receipt(self, receipt: Receipt) -> None:
-        """Keep the receipt of one report. The same receipt again is a no-op.
+        """Keep the receipt of one report of one run, replacing an earlier one.
 
-        `E_VALIDATION` when the report id already has a different receipt.
+        Identical runs share a report id, so the key is `(report_id, run_id)` (SPEC-007 1.6).
         """
         values = receipt.model_dump()
         columns = ", ".join(values)
         marks = ", ".join("?" for _ in values)
         with self._transaction() as con:
             con.execute(
-                f"INSERT OR IGNORE INTO receipts ({columns}, created_at) "  # noqa: S608 - field names
+                f"INSERT OR REPLACE INTO receipts ({columns}, created_at) "  # noqa: S608 - field names
                 f"VALUES ({marks}, ?)",
                 (*values.values(), _now()),
             )
-        if self.get_receipt(receipt.report_id) != receipt:
-            raise _invalid("Another receipt already exists for this report.")
 
-    def get_receipt(self, report_id: str) -> Receipt | None:
+    def get_receipt(self, *, report_id: str, run_id: str) -> Receipt | None:
+        """Return the receipt of one report of one run, or None."""
         columns = list(Receipt.model_fields)
         with self._transaction() as con:
             row = con.execute(
-                f"SELECT {', '.join(columns)} FROM receipts WHERE report_id = ?",  # noqa: S608 - field names
-                (report_id,),
+                f"SELECT {', '.join(columns)} FROM receipts "  # noqa: S608 - field names
+                "WHERE report_id = ? AND run_id = ?",
+                (report_id, run_id),
             ).fetchone()
         return None if row is None else Receipt.model_validate(dict(zip(columns, row, strict=True)))
 
