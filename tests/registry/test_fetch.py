@@ -88,9 +88,10 @@ def _link_directory(link: Path, target: Path) -> None:
 def _check_errors(tmp_path: Path) -> None:
     """The error code of each way a download fails, and nothing left in `.partial`."""
     for status, code in (
-        (401, ErrorCode.E_VALIDATION),
+        (400, ErrorCode.E_VALIDATION),
         (404, ErrorCode.E_VALIDATION),
         (429, ErrorCode.E_BACKEND_TRANSIENT),
+        (499, ErrorCode.E_VALIDATION),
         (500, ErrorCode.E_BACKEND_TRANSIENT),
         (503, ErrorCode.E_BACKEND_TRANSIENT),
     ):
