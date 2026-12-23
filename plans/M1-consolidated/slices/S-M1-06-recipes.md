@@ -11,6 +11,7 @@ The recipe packages, their synthetic generators, the Classify ladder for this M1
 - REQ-003-23
 - REQ-003-24
 - REQ-004-25
+- REQ-005-23
 - REQ-014-01
 - REQ-014-04
 - REQ-014-15
@@ -39,7 +40,7 @@ The recipe packages, their synthetic generators, the Classify ladder for this M1
 
 ## Depends
 
-- S-M1-01, S-M1-03
+- S-M1-01, S-M1-03, S-M1-04
 
 ## Size
 
@@ -59,6 +60,9 @@ Paths in `preset.yaml` are POSIX. Files are LF.
 
 - Recipes use `tools/synth_classify` with one profile per recipe. Synthetic data only.
 - The sales-tax code list is example data, not tax advice; say so in the recipe.
+- A custom task has no recipe: its `metric_tolerance_bp` is 100 (REQ-014-18).
+- Route every caller-named path, input and output, through `core.inputs.open_caller_file` or
+  `core.inputs.open_caller_output` (REQ-001-37).
 
 ## Done when
 
