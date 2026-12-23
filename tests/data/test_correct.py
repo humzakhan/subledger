@@ -29,10 +29,11 @@ def _labels(carved: Carved, out: Path) -> dict[str, str]:
 def test_req_006_26_correction_never_reveals_holdout(tmp_path: Path) -> None:
     """REQ-006-26: `data.correct` MUST take a `row_id`, MUST apply the correction (a row that
     keeps the split and provenance of its source row; the post-lock exclusion rule of REQ-006-15
-    is not re-applied to it) only when that ID is a train or dev row already visible to the agent,
-    MUST queue every other ID for a person without applying it, MUST decide which from the visible
-    rows alone without reading the protected store, MUST never write to the protected store, MUST
-    return the same response in both cases, and MUST make an applied correction supersede its source row in `select_rows`; the test MUST submit the same
+    is not re-applied to it) only when that ID is a train or dev row already visible to the
+    agent, MUST queue every other ID for a person without applying it, MUST decide which from
+    the visible rows alone without reading the protected store, MUST never write to the
+    protected store, MUST return the same response in both cases, and MUST make an applied
+    correction supersede its source row in `select_rows`; the test MUST submit the same
     correction over neighbouring holdouts and find all observable agent state identical."""
     plain = Carved(tmp_path / "without", split=GROUP)
     bucketed = plain.project.protected().bucket
