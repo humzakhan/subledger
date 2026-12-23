@@ -160,7 +160,8 @@ Registry API: `get_check(name) -> type[Check]`, `list_checks() -> list[str]`,
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-005-21** `[M1 · S-M1-04]` This M1 registers the built-ins `schema_valid`, `label_in_set` and `money_wellformed` only (the others of REQ-005-02 follow with Extract). For a Classify task all three MUST run on every imported label and every `predict run` output without being listed in `task.yaml`, and a failing output MUST be `needs_review`.
-- **REQ-005-22** `[M1 · S-M1-04]` Every new input path that takes money (`data import`, `data correct`, `data profile`, recipe generators) MUST reject a float `amount_minor` with `E_MONEY_FLOAT` or a quarantine reason, and MUST NOT round it.
+- **REQ-005-22** `[M1 · S-M1-04]` Each new data input path that takes money (`data import`, `data correct`, `data profile`) MUST reject a float `amount_minor` with `E_MONEY_FLOAT` or a quarantine reason, and MUST NOT round it.
+- **REQ-005-23** `[M1 · S-M1-06]` Each recipe generator MUST reject a float `amount_minor` with `E_MONEY_FLOAT`, and MUST NOT round it.
 
 ## 3 Acceptance
 
@@ -186,6 +187,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-005-20** `[REQ-005-20]` `tests/checks/test_context.py::test_req_005_20_context_tables`
 - **AC-005-21** `[REQ-005-21]` `tests/checks/test_classify_defaults.py::test_req_005_21_three_checks_run_without_listing`
 - **AC-005-22** `[REQ-005-22]` `tests/checks/test_money_paths.py::test_req_005_22_float_rejected_on_new_paths`
+- **AC-005-23** `[REQ-005-23]` `tests/presets/test_generators.py::test_req_005_23_float_rejected`
 
 ## 4 Failure modes
 

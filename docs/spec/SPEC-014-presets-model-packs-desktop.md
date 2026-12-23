@@ -82,7 +82,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-014-15** `[M1 · S-M1-06]` The repository MUST ship four Classify recipes: `transaction-categorisation`, `sales-tax-code`, `business-or-personal` and `capitalise-or-expense` (ADR-021); this replaces REQ-014-02.
 - **REQ-014-16** `[M1 · S-M1-06]` Each recipe MUST have a generator that gives identical synthetic data for the same seed, with integer minor units, an ISO currency and `provenance = synthetic`, and no real name or account.
 - **REQ-014-17** `[M1 · S-M1-06]` `preset list` MUST return each recipe with the rungs this machine can train and a reason for each rung it cannot, using the registry and the hardware profile, without reading project data.
-- **REQ-014-18** `[M1 · S-M1-06]` Each `preset.yaml` MUST state `metric_tolerance_bp`, an integer number of basis points of the primary metric that a repeat run may differ by.
+- **REQ-014-18** `[M1 · S-M1-06]` Each `preset.yaml` MUST state `metric_tolerance_bp`, an integer number of basis points of the primary metric that a repeat run may differ by, and a custom task, which has no recipe, MUST get the default of 100.
 
 ## 3 Acceptance
 
