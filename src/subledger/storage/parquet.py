@@ -1,4 +1,4 @@
-"""The one place that calls pyarrow, so its missing type stubs stay in one file."""
+"""Read and write Parquet. Only this module and `data/csv_bytes.py` call pyarrow."""
 
 # pyarrow ships no stubs; these four rules cannot pass for any call into it.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false

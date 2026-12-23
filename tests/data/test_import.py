@@ -25,7 +25,7 @@ from subledger.data import (
     carve,
     select_rows,
 )
-from subledger.data.importer import SourceTable, validate_rows
+from subledger.data.importer import SourceTable, read_source, validate_rows
 from subledger.data.later_import import import_rows
 from subledger.data.lock import project_lock
 from subledger.storage import Project
@@ -363,3 +363,29 @@ def test_req_006_22_concurrent_imports_one_dataset(carved: Carved) -> None:
     assert folders == sorted([carved.ds_id, first.ds_id])
     selection = select_rows(carved.project, TASK, [first.ds_id])
     assert len(selection.train_ids) + len(selection.dev_ids) == 20
+
+
+def test_req_006_28_csv_reading_rule(tmp_path: Path) -> None:
+    """REQ-006-28: `data.import` MUST read a CSV file as RFC 4180 with every field a string: the
+    header is the first non-blank line, spaces and quotes outside a quoted field are data, `"x"y`
+    reads as one field, and a row with another field count than the header fails the file."""
+    project = _project(tmp_path)
+    good = write_csv(tmp_path / "good.csv", synthetic_rows(40))
+    header, *lines = good.read_text(encoding="utf-8").splitlines()
+
+    titled = tmp_path / "titled.csv"
+    titled.write_text("\n".join(["Fictional statement", header, *lines]), encoding="utf-8")
+    assert _fails(project, titled).code is ErrorCode.E_VALIDATION
+
+    quoted = tmp_path / "quoted.csv"
+    quoted.write_text('a,b\n1, "x"\n2,"x"y\n', encoding="utf-8")
+    assert [row["b"] for row in read_source(quoted).rows] == [' "x"', "xy"]
+
+    trailing = tmp_path / "trailing.csv"  # the comma starts on data row 3
+    ragged = [*lines[:2], *(f"{line}," for line in lines[2:])]
+    trailing.write_text("\n".join([header, *ragged]), encoding="utf-8")
+    refused = _fails(project, trailing)
+    assert refused.code is ErrorCode.E_VALIDATION
+    assert refused.message == (  # the whole message, so it holds no row text
+        "A row has a different number of fields than the header: row 3 has 6, the header has 5."
+    )
