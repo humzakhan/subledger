@@ -140,11 +140,17 @@ def test_req_008_23_core_events_have_no_dataset_values(bench) -> None:
             raise ValueError(f"bad row {sentinel}")
 
     class LeakyStatus(Predicting):
+        def __init__(self, message: str) -> None:
+            super().__init__()
+            self._message = message
+
         def status(self, handle):
             status = super().status(handle)
-            return status.model_copy(update={"state": "failed", "message": f"row {sentinel}"})
+            return status.model_copy(update={"state": "failed", "message": self._message})
 
-    for backend in (Leaky(), LeakyStatus()):
+    # A row value can look like a code (`snake_case`) or like an exception class.
+    messages = (f"row {sentinel}", f"acme_{sentinel}", f"{sentinel}Error")
+    for backend in (Leaky(), *(LeakyStatus(message) for message in messages)):
         record = bench.submit(bench.spec(bench.new_run()), backend)
         assert record.state is JobState.FAILED
         assert sentinel not in str(record)

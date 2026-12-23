@@ -9,7 +9,6 @@ its holder ends.
 
 import contextlib
 import os
-import re
 import sys
 import threading
 import time
@@ -42,9 +41,21 @@ _WORKER_MODULE: Final = "subledger.jobs.worker"
 _LOCK_WAIT_SECONDS: Final = 5.0
 # Fixed, whatever the poll interval: `refresh` allows thirty of these to go missing.
 _HEARTBEAT_SECONDS: Final = WORKER_POLL_MS / 1000
-# A backend message is kept only when it looks like a code (`worker_died`) or an exception class
-# (`ValueError`). Anything else, a single word included, may quote a row.
-_CODE_WORD: Final = re.compile(r"[a-z0-9]+(_[a-z0-9]+)+|[A-Za-z]+(Error|Exception)")
+# The backend messages that are kept as the reason: known codes, and the exception classes the
+# local worker reports. Anything else may quote a row, so it becomes `_UNKNOWN_REASON`.
+_BACKEND_REASONS: Final = frozenset(
+    {
+        "dataset_hash_mismatch",
+        "empty_train_file",
+        "injected_failure",
+        "worker_died",
+        "MemoryError",
+        "OSError",
+        "SubledgerError",
+        "ValueError",
+    }
+)
+_UNKNOWN_REASON: Final = "backend_failed"
 _HASH_MISMATCH: Final = "artifact_hash_mismatch"
 _NO_PREDICTIONS: Final = "dev_predictions_missing"
 
@@ -245,7 +256,7 @@ class _Supervisor:
             store.move(self._job, JobState.CANCELLED)
         elif status.state == "failed":
             message = status.message or ""
-            reason = message if _CODE_WORD.fullmatch(message) else "backend_failed"
+            reason = message if message in _BACKEND_REASONS else _UNKNOWN_REASON
             store.move(self._job, JobState.FAILED, reason=reason)
         else:
             try:
