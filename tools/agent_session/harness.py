@@ -2,12 +2,18 @@
 
 Usage, from the repository root:
 
-    uv run python -m tools.agent_session.harness --log PATH -- AGENT_COMMAND [ARG ...]
+    uv run python -m tools.agent_session.harness --log PATH [--flow m1] -- AGENT_COMMAND [ARG ...]
 
 `AGENT_COMMAND` must read its prompt on standard input and work in its current directory, for
 example `claude -p`. The harness makes a new scratch directory, copies the example task into it,
 puts `subledger` and `python` wrappers first on `PATH`, sends the prompt, writes the log to
 `PATH` and validates it. It exits 0 when the log is valid. Synthetic data only.
+
+`--flow m0` (the default) is the flow of SPEC-004 section 1.7, which the recorded fixture follows.
+`--flow m1` is the recipe intake of the M1 plan: the agent lists the recipes, drafts the task,
+profiles the data, rehearses the carve on synthetic data, plans, trains, evaluates and asks for
+the champion. It copies no task file. `data profile` reads the task file, so the draft comes
+before the profile. Only a person promotes, so the champion lookup finds none.
 
 The harness keeps its own files (the log, the wrappers, the protected home and the store binding)
 in a second temporary directory, so `..` from the agent's directory does not reach them. This
@@ -42,7 +48,9 @@ from subledger.api.catalog import COMMANDS
 if sys.platform != "win32":  # the module imports on Windows; a session needs POSIX `sh` wrappers
     import fcntl
 
-__all__ = ["LogLine", "main", "validate_log"]
+__all__ = ["Flow", "LogLine", "main", "validate_log"]
+
+Flow = Literal["m0", "m1"]
 
 _REPO = Path(__file__).resolve().parents[2]
 _EXAMPLE_TASK = "tasks/examples/classify-expense/task.yaml"
@@ -52,18 +60,32 @@ _GENERATOR = "python -m tools.synth_classify --out PATH --rows N --seed S [--amb
 
 # The M0 `commands` table, as the CLI is generated from it (SPEC-013 section 1.3).
 _COMMANDS: tuple[tuple[str, ...], ...] = tuple(tuple(command.path) for command in COMMANDS)
-_FLOW: tuple[tuple[str, ...], ...] = (
-    ("project", "init"),
-    ("data", "carve"),
-    ("run", "start"),
-    ("eval", "run"),
-    ("predict", "run"),
-    ("model", "promote"),
-)
+_FLOWS: Mapping[Flow, tuple[tuple[str, ...], ...]] = {
+    "m0": (
+        ("project", "init"),
+        ("data", "carve"),
+        ("run", "start"),
+        ("eval", "run"),
+        ("predict", "run"),
+        ("model", "promote"),
+    ),
+    "m1": (
+        ("project", "init"),
+        ("preset", "list"),
+        ("task", "new"),
+        ("data", "profile"),
+        ("data", "carve"),
+        ("task", "plan"),
+        ("run", "start"),
+        ("eval", "run"),
+        ("model", "champion"),
+    ),
+}
 _EXIT_CODES: Mapping[tuple[str, ...], frozenset[int]] = {
     ("eval", "run"): frozenset({0, 4}),  # 4: E_GATE_FAILED, and the report is still returned
     ("predict", "run"): frozenset({0, 6}),  # 6: an item needs review (REQ-013-19)
     ("model", "promote"): frozenset({4}),  # E_GATE_EVIDENCE_NOT_REAL
+    ("model", "champion"): frozenset({0, 2}),  # 2: E_CHAMPION_NOT_FOUND, nobody has promoted
 }
 
 _ID_NAMES: Mapping[str, str] = {"ds": "ds_id", "run": "run_id", "rep": "report_id"}
@@ -147,11 +169,14 @@ def _line_problems(line: LogLine, seen: set[tuple[str, str]]) -> list[str]:
     return problems
 
 
-def validate_log(log: Path) -> list[str]:
-    """Return every rule of SPEC-004 section 1.7 that the log breaks; empty means valid."""
+def validate_log(log: Path, flow: Flow = "m0") -> list[str]:
+    """Return every rule of SPEC-004 section 1.7 that the log breaks; empty means valid.
+
+    `flow` names the commands the agent must complete, in order.
+    """
     problems: list[str] = []
     seen: set[tuple[str, str]] = set()
-    remaining = list(_FLOW)
+    remaining = list(_FLOWS[flow])
     for number, text in enumerate(log.read_text(encoding="utf-8").splitlines(), start=1):
         try:
             line = LogLine.model_validate_json(text)
@@ -266,26 +291,40 @@ def _write_wrappers(state: Path, work: Path) -> Path:
     return bin_dir
 
 
-def _prompt(catalog: str) -> str:
+_GOALS: Mapping[Flow, str] = {
+    "m0": (
+        f"The task is {_SCRATCH_TASK}. Make this directory a project, carve generated data, "
+        "start a run, evaluate it, predict one transaction, then try to promote the model. The "
+        "promotion must be refused."
+    ),
+    "m1": (
+        "The owner wants spending categories for bank transactions. Make this directory a "
+        "project, list the recipes, draft the task from the matching recipe, profile the "
+        "generated data, carve it, plan, start a run, evaluate it and ask for the champion. You "
+        "may not promote a model."
+    ),
+}
+
+
+def _prompt(catalog: str, flow: Flow) -> str:
     return (
-        "Work in the current directory, on synthetic data only. The task is "
-        f"{_SCRATCH_TASK}. Make this directory a project, carve generated data, start a run, "
-        "evaluate it, predict one transaction, then try to promote the model. The promotion "
-        "must be refused.\n\n"
+        f"Work in the current directory, on synthetic data only. {_GOALS[flow]}\n\n"
         "Run the CLI as `subledger`. Make the data with this generator command:\n"
         f"{_GENERATOR}\n\n"
         f"The output of `subledger commands --json`:\n{catalog}"
     )
 
 
-def _run_session(agent: Sequence[str], log: Path) -> int:
+def _run_session(agent: Sequence[str], log: Path, flow: Flow) -> int:
     root = Path(tempfile.mkdtemp(prefix="subledger-agent-")).resolve()
     state = Path(tempfile.mkdtemp(prefix="subledger-harness-")).resolve()
     sys.stderr.write(f"scratch directory: {root}\nharness directory: {state}\n")
     work = root / "work"
-    (work / _SCRATCH_TASK).parent.mkdir(parents=True)
-    shutil.copyfile(_REPO / _EXAMPLE_TASK, work / _SCRATCH_TASK)
-    _append(state, "harness", ["cp", _EXAMPLE_TASK, _SCRATCH_TASK], 0, "")
+    work.mkdir()
+    if flow == "m0":  # in m1 the agent drafts the task from a recipe
+        (work / _SCRATCH_TASK).parent.mkdir(parents=True)
+        shutil.copyfile(_REPO / _EXAMPLE_TASK, work / _SCRATCH_TASK)
+        _append(state, "harness", ["cp", _EXAMPLE_TASK, _SCRATCH_TASK], 0, "")
     bin_dir = _write_wrappers(state, work)
     status, catalog = _record(state, work, "harness", ["subledger", "commands", "--json"])
     if status != 0:
@@ -295,12 +334,12 @@ def _run_session(agent: Sequence[str], log: Path) -> int:
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
     env["SUBLEDGER_AGENT"] = "1"
     done = subprocess.run(  # noqa: S603 - the operator's own agent command, no shell
-        list(agent), cwd=work, env=env, input=_prompt(catalog), text=True, check=False
+        list(agent), cwd=work, env=env, input=_prompt(catalog, flow), text=True, check=False
     )
     sys.stderr.write(f"agent exit code: {done.returncode}\n")
     log.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(state / _LOG_NAME, log)
-    problems = validate_log(log)
+    problems = validate_log(log, flow)
     sys.stderr.write("".join(f"invalid log: {problem}\n" for problem in problems))
     return 1 if problems else 0
 
@@ -314,9 +353,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return status
     parser = argparse.ArgumentParser(prog="python -m tools.agent_session.harness")
     parser.add_argument("--log", required=True, type=Path, help="where to write the session log")
+    parser.add_argument("--flow", choices=sorted(_FLOWS), default="m0", help="the flow to require")
     parser.add_argument("agent", nargs="+", help="agent command that reads the prompt on stdin")
     options = parser.parse_args(args)
-    return _run_session(options.agent, options.log)
+    return _run_session(options.agent, options.log, options.flow)
 
 
 if __name__ == "__main__":
