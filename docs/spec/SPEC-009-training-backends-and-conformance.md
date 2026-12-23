@@ -246,7 +246,7 @@ Fake backend (M1; `subledger.testing.fake_backend.FakeBackend`): in-process; con
 arguments `data_leaves_machine: bool = False`, `quote_micro_usd: int = 0`, `cost_steps: list[int]`
 (cost reported at each `status` call), `fail_at: int | None`, `transient_error_on_submit: bool = False`,
 `finish_after_polls: int = 3`. It passes C-01 to C-13. It writes a valid artifact set (a stub
-`weights.safetensors` and a manifest) so artifact handling can be tested without training.
+`weights.safetensors`, a `dev_predictions.parquet` with no rows, and a manifest) so artifact handling can be tested without training.
 
 M1 items: HTTP fixture harness (`recorded_http` pytest fixture, fixtures under `tests/fixtures/http/`,
 replay only, no network); first paid backends; `local-mlx`.
