@@ -35,7 +35,7 @@ class PlanRung(BaseModel):
     est_quote_micro_usd: int | None
     fit: FitResult | None                # SPEC-010
     status: Literal["next", "later", "blocked"]
-    reason: str                          # for blocked: not_implemented, unverified_model, does_not_fit, over_budget, privacy, backend_missing
+    reason: str                          # for blocked: not_implemented, unverified_model, does_not_fit, over_budget, privacy, backend_missing, not_available
 
 class Plan(BaseModel):
     task: str; task_spec_hash: str; hardware: HardwareProfile
@@ -65,11 +65,11 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 
 ## 2 Requirements
 
-- **REQ-011-01** `[M1]` `plan` MUST be a pure function: equal inputs give an equal `Plan`, with no clock, randomness, network or filesystem access.
-- **REQ-011-02** `[M1]` `plan` MUST start at the lowest rung that is implemented, has a verified model and fits the hardware, and MUST mark every rung it cannot use `blocked` with a reason from the list in section 1.1.
-- **REQ-011-03** `[M1]` `plan` MUST move to a higher rung only when the last `window` runs on the current rung gained less than `min_gain` on the primary DEV metric. The planner MUST NOT read any holdout report: the holdout is scored once per final candidate (ADR-019, R-01 F-01-10).
-- **REQ-011-04** `[M1]` `plan` MUST block every rung whose backend has `data_leaves_machine` true when the task is `local_only`, with reason `privacy`.
-- **REQ-011-05** `[M1]` `plan` MUST block a rung whose model is unverified or above 9,000,000,000 total parameters.
+- **REQ-011-01** `[M1 · S-M1-09]` `plan` MUST be a pure function: equal inputs give an equal `Plan`, with no clock, randomness, network or filesystem access.
+- **REQ-011-02** `[M1 · S-M1-09]` `plan` MUST start at the lowest rung that is implemented, has a verified model and fits the hardware, and MUST mark every rung it cannot use `blocked` with a reason from the list in section 1.1.
+- **REQ-011-03** `[M1 · S-M1-09]` `plan` MUST move to a higher rung only when the last `window` runs on the current rung gained less than `min_gain` on the primary DEV metric. The planner MUST NOT read any holdout report: the holdout is scored once per final candidate (ADR-019, R-01 F-01-10).
+- **REQ-011-04** `[M1 · S-M1-09]` `plan` MUST block every rung whose backend has `data_leaves_machine` true when the task is `local_only`, with reason `privacy`.
+- **REQ-011-05** `[M1 · S-M1-09]` `plan` MUST block a rung whose model is unverified or above 9,000,000,000 total parameters.
 - **REQ-011-06** `[M1]` `plan` MUST block a rung whose reserve (SPEC-008) does not fit the task's remaining budget, with reason `over_budget`.
 - **REQ-011-07** `[M1]` Teacher selection MUST follow the order in section 1.1 and MUST NOT choose a cloud teacher for a `local_only` task.
 - **REQ-011-08** `[M6]` The engineer agent MUST call only operations in `allowed_operations`, and each call MUST be appended to `agent.jsonl` with its envelope.
@@ -79,6 +79,11 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - **REQ-011-12** `[M6]` The agent MUST run in an OS-level sandbox that denies read and write access to the protected store, and an autonomous engineer loop MUST run only at isolation tier T2 (ADR-017).
 - **REQ-011-13** `[M6]` Document text MUST reach the agent only in a delimited data field (SPEC-013 section 1.9) and never in instruction position.
 - **REQ-011-14** `[M1]` A teacher prompt MUST put document text only in a delimited data field with a fresh nonce per prompt, MUST never put it in instruction position, and teacher output MUST be accepted only after the label checks pass; a planted-injection fixture (a document that says to ignore the instructions and output a chosen label) MUST NOT change the accepted labels. Trigger: the first cloud or local teacher.
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-011-15** `[M1 · S-M1-09]` The planner MUST try rungs cheapest first and stop when a rung's DEV metrics meet every `gate.floors` value and its comparator margin, or on the plateau rule of REQ-011-03. It never reads a holdout report; the chosen candidate is then scored on the holdout once.
+- **REQ-011-16** `[M1 · S-M1-09]` The plan MUST accept `auto` or one pinned family (`classic`, `embedding_head`, `encoder_finetune`, `reranker`, `lora`); a pinned family with no backend on this machine MUST be `blocked` with reason `not_available`, never replaced by another family.
 
 ## 3 Acceptance
 
@@ -96,6 +101,8 @@ sandbox (separate user or filesystem sandbox) with write access to the project d
 - **AC-011-12** `[REQ-011-12]` `tests/agent/test_sandbox.py::test_req_011_12_protected_store_denied`
 - **AC-011-13** `[REQ-011-13]` `tests/agent/test_privacy.py::test_req_011_13_document_text_in_data_position`
 - **AC-011-14** `[REQ-011-14]` `tests/planner/test_teacher_prompt.py::test_req_011_14_injection_fixture_does_not_change_labels`
+- **AC-011-15** `[REQ-011-15]` `tests/planner/test_plan.py::test_req_011_15_stop_on_dev_only`
+- **AC-011-16** `[REQ-011-16]` `tests/planner/test_plan.py::test_req_011_16_pinned_family`
 
 ## 4 Failure modes
 

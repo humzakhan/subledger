@@ -233,35 +233,45 @@ replay only, no network); first paid backends; `local-mlx`.
 
 - **REQ-009-01** `[M0 · S-M0-09]` `BackendProtocol` MUST be a runtime-checkable Protocol with exactly the seven methods and signatures in section 1.1, and `LocalCpuBackend` MUST satisfy `isinstance`; `Capabilities` MUST require `data_leaves_machine` with no default, and `load_backend` MUST raise `E_BACKEND_UNAVAILABLE` for an unknown name with the known names in the hint.
 - **REQ-009-02** `[withdrawn]` Withdrawn, merged into REQ-009-01. The ID stays so links and tests keep resolving.
-- **REQ-009-03** `[M1]` `load_backend` MUST load `local-cpu` through the `subledger.backends` entry-point group and MUST raise `E_BACKEND_UNAVAILABLE` for an unknown name, with the known names in the hint. Trigger: the second backend (entry points).
-- **REQ-009-04** `[M1]` `JobSpec` MUST reject extra fields, a float anywhere in `params`, a float or negative `budget_cap_micro_usd`, and a missing `privacy_class`. Trigger: the first detached or paid backend (JobSpec).
-- **REQ-009-05** `[M1]` `job_spec_id` MUST be unchanged by `params` key order and MUST change when any field changes. Trigger: the first detached or paid backend (JobSpec).
+- **REQ-009-03** `[M1 · S-M1-01]` `load_backend` MUST load `local-cpu` through the `subledger.backends` entry-point group and MUST raise `E_BACKEND_UNAVAILABLE` for an unknown name, with the known names in the hint. Trigger: the second backend (entry points).
+- **REQ-009-04** `[M1 · S-M1-02]` `JobSpec` MUST reject extra fields, a float anywhere in `params`, a float or negative `budget_cap_micro_usd`, and a missing `privacy_class`. Trigger: the first detached or paid backend (JobSpec).
+- **REQ-009-05** `[M1 · S-M1-02]` `job_spec_id` MUST be unchanged by `params` key order and MUST change when any field changes. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-06** `[withdrawn]` Withdrawn, merged into REQ-009-15. The ID stays so links and tests keep resolving.
 - **REQ-009-07** `[M0 · S-M0-09]` `LocalCpuBackend.capabilities()` MUST report `data_leaves_machine = False`, `requires_network = False`, `methods = ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg"]`, `hardware = ["cpu"]` and `max_params` at or below 9,000,000,000, and `submit` for `tfidf_logreg` without `sklearn` MUST raise `E_BACKEND_UNAVAILABLE` with the install hint.
-- **REQ-009-08** `[M1]` When `sklearn` is not installed, `LocalCpuBackend.capabilities()` MUST report `ready = False` with a `not_ready_reason` naming `subledger[train]`, `submit` MUST raise `E_BACKEND_UNAVAILABLE`, and `sklearn` MUST NOT be imported by `capabilities`, `estimate`, `status`, `logs`, `cancel` or `fetch_artifacts`. Trigger: the first backend that needs more than CPU (readiness reporting).
-- **REQ-009-09** `[M1]` `LocalCpuBackend.estimate` MUST return `quote_micro_usd = 0` with confidence `exact` and MUST NOT create a file. Trigger: the first detached or paid backend (JobSpec).
+- **REQ-009-08** `[M1 · S-M1-02]` When `sklearn` is not installed, `LocalCpuBackend.capabilities()` MUST report `ready = False` with a `not_ready_reason` naming `subledger[train]`, `submit` MUST raise `E_BACKEND_UNAVAILABLE`, and `sklearn` MUST NOT be imported by `capabilities`, `estimate`, `status`, `logs`, `cancel` or `fetch_artifacts`. Trigger: the first backend that needs more than CPU (readiness reporting).
+- **REQ-009-09** `[M1 · S-M1-02]` `LocalCpuBackend.estimate` MUST return `quote_micro_usd = 0` with confidence `exact` and MUST NOT create a file. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-10** `[M0 · S-M0-09]` Each of the four methods MUST end `succeeded` on a small labelled fixture, `fetch_artifacts` MUST produce exactly the files listed in section 1.3 for that method plus `decision.json` and `manifest.json`, and `dev_predictions.parquet` MUST hold one row per dev row with a `confidence` in [0, 1]. The TF-IDF fit is the first test marked `slow` (SPEC-001 section 1.4).
-- **REQ-009-11** `[M1]` The `local-cpu` worker MUST verify `train_sha256` and `dev_sha256` against the files before training and MUST end `failed` with message `dataset_hash_mismatch` and no artifacts when either differs. Trigger: the first detached or paid backend (JobSpec).
+- **REQ-009-11** `[M1 · S-M1-02]` The `local-cpu` worker MUST verify `train_sha256` and `dev_sha256` against the files before training and MUST end `failed` with message `dataset_hash_mismatch` and no artifacts when either differs. Trigger: the first detached or paid backend (JobSpec).
 - **REQ-009-12** `[M0 · S-M0-09]` Two jobs with identical `JobSpec` values and identical data MUST give identical `dev_predictions.parquet` content (row by row, confidence equal to 12 decimal places) and an identical `manifest.json` hash, on the same machine and library versions.
 - **REQ-009-13** `[M0 · S-M0-09]` An artifact directory MUST contain no pickle: no `.pkl`, `.pickle`, `.joblib` or `.npy` file, and `featurizer.json` MUST parse as plain JSON.
 - **REQ-009-14** `[M0 · S-M0-09]` The featurizer MUST return the token-to-index vectors in section 1.4, MUST NOT use Python's `hash()`, and MUST give an L2-normalised vector (norm 1 within 1e-9) for a non-empty text and the zero vector for an empty one (the hashed count vector, before IDF).
 - **REQ-009-15** `[M0 · S-M0-09]` `load_predictor` MUST run `verify_manifest` first (a changed file raises `E_VALIDATION` with message `artifact_hash_mismatch`), and the predictor MUST load and predict with `sklearn` made unimportable; its labels and confidences for the dev inputs MUST equal those in `dev_predictions.parquet`, and each output MUST hold `label` (a member of `labels`) and `confidence` in [0, 1]. For `tfidf_logreg` the predictor MUST also: apply the stored `idf` after the normalised hashed counts and normalise again, with `idf` fitted on the train split only; give the same probabilities as the fitted sklearn model before and after reload (within the tolerance fixed in Q-009-3), including for two classes (`coef = [0-row, w]`, `intercept = [0, b]`, so the softmax equals `sigmoid(z)`); never return a configured label that is absent from the train file (`featurizer.json` `classes` records the fitted order); and give the intercept-only prediction for an empty text.
 - **REQ-009-16** `[withdrawn]` Withdrawn, merged into REQ-009-15. The ID stays so links and tests keep resolving.
-- **REQ-009-17** `[M1]` `LocalCpuBackend.cancel` MUST end the worker process group, leave the job `cancelled`, and be safe to call twice. Trigger: the first detached worker (cancel and worker death).
-- **REQ-009-18** `[M1]` When the worker process dies without writing a terminal state, `status` MUST report `failed` with message `worker_died`. Trigger: the first detached worker (cancel and worker death).
+- **REQ-009-17** `[M1 · S-M1-02]` `LocalCpuBackend.cancel` MUST end the worker process group, leave the job `cancelled`, and be safe to call twice. Trigger: the first detached worker (cancel and worker death).
+- **REQ-009-18** `[M1 · S-M1-02]` When the worker process dies without writing a terminal state, `status` MUST report `failed` with message `worker_died`. Trigger: the first detached worker (cancel and worker death).
 - **REQ-009-19** `[M0 · S-M0-09]` A `local-cpu` job MUST succeed with `socket.socket` replaced by a function that raises.
-- **REQ-009-20** `[M1]` `LocalCpuBackend.submit` MUST raise `E_VALIDATION` for an `output_dir` that resolves outside `allowed_root` and MUST write nothing in that case. Trigger: the first detached or paid backend (JobSpec).
-- **REQ-009-21** `[M1]` `BackendConformance` MUST define tests C-01 to C-13 as in section 1.5, and both `FakeBackend` and `LocalCpuBackend` MUST pass all of them. Trigger: the second backend (conformance suite and fake backend).
-- **REQ-009-22** `[M1]` `FakeBackend` MUST support configurable `data_leaves_machine`, integer quote and cost steps, failure injection and a transient submit error, and MUST behave identically on repeat runs. Trigger: the second backend (conformance suite and fake backend).
-- **REQ-009-23** `[M1]` Importing `subledger.backends` and `subledger.backends.registry` MUST NOT import `sklearn`, `scipy` or `pyarrow`. Trigger: the second backend (import isolation of the registry).
+- **REQ-009-20** `[M1 · S-M1-02]` `LocalCpuBackend.submit` MUST raise `E_VALIDATION` for an `output_dir` that resolves outside `allowed_root` and MUST write nothing in that case. Trigger: the first detached or paid backend (JobSpec).
+- **REQ-009-21** `[M1 · S-M1-02]` `BackendConformance` MUST define tests C-01 to C-13 as in section 1.5, and both `FakeBackend` and `LocalCpuBackend` MUST pass all of them. Trigger: the second backend (conformance suite and fake backend).
+- **REQ-009-22** `[M1 · S-M1-02]` `FakeBackend` MUST support configurable `data_leaves_machine`, integer quote and cost steps, failure injection and a transient submit error, and MUST behave identically on repeat runs. Trigger: the second backend (conformance suite and fake backend).
+- **REQ-009-23** `[M1 · S-M1-01]` Importing `subledger.backends` and `subledger.backends.registry` MUST NOT import `sklearn`, `scipy` or `pyarrow`. Trigger: the second backend (import isolation of the registry).
 - **REQ-009-24** `[M1]` The `recorded_http` fixture MUST replay recorded vendor responses and MUST fail any test that attempts a live network call.
-- **REQ-009-25** `[M1]` The `local-mlx` backend MUST pass the conformance suite and MUST declare `data_leaves_machine = False`.
+- **REQ-009-25** `[M1 · S-M1-08]` The `local-mlx` backend MUST pass the conformance suite and MUST declare `data_leaves_machine = False`.
 - **REQ-009-26** `[M0 · S-M0-09]` The `majority` method MUST predict the label with the most train rows (ties: `labels` order) for every input, with `confidence` equal to its share of train rows, and MUST write `majority.json`.
 - **REQ-009-27** `[M0 · S-M0-09]` The `keyword_rules` method MUST build its rules by the counting procedure in section 1.4 and MUST give the same rules for the same train file in any row order, and a row matching no rule MUST get the majority label.
 - **REQ-009-28** `[M0 · S-M0-09]` Every predictor MUST return `confidence` as a float in [0, 1] for every input, and a prediction that is not a member of `labels` MUST NOT be returned.
 - **REQ-009-29** `[M1]` A paid backend MUST declare `supports_vendor_cap` and pass the job's cap to the vendor, or `submit_job` MUST refuse it. Trigger: the first paid backend. The poll overshoot of an uncapped vendor is accepted for M0 (RISK-03).
 - **REQ-009-30** `[M0 · S-M0-09]` The `payee_lookup` method MUST build its entries by the counting procedure in section 1.4 from the train file only, MUST give the same `payee.json` for the same train file in any row order, MUST predict `confidence` `num/den` for a seen key and `0.0` with the majority label for an unseen or empty key, and a test MUST show it never reads the predicted row's label.
 - **REQ-009-31** `[M0 · S-M0-09]` `select_threshold` MUST return the lowest distinct dev confidence whose accepted rows meet `max_accepted_error` and `None` for an empty dev set or no qualifying confidence, `decide` MUST accept a row only when `confidence >= threshold` and never when the threshold is `None`, every rung's `decision.json` MUST be listed in its manifest, and tests MUST cover all-equal confidences, shifted confidences and ties.
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-009-32** `[M1 · S-M1-07]` The `local-cuda` backend MUST pass the conformance suite on Linux and Windows, MUST declare `data_leaves_machine = False`, MUST refuse nothing a `local_only` task needs, and MUST be `ready = False` with a reason when CUDA or the extra is absent.
+- **REQ-009-33** `[M1 · S-M1-07]` The `embedding_head` method MUST train a classifier on frozen `qwen3-embedding-0.6b` embeddings, write safetensors only, and give dev predictions and a `decision.json` as REQ-009-31 requires.
+- **REQ-009-34** `[M1 · S-M1-07]` The `lora` method on `local-cuda` MUST train adapters for qwen3.5-0.8b and qwen3.5-2b, and for qwen3.5-4b as 4-bit QLoRA, within 12 GB of video memory, predicting only configured labels.
+- **REQ-009-35** `[M1 · S-M1-07]` Training and prediction MUST load weights only from the fetched, hash-checked local copy (REQ-010-14), MUST run with hub access offline, MUST succeed with sockets blocked, and MUST raise `E_BACKEND_UNAVAILABLE` naming `subledger model fetch` when weights are missing.
+- **REQ-009-36** `[M1 · S-M1-07]` Each GPU job MUST record library versions, GPU name, driver version and every seed in lineage, and a repeat with the same spec, data and machine MUST give a primary dev metric within the recipe's tolerance.
+- **REQ-009-37** `[M1 · S-M1-08]` The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights as REQ-009-35 requires.
+- **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 
 ## 3 Acceptance
 
@@ -293,6 +303,13 @@ replay only, no network); first paid backends; `local-mlx`.
 - **AC-009-29** `[REQ-009-29]` `tests/backends/test_capabilities.py::test_req_009_29_paid_backend_declares_vendor_cap`
 - **AC-009-30** `[REQ-009-30]` `tests/backends/test_payee_lookup.py::test_req_009_30_payee_lookup_counting_and_unseen_review`
 - **AC-009-31** `[REQ-009-31]` `tests/backends/test_threshold.py::test_req_009_31_select_threshold_and_decide`
+- **AC-009-32** `[REQ-009-32]` `tests/backends/test_local_cuda.py::test_req_009_32_conformance_privacy_readiness`
+- **AC-009-33** `[REQ-009-33]` `tests/backends/test_torch_common.py::test_req_009_33_embedding_head_artifacts`
+- **AC-009-34** `[REQ-009-34]` `tests/backends/test_local_cuda.py::test_req_009_34_lora_smoke`
+- **AC-009-35** `[REQ-009-35]` `tests/backends/test_torch_common.py::test_req_009_35_offline_weights`
+- **AC-009-36** `[REQ-009-36]` `tests/backends/test_local_cuda.py::test_req_009_36_lineage_and_tolerance`
+- **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`
+- **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 
 ## 4 Failure modes
 
@@ -308,9 +325,9 @@ replay only, no network); first paid backends; `local-mlx`.
 ## 5 Out of scope
 
 - Paid backends, `together`, `tinker`, `runpod` (M1 and later), and the HTTP fixture harness (REQ-009-24, M1).
-- GPU backends and `local-mlx` (REQ-009-25, M1).
+- GPU backends other than `local-cuda` and `local-mlx` (REQ-009-25, REQ-009-32).
 - Conversion of safetensors adapters to MLX or GGUF (M2).
-- LoRA training of generative models (M1).
+- LoRA training of generative models for shapes other than Classify.
 - Distributed or multi-GPU training.
 
 ## 6 Open questions

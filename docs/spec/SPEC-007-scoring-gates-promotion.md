@@ -196,6 +196,19 @@ revalidates all of them against the current files before it inserts the champion
 it, so an edited report or a swapped artifact is refused. At T2 only the human-side process holds promotion authority;
 an agent principal cannot commit even with a terminal.
 
+M1 tables in `protected.sqlite` (S-M1-01 adds them, REQ-001-43):
+
+```sql
+CREATE TABLE approvals(seq INTEGER PRIMARY KEY AUTOINCREMENT, record_sha256 TEXT NOT NULL,
+  task TEXT NOT NULL, run_id TEXT NOT NULL, report_id TEXT NOT NULL, confirmed_at TEXT NOT NULL);
+CREATE TABLE receipts(report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEXT NOT NULL,
+  project_id TEXT NOT NULL, holdout_hash TEXT NOT NULL, scorer_hash TEXT NOT NULL,
+  report_sha256 TEXT NOT NULL, artifact_sha256 TEXT NOT NULL, threshold TEXT,
+  created_at TEXT NOT NULL);
+```
+
+`threshold` holds the canonical JSON of the decision threshold, or NULL when there is none.
+
 ## 2 Requirements
 
 - **REQ-007-01** `[M0 · S-M0-07]` Files under `src/subledger/` other than `scoring/evaluator.py` MUST NOT contain a call to `holdout_read`.
@@ -214,14 +227,14 @@ an agent principal cannot commit even with a terminal.
 - **REQ-007-14** `[M0 · S-M0-07]` `Report.evidence` MUST be `smoke` when any holdout row has provenance `synthetic`, `promotable` MUST be false whenever `evidence` is `smoke` or the gate failed, a smoke report MUST carry the `smoke_evidence` warning, and `report.md` MUST have the line order in section 1.3.
 - **REQ-007-15** `[M0 · S-M0-07]` `report_id` MUST be computed over a body that holds no `run_id`, `job_id`, `generated_at` or absolute path, so two `eval.run` calls on the same holdout and the same trained artifacts MUST give the same `report_id` and the same metrics. Replaying a stored protected score MUST NOT charge the quota again (REQ-007-03).
 - **REQ-007-16** `[withdrawn]` Withdrawn, merged into REQ-007-14. The ID stays so links and tests keep resolving.
-- **REQ-007-17** `[M1]` `Lineage` MUST be complete: every field set, except `cost_usd` which is `None` only when the job had no cost record. Trigger: the first report shown to a person other than the owner, or the first promotion.
+- **REQ-007-17** `[M1 · S-M1-05]` `Lineage` MUST be complete: every field set, except `cost_usd` which is `None` only when the job had no cost record. Trigger: the first report shown to a person other than the owner, or the first promotion.
 - **REQ-007-18** `[withdrawn]` Withdrawn, merged into ADR-019 (metrics may be floats). The ID stays so links and tests keep resolving.
-- **REQ-007-19** `[M1]` `promote` MUST read the confirmation from `/dev/tty`, MUST refuse with `E_APPROVAL_REQUIRED` when `/dev/tty` cannot be opened or when the typed text is not exactly `promote <run_id>`, and MUST NOT read stdin for the confirmation. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
-- **REQ-007-20** `[M1]` The audit row in `approvals` MUST hold the SHA-256 of a random record id, `(task, run_id, report_id)` and `confirmed_at` only, and no value from it MUST ever be accepted as authority by any command. Trigger: the first real gate pass (ADR-017).
-- **REQ-007-21** `[M1]` `promote` MUST apply the checks in the order in section 1.6 and MUST insert nothing when an earlier check fails. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
+- **REQ-007-19** `[M1 · S-M1-05]` `promote` MUST read the confirmation from `/dev/tty`, MUST refuse with `E_APPROVAL_REQUIRED` when `/dev/tty` cannot be opened or when the typed text is not exactly `promote <run_id>`, and MUST NOT read stdin for the confirmation. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
+- **REQ-007-20** `[M1 · S-M1-05]` The audit row in `approvals` MUST hold the SHA-256 of a random record id, `(task, run_id, report_id)` and `confirmed_at` only, and no value from it MUST ever be accepted as authority by any command. Trigger: the first real gate pass (ADR-017).
+- **REQ-007-21** `[M1 · S-M1-05]` `promote` MUST apply the checks in the order in section 1.6 and MUST insert nothing when an earlier check fails. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
 - **REQ-007-22** `[withdrawn]` Withdrawn, merged into REQ-007-19 (no token exists, ADR-017). The ID stays so links and tests keep resolving.
-- **REQ-007-23** `[M1]` A successful `promote` MUST insert exactly one `champions` row and one audit row in the same transaction, and `model.champion` MUST return that row. Trigger: the first real gate pass (ADR-017).
-- **REQ-007-24** `[M1]` `promote` MUST refuse a report whose `spec_hash` differs from the frozen spec hash. Trigger: the first real gate pass (ADR-017).
+- **REQ-007-23** `[M1 · S-M1-05]` A successful `promote` MUST insert exactly one `champions` row and one audit row in the same transaction, and `model.champion` MUST return that row. Trigger: the first real gate pass (ADR-017).
+- **REQ-007-24** `[M1 · S-M1-05]` `promote` MUST refuse a report whose `spec_hash` differs from the frozen spec hash. Trigger: the first real gate pass (ADR-017).
 - **REQ-007-25** `[withdrawn]` Withdrawn, merged into REQ-004-04. The ID stays so links and tests keep resolving.
 - **REQ-007-26** `[withdrawn]` Withdrawn, merged into REQ-001-33. The ID stays so links and tests keep resolving.
 - **REQ-007-27** `[M1]` An explicit `designated` evidence class MUST exist, MUST require the single human step of ADR-017 to set, and MUST make a gate-passing report promotable.
@@ -232,12 +245,20 @@ an agent principal cannot commit even with a terminal.
 - **REQ-007-32** `[M0 · S-M0-07]` `eval.run` MUST score against the gate, metric and split frozen at carve, and MUST fail with `E_GATE_FAILED` and the message "gate changed since lock" when the current `task.yaml` hashes differently from the frozen `spec_hash`, or when the run's `task_spec_hash` differs from it (message "run trained under another spec", R-09 F-09-09), without reading any holdout row or using quota.
 - **REQ-007-33** `[M0 · S-M0-07]` `model.promote` MUST apply the precedence table of section 1.6 rows 1 to 5 (M0 form): no report gives `E_RUN_NOT_FOUND`; smoke evidence gives `E_GATE_EVIDENCE_NOT_REAL` (exit 4) even when the gate also failed; a failed real gate gives `E_GATE_FAILED` (exit 4); a stale report gives `E_GATE_FAILED`; any other run gives `E_APPROVAL_REQUIRED` (exit 6). It MUST carry the report's warnings (including `smoke_evidence`) in every failed envelope, MUST NEVER insert a `champions` row or read a token or terminal in M0, and each case MUST have a test with a fixed expected code.
 - **REQ-007-34** `[M0 · S-M0-07]` The Wilson interval MUST equal the vectors in section 1.2, the bootstrap interval for `macro_f1` MUST be identical on two runs with the same holdout and predictions, and an interval MUST satisfy `lower <= value <= upper` and lie in [0, 1].
-- **REQ-007-35** `[M1]` A promote on real, gate-passing evidence MUST open `/dev/tty`, require the typed text `promote <run_id>`, insert exactly one `champions` row and one audit row in one transaction, and refuse with `E_APPROVAL_REQUIRED` when no terminal is available. Trigger: the first real gate pass (ADR-017). Budget increases use the same mechanism.
+- **REQ-007-35** `[M1 · S-M1-05]` A promote on real, gate-passing evidence MUST open `/dev/tty`, require the typed text `promote <run_id>`, insert exactly one `champions` row and one audit row in one transaction, and refuse with `E_APPROVAL_REQUIRED` when no terminal is available. Trigger: the first real gate pass (ADR-017). Budget increases use the same mechanism.
 - **REQ-007-36** `[M0 · S-M0-07]` `replay_gate(gate_inputs, candidate, comparators, n_holdout, n_units)` MUST be pure, MUST exclude the candidate from the best-comparator maximum, MUST equal `Report.gate` for every report `eval.run` writes, and `Report` MUST carry `candidate`, `baselines` (comparators only), `gate_inputs` and the comparator IDs, so that SPEC-004's e2e test recomputes the verdict from the report alone.
 - **REQ-007-37** `[M0 · S-M0-07]` `eval.run` MUST read each rung's `decision_threshold` from its `decision.json`, listed in the artifact manifest, through `load_decision` (a changed file fails `verify_manifest`), MUST accept rows only through `backends.threshold.decide`, MUST report `Automation` for the candidate and every comparator, MUST fail the gate with `no_automation` when the candidate accepts no row and with `coverage_below_minimum` when `achieved_coverage < gate.coverage`, and MUST NOT order any row by a value derived from the true label.
 - **REQ-007-38** `[M0 · S-M0-07]` `Report.increment` MUST hold the candidate's minus the `payee_lookup` comparator's `reviews_saved_per_100` and `accepted_errors_per_100` on the same holdout rows, each with a paired unit-bootstrap interval, MUST add `by_novelty` (repeat and new payees) only when each group holds at least `gate.min_units` units, and a negative or zero increment MUST be reported as it is and MUST NOT by itself fail `eval.run`.
-- **REQ-007-39** `[M1]` Promotion MUST revalidate a protected evaluation receipt that binds project, task, holdout hash, scorer hash, report body hash, serving artifact digest and decision threshold, MUST refuse a report or artifact that no longer matches, and at T2 MUST be committed only by the human-side process; an agent principal MUST fail even with a terminal. Trigger: the first real gate pass (ADR-017). The receipt inputs are fixed here so M0 reports already carry them.
+- **REQ-007-39** `[M1 · S-M1-05]` Promotion MUST revalidate a protected evaluation receipt that binds project, task, holdout hash, scorer hash, report body hash, serving artifact digest and decision threshold, MUST refuse a report or artifact that no longer matches, and at T2 MUST be committed only by the human-side process; an agent principal MUST fail even with a terminal. Trigger: the first real gate pass (ADR-017). The receipt inputs are fixed here so M0 reports already carry them.
 - **REQ-007-40** `[M0 · S-M0-07]` The scorer MUST name the sampling unit (`payee_key`) and `n_units` in the report, MUST resample units, not rows, for the `macro_f1` bootstrap and every increment, MUST NOT compute an interval and MUST fail the gate with `evidence_insufficient` when `n_units < gate.min_units`, and the tests MUST cover date ties, a tiny sample, one dominant payee, and a holdout with one supported class refused before lock (REQ-006-16).
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-007-41** `[M1 · S-M1-05]` On Windows, `promote` MUST open `CONIN$` and `CONOUT$` where REQ-007-19 and REQ-007-35 say `/dev/tty`, with the same typed text, MUST NOT read stdin, and MUST refuse with `E_APPROVAL_REQUIRED` when either cannot be opened (ADR-023).
+- **REQ-007-42** `[M1 · S-M1-05]` The report `candidate` MUST be the `serving_rung` recorded in the run config (any implemented rung, `tfidf_logreg` by default), scored through its registered predictor with its dev threshold, against the same three comparators; this replaces the fixed candidate of REQ-007-30.
+- **REQ-007-43** `[M1 · S-M1-05]` `eval run` MUST stamp `T2` only when the protected store records an agent user whose identity differs from the process user and the store is owned by the process user with mode 0700, and MUST never stamp `T2` on native Windows (ADR-024).
+- **REQ-007-44** `[M1 · S-M1-05]` With `SUBLEDGER_AGENT=1`, `promote` MUST refuse with `E_APPROVAL_REQUIRED` even when a console opens. Row 5 of the M0 precedence table (REQ-007-33) is replaced by the M1 promotion of REQ-007-35.
+- **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first, MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
 
 ## 3 Acceptance
 
@@ -271,6 +292,11 @@ an agent principal cannot commit even with a terminal.
 - **AC-007-38** `[REQ-007-38]` `tests/scoring/test_report.py::test_req_007_38_increment_over_payee_lookup`
 - **AC-007-39** `[REQ-007-39]` `tests/scoring/test_promote.py::test_req_007_39_receipt_binds_report_artifact_threshold`
 - **AC-007-40** `[REQ-007-40]` `tests/scoring/test_metrics.py::test_req_007_40_unit_bootstrap_and_insufficient_evidence`
+- **AC-007-41** `[REQ-007-41]` `tests/scoring/test_console.py::test_req_007_41_windows_console_only`
+- **AC-007-42** `[REQ-007-42]` `tests/scoring/test_candidate.py::test_req_007_42_candidate_is_serving_rung`
+- **AC-007-43** `[REQ-007-43]` `tests/scoring/test_tier.py::test_req_007_43_t2_stamp_rules`
+- **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
+- **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
 
 ## 4 Failure modes
 

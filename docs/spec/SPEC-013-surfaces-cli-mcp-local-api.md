@@ -286,6 +286,27 @@ a private channel. Routes map one to one to `OPERATIONS` (`POST /v1/ops/<operati
 response is an `Envelope`). Events stream at `GET /v1/jobs/<id>/events` (protocol per ADR-014). The same
 privacy, holdout and approval rules apply; approval is a native dialog in the shell, not an API call.
 
+### 1.11 M1 commands and tools (ADR-021)
+
+| Command | Operation | Mutating | MCP tool |
+|---|---|---|---|
+| `preset list` | `preset.list` | no | `preset_list` |
+| `task new` | `task.new` | yes | `task_new` |
+| `task plan` | `task.plan` | no | `task_plan` |
+| `data profile` | `data.profile` | no | `data_profile` |
+| `data import` | `data.import` | yes | none (a person only) |
+| `data correct` | `data.correct` | yes | `submit_correction` |
+| `eval report` | `eval.report` | no | `eval_report` |
+| `model list` | `model.list` | no | `model_list` |
+| `model fetch` | `model.fetch` | yes | `model_fetch` |
+| `model champion` | `model.champion` | no | `model_champion` |
+| `hardware show` | `hardware.show` | no | `hardware_show` |
+| `job status`, `job wait`, `job events`, `job list` | `job.*` | no | `job_status`, `job_wait`, `job_events`, `job_list` |
+| `job cancel` | `job.cancel` | yes | `job_cancel` |
+
+No command is `costly`: this M1 has no paid backend. All new tools are in profile `research`. `predict` stays
+in profile `use` and its `run` input becomes optional (the champion).
+
 ## 2 Requirements
 
 - **REQ-013-01** `[M0 · S-M0-10]` The Typer/click command tree MUST be generated from `COMMANDS`, and `subledger commands --json` MUST return the same list, with `catalog_version = 1`, so that an agent can find every M0 command, its arguments, its output type and its exit codes from that one call.
@@ -299,19 +320,19 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-09** `[withdrawn]` Withdrawn, merged into REQ-001-17. The ID stays so links and tests keep resolving.
 - **REQ-013-10** `[M0 · S-M0-10]` `subledger schema TYPE` MUST return `model_json_schema()` of the named type for every name in section 1.4 and `E_SCHEMA_UNKNOWN` for any other name.
 - **REQ-013-11** `[M0 · S-M0-10]` `doctor` MUST return the check ids in section 1.8, MUST return `E_CHECK_FAILED` when any check has status `fail`, and its `tier` check MUST name `T0` for a task with no carve and `T1` for a carved task.
-- **REQ-013-12** `[M1]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-13** `[M1]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-12** `[M1 · S-M1-09]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-13** `[M1 · S-M1-09]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run the binding check (step 4), privacy (step 7) and every validation before `RunStore.create`, MUST NOT write any file under `runs/` for a failure in steps 1 to 9, MUST write `runs/<run_id>/failed.json` for a failure after `RunStore.create`, and MUST let `RunStore.create` generate the only run ID.
 - **REQ-013-15** `[M1]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-16** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST fail with `E_HOLDOUT_NOT_LOCKED` when the task has no completed carve (including a pending one), and `run start` MUST NOT materialize a dataset in that case.
-- **REQ-013-17** `[M1]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-18** `[M1]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-17** `[M1 · S-M1-09]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-18** `[M1 · S-M1-09]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-19** `[M0 · S-M0-10]` `predict run` MUST validate inputs against `input_schema` (an error message never holds an input value), MUST flag `needs_review` with the same `decide` function and the same stored dev threshold that `eval run` uses, MUST return `E_NEEDS_REVIEW` (exit 6) when any item is flagged, and for a `local_only` task MUST return a `PredictSummary` with counts and a `result_ref` and print no label or input text, writing the raw items only under the protected `outputs/` directory (REQ-013-35).
 - **REQ-013-20** `[withdrawn]` Withdrawn, merged into REQ-007-19 (ADR-017). The ID stays so links and tests keep resolving.
 - **REQ-013-21** `[M0 · S-M0-10]` After a project with a locked holdout containing sentinel strings is created, no command in the table MUST print a sentinel on stdout or stderr, in `--json` or human mode, checked with `subledger.testing.leakscan` (REQ-001-33) over the captured output of every command and the project directory.
-- **REQ-013-22** `[M1]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-23** `[M1]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-24** `[M1]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-22** `[M1 · S-M1-09]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-23** `[M1 · S-M1-09]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-24** `[M1 · S-M1-09]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold exactly one tool for each operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`.
 - **REQ-013-26** `[M0 · S-M0-15]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
 - **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation, and that command's `mcp_tool` MUST equal the tool's name and MUST be null for a command with no tool.
@@ -327,6 +348,14 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-37** `[M0 · S-M0-15]` The MCP server MUST reject a tool call that holds an argument not in the tool's input fields in `TOOLS` with `E_VALIDATION`, naming the argument only, and MUST NOT call the operation.
 - **REQ-013-38** `[M0 · S-M0-15]` With the `mcp` package unimportable, `subledger.surfaces.launcher.main` MUST pass every argument list that does not start with `mcp serve` to `subledger.cli.main.main` unchanged, and `mcp serve` MUST exit 2 with a stderr line that names the `mcp` extra.
 - **REQ-013-39** `[M0 · S-M0-INT-C]` `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the hint of an `E_VALIDATION` error whose pointer names a field declared as `$ref: "#/$defs/money"` MUST name `subledger schema money`, and so MUST the help of the `--input` argument of `predict run` in the `commands` table. The hint is fixed text; it carries no input value (REQ-013-35). Found by the first agent-session recording: the subject could not learn the money shape from the command list.
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-013-40** `[M1 · S-M1-09]` The command paths MUST equal the M0 table of section 1.3 plus the M1 table of section 1.11, with matching `operation`, `mutating` and `costly`; this replaces the set rule of REQ-013-02.
+- **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show` and `data.import` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
+- **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written.
+- **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
+- **REQ-013-44** `[M1 · S-M1-10]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs.
 
 ## 3 Acceptance
 
@@ -366,6 +395,11 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-37** `[REQ-013-37]` `tests/surfaces/test_mcp_server.py::test_req_013_37_unknown_arguments_rejected` sends `budget_usd`, `eval_quota` and `min_cell_size` to `project_init`; each call returns `E_VALIDATION` and no project is created.
 - **AC-013-38** `[REQ-013-38]` `tests/surfaces/test_launcher.py::test_req_013_38_cli_runs_without_mcp_extra` blocks the `mcp` import in a subprocess, as `tests/repo/test_core_only.py` does.
 - **AC-013-39** `[REQ-013-39]` `tests/cli/test_meta.py::test_req_013_39_money_schema_and_hint` reads `schema money`, then sends `predict run` an input whose money field is the string `"42.50"` and checks the hint, and checks the `--input` help in `commands --json`.
+- **AC-013-40** `[REQ-013-40]` `tests/cli/test_command_registry.py::test_req_013_40_m1_command_set`
+- **AC-013-41** `[REQ-013-41]` `tests/surfaces/test_mcp_manifest.py::test_req_013_41_m1_tool_set`
+- **AC-013-42** `[REQ-013-42]` `tests/cli/test_run_start.py::test_req_013_42_rung_selection`
+- **AC-013-43** `[REQ-013-43]` `tests/cli/test_intake.py::test_req_013_43_task_new_never_carves`
+- **AC-013-44** `[REQ-013-44]` `tests/e2e/test_m1_flow.py::test_req_013_44_four_recipes`
 
 ## 4 Failure modes
 
