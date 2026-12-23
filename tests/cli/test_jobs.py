@@ -48,7 +48,7 @@ def test_req_013_18_eval_needs_finished_job(locked) -> None:
     project = locked()
     args = ["--task", TASK, "--dataset", project.dataset_id, "--param", "no_such_parameter=1"]
     failed = project.run("run", "start", *args)
-    assert failed.error_code == "E_JOB_FAILED", failed.stdout
+    assert failed.error_code == "E_VALIDATION", failed.stdout  # the backend's code, not the job's
     run_id = failed.envelope["run_id"]
     result = project.run("eval", "run", "--task", TASK, "--run", run_id)
     assert result.error_code == "E_JOB_NOT_FINISHED", result.stdout

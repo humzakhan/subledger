@@ -137,7 +137,8 @@ def test_req_013_39_money_schema_and_hint(cli, tmp_path: Path) -> None:
 
 def test_req_013_24_model_hardware_backend_outputs(cli) -> None:
     """REQ-013-24: `model list` MUST return verified entries by default and all entries with
-    `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table."""
+    `--all`, `hardware show` MUST return a `HardwareProfile`, and `schema capabilities` MUST
+    return the `Capabilities` schema. `backend list` and `backend capabilities` stay deferred."""
     verified = cli("model", "list", "--json").envelope["data"]["models"]
     every = cli("model", "list", "--all", "--json").envelope["data"]["models"]
     assert all(entry["verified"] for entry in verified)
@@ -145,6 +146,5 @@ def test_req_013_24_model_hardware_backend_outputs(cli) -> None:
     assert any(not entry["verified"] for entry in every)
     shown = cli("hardware", "show", "--json").envelope["data"]
     assert HardwareProfile.model_validate(shown).cpu_cores >= 1
-    # No `backend capabilities` command is in the tables of sections 1.3 and 1.11; its type is.
     data = cli("schema", "capabilities", "--json").envelope["data"]
     assert data == Capabilities.model_json_schema()
