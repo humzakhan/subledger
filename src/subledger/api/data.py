@@ -1,10 +1,18 @@
 """Operations on datasets."""
 
+import json
 from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    JsonValue,
+    RootModel,
+    ValidationError,
+    field_validator,
+)
 
 from subledger.api.context import load_task, open_project, redacted
 from subledger.api.models import DataCarveRequest
@@ -16,13 +24,19 @@ from subledger.data.corrections import correct
 from subledger.data.holdout import carve
 from subledger.data.later_import import import_rows
 from subledger.data.models import CarveRequest, ImportMapping, ImportRequest
-from subledger.data.profile import profile_dataset, profile_source
+from subledger.data.profile import (
+    DatasetProfile,
+    SourceProfile,
+    profile_dataset,
+    profile_source,
+)
 from subledger.scoring.report import scorer_hash
 
 __all__ = [
     "DataCorrectRequest",
     "DataImportRequest",
     "DataProfileRequest",
+    "ProfileResult",
     "carve_data",
     "correct_data",
     "import_data",
@@ -55,6 +69,16 @@ class DataProfileRequest(_Request):
 class DataCorrectRequest(_Request):
     row_id: str
     correct_output: dict[str, JsonValue]
+
+    @field_validator("correct_output", mode="before")
+    @classmethod
+    def _from_json_text(cls, value: object) -> object:
+        """A command line gives the object as JSON text."""
+        return json.loads(value) if isinstance(value, str) else value
+
+
+class ProfileResult(RootModel[DatasetProfile | SourceProfile]):
+    """What `data.profile` returns: of a dataset, or of a source file."""
 
 
 def _mapping(path: Path | None, root: Path) -> ImportMapping | None:

@@ -13,6 +13,7 @@ from tests.surfaces.conftest import Serve, trained_project, write_rows
 _RESEARCH = [
     "project_init",
     "data_carve",
+    "data_profile",
     "task_run",
     "eval_run",
     "commands",
@@ -32,8 +33,8 @@ def test_req_013_29_stdio_server_profiles(serve: Serve, tmp_path: Path) -> None:
     source = write_rows(tmp_path / "rows.csv", ("alpha", "bravo"))
     carve = {"task": TASK, "file": str(source), "provenance": "real"}
     for args, expected in (
-        ([], ["predict"]),
-        (["--profile", "use"], ["predict"]),
+        ([], ["submit_correction", "predict"]),
+        (["--profile", "use"], ["submit_correction", "predict"]),
         (["--profile", "research"], _RESEARCH),
     ):
         server = serve(*args, cwd=root)
