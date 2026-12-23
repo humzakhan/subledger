@@ -293,8 +293,8 @@ def test_req_001_43_new_tables_and_upgrade(tmp_path: Path) -> None:
         name: (columns, []) for name, columns in _M1_COLUMNS.items()
     }
 
-    # Identical runs share a `report_id`, so receipts are keyed by `(report_id, run_id)`, and each
-    # fresh score replaces the receipt of its key.
+    # SPEC-007 section 1.6: identical runs share a `report_id`, so receipts are keyed by
+    # `(report_id, run_id)`, and each fresh score replaces the receipt of its key.
     store = make_project(tmp_path / "receipts").protected()
     first = Receipt(
         report_id="rp_0",
