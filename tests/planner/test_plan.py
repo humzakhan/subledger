@@ -3,7 +3,13 @@
 SYNTHETIC: the data profile, hardware profiles, backends and run summaries are made up.
 """
 
+import builtins
+import io
+import os
+import socket
 from typing import Literal
+
+import pytest
 
 from subledger.backends.base import Capabilities
 from subledger.core.privacy import PrivacyClass, PrivacyPolicy
@@ -105,13 +111,30 @@ def _at(result: Plan, order: int) -> PlanRung:
     return result.rungs[order]
 
 
-def test_req_011_01_plan_is_pure() -> None:
+def test_req_011_01_plan_is_pure(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-011-01: `plan` MUST be pure: the same inputs give the same plan, with no file or
     network access."""
     history = [_run(3, 0.7), _run(0, 0.3)]
     backends = dict(_LOCAL)
-    first = _plan(history, backends=backends)
-    assert first == _plan(history, backends=backends)
+    task, hardware, registry = _task(), _hardware(), load_registry()  # read before the ban
+
+    def forbidden(*_: object, **__: object) -> None:
+        raise AssertionError("`plan` reached for a file or the network")
+
+    with monkeypatch.context() as patch:
+        for owner, name in (
+            (builtins, "open"),
+            (io, "open"),
+            (os, "open"),
+            (os, "stat"),
+            (os, "scandir"),
+            (os, "listdir"),
+            (socket, "socket"),
+        ):
+            patch.setattr(owner, name, forbidden)
+        first = plan(task, _DATA, hardware, registry, history, backends)
+        second = plan(task, _DATA, hardware, registry, history, backends)
+    assert first == second
     assert history == [_run(3, 0.7), _run(0, 0.3)]
     assert backends == _LOCAL
 
