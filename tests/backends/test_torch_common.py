@@ -8,6 +8,7 @@ import hashlib
 import importlib
 import json
 import socket
+import time
 from pathlib import Path
 
 import pytest
@@ -21,8 +22,9 @@ from subledger.backends import (
 from subledger.backends.base import wait_for_job
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.local_cuda import METHODS, LocalCudaBackend
-from subledger.backends.proc import spawn_detached
+from subledger.backends.proc import hold_lock, spawn_detached
 from subledger.backends.torch_common import backend as torch_backend
+from subledger.backends.torch_common.device import device_lock_path
 from subledger.backends.torch_common.method import load_method_predictor
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, PrivacyClass, SubledgerError, canonical_json, sha256_file
@@ -272,3 +274,61 @@ def test_req_009_35_offline_weights(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     handle = backend.submit(spec)
     status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
     assert (status.state, status.message) == ("failed", "E_CHECK_FAILED")
+
+
+# A CUDA card faked on the CPU: `FREE_MB` free of 8 GiB.
+_FAKE_CARD = """
+import torch
+torch.cuda.mem_get_info = lambda *a, **k: (FREE_MB * 2**20, 8 * 2**30)
+torch.cuda.memory_reserved = lambda *a, **k: 0
+torch.cuda.set_per_process_memory_fraction = lambda *a, **k: None
+torch.cuda.is_bf16_supported = lambda **k: True
+torch.cuda.empty_cache = lambda: None
+"""
+# Training that runs out of VRAM with half an artifact written.
+_OUT_OF_MEMORY = """
+import dataclasses
+
+def train(job):
+    (job.out_dir / "weights.safetensors").write_bytes(b"partial")
+    raise torch.cuda.OutOfMemoryError("synthetic")
+
+METHODS["embedding_head"] = dataclasses.replace(METHODS["embedding_head"], train=train)
+"""
+
+
+@pytest.mark.xdist_group(WORKER_GROUP)
+def test_req_009_34_insufficient_vram(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-009-34: `lora` MUST train within 12 GB of video memory. A job that does not fit what
+    is free fails as `insufficient_vram` and leaves no output."""
+    backend, root, _ = _cpu_backend(tmp_path, monkeypatch)
+    # Less than the margin is free, so nothing fits; then enough is free and training runs out.
+    for name, free_mb, extra in (("before_load", 512, ""), ("in_training", 6144, _OUT_OF_MEMORY)):
+        prelude = _FAKE_CARD.replace("FREE_MB", str(free_mb)) + extra
+        use_offline_worker(monkeypatch, device="cuda", prelude=prelude)
+        spec = job_spec(root, method="embedding_head", base_model=EMBEDDING, output=name)
+
+        handle = backend.submit(spec)
+        status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
+
+        assert (status.state, status.message) == ("failed", "insufficient_vram")
+        assert not (root / "work" / name).exists()
+
+
+@pytest.mark.xdist_group(WORKER_GROUP)
+def test_req_009_34_jobs_queue_for_the_device(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-009-34: `lora` MUST train within 12 GB of video memory, so two jobs never share a
+    device: the second is `queued` until the device is free."""
+    backend, root, _ = _cpu_backend(tmp_path, monkeypatch)
+    spec = job_spec(root, method="embedding_head", base_model=EMBEDDING)
+
+    with hold_lock(device_lock_path("cpu")) as taken:  # as another job would
+        assert taken
+        handle = backend.submit(spec)
+        time.sleep(1)
+        assert backend.status(handle).state == "queued"
+    status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
+
+    assert status.state == "succeeded", status.message

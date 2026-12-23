@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
+from subledger.backends.torch_common.device import Dtype
 from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
@@ -18,7 +19,7 @@ from subledger.backends.torch_common.method import (
 from subledger.backends.torch_common.ml import Dynamic, load_ml
 from subledger.backends.torch_common.weights import Weights
 from subledger.core import JsonValue
-from subledger.registry.models import ModelKind
+from subledger.registry.models import ModelEntry, ModelKind, Quant
 
 __all__ = ["EMBEDDING_HEAD", "HEAD_WEIGHTS_FILE", "Encoder"]
 
@@ -158,10 +159,15 @@ class _HeadClassifier:
         ]
 
 
+def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
+    return "fp32"  # the encoder is frozen and runs in float32 on every card
+
+
 EMBEDDING_HEAD: Final = Method(
     kind=ModelKind.EMBEDDING,
     files=(HEAD_WEIGHTS_FILE,),
     libraries=(),
+    quant=_quant,
     train=_train,
     load=_HeadClassifier,
 )

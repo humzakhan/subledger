@@ -16,6 +16,7 @@ from typing import ClassVar, Final, Literal, override
 
 from subledger.backends.base import ArtifactManifest, Predictor
 from subledger.backends.torch_common.backend import TorchBackend
+from subledger.backends.torch_common.device import make_deterministic
 from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
 from subledger.backends.torch_common.lora import LORA
 from subledger.backends.torch_common.method import Method, load_method_predictor
@@ -87,6 +88,7 @@ def load_cuda_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Predi
         raise SubledgerError(
             ErrorCode.E_BACKEND_UNAVAILABLE, "local-cuda cannot predict here.", reason
         )
+    make_deterministic("cuda")  # as in the worker, so the same rows get the same answers
     return load_method_predictor(
         artifact_dir, manifest, METHODS, device="cuda", source=ModelSource()
     )

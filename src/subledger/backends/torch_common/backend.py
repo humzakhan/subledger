@@ -36,6 +36,7 @@ from subledger.backends.base import (
 from subledger.backends.local_cpu import jobfiles
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
+from subledger.backends.torch_common.device import CUBLAS_ENV
 from subledger.backends.torch_common.method import Method
 from subledger.backends.torch_common.ml import OFFLINE_ENV
 from subledger.backends.torch_common.params import load_settings
@@ -48,14 +49,16 @@ from subledger.core import (
     sha256_file,
 )
 
-__all__ = ["TorchBackend", "job_directory"]
+__all__ = ["QUEUED_FILE", "TorchBackend", "job_directory"]
+
+# Present while the worker waits for the device lock.
+QUEUED_FILE: Final = "queued"
 
 _VERSION: Final = "1"
 _START_SECONDS: Final = 60.0
 _STOP_SECONDS: Final = 30.0
 _POLL_SECONDS: Final = 0.01
-# CUBLAS needs its workspace setting before CUDA starts, for a repeatable run (REQ-009-36).
-_WORKER_ENV: Final = {**OFFLINE_ENV, "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+_WORKER_ENV: Final = {**OFFLINE_ENV, **CUBLAS_ENV}
 
 
 def job_directory(project_root: Path, backend: str, handle_id: str) -> Path:
@@ -153,7 +156,8 @@ class TorchBackend:
         if done is not None:
             state, message = done.state, done.message
         elif alive:
-            state, message = "running", None
+            queued = (directory / QUEUED_FILE).exists()
+            state, message = "queued" if queued else "running", None
         elif (directory / jobfiles.CANCEL_FILE).exists():
             state, message = "cancelled", None
         else:
