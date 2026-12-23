@@ -3,7 +3,8 @@
 Reads every package of `uv.lock`. A package that this platform can install needs the metadata of
 the installed distribution of exactly that version: an uninstalled dependency is a failure, never a
 skip (`licence_metadata_missing`). A package that only another platform can install needs a reviewed
-`name==version` allowlist entry with its licence, read at the source (`licence_unreviewed`).
+`name==version` allowlist entry with its licence, read at the source: a licence expression the job
+knows, or exactly `none declared` (`licence_unreviewed`).
 
 AGPL, GPL (not LGPL) and a missing licence fail. A missing licence, a proprietary one and an
 unknown `LicenseRef-` pass only with a reviewed `name==version` entry whose note cites an ADR
@@ -40,7 +41,30 @@ _LICENCE_REF = re.compile(r"LicenseRef-", re.IGNORECASE)
 _NVIDIA = re.compile(r"NVIDIA", re.IGNORECASE)
 _NVIDIA_EXTRA = "cuda"
 _NVIDIA_ADR = "ADR-022"
-_ADR_CITATION = re.compile(r"\bADR-(\d{3})\b")
+_ADR_CITATION = re.compile(r"\bADR-\d{3}\b")
+_EXPRESSION_JOIN = re.compile(r"\s+(?:AND|OR)\s+")
+# The licences that a reviewed line may record for a package this platform cannot install, besides
+# those that the patterns above judge. A new one is added here after review (REQ-001-40).
+_KNOWN_LICENCES = frozenset(
+    {
+        "apache software license",
+        "apache-2.0",
+        "bsd license",
+        "bsd-2-clause",
+        "bsd-3-clause",
+        "bsl-1.0",
+        "isc",
+        "lgpl-2.1-only",
+        "lgpl-2.1-or-later",
+        "lgpl-3.0-only",
+        "lgpl-3.0-or-later",
+        "mit",
+        "mpl-2.0",
+        "psf-2.0",
+        "python software foundation license",
+        "zlib",
+    }
+)
 _LICENCE_FIELD_PREFIX_CHARS = 200  # a long `License` field is the licence text, not a name
 _NO_LICENCE_VALUES = frozenset({"", "unknown", "none", "n/a"})
 _VERSION_VARIABLES = frozenset({"python_version", "python_full_version"})
@@ -260,7 +284,17 @@ def _meaningful(licences: list[str]) -> list[str]:
 def _cites_adr(note: str) -> bool:
     """Whether `note` names an ADR that `docs/adr/` holds."""
     records = _REPO_ROOT / "docs" / "adr"
-    return any(any(records.glob(f"ADR-{n}-*.md")) for n in _ADR_CITATION.findall(note))
+    return any(any(records.glob(f"{adr}-*.md")) for adr in _ADR_CITATION.findall(note))
+
+
+def _classifiable(text: str) -> bool:
+    """Whether `text` is a licence expression that the job can judge."""
+    if any(p.search(text) for p in (_AGPL, _GPL, _PROPRIETARY, _LICENCE_REF)):
+        return True
+    return all(
+        part.strip("() ").removesuffix(" WITH LLVM-exception").lower() in _KNOWN_LICENCES
+        for part in _EXPRESSION_JOIN.split(text)
+    )
 
 
 def _classify(licences: list[str], *, cited: bool, stands_in: bool) -> str | None:
@@ -300,6 +334,15 @@ def _installed(node: _Node, search_path: list[str] | None) -> tuple[list[str] | 
     return _declared_licences(dist), ""
 
 
+def _unreviewed(pinned: list[str]) -> str | None:
+    """Why the reviewed line of a package that cannot be installed here does not do, or None."""
+    if not pinned:
+        return "add a name==version allowlist entry with its licence"
+    if pinned[0].lower() == "none declared" or _classifiable(pinned[0]):
+        return None
+    return "the text before '|' must be a known licence expression or 'none declared'"
+
+
 def _licence_finding(
     node: _Node,
     allowlist: Mapping[str, str],
@@ -314,11 +357,11 @@ def _licence_finding(
     pinned = [] if pin is None else [pin.partition("|")[0].strip()]
     stands_in = False
     if elsewhere_only:
-        if pin is None:
-            detail = "add a name==version allowlist entry with its licence"
-            return Finding("licence_unreviewed", name, version, detail)
+        unreviewed = _unreviewed(pinned)
+        if unreviewed is not None:
+            return Finding("licence_unreviewed", name, version, unreviewed)
         licences = pinned
-        stands_in = pinned[0].lower().startswith("none declared")
+        stands_in = pinned[0].lower() == "none declared"
     else:
         installed, problem = _installed(node, search_path)
         if installed is None:
@@ -329,11 +372,11 @@ def _licence_finding(
     nvidia = (
         _normal(name).startswith("nvidia-")
         or "+cu" in version  # a CUDA wheel holds NVIDIA libraries
-        or any(_NVIDIA.search(value) for value in (*licences, *pinned))
+        or any(_NVIDIA.search(value) for value in (*licences, pin or ""))
     )
     if nvidia:
         note = "" if pin is None else pin.partition("|")[2]
-        if _NVIDIA_ADR.removeprefix("ADR-") not in _ADR_CITATION.findall(note):
+        if _NVIDIA_ADR not in _ADR_CITATION.findall(note):
             detail = f"needs a name==version allowlist entry that cites {_NVIDIA_ADR}"
             return Finding("licence_nvidia", name, version, detail)
         if not cuda_only:
