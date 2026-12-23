@@ -1,0 +1,57 @@
+# ADR-024 T2 isolation on Windows (WSL) and macOS (separate users)
+
+- Status: accepted
+- Date: 2026-12-23
+- Deciders: project owner
+- Serves: OUT-04, OUT-05
+- Related: ADR-017, ADR-021, ADR-023, SPEC-001, SPEC-007, RISK-02
+
+## Context
+
+ADR-017 defines T2: the scorer and the holdout run under a separate OS user, container
+or VM, and the engineer agent runs where the protected store is not readable. This M1
+needs it on the owner's Windows machine and Mac. The agent still needs to train and to
+ask for a holdout evaluation without reading the holdout.
+
+## Options considered
+
+| Option | For | Against |
+|---|---|---|
+| A. A second OS user plus a `sudo` guard that runs a fixed list of commands | No service to build; the same on WSL and macOS | Needs a one-time setup with administrator rights |
+| B. A scorer daemon with a local socket | Fine-grained | A new service, protocol and failure modes |
+| C. A container per role | Strong | GPU access differs per platform; none on macOS for MLX |
+| D. The owner runs every holdout step by hand | No mechanism | The agent cannot finish the loop |
+
+## Decision
+
+Take option A.
+
+1. Two OS users: the **store user** owns the protected store, the binding records, the
+   installed `subledger` and the project's `data/` and `runs/` directories. The
+   **agent user** runs the coding agent, has no administrator rights, can write
+   `tasks/` and read `runs/`.
+2. The agent user may run only `subledger-guard` as the store user. The guard runs an
+   allowlist: the MCP server and the agent-safe commands. It sets `SUBLEDGER_AGENT=1`.
+   It never runs `model promote`, a real `data carve` or `data import`.
+3. An input path from the agent must resolve inside the project and outside the
+   protected store, so the store user cannot be used to read the holdout for the
+   agent.
+4. **Windows:** both users live in one WSL2 distro. Windows interop is off
+   (`[interop] enabled = false`, `appendWindowsPath = false`) and Windows drives are
+   not mounted (`[automount] enabled = false`), because a mounted drive acts with the
+   Windows user's rights. The agent runs inside WSL as the agent user.
+5. **macOS:** the store user is a separate account. The agent runs as the agent user.
+6. The owner promotes at a terminal as the store user.
+7. Each platform has a test, run as the agent user, that fails to read the protected
+   store and the installed scorer and fails to promote.
+8. A report is stamped `T2` only when the store records an agent user different from
+   the process user. Native Windows is never stamped `T2`.
+
+## Consequences
+
+- **`wsl.exe -u root` from Windows bypasses WSL users.** Any process that runs as the
+  owner's Windows user can read the distro. The holdout lock therefore does not rely
+  on the Windows user. T2 on Windows holds only for an agent confined inside WSL as
+  the agent user. An agent that runs on the Windows side is T1 at most.
+- An administrator or root on either platform can read everything. That is accepted.
+- The setup is a script the owner runs once. Without it the project stays T1.
