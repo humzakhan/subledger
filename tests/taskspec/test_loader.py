@@ -1,3 +1,4 @@
+import datetime
 from pathlib import Path
 from typing import cast
 
@@ -171,3 +172,35 @@ def test_req_003_26_full_example_loads() -> None:
         "amount": {"amount_minor": 450, "currency": "USD"},
     }
     assert Draft202012Validator(spec.input_schema).is_valid(row)
+
+
+def test_req_003_21_all_issues_returned(example: Spec, write_task: WriteTask) -> None:
+    """REQ-003-21: `validate_task_file` returns all issues of a file in one call. A bad or
+    missing key in a section does not hide the other problems of that section."""
+    example["budget_usd"] = "5.00"
+    example["version"] = 0
+    example["description"] = datetime.date(2026, 1, 1)  # YAML reads an unquoted date
+    gate = _section(example, "gate")
+    del gate["max_accepted_error"]
+    gate["coverage"] = 1.5
+    gate["floors"] = {"macro_f1": 0.5, "mrr": 0.5}
+    example["metric"] = {"primary": "macro_f1", "scored_fields": [], "extra": 1}
+    example["limits"] = {"max_params": 9_000_000_001, "max_latency_ms": "x"}
+    example["split"] = {"method": "time", "train": 70, "dev": 15, "holdout": "x"}
+    path = write_task(example)
+
+    assert _found(path) == {
+        ("/budget_usd", "unknown_key"),
+        ("/version", "bad_version"),
+        ("/description", "bad_type"),
+        ("/gate/max_accepted_error", "missing_key"),
+        ("/gate/coverage", "bad_threshold"),
+        ("/gate/floors/mrr", "unknown_metric"),
+        ("/metric/extra", "unknown_key"),
+        ("/metric/scored_fields", "field_not_scored"),
+        ("/limits/max_latency_ms", "bad_type"),
+        ("/limits/max_params", "model_too_large"),
+        ("/split/holdout", "bad_type"),
+        ("/split/time_field", "time_field_missing"),
+    }
+    assert _refused(path) is ErrorCode.E_MODEL_TOO_LARGE

@@ -25,6 +25,7 @@ _RESEARCH = [
     "model_list",
     "model_fetch",
     "hardware_show",
+    "preset_list",
     "commands",
     "schema",
     "doctor",

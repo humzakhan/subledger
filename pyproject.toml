@@ -76,6 +76,10 @@ dev = [
 packages = ["src/subledger"]
 artifacts = ["src/subledger/core/iso4217.json"]
 
+# The presets live at the repository root and ship inside the package (`presets.loader`).
+[tool.hatch.build.targets.wheel.force-include]
+"presets" = "subledger/presets/packages"
+
 [tool.uv]
 # The lock covers Linux, Windows and macOS arm64 (REQ-001-39). The licence scan needs a reviewed
 # entry for each locked package that the current platform cannot install (REQ-001-40).

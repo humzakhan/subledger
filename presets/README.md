@@ -1,8 +1,19 @@
 # Presets
 
-This directory will hold presets. Nothing is built yet. A preset is a packaged
+This directory holds the presets (also called recipes). A preset is a packaged
 common task, so that an accountant can train a useful model without writing a task
 spec. Contract: SPEC-014. Outcomes: OUT-02, OUT-07.
+
+## Built presets
+
+Four Classify recipes, each in `<id>/preset.yaml` and `<id>/task.yaml`:
+`transaction-categorisation`, `sales-tax-code`, `business-or-personal` and
+`capitalise-or-expense`. None ships a starter model. `subledger preset list` shows them,
+what this machine can train for each, and the offer of a custom recipe.
+
+Their data is synthetic: `python -m tools.synth_classify --profile <id> --out <file>`.
+The labels of `sales-tax-code` and `capitalise-or-expense` are example data, not tax or
+accounting advice.
 
 ## What a preset contains
 
@@ -20,6 +31,8 @@ A preset contains no real client data and no code beyond declared importers and
 checks (declarative where possible).
 
 ## Planned presets
+
+The M3 list predates the Classify recipes above.
 
 | Milestone | Preset | Shape |
 |---|---|---|
