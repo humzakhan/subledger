@@ -205,6 +205,7 @@ def profile_dataset(project: Project, task: str, dataset_id: str) -> DatasetProf
 every row of an `input_hash` that has two different labels across datasets (counted in `n_conflicts_dropped`), and sorts by `row_id`.
 An applied correction is not a conflict: it supersedes its source row. `select_rows` first replaces each source row that has
 applied corrections with its latest correction (by correction time, then correction ID), and only then applies the conflict rule.
+The correction takes the split of its source row, so correcting a dev row never moves it out of dev.
 `run start` calls it once, puts `selection.dataset_hash` into the run config, and passes the same `Selection` to
 `materialize`. No second computation of the hash exists, so there is nothing to disagree with. In M0 a post-lock import does not
 exist (REQ-006-15), so there is no protected filtering step in `select_rows`. Output columns: `row_id, input_json, label_json`.
