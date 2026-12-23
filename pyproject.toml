@@ -69,6 +69,7 @@ dev = [
     "import-linter>=2",
     "types-PyYAML",
     "types-jsonschema",
+    "hatchling==1.33.0",  # offline wheel builds (REQ-010-01)
 ]
 
 [tool.hatch.build.targets.wheel]
