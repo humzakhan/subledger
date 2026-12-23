@@ -1,4 +1,4 @@
-"""Shared test setup: a clean environment for every test and the `e2e` and `slow` markers."""
+"""Shared test setup: a clean environment for every test and the `e2e`, `slow` and `gpu` markers."""
 
 import sys
 from pathlib import Path
@@ -9,6 +9,16 @@ import pytest
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "e2e: end-to-end synthetic flow, labelled smoke")
     config.addinivalue_line("markers", "slow: slow tests, run in their own job")
+    config.addinivalue_line(
+        "markers", "gpu: needs a CUDA or MLX device; `tools.check` runs it only with --gpu"
+    )
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Keep the `gpu` tests in one group: one device runs one test at a time."""
+    for item in items:
+        if item.get_closest_marker("gpu") is not None:
+            item.add_marker(pytest.mark.xdist_group("gpu"))
 
 
 @pytest.fixture(autouse=True)

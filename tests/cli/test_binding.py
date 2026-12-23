@@ -2,8 +2,13 @@
 
 from pathlib import Path
 
+import pytest
+
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.storage.project import Project
 from tests.cli.conftest import TASK, write_task
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 
 def _files(root: Path) -> dict[str, bytes]:

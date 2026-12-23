@@ -244,7 +244,7 @@ uv run python -m tools.spec_check   # docs-as-spec consistency
 ```
 
 `python -m tools.check` is the one-command full check. GitHub Actions is disabled by owner decision. "CI" in this
-repository means that runner, run on a fresh Boat Linux VM ([SPEC-001](docs/spec/SPEC-001-project-layout-and-storage.md) section 1.4).
+repository means that runner, run on a fresh ext4 clone in WSL Ubuntu ([SPEC-001](docs/spec/SPEC-001-project-layout-and-storage.md) section 1.4).
 
 Before S-M0-01 lands there is no code to run. For documents, check by hand that
 every ID you cite exists, every relative link resolves, and no placeholder text

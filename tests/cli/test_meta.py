@@ -9,7 +9,8 @@ from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
 from subledger.data.models import ImportResult
-from subledger.scoring.models import Report
+from subledger.hardware.profile import HardwareProfile
+from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
 from subledger.taskspec.schemas import money_schema
@@ -31,6 +32,7 @@ _SCHEMAS = {
     "command-catalog": CommandCatalog,
     "run-start-result": RunStartResult,
     "doctor-report": DoctorReport,
+    "champion": Champion,
 }
 _CHECKS = [
     "python_version",
@@ -50,7 +52,7 @@ def test_req_013_10_schema_command(cli) -> None:
         result = cli("schema", name, "--json")
         assert result.code == 0, name
         assert result.envelope["data"] == model.model_json_schema(), name
-    assert cli("schema", "champion", "--json").error_code == "E_SCHEMA_UNKNOWN"
+    assert cli("schema", "no-such-type", "--json").error_code == "E_SCHEMA_UNKNOWN"
 
 
 def test_req_013_11_doctor_checks_and_exit(
@@ -131,3 +133,18 @@ def test_req_013_39_money_schema_and_hint(cli, tmp_path: Path) -> None:
     assert refused.error_code == "E_VALIDATION"
     assert "`subledger schema money`" in refused.envelope["errors"][0]["hint"]
     assert "42.50" not in refused.stdout + refused.stderr
+
+
+def test_req_013_24_model_hardware_backend_outputs(cli) -> None:
+    """REQ-013-24: `model list` MUST return verified entries by default and all entries with
+    `--all`, `hardware show` MUST return a `HardwareProfile`, and `schema capabilities` MUST
+    return the `Capabilities` schema. `backend list` and `backend capabilities` stay deferred."""
+    verified = cli("model", "list", "--json").envelope["data"]["models"]
+    every = cli("model", "list", "--all", "--json").envelope["data"]["models"]
+    assert all(entry["verified"] for entry in verified)
+    assert {e["id"] for e in verified} < {e["id"] for e in every}
+    assert any(not entry["verified"] for entry in every)
+    shown = cli("hardware", "show", "--json").envelope["data"]
+    assert HardwareProfile.model_validate(shown).cpu_cores >= 1
+    data = cli("schema", "capabilities", "--json").envelope["data"]
+    assert data == Capabilities.model_json_schema()

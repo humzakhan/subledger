@@ -5,15 +5,16 @@ import importlib.util
 import os
 import stat
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
-from subledger.api.catalog import COMMANDS
 from subledger.api.context import project_start
 from subledger.api.models import (
     CommandCatalog,
+    CommandSpec,
     CommandsRequest,
     DoctorCheck,
     DoctorReport,
@@ -43,9 +44,11 @@ _TIERS = {
 }
 
 
-def list_commands(request: CommandsRequest) -> OpResult[BaseModel]:
+def list_commands(
+    request: CommandsRequest, *, commands: Sequence[CommandSpec]
+) -> OpResult[BaseModel]:
     """`meta.commands`: returns `CommandCatalog`."""
-    return OpResult[BaseModel](data=CommandCatalog(catalog_version=1, commands=list(COMMANDS)))
+    return OpResult[BaseModel](data=CommandCatalog(catalog_version=1, commands=list(commands)))
 
 
 def show_schema(request: SchemaRequest) -> OpResult[BaseModel]:

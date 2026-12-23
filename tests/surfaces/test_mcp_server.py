@@ -4,17 +4,36 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.surfaces.mcp_calls import delimit
 from subledger.testing import leakscan
 from subledger.testing.project import make_project
 from tests.cli.conftest import TASK, write_task
 from tests.surfaces.conftest import Serve, trained_project, write_rows
 
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
 _RESEARCH = [
     "project_init",
     "data_carve",
+    "data_profile",
+    "task_new",
+    "task_plan",
     "task_run",
+    "eval_report",
     "eval_run",
+    "model_champion",
+    "job_status",
+    "job_wait",
+    "job_events",
+    "job_cancel",
+    "job_list",
+    "model_list",
+    "model_fetch",
+    "hardware_show",
+    "preset_list",
     "commands",
     "schema",
     "doctor",
@@ -29,11 +48,11 @@ def test_req_013_29_stdio_server_profiles(serve: Serve, tmp_path: Path) -> None:
     provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25)."""
     root = make_project(tmp_path, name="demo").root
     write_task(root, ("alpha", "bravo"), "local_only")
-    source = write_rows(tmp_path / "rows.csv", ("alpha", "bravo"))
+    source = write_rows(root / "rows.csv", ("alpha", "bravo"))
     carve = {"task": TASK, "file": str(source), "provenance": "real"}
     for args, expected in (
-        ([], ["predict"]),
-        (["--profile", "use"], ["predict"]),
+        ([], ["submit_correction", "predict"]),
+        (["--profile", "use"], ["submit_correction", "predict"]),
         (["--profile", "research"], _RESEARCH),
     ):
         server = serve(*args, cwd=root)
@@ -112,8 +131,8 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
     labels = ("zqclassone", "zqclasstwo")
     root = make_project(tmp_path, name="demo").root
     write_task(root, labels, "local_only")
-    source = write_rows(tmp_path / "rows.csv", labels, train="zqtrain", holdout="zqholdout")
-    bad = tmp_path / "bad.csv"
+    source = write_rows(root / "rows.csv", labels, train="zqtrain", holdout="zqholdout")
+    bad = root / "bad.csv"
     bad.write_text("zqheader,zqheader\nzqcell,zqcell\n", encoding="utf-8")
     good = '{"date":"2024-01-01","description":"zqinput"}'
     predictions = [
@@ -201,6 +220,7 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
         stderr="".join(errors),
     )
     assert hits == []
+    bad.unlink()  # the caller's own file, in the project: an agent session opens only those
     # The project holds the training rows and class names by design, never anything else.
     assert leakscan.scan(root, [*sentinels, "zqholdout"]) == []
 
@@ -265,4 +285,22 @@ def test_req_013_37_unknown_arguments_rejected(serve: Serve, tmp_path: Path) -> 
         assert name in error["message"]
         assert "987654" not in json.dumps(envelope)
         assert not target.exists()
+    server.close()
+
+
+def test_req_013_45_no_project_init_under_guard(
+    serve: Serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-013-45: When `SUBLEDGER_AGENT=1` is already in its environment at start, as under
+    `subledger-guard`, `mcp serve` MUST NOT list or run `project_init`: a call to it returns
+    `E_APPROVAL_REQUIRED` and creates nothing."""
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+    server = serve("--profile", "research")
+    listed = [t["name"] for t in server.request("tools/list")["result"]["tools"]]
+    assert listed == [name for name in _RESEARCH if name != "project_init"]
+    target = tmp_path / "new-project"
+    envelope = server.call("project_init", {"path": str(target)})
+    [error] = envelope["errors"]
+    assert error["code"] == "E_APPROVAL_REQUIRED"
+    assert not target.exists()
     server.close()

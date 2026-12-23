@@ -2,35 +2,52 @@
 
 import json
 from collections.abc import Iterable
+from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
-from subledger.api.catalog import MONEY_HINT
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
-from subledger.api.models import PredictItem, PredictResult, PredictRunRequest, PredictSummary
+from subledger.api.models import PredictItem, PredictResult, PredictSummary
+from subledger.api.schemas import MONEY_HINT
 from subledger.backends.registry import load_predictor
 from subledger.backends.threshold import decide, load_decision
+from subledger.checks import run_default_checks
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, OpFailure, SubledgerError
 from subledger.core.ids import random_id
+from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
+from subledger.scoring.promote import verified_champion
 from subledger.taskspec.schemas import MONEY_REF, strict_validator
 
-__all__ = ["run_predict"]
+__all__ = ["PredictRequest", "run_predict"]
+
+
+class PredictRequest(BaseModel):
+    """`predict.run` input. Without `run` the champion predicts (REQ-007-45)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    task: str
+    run: str | None = None
+    input: str | None = None  # JSON text
+    file: Path | None = None  # JSON object, JSON array or JSON Lines
+    project: Path | None = None
 
 
 def _invalid(message: str, hint: str | None = None) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message, hint)
 
 
-def _parse(request: PredictRunRequest) -> list[dict[str, JsonValue]]:
+def _parse(request: PredictRequest, root: Path, store: Path) -> list[dict[str, JsonValue]]:
     """Read a JSON object, a JSON array or JSON Lines. No message holds any of the text."""
     if (request.input is None) == (request.file is None):
         raise _invalid("Give exactly one of --input and --file.")
     try:
         text = request.input
         if request.file is not None:
-            text = request.file.read_text(encoding="utf-8-sig")
+            with open_caller_file(request.file, root, store=store) as handle:  # REQ-001-37
+                text = handle.read().decode("utf-8-sig")
         assert text is not None  # noqa: S101 - exactly one source was checked above
         value: JsonValue
         try:
@@ -87,27 +104,35 @@ def _validate(items: list[dict[str, JsonValue]], schema: dict[str, JsonValue]) -
         raise _invalid(f"Input {index} failed '{error.validator}' at /{'/'.join(parts)}.", hint)
 
 
-def run_predict(request: PredictRunRequest) -> OpResult[BaseModel]:
+def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     """`predict.run`: `PredictSummary` for `local_only`, else `PredictResult`."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
     frozen = bound_controls(project, spec)
-    record = run_of_task(project, spec.name, request.run)
-    inputs = _parse(request)
+    if request.run is None:
+        run_id, rung = verified_champion(project, spec.name)  # before any artifact is loaded
+        record = run_of_task(project, spec.name, run_id)
+    else:
+        record = run_of_task(project, spec.name, request.run)
+        rung = str(record.config["serving_rung"])
+    inputs = _parse(request, project.root, project.protected().root)
     _validate(inputs, spec.input_schema)
-    rung = str(record.config["serving_rung"])
     artifact_dir = record.run_dir / "artifacts" / rung
     predictor = load_predictor(artifact_dir)
     threshold = load_decision(artifact_dir).threshold  # the one `eval run` uses
     items: list[PredictItem] = []
-    for output in predictor.predict(inputs):
+    outputs = predictor.predict(inputs)
+    [field] = spec.metric.scored_fields  # a Classify task scores exactly its label field
+    # The checks see the object of `output_schema`, not the Predictor's `{label, confidence}`.
+    checked = run_default_checks(spec, [{field: output["label"]} for output in outputs])
+    for output, passed in zip(outputs, checked, strict=True):
         confidence = output["confidence"]
         assert isinstance(confidence, float | int)  # noqa: S101 - the Predictor contract
         items.append(
             PredictItem(
                 label=str(output["label"]),
                 confidence=confidence,
-                needs_review=not decide(confidence, threshold),
+                needs_review=not (decide(confidence, threshold) and passed),
             )
         )
     n_review = sum(item.needs_review for item in items)

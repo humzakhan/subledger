@@ -10,12 +10,13 @@ import logging
 import os
 import sys
 import warnings
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass
 
 import typer
 
 from subledger.api import registry
+from subledger.api.features.jobs import follow_job_events
 from subledger.api.models import CommandSpec
 from subledger.cli.commands import build_app
 from subledger.cli.render import human_errors, human_summary
@@ -30,6 +31,7 @@ __all__ = ["main"]
 @dataclass(slots=True)
 class _Outcome:
     envelope: Envelope | None = None
+    stream: Iterator[Envelope] | None = None  # `job events --follow`
     json_mode: bool = False
     unexpected: str | None = None  # the class name of an unexpected exception, nothing else
 
@@ -91,6 +93,31 @@ def _write(stream_name: str, text: str) -> None:
     stream.flush()
 
 
+def _print(envelope: Envelope, *, json_mode: bool) -> None:
+    if json_mode:
+        _write("stdout", envelope.to_json_line())
+    else:
+        _write("stdout", human_summary(envelope))
+        _write("stderr", human_errors(envelope))
+
+
+def _follow(stream: Iterator[Envelope], *, json_mode: bool) -> int:
+    """Print each envelope as it comes. Only the printing is outside the silenced block."""
+    last: Envelope | None = None
+    while True:
+        try:
+            with _silenced():
+                envelope = next(stream, None)
+        except Exception as err:  # noqa: BLE001 - the class name only (REQ-013-35)
+            _write("stderr", f"unexpected {type(err).__name__}\n")
+            envelope = _failure(ErrorCode.E_INTERNAL, INTERNAL_MESSAGE)
+            stream = iter(())
+        if envelope is None:
+            return 0 if last is None else int(exit_code_for(last.errors))
+        last = envelope
+        _print(envelope, json_mode=json_mode)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one command and return its exit code."""
     args = sys.argv[1:] if argv is None else argv
@@ -101,6 +128,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def run(command: CommandSpec, values: dict[str, object], json_mode: bool) -> None:
         outcome.json_mode = outcome.json_mode or json_mode
+        if command.operation == "job.events" and values.get("follow") is True:
+            outcome.stream = follow_job_events(values)
+            return
         with _silenced():
             outcome.envelope = registry.invoke(
                 command.operation, values, on_unexpected=on_unexpected
@@ -115,14 +145,12 @@ def main(argv: list[str] | None = None) -> int:
         on_unexpected(err)
         outcome.envelope = _failure(ErrorCode.E_INTERNAL, INTERNAL_MESSAGE)
 
+    if outcome.stream is not None:
+        return _follow(outcome.stream, json_mode=outcome.json_mode)
     envelope = outcome.envelope
     if envelope is None:  # --help
         return 0
     if outcome.unexpected is not None:
         _write("stderr", f"unexpected {outcome.unexpected}\n")
-    if outcome.json_mode:
-        _write("stdout", envelope.to_json_line())
-    else:
-        _write("stdout", human_summary(envelope))
-        _write("stderr", human_errors(envelope))
+    _print(envelope, json_mode=outcome.json_mode)
     return int(exit_code_for(envelope.errors))

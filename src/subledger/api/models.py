@@ -22,13 +22,13 @@ __all__ = [
     "DoctorReport",
     "DoctorRequest",
     "EvalOutput",
+    "EvalReportRequest",
     "EvalRunRequest",
     "JsonSchemaDocument",
     "ModelPromoteRequest",
     "PredictItem",
     "PredictOutput",
     "PredictResult",
-    "PredictRunRequest",
     "PredictSummary",
     "ProjectInfo",
     "ProjectInitRequest",
@@ -37,6 +37,9 @@ __all__ = [
     "RunStartResult",
     "RungDev",
     "SchemaRequest",
+    "TaskNewRequest",
+    "TaskNewResult",
+    "TaskPlanRequest",
 ]
 
 
@@ -66,11 +69,30 @@ class RunStartRequest(_Request):
     task: str
     # The second name of each list is the MCP input field of SPEC-013 section 1.9.
     dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
-    backend: str = "local-cpu"
+    backend: str | None = None  # default: the backend the plan names
+    rung: str = "tfidf_logreg"  # a method, a model id of the ladder, or `auto`
     seed: int = 1337
     param: list[str] = Field(  # each "KEY=VALUE"
         default_factory=list, validation_alias=AliasChoices("param", "params")
     )
+
+
+class TaskNewRequest(_Request):
+    recipe: str | None = None
+    name: str | None = None
+    description: str | None = None
+    label: list[str] = Field(default_factory=list, validation_alias=AliasChoices("label", "labels"))
+
+
+class TaskPlanRequest(_Request):
+    task: str
+    family: Literal["auto", "classic", "embedding_head", "encoder_finetune", "reranker", "lora"] = (
+        "auto"
+    )
+
+
+class EvalReportRequest(_Request):
+    run: str
 
 
 class EvalRunRequest(_Request):
@@ -81,13 +103,6 @@ class EvalRunRequest(_Request):
 class ModelPromoteRequest(_Request):
     task: str
     run: str
-
-
-class PredictRunRequest(_Request):
-    task: str
-    run: str
-    input: str | None = None  # JSON text
-    file: Path | None = None  # JSON object, JSON array or JSON Lines
 
 
 class CommandsRequest(_Request):
@@ -127,6 +142,14 @@ class RunStartResult(BaseModel):
     n_train: int
     n_dev: int
     rungs: list[RungDev]  # dev results only, never the holdout
+
+
+class TaskNewResult(BaseModel):
+    task: str
+    version: int
+    path: str  # relative to the project
+    spec_hash: str
+    next_step: str  # who approves the file, and how
 
 
 class PredictItem(BaseModel):

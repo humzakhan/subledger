@@ -64,7 +64,7 @@ All commands accept `--json` and `--project`. `Out` is the Pydantic type of `dat
 |---|---|---|---|---|---|
 | `project init` | `PATH`, `--name TEXT`, `--budget-usd DECIMAL`, `--eval-quota INT`, `--min-cell-size INT` | `project.init` | y | n | `ProjectInfo` |
 | `data carve` | `--task`, `FILE` (omitted with `--resume`), `--provenance real\|synthetic`, `--mapping-file PATH`, `--resume` | `data.carve` | y | n | `ImportResult` |
-| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--seed INT` (default 1337), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | n | `RunStartResult` |
+| `run start` | `--task`, `--dataset ID` (repeatable), `--backend NAME` (default `local-cpu`), `--seed INT` (default 1337), `--rung NAME` (default `tfidf_logreg`), `--param KEY=VALUE` (repeatable, int, str or bool) | `run.start` | y | n | `RunStartResult` |
 | `eval run` | `--task`, `--run` | `eval.run` | y | n | `Report` (`ReportRef` in `--json` and human output for a `local_only` task) |
 | `model promote` | `--task`, `--run` | `model.promote` | y | n | M0: refusal only (`E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL` or `E_APPROVAL_REQUIRED`; SPEC-007) |
 | `predict run` | `--task`, `--run`, `--input JSON` or `--file PATH` (JSON object, JSON array, or JSON Lines) | `predict.run` | y (writes the protected output file) | n | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
@@ -142,7 +142,7 @@ for `model promote`.
 `run start` runs in process (ADR-015 as amended). Steps, in order; it stops at the first failing
 step with that step's error code:
 
-1. Load and validate the task. 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout carve complete, not pending (`E_HOLDOUT_NOT_LOCKED`). 4. `ProtectedStore.check_binding(task, privacy_class, dataset_id)`: the privacy class, project, task and carved dataset equal the frozen ones (`E_PRIVACY_REFUSED` exit 8 or `E_VALIDATION`). 5. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 6. Backend loaded (`E_BACKEND_UNAVAILABLE`). 7. Privacy: `enforce_privacy` for the backend with the **frozen** class, exit 8. 8. `select_rows` (SPEC-006 section 1.7): a read-only, immutable `Selection` with its `dataset_hash`. 9. Build the config (SPEC-001 section 1.4 `config.json` keys, relative paths only, the `dataset_hash`, the candidate and the frozen privacy class). 10. `RunStore.create(task, config, key)`: it generates the run ID once and returns it in the record; nothing else computes a run ID. 11. `materialize(selection, runs/<run_id>/inputs)`: it re-checks each dataset file hash against the `Selection` (`dataset_changed`). 12. Build one `JobSpec` per rung (relative paths). 13. For each rung: `backend.submit` (trains in process), `fetch_artifacts` into `runs/<run_id>/artifacts/<rung>` (which writes `decision.json`), then dev metrics into `runs/<run_id>/dev_metrics.json`. Its shape is `{"rungs": [RungDev, ...]}` in rung order (R-10).
+1. Load and validate the task. 2. `require_implemented(shape)` (`E_SHAPE_NOT_IMPLEMENTED`). 3. Holdout carve complete, not pending (`E_HOLDOUT_NOT_LOCKED`). 4. `ProtectedStore.check_binding(task, privacy_class, dataset_id)`: the privacy class, project, task and carved dataset equal the frozen ones (`E_PRIVACY_REFUSED` exit 8 or `E_VALIDATION`). 5. Every dataset ID exists (`E_DATASET_NOT_FOUND`). 6. Backend loaded, and ready for every rung it will train: its readiness probe passes and the rung's weights are present (`E_BACKEND_UNAVAILABLE` with the backend's own message and hint, for example `model fetch`). 7. Privacy: `enforce_privacy` for the backend with the **frozen** class, exit 8. 8. `select_rows` (SPEC-006 section 1.7): a read-only, immutable `Selection` with its `dataset_hash`. A selection with no dev row fails here with `E_VALIDATION`, because no rung could be measured. 9. Build the config (SPEC-001 section 1.4 `config.json` keys, relative paths only, the `dataset_hash`, the candidate and the frozen privacy class). 10. `RunStore.create(task, config, key)`: it generates the run ID once and returns it in the record; nothing else computes a run ID. 11. `materialize(selection, runs/<run_id>/inputs)`: it re-checks each dataset file hash against the `Selection` (`dataset_changed`). 12. Build one `JobSpec` per rung (relative paths). 13. For each rung: `backend.submit` (trains in process), `fetch_artifacts` into `runs/<run_id>/artifacts/<rung>` (which writes `decision.json`), then dev metrics into `runs/<run_id>/dev_metrics.json`. Its shape is `{"rungs": [RungDev, ...]}` in rung order (R-10). A backend error raised after `submit` keeps its own code (for example `E_VALIDATION` for a bad `--param`), with the run ID and `failed.json`; `job wait` still reports `E_JOB_FAILED` (REQ-008-19).
 
 Privacy, binding and every validation step come before `RunStore.create`, so a refused run leaves no
 `runs/<run_id>` directory (REQ-004-16). A failure after step 10 writes `runs/<run_id>/failed.json`
@@ -190,7 +190,7 @@ tool, except the excluded ones.
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
-EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show"})
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
@@ -201,7 +201,7 @@ M0 tools:
 | `predict` | use | `predict.run` | `predict run` | `{task, run, input?, file?, project?}` | `PredictSummary` for a `local_only` task, `PredictResult` otherwise |
 | `project_init` | research | `project.init` | `project init` | `{path, name?}` | `ProjectInfo` |
 | `data_carve` | research | `data.carve` | `data carve` | `{task, file?, provenance, mapping_file?, resume?, project?}` | `ImportResult` |
-| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, params?, project?}` (`params`: a list of `"KEY=VALUE"` strings, as `--param`; R-10 F-10-10) | `RunStartResult` |
+| `task_run` | research | `run.start` | `run start` | `{task, datasets, backend?, seed?, rung?, params?, project?}` (`rung`: as `--rung`; `params`: a list of `"KEY=VALUE"` strings, as `--param`; R-10 F-10-10) | `RunStartResult` |
 | `eval_run` | research | `eval.run` | `eval run` | `{task, run, project?}` | `ReportRef` for a `local_only` task, `Report` otherwise |
 | `commands` | research | `meta.commands` | `commands` | `{}` | `CommandCatalog` |
 | `schema` | research | `meta.schema` | `schema` | `{type}` | JSON Schema object |
@@ -226,14 +226,14 @@ M1 tools, built with their operations:
 
 | Tool | Profile | Operation | Input | Output |
 |---|---|---|---|---|
-| `submit_correction` | use | `data.correct` | `{task, input, correct_output}` | `CorrectionResult` |
-| `task_plan` | research | `task.plan` | `{task}` | `Plan` (SPEC-011) |
+| `submit_correction` | use | `data.correct` | `{task, row_id, correct_output}` | `CorrectionResult` |
+| `task_plan` | research | `task.plan` | `{task, family?}` (as `--family`) | `Plan` (SPEC-011) |
 | `eval_report` | research | `eval.report` | `{run}` | `Report` |
 | `job_status` | research | `job.status` | `{job}` | `JobRecord` |
 | `job_wait` | research | `job.wait` | `{job, timeout_s?}` | `JobRecord` |
-| `job_events` | research | `job.events` | `{job, since?}` | `list[Event]` |
+| `job_events` | research | `job.events` | `{job, since?}` | `{events: list[Event]}`, backend log text withheld for every privacy class (REQ-013-30) |
 | `job_cancel` | research | `job.cancel` | `{job}` | `JobRecord` |
-| `job_list` | research | `job.list` | `{run?}` | `list[JobRecord]` |
+| `job_list` | research | `job.list` | `{run?}` | `{jobs: list[JobRecord]}` |
 
 Any other operation that a later milestone adds to `OPERATIONS` also gets a tool, unless it is on the
 excluded list.
@@ -286,10 +286,35 @@ a private channel. Routes map one to one to `OPERATIONS` (`POST /v1/ops/<operati
 response is an `Envelope`). Events stream at `GET /v1/jobs/<id>/events` (protocol per ADR-014). The same
 privacy, holdout and approval rules apply; approval is a native dialog in the shell, not an API call.
 
+### 1.11 M1 commands and tools (ADR-021)
+
+| Command | Operation | Mutating | MCP tool |
+|---|---|---|---|
+| `preset list` | `preset.list` | no | `preset_list` |
+| `task new` | `task.new` | yes | `task_new` |
+| `task plan` | `task.plan` | no | `task_plan` |
+| `data profile` | `data.profile` | no | `data_profile` |
+| `data import` | `data.import` | yes | none (a person only) |
+| `data correct` | `data.correct` | yes | `submit_correction` |
+| `eval report` | `eval.report` | no | `eval_report` |
+| `model list` | `model.list` | no | `model_list` |
+| `model fetch` | `model.fetch` | yes | `model_fetch` |
+| `model champion` | `model.champion` | no | `model_champion` |
+| `hardware show` | `hardware.show` | no | `hardware_show` |
+| `job status`, `job wait`, `job events`, `job list` | `job.*` | no | `job_status`, `job_wait`, `job_events`, `job_list` |
+| `job cancel` | `job.cancel` | yes | `job_cancel` |
+
+`data correct` and `submit_correction` take a `row_id`. Only a train or dev row ID that the caller can already see is
+applied. Every other ID is queued for a person and not applied. The response is the same in both cases
+(REQ-006-26), so it does not tell whether an ID is in the holdout.
+
+No command is `costly`: this M1 has no paid backend. All new tools are in profile `research`. `predict` stays
+in profile `use` and its `run` input becomes optional (the champion).
+
 ## 2 Requirements
 
 - **REQ-013-01** `[M0 · S-M0-10]` The Typer/click command tree MUST be generated from `COMMANDS`, and `subledger commands --json` MUST return the same list, with `catalog_version = 1`, so that an agent can find every M0 command, its arguments, its output type and its exit codes from that one call.
-- **REQ-013-02** `[M0 · S-M0-10]` The set of command paths MUST equal the M0 table in section 1.3, and each command's `operation`, `mutating` and `costly` MUST match the table; `supports_dry_run` and `supports_idempotency` MUST be false for every M0 command.
+- **REQ-013-02** `[M0 · S-M0-10]` The command paths, with each command's `operation`, `mutating` and `costly`, MUST match the M0 table in section 1.3, and `supports_dry_run` and `supports_idempotency` MUST be false for every M0 command. From M1 the rule that the set equals that table is replaced by REQ-013-40.
 - **REQ-013-03** `[M0 · S-M0-10]` With `--json`, every command MUST write exactly one envelope line to stdout (compact JSON, one trailing newline, no NaN) and nothing else, and library warnings, `print` calls and log records MUST go to stderr or be suppressed so that stdout parses as that one line.
 - **REQ-013-04** `[M0 · S-M0-10]` The process exit code MUST equal `exit_code_for` of the envelope, for success and for each error code that the commands in the table can return.
 - **REQ-013-05** `[withdrawn]` Withdrawn, merged into REQ-013-03. The ID stays so links and tests keep resolving.
@@ -299,20 +324,20 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-09** `[withdrawn]` Withdrawn, merged into REQ-001-17. The ID stays so links and tests keep resolving.
 - **REQ-013-10** `[M0 · S-M0-10]` `subledger schema TYPE` MUST return `model_json_schema()` of the named type for every name in section 1.4 and `E_SCHEMA_UNKNOWN` for any other name.
 - **REQ-013-11** `[M0 · S-M0-10]` `doctor` MUST return the check ids in section 1.8, MUST return `E_CHECK_FAILED` when any check has status `fail`, and its `tier` check MUST name `T0` for a task with no carve and `T1` for a carved task.
-- **REQ-013-12** `[M1]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-13** `[M1]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-12** `[M1 · S-M1-09]` Every `CommandSpec` MUST carry `output_type` that is a name accepted by `schema`, and `exit_codes` that list only codes from SPEC-002. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-13** `[M1 · S-M1-09]` Modules under `subledger.cli` MUST import only `typer`, `click`, the standard library, `subledger.api` and `subledger.core`; modules under `subledger.api` MUST NOT import `typer` or `click`; and modules under `subledger.cli` or `subledger.api` MUST NOT import `pyarrow`, `duckdb`, `sklearn`, `numpy` or `sqlite3`. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-14** `[M0 · S-M0-10]` `run start` MUST perform the steps of section 1.5 in order, MUST stop at the first failing step with that step's error code, MUST run the binding check (step 4), privacy (step 7) and every validation before `RunStore.create`, MUST NOT write any file under `runs/` for a failure in steps 1 to 9, MUST write `runs/<run_id>/failed.json` for a failure after `RunStore.create`, and MUST let `RunStore.create` generate the only run ID.
 - **REQ-013-15** `[M1]` `run start` MUST write `config.json` with the keys in section 1.4 and return `run_id`, `job_id`, and `quote_usd` and `reserved_usd` as 6-place decimal strings. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-16** `[M0 · S-M0-10]` `run start`, `eval run` and `predict run` MUST fail with `E_HOLDOUT_NOT_LOCKED` when the task has no completed carve (including a pending one), and `run start` MUST NOT materialize a dataset in that case.
-- **REQ-013-17** `[M1]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-18** `[M1]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-17** `[M1 · S-M1-09]` After `job wait` returns ok for a `run start` job, `runs/<run_id>/artifacts/<rung>/manifest.json` and `runs/<run_id>/predictions.parquet` MUST exist, and a further `job status` call MUST change no file. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-18** `[M1 · S-M1-09]` `eval run` MUST fail with `E_JOB_NOT_FINISHED` when the run's job has not succeeded. Trigger: the first built command that agents retry or that prints long output.
 - **REQ-013-19** `[M0 · S-M0-10]` `predict run` MUST validate inputs against `input_schema` (an error message never holds an input value), MUST flag `needs_review` with the same `decide` function and the same stored dev threshold that `eval run` uses, MUST return `E_NEEDS_REVIEW` (exit 6) when any item is flagged, and for a `local_only` task MUST return a `PredictSummary` with counts and a `result_ref` and print no label or input text, writing the raw items only under the protected `outputs/` directory (REQ-013-35).
 - **REQ-013-20** `[withdrawn]` Withdrawn, merged into REQ-007-19 (ADR-017). The ID stays so links and tests keep resolving.
 - **REQ-013-21** `[M0 · S-M0-10]` After a project with a locked holdout containing sentinel strings is created, no command in the table MUST print a sentinel on stdout or stderr, in `--json` or human mode, checked with `subledger.testing.leakscan` (REQ-001-33) over the captured output of every command and the project directory.
-- **REQ-013-22** `[M1]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-23** `[M1]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-24** `[M1]` `model list` MUST return verified entries by default and all entries with `--all`, and `hardware show` and `backend capabilities` MUST return the types in the table. Trigger: the first built command that agents retry or that prints long output.
-- **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold exactly one tool for each operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`.
+- **REQ-013-22** `[M1 · S-M1-09]` In human mode a command MUST print a one-line summary on success, MUST print `error[CODE]: message` and `hint: ...` on stderr on failure, and MUST use the same exit code as JSON mode. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-23** `[M1 · S-M1-09]` `job events --follow --json` MUST print one envelope per event as it is read and a final envelope with `data.done = true` and the terminal state. Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-24** `[M1 · S-M1-09]` `model list` MUST return verified entries by default and all entries with `--all`, `hardware show` MUST return a `HardwareProfile`, and `schema capabilities` MUST return the `Capabilities` schema. `backend list` and `backend capabilities` stay deferred (section 1.3). Trigger: the first built command that agents retry or that prints long output.
+- **REQ-013-25** `[M0 · S-M0-15]` `TOOLS` in `mcp_manifest.py` MUST hold one tool for each M0 operation in `OPERATIONS` except those in the excluded list of section 1.9, with the names, operations, CLI paths, inputs and profiles of the M0 table there (`predict` alone in profile `use`, the other seven in profile `research`), and the `project_init` tool MUST NOT accept `budget_usd`, `eval_quota` or `min_cell_size`. From M1 the rule that `TOOLS` holds exactly those tools is replaced by REQ-013-41.
 - **REQ-013-26** `[M0 · S-M0-15]` Tool names and input field names in `TOOLS` MUST NOT contain a word in `FORBIDDEN_WORDS`, and tools MUST NOT map to `approval.issue`, `model.promote`, `ledger.show`, or any operation that returns holdout rows.
 - **REQ-013-27** `[M0 · S-M0-15]` Every tool whose operation exists in `OPERATIONS` MUST have the same `cli_path` as a command in `COMMANDS` with that operation, and that command's `mcp_tool` MUST equal the tool's name and MUST be null for a command with no tool.
 - **REQ-013-28** `[M0 · S-M0-15]` `mcp_manifest.py` MUST NOT import the `mcp` package.
@@ -328,6 +353,15 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **REQ-013-38** `[M0 · S-M0-15]` With the `mcp` package unimportable, `subledger.surfaces.launcher.main` MUST pass every argument list that does not start with `mcp serve` to `subledger.cli.main.main` unchanged, and `mcp serve` MUST exit 2 with a stderr line that names the `mcp` extra.
 - **REQ-013-39** `[M0 · S-M0-INT-C]` `subledger schema money` MUST return `taskspec.schemas.money_schema()`, and the hint of an `E_VALIDATION` error whose pointer names a field declared as `$ref: "#/$defs/money"` MUST name `subledger schema money`, and so MUST the help of the `--input` argument of `predict run` in the `commands` table. The hint is fixed text; it carries no input value (REQ-013-35). Found by the first agent-session recording: the subject could not learn the money shape from the command list.
 
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-013-40** `[M1 · S-M1-09]` The command paths MUST equal the M0 table of section 1.3 plus the M1 table of section 1.11, with matching `operation`, `mutating` and `costly`; this replaces the set rule of REQ-013-02.
+- **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show` and `data.import` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
+- **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written. The MCP `task_run` tool MUST take the same `rung`, and `task_plan` MUST take `family` as `task plan --family` does, so an agent can train every rung the plan allows.
+- **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
+- **REQ-013-44** `[M1 · S-M1-12]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs. Promotion refuses evidence that is not `real` (REQ-007-33), so the test MUST assert that refusal on the smoke project, then run promote and champion predict in a second test-only project whose same synthetic rows are stamped `real`; that result is still a smoke result and MUST NOT be presented as evidence on real data.
+- **REQ-013-45** `[M1 · S-M1-09]` When `SUBLEDGER_AGENT=1` is already in its environment at start, as under `subledger-guard` (REQ-001-36), `mcp serve` MUST NOT list or run `project_init`: a call to it returns `E_APPROVAL_REQUIRED` and creates nothing, so an agent cannot create a project as the store user.
+
 ## 3 Acceptance
 
 - **AC-013-01** `[REQ-013-01]` `tests/cli/test_command_registry.py::test_req_013_01_tree_generated_from_registry`
@@ -341,7 +375,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-11** `[REQ-013-11]` `tests/cli/test_meta.py::test_req_013_11_doctor_checks_and_exit`
 - **AC-013-12** `[REQ-013-12]` `tests/cli/test_command_registry.py::test_req_013_12_output_types_and_exit_codes_valid`
 - **AC-013-13** `[REQ-013-13]` `tests/cli/test_layers.py::test_req_013_13_no_logic_in_surfaces`
-- **AC-013-14** `[REQ-013-14]` `tests/cli/test_run_start.py::test_req_013_14_step_order_and_codes`
+- **AC-013-14** `[REQ-013-14]` `tests/cli/test_run_start.py::test_req_013_14_step_order_and_codes`, `tests/cli/test_run_start.py::test_req_013_14_model_rung_not_ready`, `tests/cli/test_run_start.py::test_req_013_14_no_dev_rows`
 - **AC-013-15** `[REQ-013-15]` `tests/cli/test_run_start.py::test_req_013_15_config_json_and_result`
 - **AC-013-16** `[REQ-013-16]` `tests/cli/test_run_start.py::test_req_013_16_requires_locked_holdout`
 - **AC-013-17** `[REQ-013-17]` `tests/cli/test_jobs.py::test_req_013_17_artifacts_present_after_wait`
@@ -357,7 +391,7 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-28** `[REQ-013-28]` `tests/surfaces/test_mcp_manifest.py::test_req_013_28_no_mcp_import`
 - **AC-013-29** `[REQ-013-29]` `tests/surfaces/test_mcp_server.py::test_req_013_29_stdio_server_profiles`
 - **AC-013-30** `[REQ-013-30]` `tests/surfaces/test_mcp_server.py::test_req_013_30_delimited_data_field`
-- **AC-013-31** `[REQ-013-31]` `tests/surfaces/test_mcp_server.py::test_req_013_31_local_only_results_have_no_row_text`
+- **AC-013-31** `[REQ-013-31]` `tests/surfaces/test_mcp_server.py::test_req_013_31_local_only_results_have_no_row_text`, `tests/jobs/test_commands.py::test_req_013_31_job_events_withholds_backend_log_text`
 - **AC-013-32** `[REQ-013-32]` `tests/surfaces/test_mcp_server.py::test_req_013_32_resources_limited`
 - **AC-013-33** `[REQ-013-33]` `tests/surfaces/test_local_api.py::test_req_013_33_localhost_and_token`
 - **AC-013-34** `[REQ-013-34]` `tests/surfaces/test_local_api.py::test_req_013_34_envelope_bodies_no_approval_route`
@@ -366,6 +400,12 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 - **AC-013-37** `[REQ-013-37]` `tests/surfaces/test_mcp_server.py::test_req_013_37_unknown_arguments_rejected` sends `budget_usd`, `eval_quota` and `min_cell_size` to `project_init`; each call returns `E_VALIDATION` and no project is created.
 - **AC-013-38** `[REQ-013-38]` `tests/surfaces/test_launcher.py::test_req_013_38_cli_runs_without_mcp_extra` blocks the `mcp` import in a subprocess, as `tests/repo/test_core_only.py` does.
 - **AC-013-39** `[REQ-013-39]` `tests/cli/test_meta.py::test_req_013_39_money_schema_and_hint` reads `schema money`, then sends `predict run` an input whose money field is the string `"42.50"` and checks the hint, and checks the `--input` help in `commands --json`.
+- **AC-013-40** `[REQ-013-40]` `tests/cli/test_command_registry.py::test_req_013_40_m1_command_set`
+- **AC-013-41** `[REQ-013-41]` `tests/surfaces/test_mcp_manifest.py::test_req_013_41_m1_tool_set`
+- **AC-013-42** `[REQ-013-42]` `tests/cli/test_run_start.py::test_req_013_42_rung_selection`
+- **AC-013-43** `[REQ-013-43]` `tests/cli/test_intake.py::test_req_013_43_task_new_never_carves`
+- **AC-013-44** `[REQ-013-44]` `tests/e2e/test_m1_flow.py::test_req_013_44_four_recipes`
+- **AC-013-45** `[REQ-013-45]` `tests/surfaces/test_mcp_server.py::test_req_013_45_no_project_init_under_guard`
 
 ## 4 Failure modes
 

@@ -33,6 +33,7 @@ ERROR_TABLE = {
     "E_DATASET_NOT_FOUND": (2, False),
     "E_RUN_NOT_FOUND": (2, False),
     "E_JOB_NOT_FOUND": (2, False),
+    "E_CHAMPION_NOT_FOUND": (2, False),
     "E_MODEL_UNKNOWN": (2, False),
     "E_MODEL_UNVERIFIED": (2, False),
     "E_MODEL_TOO_LARGE": (2, False),

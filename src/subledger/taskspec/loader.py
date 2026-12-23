@@ -33,12 +33,15 @@ __all__ = [
     "TaskSpecError",
     "TaskSpecIssue",
     "TaskSpecIssues",
+    "load_task_bytes",
     "load_task_file",
+    "load_task_text",
     "spec_hash",
     "validate_task_file",
 ]
 
 _DOCUMENT: Final = TypeAdapter(dict[str, JsonValue])
+_ANY: Final = TypeAdapter(dict[object, object])
 _SCHEMA_KEYS: Final = ("input_schema", "output_schema")
 # Fields whose values are free JSON: pydantic's error location below them is not a pointer.
 _FREE_JSON: Final = ("shape_config", "input_schema", "output_schema")
@@ -127,6 +130,28 @@ def _mapping(value: JsonValue) -> dict[str, JsonValue]:
     return value if isinstance(value, dict) else {}
 
 
+def _partial[M: BaseModel](
+    model: type[M], value: JsonValue, stand_in: Mapping[str, JsonValue]
+) -> tuple[M, frozenset[str]]:
+    """Return the section with each bad or missing key replaced, and the names of those keys.
+
+    The other keys are still checked, so one bad key does not hide their issues (REQ-003-21).
+    """
+    data = _mapping(value)
+    try:
+        return model.model_validate(data), frozenset()
+    except ValidationError as err:
+        errors = err.errors(include_input=False, include_url=False)
+        bad = frozenset(str(e["loc"][0]) for e in errors)
+        kept = {key: item for key, item in data.items() if key not in bad}
+        return model.model_validate({**stand_in, **kept}), bad
+
+
+def _outside(issues: list[TaskSpecIssue], paths: list[str]) -> list[TaskSpecIssue]:
+    """Drop each issue at or below one of `paths`: those keys already have an issue."""
+    return [i for i in issues if not any(i.path == p or i.path.startswith(f"{p}/") for p in paths)]
+
+
 def _reserved(raw: dict[str, JsonValue]) -> list[TaskSpecIssue]:
     """Report and remove the keys reserved in M0 (REQ-003-02)."""
     issues: list[TaskSpecIssue] = []
@@ -199,9 +224,7 @@ def _schema_issues(raw: dict[str, JsonValue]) -> list[TaskSpecIssue]:
     return issues
 
 
-def _gate_issues(
-    gate: GateSpec, metric: MetricSpec | None, allowed: list[str]
-) -> list[TaskSpecIssue]:
+def _gate_issues(gate: GateSpec, primary: str | None, allowed: list[str]) -> list[TaskSpecIssue]:
     issues: list[TaskSpecIssue] = []
     for name, floor in gate.floors.items():
         path = _pointer(("gate", "floors", name))
@@ -209,7 +232,7 @@ def _gate_issues(
             issues.append(_issue(path, "unknown_metric", "The shape does not allow this metric."))
         if not 0.0 <= floor <= 1.0:
             issues.append(_issue(path, "bad_threshold", "A floor must be from 0.0 to 1.0."))
-    if metric is not None and metric.primary not in gate.floors:
+    if primary is not None and primary not in gate.floors:
         issues.append(_issue("/gate/floors", "bad_gate", "The primary metric needs a floor."))
     ranges = (
         ("coverage", 0.0 < gate.coverage <= 1.0, "above 0.0 and at most 1.0"),
@@ -248,11 +271,13 @@ def _metric_issues(
     return issues
 
 
-def _split_issues(split: SplitSpec, input_schema: JsonValue) -> list[TaskSpecIssue]:
+def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIssue]:
+    split, bad = _partial(SplitSpec, value, {"train": 1, "dev": 1, "holdout": 1})
     properties = _mapping(_mapping(input_schema).get("properties"))
     issues: list[TaskSpecIssue] = []
     percents = (split.train, split.dev, split.holdout)
-    if min(percents) < 1 or sum(percents) != 100:  # noqa: PLR2004 - whole percents
+    percents_read = not bad & {"train", "dev", "holdout"}
+    if percents_read and (min(percents) < 1 or sum(percents) != 100):  # noqa: PLR2004 - percents
         issues.append(_issue("/split", "bad_split", "Percents must be at least 1 and sum to 100."))
     if split.method == "time":
         field = _mapping(properties.get(split.time_field or ""))
@@ -283,7 +308,9 @@ def _split_issues(split: SplitSpec, input_schema: JsonValue) -> list[TaskSpecIss
                 "Method random needs allow_random: true.",
             )
         )
-    return issues
+    if "method" in bad:  # the method is unknown, so no rule of one method applies
+        issues = [i for i in issues if i.path == "/split"]
+    return _outside(issues, [f"/split/{name}" for name in bad])
 
 
 def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bool]:
@@ -298,9 +325,14 @@ def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bo
 
     allowed = descriptor.allowed_metrics
     config = raw.get("shape_config")
-    metric = _section(MetricSpec, raw.get("metric"))
-    gate = _section(GateSpec, raw.get("gate"))
     issues: list[TaskSpecIssue] = []
+    primary: str | None = None
+    metric: MetricSpec | None = None
+    bad: list[str] = []
+    if "metric" in raw:
+        metric, keys = _partial(MetricSpec, raw["metric"], {"primary": "", "scored_fields": []})
+        primary = None if "primary" in keys else metric.primary
+        bad += [f"/metric/{name}" for name in keys]
     if isinstance(config, dict):
         found = descriptor.validate_config(
             config, _mapping(raw.get("input_schema")), _mapping(raw.get("output_schema"))
@@ -308,9 +340,16 @@ def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bo
         issues += [_issue(f"/shape_config{i.path}", i.code, i.message) for i in found]
         if metric is not None:
             issues += _metric_issues(metric, config.get("label_field"), allowed)
-    if gate is not None:
-        issues += _gate_issues(gate, metric, allowed)
-    return issues, False
+    if "gate" in raw:
+        stand_in: dict[str, JsonValue] = {
+            "floors": {},
+            "max_accepted_error": 0.0,
+            "min_holdout_rows": 1,
+        }
+        gate, keys = _partial(GateSpec, raw["gate"], stand_in)
+        bad += [f"/gate/{name}" for name in keys]
+        issues += _gate_issues(gate, primary, allowed)
+    return _outside(issues, bad), False
 
 
 def _check(
@@ -325,26 +364,35 @@ def _check(
     name = raw.get("name")
     if isinstance(name, str) and name != directory:
         issues.append(_issue("/name", "name_dir_mismatch", "name must equal the directory name."))
-    limits = _section(LimitsSpec, raw.get("limits", {}))
-    if limits is not None and limits.max_params > MAX_PARAMS:
+    limits, _ = _partial(LimitsSpec, raw.get("limits", {}), {})
+    if limits.max_params > MAX_PARAMS:
         issues.append(
             _issue("/limits/max_params", "model_too_large", "max_params is above 9,000,000,000.")
         )
     issues += _teacher_issues(raw)
-    split = _section(SplitSpec, raw.get("split"))
-    if split is not None:
-        issues += _split_issues(split, raw.get("input_schema"))
+    if "split" in raw:
+        issues += _split_issues(raw["split"], raw.get("input_schema"))
     shape_issues, unbuilt = _shape_issues(raw)
     return spec, issues + shape_issues, unbuilt
 
 
 def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
     try:
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
     except FileNotFoundError as err:
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "task.yaml was not found.") from err
+    return _decode(data, path.absolute().parent.name)
+
+
+def _decode(data: bytes, directory: str) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
+    try:
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         return None, [_issue("", "yaml_syntax", "The file is not UTF-8 text.")], False
+    return _parse(text, directory)
+
+
+def _parse(text: str, directory: str) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
     try:
         document, duplicates = read_yaml(text)
     except (
@@ -367,8 +415,16 @@ def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
             _issue(_pointer(e["loc"][:1]), "bad_type", "Not a JSON value or mapping key.")
             for e in err.errors(include_input=False, include_url=False)
         ]
-        return None, [*repeated, *dict.fromkeys(bad)], False
-    spec, issues, unbuilt = _check(raw, path.absolute().parent.name)
+        found = [*repeated, *dict.fromkeys(bad)]
+        if not isinstance(document, dict):
+            return None, found, False
+        # Check the rest of the file too, without the keys that could not be read.
+        dropped = {e["loc"][0] for e in err.errors(include_input=False, include_url=False)}
+        kept = {k: v for k, v in _ANY.validate_python(document).items() if k not in dropped}
+        raw = _DOCUMENT.validate_python(kept, strict=True)
+        _, others, unbuilt = _check(raw, directory)
+        return None, found + _outside(others, [i.path for i in bad]), unbuilt
+    spec, issues, unbuilt = _check(raw, directory)
     return spec, repeated + issues, unbuilt
 
 
@@ -382,7 +438,20 @@ def _error_code(issues: list[TaskSpecIssue], unbuilt_shape: bool) -> ErrorCode:
 
 def load_task_file(path: Path) -> TaskSpec:
     """Return the spec in `path`, or raise `TaskSpecError` with all issues."""
-    spec, issues, unbuilt = _load(path)
+    return _accept(*_load(path))
+
+
+def load_task_bytes(data: bytes, directory: str) -> TaskSpec:
+    """`load_task_file` for the bytes of a `task.yaml` that the caller has read."""
+    return _accept(*_decode(data, directory))
+
+
+def load_task_text(text: str, directory: str) -> TaskSpec:
+    """`load_task_file` for text that is not in its task directory, such as a history copy."""
+    return _accept(*_parse(text, directory))
+
+
+def _accept(spec: TaskSpec | None, issues: list[TaskSpecIssue], unbuilt: bool) -> TaskSpec:
     if spec is not None and not issues:
         return spec
     first = issues[0]

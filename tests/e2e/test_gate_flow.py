@@ -18,6 +18,7 @@ from subledger.cli.main import main
 from subledger.core.envelope import Envelope
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.models import Report
+from subledger.taskspec.loader import load_task_file
 from subledger.testing.leakscan import scan
 
 if TYPE_CHECKING:
@@ -157,6 +158,21 @@ def test_req_004_16_privacy_refusal_exit_8_and_no_side_effects(
         assert not [path for path in (workspace.project / "runs").rglob("*") if path.is_file()]
 
 
+def _only_in_class_list(path: Path, sentinel: str, jobs: Path, labels: object) -> bool:
+    """True for `<jobs>/<job_id>/jobspec.json` whose `params.labels_json` is exactly the task's
+    declared `labels` and which holds `sentinel` nowhere else.
+    """
+    if path.name != "jobspec.json" or path.parent.parent != jobs:
+        return False
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    class_list = spec["params"].pop("labels_json", None)
+    return (
+        class_list is not None
+        and json.loads(class_list) == labels
+        and sentinel not in json.dumps(spec)
+    )
+
+
 def _plant_sentinels(workspace: "Workspace") -> int:
     """Mark the rows of the last month (all in the holdout of a 70/15/15 time split) with a text
     and a label sentinel, and the rows of the first month (train) with another text sentinel.
@@ -219,13 +235,17 @@ def test_req_004_17_holdout_rows_absent_from_project_dir(
         stderr="".join(command.stderr for command in commands),
     )
     assert not [hit for hit in hits if hit.sentinel == "zzholdouttext"]
-    # The label sentinel is a declared class name, so the task file and the models' class lists
-    # may hold it. Nothing else may.
+    jobs = workspace.project / ".subledger" / "jobs"
+    declared = load_task_file(workspace.project / "tasks" / _TASK / "task.yaml")
+    labels = declared.shape_config["labels"]
+    # The label sentinel is a declared class name, so the task file, the models' class lists and
+    # the class list a job spec passes to its training worker may hold it. Nothing else may.
     assert not [
         hit
         for hit in hits
         if hit.sentinel == "zzholdoutlabel"
         and not (hit.where.endswith(".yaml") or "artifacts" in Path(hit.where).parts)
+        and not _only_in_class_list(Path(hit.where), hit.sentinel, jobs, labels)
     ]
     # Train rows do belong in the dataset, which shows the scan sees it, but never in output.
     train_hits = [hit for hit in hits if hit.sentinel == "zztraintext"]

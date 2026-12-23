@@ -1,5 +1,6 @@
 """Backend types, the Backend and Predictor protocols and artifact verification (SPEC-009 1.1)."""
 
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final, Literal, Protocol, Self, runtime_checkable
@@ -28,6 +29,7 @@ __all__ = [
     "DECISION_FILE",
     "MANIFEST_FILE",
     "MAX_PARAMS",
+    "TERMINAL_STATES",
     "ArtifactFile",
     "ArtifactManifest",
     "BackendProtocol",
@@ -39,12 +41,15 @@ __all__ = [
     "LogChunk",
     "Predictor",
     "job_spec_id",
+    "resolve_output_dir",
     "verify_manifest",
+    "wait_for_job",
 ]
 
 MAX_PARAMS: Final = 9_000_000_000
 MANIFEST_FILE: Final = "manifest.json"
 DECISION_FILE: Final = "decision.json"
+TERMINAL_STATES: Final = frozenset({"succeeded", "failed", "cancelled"})
 
 
 class _Frozen(BaseModel):
@@ -135,6 +140,10 @@ class ArtifactManifest(_Frozen):
     label_field: str
     labels: list[str]
     trained_on: dict[str, int | str]  # dataset_hash, n_train, n_dev, dev_correct
+    library_versions: dict[str, str] = {}  # name to version, written at training time
+    gpu_name: str | None = None  # None for a job that used no GPU
+    driver_version: str | None = None
+    seeds: dict[str, StrictInt] = {}
 
 
 @runtime_checkable
@@ -165,6 +174,42 @@ class Predictor(Protocol):
 def job_spec_id(spec: JobSpec) -> str:
     """Return `content_id("js", spec dump)`."""
     return content_id("js", spec.model_dump(mode="json"))
+
+
+def resolve_output_dir(project_root: Path, output_dir: str) -> Path:
+    """Return `output_dir` under the project root. Raise `E_VALIDATION` when it leads outside."""
+    root = project_root.resolve()
+    target = (root / output_dir).resolve()
+    if not target.is_relative_to(root):
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The output directory is outside the project.")
+    return target
+
+
+def wait_for_job(
+    backend: BackendProtocol, handle: JobHandle, *, timeout_s: float, poll_s: float = 0.5
+) -> JobStatus:
+    """Poll `status` until the job ends: the interim wait until the job runner replaces it.
+
+    After `timeout_s` it tries `cancel` and raises `E_JOB_TIMEOUT`. Any other error, or an
+    interrupt, also tries `cancel` and then propagates. A failing `cancel` never replaces it.
+    """
+    deadline = time.monotonic() + timeout_s
+    try:
+        while (status := backend.status(handle)).state not in TERMINAL_STATES:
+            if time.monotonic() >= deadline:
+                raise SubledgerError(
+                    ErrorCode.E_JOB_TIMEOUT,
+                    "The job did not finish in time.",
+                    "It was told to stop. Run it again.",
+                )
+            time.sleep(poll_s)
+    except BaseException as first:
+        try:
+            backend.cancel(handle)
+        except Exception as err:  # noqa: BLE001 - SPEC-009 1.1: the first error is the one raised
+            first.add_note(f"cancel also failed: {type(err).__name__}")
+        raise
+    return status
 
 
 def _mismatch() -> SubledgerError:

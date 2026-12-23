@@ -36,6 +36,7 @@ class ModelEntry(BaseModel):                 # frozen, extra="forbid"
     shapes: list[Shape]                      # shapes this model serves (SPEC-004)
     source: str                              # "builtin", "hf:<org>/<repo>", or "unverified"
     revision: str | None                     # commit hash for hf sources, "builtin" for builtin, None while unverified
+    file_sha256: dict[str, str] = {}         # M1: file path at `revision` -> SHA-256; empty for builtin and unverified
     params_total: int | None                 # TOTAL parameters; for mixture-of-experts models the total, not the active count
     params_active: int | None                # informational only
     licence: str                             # SPDX id or "LicenseRef-<name>"; "unverified" only when verified is false
@@ -62,7 +63,8 @@ Entry rules (`validate_entry` issue codes in brackets):
 - `params_total`, when set, must be `<= MAX_PARAMS_TOTAL` [`too_large`].
 - `verified: true` requires `params_total` (an int, or 0 for `kind` `rules` and `classical`), `revision`, `verified_on`, a `licence` other than `unverified`, and a non-empty `memory_mb` unless the kind is `rules` or `classical` [`incomplete_verified`].
 - `verified: false` requires `licence: unverified` and `params_total: null` [`unverified_shape`]. A name is not trusted until it is verified.
-- `source: "builtin"` requires `revision: "builtin"`.
+- `source: "builtin"` requires `revision: "builtin"` [`builtin_revision`].
+- `verified: true` with `source: "hf"` requires `revision` to be a 40-character lowercase hex commit and a non-empty `file_sha256` [`incomplete_verified`].
 
 ### 1.2 `models.yaml` content in M0
 
@@ -76,7 +78,7 @@ Verified (code in this repository, no download):
 Unverified candidates (names from the planning brief; each has `verified: false`, `params_total: null`, `licence: unverified`, `revision: null`, `source: unverified`):
 `glm-ocr-0.9b`, `paddleocr-vl`, `lightonocr-2-1b`, `qwen3-embedding-0.6b`, `modernbert-base`,
 `gte-reranker-modernbert-base`, `qwen3-reranker-0.6b`, `qwen3-reranker-4b`,
-`qwen3.5-0.8b`, `qwen3.5-2b`, `qwen3.5-4b`, `qwen3.5-9b`, `classical-lightgbm`.
+`qwen3.5-0.8b`, `qwen3.5-2b`, `qwen3.5-4b`, `classical-lightgbm`.
 The `shapes` of each follow the ladder table in SPEC-004 section 1.2.
 
 A candidate becomes verified in a pull request that fills every field from the
@@ -106,7 +108,7 @@ Detection rules (no import of `torch` or `mlx`; `importlib.util.find_spec` only)
 - Darwin with `arm64`: `accelerator = "mlx"`, `accelerator_ready = find_spec("mlx") is not None`. RAM from `sysctl -n hw.memsize` (bytes) divided by `1024 * 1024`.
 - Linux: RAM from `MemTotal` in `/proc/meminfo` (kB) divided by 1024. If `nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits` exits 0: `accelerator = "cuda"`, `accelerator_ready = True`, `vram_mb` = the first line as int.
 - Otherwise `accelerator = "cpu"`, `accelerator_ready = True`.
-- Windows: M5. M0 returns `accelerator = "cpu"`, `ram_known = False`.
+- Windows (M1, ADR-021): the GPU and its memory from `nvidia-smi`; total RAM from the Win32 `GlobalMemoryStatusEx` call. Without `nvidia-smi`, `accelerator = "cpu"`.
 - A failing subprocess never raises; it leaves the value unknown and falls back to CPU.
 - `env["SUBLEDGER_HARDWARE"]`, when set, is a JSON object with the fields above except `detected_at`. It replaces detection. Invalid JSON or fields fail with `E_VALIDATION`.
 
@@ -120,19 +122,26 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 
 ## 2 Requirements
 
-- **REQ-010-01** `[M1]` `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry` objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed wheel. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-02** `[M1]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-03** `[M1]` `load_registry` MUST fail with `E_MODEL_TOO_LARGE` for any entry whose `params_total` is above 9,000,000,000, and a test entry with 26,000,000,000 total and 3,000,000,000 active parameters MUST be refused. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-04** `[M1]` `validate_entry` MUST return `unverified_shape` for an unverified entry that has a `params_total` or a licence other than `unverified`. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-05** `[M1]` `Registry.resolve_for_job` MUST raise `E_MODEL_UNVERIFIED` for an unverified entry and `E_MODEL_UNKNOWN` for an unknown id, each with a hint that says what to do. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-06** `[M1]` `Registry.models_for(shape)` MUST return only verified entries that list the shape, and with `verified_only=False` MUST also return unverified candidates. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-07** `[M1]` `check_ladders` MUST return an empty list, meaning every non-null `model_ref` in the ladders of SPEC-004 exists in the registry. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-08** `[M1]` The packaged registry MUST have exactly two verified entries (`classical-tfidf-logreg`, `classical-rules`) and MUST list every candidate name in section 1.2 as unverified. Trigger: the first downloaded model (MLX LoRA in M1).
-- **REQ-010-09** `[M1]` `detect_hardware` MUST return a valid `HardwareProfile` on the current machine without importing `torch` or `mlx`, and MUST call subprocesses only through the injected `run`. Trigger: the first backend that needs more than CPU.
-- **REQ-010-10** `[M1]` `detect_hardware` MUST apply the rules in section 1.3 for Darwin arm64, Linux with and without `nvidia-smi`, and Windows, as checked with stubbed `platform` values and a stubbed `run`. Trigger: the first backend that needs more than CPU.
-- **REQ-010-11** `[M1]` `detect_hardware` MUST NOT raise when `run` raises or exits non-zero, and MUST fall back to `accelerator = "cpu"`. Trigger: the first backend that needs more than CPU.
-- **REQ-010-12** `[M1]` `detect_hardware` MUST use `SUBLEDGER_HARDWARE` when set and MUST raise `E_VALIDATION` naming the bad field when it is invalid. Trigger: the first backend that needs more than CPU.
-- **REQ-010-13** `[M1]` `fits` MUST compute `needed_mb` as `ceil(memory_mb * (100 + headroom_pct) / 100)` with integers, compare it with `available_mb`, and raise `E_VALIDATION` for a quantisation the entry does not list. Trigger: the first backend that needs more than CPU.
+- **REQ-010-01** `[M1 · S-M1-03]` `load_registry()` MUST load the packaged `models.yaml` into `ModelEntry` objects, reject unknown keys and duplicate `id`s, and the file MUST be present in an installed wheel. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-02** `[M1 · S-M1-03]` `validate_entry` MUST return `incomplete_verified` for a verified entry that lacks `params_total`, `revision`, `verified_on`, a real `licence`, or (for kinds other than `rules` and `classical`) `memory_mb`, or, for `source: hf`, that lacks a 40-character hex `revision` or a non-empty `file_sha256`. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-03** `[M1 · S-M1-03]` `load_registry` MUST fail with `E_MODEL_TOO_LARGE` for any entry whose `params_total` is above 9,000,000,000, and a test entry with 26,000,000,000 total and 3,000,000,000 active parameters MUST be refused. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-04** `[M1 · S-M1-03]` `validate_entry` MUST return `unverified_shape` for an unverified entry that has a `params_total` or a licence other than `unverified`. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-05** `[M1 · S-M1-03]` `Registry.resolve_for_job` MUST raise `E_MODEL_UNVERIFIED` for an unverified entry and `E_MODEL_UNKNOWN` for an unknown id, each with a hint that says what to do. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-06** `[M1 · S-M1-03]` `Registry.models_for(shape)` MUST return only verified entries that list the shape, and with `verified_only=False` MUST also return unverified candidates. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-07** `[M1 · S-M1-03]` `check_ladders` MUST return an empty list, meaning every non-null `model_ref` in the ladders of SPEC-004 exists in the registry. Trigger: the first downloaded model (MLX LoRA in M1).
+- **REQ-010-08** `[withdrawn]` Withdrawn, replaced by REQ-010-15. The ID stays so links keep resolving.
+- **REQ-010-09** `[M1 · S-M1-03]` `detect_hardware` MUST return a valid `HardwareProfile` on the current machine without importing `torch` or `mlx`, and MUST call subprocesses only through the injected `run`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-10** `[M1 · S-M1-03]` `detect_hardware` MUST apply the rules in section 1.3 for Darwin arm64, Linux with and without `nvidia-smi`, and Windows, as checked with stubbed `platform` values and a stubbed `run`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-11** `[M1 · S-M1-03]` `detect_hardware` MUST NOT raise when `run` raises or exits non-zero, and MUST fall back to `accelerator = "cpu"`. Trigger: the first backend that needs more than CPU.
+- **REQ-010-12** `[M1 · S-M1-03]` `detect_hardware` MUST use `SUBLEDGER_HARDWARE` when set and MUST raise `E_VALIDATION` naming the bad field when it is invalid. Trigger: the first backend that needs more than CPU.
+- **REQ-010-13** `[M1 · S-M1-03]` `fits` MUST compute `needed_mb` as `ceil(memory_mb * (100 + headroom_pct) / 100)` with integers, compare it with `available_mb`, and raise `E_VALIDATION` for a quantisation the entry does not list. Trigger: the first backend that needs more than CPU.
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-010-14** `[M1 · S-M1-03]` `subledger model fetch <id>` MUST download a verified entry at its pinned revision into a local cache, check each file against its SHA-256 in `file_sha256` (REQ-010-17) and refuse a file that differs or is not listed, send no project data, and be the only operation that downloads weights. The cache is `$SUBLEDGER_MODEL_CACHE` when set, otherwise `user_cache_dir("subledger")/models` from `storage`. A hash mismatch or an unlisted file MUST raise `E_CHECK_FAILED`; an HTTP 4xx other than 429 MUST raise `E_VALIDATION` (not retryable); a network failure, HTTP 429 or HTTP 5xx MUST raise `E_BACKEND_TRANSIENT`; a local write error MUST surface as itself. A failed fetch MUST leave no partial file in the cache.
+- **REQ-010-15** `[M1 · S-M1-03]` The packaged registry MUST mark each of `classical-tfidf-logreg`, `classical-rules`, `qwen3-embedding-0.6b`, `qwen3.5-0.8b`, `qwen3.5-2b` and `qwen3.5-4b` as verified when its licence and size pass a check at the source on the day, and as unverified and reported when they do not, MUST hold every other candidate of section 1.2 as unverified, and MUST NOT hold `qwen3.5-9b`.
+- **REQ-010-16** `[M1 · S-M1-03]` On Windows, `detect_hardware` MUST report an NVIDIA GPU and its memory from `nvidia-smi` and total RAM from the Win32 memory call, and `accelerator = "cpu"` when `nvidia-smi` is absent (this replaces the M5 rule of section 1.3).
+- **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
 
 ## 3 Acceptance
 
@@ -143,12 +152,15 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 - **AC-010-05** `[REQ-010-05]` `tests/registry/test_registry.py::test_req_010_05_resolve_for_job_guards`
 - **AC-010-06** `[REQ-010-06]` `tests/registry/test_registry.py::test_req_010_06_models_for_shape`
 - **AC-010-07** `[REQ-010-07]` `tests/registry/test_registry.py::test_req_010_07_ladder_refs_exist`
-- **AC-010-08** `[REQ-010-08]` `tests/registry/test_registry.py::test_req_010_08_seed_contents`
 - **AC-010-09** `[REQ-010-09]` `tests/hardware/test_detect.py::test_req_010_09_current_machine_no_ml_imports`
 - **AC-010-10** `[REQ-010-10]` `tests/hardware/test_detect.py::test_req_010_10_platform_rules`
 - **AC-010-11** `[REQ-010-11]` `tests/hardware/test_detect.py::test_req_010_11_failures_fall_back_to_cpu`
 - **AC-010-12** `[REQ-010-12]` `tests/hardware/test_detect.py::test_req_010_12_env_override`
 - **AC-010-13** `[REQ-010-13]` `tests/hardware/test_fit.py::test_req_010_13_fit_arithmetic`
+- **AC-010-14** `[REQ-010-14]` `tests/registry/test_fetch.py::test_req_010_14_fetch_pinned_and_hashed`
+- **AC-010-15** `[REQ-010-15]` `tests/registry/test_models_yaml.py::test_req_010_15_m1_verified_set`
+- **AC-010-16** `[REQ-010-16]` `tests/hardware/test_detect.py::test_req_010_16_windows`
+- **AC-010-17** `[REQ-010-17]` `tests/core/test_contracts.py::test_req_010_17_model_entry_file_hashes`
 
 ## 4 Failure modes
 
@@ -162,10 +174,9 @@ def fits(entry: ModelEntry, quant: Quant, profile: HardwareProfile, *, headroom_
 
 ## 5 Out of scope
 
-- Downloading, caching and checksumming model files (M2 runtime, M4 desktop).
 - Choosing a rung or model for a task (SPEC-011).
 - Measuring real memory use by quantisation (M2).
-- Windows RAM and GPU detection (M5).
+- Windows GPUs other than NVIDIA (M5).
 - Adapter registry and lineage of trained models (champions are in SPEC-007; adapters in SPEC-012).
 
 ## 6 Open questions

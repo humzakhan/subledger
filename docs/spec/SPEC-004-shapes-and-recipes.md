@@ -85,12 +85,12 @@ a model is added to the registry with a check of its name, size and licence.
 
 | Shape | Rungs (kind: model_ref, min_milestone) |
 |---|---|
-| Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 → `lora`: qwen3.5-9b, M1 |
-| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `rules` (recurring-payee rule, method `payee_lookup`): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-2b, M3 → `lora`: qwen3.5-4b, M3 |
+| Extract | `code_parser`: None, M1 → `ocr`: glm-ocr-0.9b, M1 → `ocr`: paddleocr-vl, M1 → `ocr`: lightonocr-2-1b, M1 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 |
+| Classify | `baseline` (majority class): None, **M0** → `rules` (keyword rules): None, **M0** → `rules` (recurring-payee rule, method `payee_lookup`): None, **M0** → `classical`: classical-tfidf-logreg, **M0** → `embedding_head`: qwen3-embedding-0.6b, M1 → `encoder_finetune`: modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `lora`: qwen3.5-0.8b, M1 → `lora`: qwen3.5-2b, M1 → `lora`: qwen3.5-4b, M1 |
 | Match | `rules`: None, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `reranker`: gte-reranker-modernbert-base, M3 → `reranker`: qwen3-reranker-0.6b, M3 → `reranker`: qwen3-reranker-4b, M3 |
 | Detect | `rules`: None, M3 → `gradient_boosting`: classical-lightgbm, M3 → `embedding_head`: qwen3-embedding-0.6b, M3 → `lora`: qwen3.5-2b, M3 |
-| Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
-| Explain | `template`: None, later → `lora`: qwen3.5-4b, later → `lora`: qwen3.5-9b, later |
+| Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later |
+| Explain | `template`: None, later → `lora`: qwen3.5-4b, later |
 
 The four M0 Classify rungs are majority class, keyword rules, a train-only recurring-payee lookup and TF-IDF with logistic
 regression (ADR-019, D16). The **candidate** is the serving rung `tfidf_logreg`, chosen before any scoring and
@@ -267,6 +267,10 @@ test is not a pass: the plan's closing steps record the fixture and the test the
 - **REQ-004-23** `[M0 · S-M0-14]` A fresh coding agent, given only the output of `subledger commands --json` and the generator command, MUST complete project init, carve (synthetic data only: real carve is a human step, REQ-006-25), run, eval, predict and the refused promote in a scratch directory that the harness `tools/agent_session/harness.py` provisions with the example task. The session is recorded in `tests/e2e/fixtures/agent_session.jsonl` in the format of section 1.7, harness actions are recorded as `harness` lines, and a test MUST validate the log by the rules of section 1.7 (every agent command is in the `commands` table, the ordered commands and the IDs passed between them are consistent, exit codes are those the flow expects including exit 4 `E_GATE_EVIDENCE_NOT_REAL` for promote, and no absolute path appears). Before it reads the fixture, the test MUST also check that the validator rejects one inline invalid log (an absolute path in `argv`). The test is skipped with a stated reason when the fixture is absent.
 - **REQ-004-24** `[M0 · S-M0-14]` The repository MUST contain `docs/exercises/statement-extraction-paper.md` with a draft `task.yaml` for the statement-to-transactions task against the M0 contracts, its metric definitions, and a `## Gaps` section in which every gap cites a SPEC or REQ ID; a test MUST check those parts.
 
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-004-25** `[M1 · S-M1-06]` The Classify ladder in this M1 MUST be, in order: the four M0 rungs, `embedding_head` qwen3-embedding-0.6b, then `lora` qwen3.5-0.8b, qwen3.5-2b and qwen3.5-4b; `encoder_finetune` and `reranker` rungs MUST stay tagged M3, and no descriptor MUST name `qwen3.5-9b` (ADR-021).
+
 ## 3 Acceptance
 
 - **AC-004-01** `[REQ-004-01]` `tests/shapes/test_registry.py::test_req_004_01_shape_values`
@@ -290,6 +294,7 @@ test is not a pass: the plan's closing steps record the fixture and the test the
 - **AC-004-22** `[REQ-004-22]` `tests/e2e/test_real_report.py::test_req_004_22_real_report_shape_when_provided`
 - **AC-004-23** `[REQ-004-23]` `tests/e2e/test_agent_session.py::test_req_004_23_agent_session_log_valid`
 - **AC-004-24** `[REQ-004-24]` `tests/e2e/test_paper_exercise.py::test_req_004_24_paper_exercise_has_gaps_with_ids`
+- **AC-004-25** `[REQ-004-25]` `tests/shapes/test_classify.py::test_req_004_25_m1_ladder`
 
 ## 4 Failure modes
 

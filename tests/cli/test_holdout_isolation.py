@@ -6,8 +6,11 @@ import warnings
 import pytest
 
 from subledger.api.registry import COMMANDS
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.testing import leakscan
 from tests.cli.conftest import TASK, carve_project
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _SENTINEL = "zqholdoutsentinel"
 
@@ -31,12 +34,32 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
     calls = {
         ("project", "init"): [str(tmp_path / "second")],
         ("data", "carve"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
+        ("data", "import"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
+        ("data", "profile"): [*task, "--dataset", project.dataset_id],
+        ("data", "correct"): [
+            *task, "--row-id", "row_0000000000000000", "--correct-output", '{"category":"meals"}'
+        ],
         ("run", "start"): [*task, "--dataset", project.dataset_id],
+        ("task", "new"): [
+            "--name", "new-memo", "--description", "d", "--label", "a", "--label", "b"
+        ],
+        ("task", "plan"): task,
+        ("eval", "report"): ["--run", run_id],
         ("eval", "run"): [*task, "--run", run_id],
         ("model", "promote"): [*task, "--run", run_id],
+        ("model", "champion"): task,
         ("predict", "run"): [
             *task, "--run", run_id, "--input", '{"date":"2024-01-01","description":"alpha memo"}'
         ],
+        ("model", "list"): [],
+        ("model", "fetch"): ["classical-rules"],  # built in: no download
+        ("hardware", "show"): [],
+        ("job", "status"): ["job_0000000000000000"],
+        ("job", "wait"): ["job_0000000000000000"],
+        ("job", "events"): ["job_0000000000000000"],
+        ("job", "cancel"): ["job_0000000000000000"],
+        ("job", "list"): [],
+        ("preset", "list"): [],
         ("commands",): [],
         ("schema",): ["report"],
         ("doctor",): [],

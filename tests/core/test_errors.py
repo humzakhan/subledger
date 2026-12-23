@@ -1,7 +1,16 @@
-"""REQ-002-05 and REQ-002-06: exit code values, the mapping and the precedence."""
+"""REQ-002-03, 002-05, 002-06 and 002-28: error codes, hints, exit codes and precedence."""
+
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
 
 from subledger.core import ErrorCode, ErrorItem, ExitCode, exit_code_for
+from subledger.core.errors import DEFAULT_HINTS, RETRYABLE_CODES, SubledgerError
 from subledger.core.exitcodes import EXIT_FOR_ERROR
+
+SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "error_codes.json"
 
 
 def _items(*codes: ErrorCode) -> list[ErrorItem]:
@@ -46,3 +55,25 @@ def test_req_002_06_precedence() -> None:
         # Every code ranked below this one loses to it, whatever the input order.
         errors = _items(*(one_code_per_exit[v] for v in reversed(order[index:])))
         assert exit_code_for(errors) == exit_value
+
+
+def test_req_002_03_every_code_has_hint() -> None:
+    """REQ-002-03: `ErrorItem.code` MUST be an `ErrorCode` member and `ErrorItem.hint` MUST be
+    non-empty for every code (`DEFAULT_HINTS` covers all codes)."""
+    assert set(DEFAULT_HINTS) == set(ErrorCode)
+    for code in ErrorCode:
+        assert SubledgerError(code, "Message.").to_item().hint.strip()
+    with pytest.raises(ValidationError):
+        ErrorItem(code=ErrorCode.E_INTERNAL, message="m", hint=" ")
+    with pytest.raises(ValidationError):
+        ErrorItem.model_validate({"code": "E_NOT_A_CODE", "message": "m", "hint": "h"})
+
+
+def test_req_002_28_champion_not_found() -> None:
+    """REQ-002-28: `ErrorCode` MUST include `E_CHAMPION_NOT_FOUND` (exit 2, not retryable), and
+    the error-code snapshot MUST include it."""
+    code = ErrorCode("E_CHAMPION_NOT_FOUND")
+    assert EXIT_FOR_ERROR[code] == 2
+    assert code not in RETRYABLE_CODES
+    snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert snapshot["E_CHAMPION_NOT_FOUND"] == {"exit": 2, "retryable": False}

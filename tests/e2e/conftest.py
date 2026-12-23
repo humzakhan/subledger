@@ -92,11 +92,14 @@ class Workspace:
     """An isolated place for one flow. Nothing in it exists before the flow creates it.
 
     `task_file` is the task that `init_project` copies in. Replace it (`dataclasses.replace`)
-    to run a variant of the example task.
+    to run a variant of the example task. `model_cache` is the weights cache of the commands;
+    without it they see no `SUBLEDGER_MODEL_CACHE`. `timeout_s` bounds one command.
     """
 
     root: Path
     task_file: Path = EXAMPLE_TASK
+    model_cache: Path | None = None
+    timeout_s: int = 600
 
     @property
     def project(self) -> Path:
@@ -118,6 +121,8 @@ class Workspace:
         env["HOME"] = str(home)
         env["XDG_DATA_HOME"] = str(home / "share")
         env["SUBLEDGER_PROTECTED_HOME"] = str(self.protected)
+        if self.model_cache is not None:
+            env["SUBLEDGER_MODEL_CACHE"] = str(self.model_cache)
         env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
         return env
 
@@ -137,7 +142,7 @@ class Workspace:
             capture_output=True,
             text=True,
             check=False,
-            timeout=600,
+            timeout=self.timeout_s,
         )
         return CliResult(("subledger", *argv), done.returncode, done.stdout, done.stderr)
 

@@ -56,7 +56,7 @@ Allowed transitions (anything else is an error, `E_INTERNAL`):
 ```
 jobs/<job_id>/jobspec.json     the JobSpec, written before the worker starts
 jobs/<job_id>/state.json       JobRecord without `state` (below), rewritten atomically by the worker
-jobs/<job_id>/heartbeat.json   {"pid": int, "ts": UtcTimestamp}, rewritten by the worker every poll
+jobs/<job_id>/heartbeat.json   {"pid": int, "ts": UtcTimestamp}, rewritten by the worker every second on its own timer
 jobs/<job_id>/cancel           empty marker file, created by `job cancel`
 jobs/<job_id>/worker.log       stdout and stderr of the worker process
 runs/<run_id>/events.jsonl     one event per line, append only; the source of truth for job state
@@ -71,7 +71,7 @@ The state of a job is the `state` of the last `StateEvent` for that job in
 class JobRecord(BaseModel):
     job_id: str; run_id: str; task: str; backend: str
     state: JobState                      # from the last StateEvent
-    reason: str | None                   # e.g. "budget_cap_hit", "worker_lost", a backend message
+    reason: str | None                   # "budget_cap_hit", "worker_lost", "dev_predictions_missing", a known backend code, an exception reason (REQ-008-25), else "backend_failed"; never row text
     handle: str | None                   # backend handle id; None until backend.submit returns
     worker_pid: int | None
     quote_micro_usd: int; reserved_micro_usd: int
@@ -199,15 +199,15 @@ command table in SPEC-013 closed (see ADR-015 as amended).
 
 `run_worker` order:
 
-1. `backend.submit(job_spec)`. On exception: ledger `release` (no cost was incurred), `StateEvent(failed, reason=<exception class and message>)`, stop. Otherwise store `handle`.
-2. Loop every `poll_interval_ms`: write `heartbeat.json`; if the `cancel` marker exists, call `backend.cancel(handle)` and move to `cancelling`; call `backend.status(handle)`; map to `JobState`; append one `StateEvent` per transition; one `ProgressEvent` when progress changed; one `CostEvent` when cost changed; one `LogEvent(source="backend")` per new log line from `backend.logs(handle, last_log_offset)`.
+1. `backend.submit(job_spec)`. On exception: ledger `release` (no cost was incurred), `StateEvent(failed, reason=<the exception class, plus the code of a SubledgerError; never the message>)`, stop. Otherwise store `handle`.
+2. Loop every `poll_interval_ms` (the heartbeat is written on its own 1 s timer, not in this loop): if the `cancel` marker exists, call `backend.cancel(handle)` and move to `cancelling`; call `backend.status(handle)`; map to `JobState`; append one `StateEvent` per transition; one `ProgressEvent` when progress changed; one `CostEvent` when cost changed; one `LogEvent(source="backend")` per new log line from `backend.logs(handle, last_log_offset)`.
 3. If `status.cost_micro_usd >= cap_micro_usd` and the job is not terminal: `backend.cancel`, then end the job as `failed` with reason `budget_cap_hit`.
-4. On `succeeded`: `backend.fetch_artifacts(handle, runs/<run_id>/artifacts)`, `verify_manifest`, copy `dev_predictions.parquet` to `runs/<run_id>/predictions.parquet`, set `artifacts_fetched`. A manifest failure ends the job as `failed` with reason `artifact_hash_mismatch`.
+4. On `succeeded`: `backend.fetch_artifacts(handle, runs/<run_id>/artifacts)`, `verify_manifest`, copy `dev_predictions.parquet` to `runs/<run_id>/predictions.parquet`, set `artifacts_fetched`. A manifest that lists no `dev_predictions.parquet` ends the job as `failed` with reason `dev_predictions_missing`. A manifest failure ends the job as `failed` with reason `artifact_hash_mismatch`.
 5. On any terminal state: `Ledger.settle` with the last reported cost, write `cost.json`, append the terminal `StateEvent` last, so a reader that sees the terminal state sees final cost and artifacts.
 6. On SIGTERM: behave as if the `cancel` marker was seen.
 
 `refresh` rules: state is the last `StateEvent`. If the state is not terminal and
-`heartbeat.json` is older than `max(10 * poll_interval_ms, 10_000)` ms (or missing), whether or not the pid is alive: append `StateEvent(failed, reason="worker_lost")`,
+`heartbeat.json` is older than `max(10 * WORKER_POLL_MS, 30_000)` ms (the heartbeat beats every `WORKER_POLL_MS` = 1 s on its own timer, so a slow backend call does not stall it), or is missing more than 120 s after the job was submitted (worker start-up on Windows can take over 10 s), the worker is lost, whether or not the pid is alive. Then: append `StateEvent(failed, reason="worker_lost")`; if `worker.lock` is still held, end the worker's process tree as `job cancel` does, so the training slot is freed (REQ-008-33);
 call `backend.cancel(handle)` if a handle exists (errors ignored), settle the ledger at the reserved amount with `unreconciled` true, and write `cost.json`.
 (ADR-015 keeps the reservation held; settling at the reservation counts the same against the caps and needs no human step in M0. See ADR-015 as amended.)
 
@@ -241,9 +241,9 @@ the job keeps running.
 
 ## 2 Requirements
 
-- **REQ-008-01** `[M1]` The job state machine MUST accept exactly the transitions in section 1.1, and a transition out of a terminal state MUST raise. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-01** `[M1 · S-M1-02]` The job state machine MUST accept exactly the transitions in section 1.1, and a transition out of a terminal state MUST raise. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-02** `[M1]` `submit_job` MUST run its steps in the order in section 1.6 and MUST NOT perform any later step after a failure, as checked with a spy backend, a spy runner and a spy ledger. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-03** `[M1]` `submit_job` MUST raise `E_PRIVACY_REFUSED` before calling `backend.estimate`, and before any file or ledger write, when the task is `local_only` and the backend's `data_leaves_machine` is true or unknown, including in dry-run. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-03** `[M1 · S-M1-02]` `submit_job` MUST raise `E_PRIVACY_REFUSED` before calling `backend.estimate`, and before any file or ledger write, when the task is `local_only` and the backend's `data_leaves_machine` is true or unknown, including in dry-run. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-04** `[M0 · S-M0-01]` `reserve_amount` MUST return the vectors in section 1.3, MUST use only integer arithmetic, and MUST raise `E_VALIDATION` for `buffer_pct` below 30 or a negative quote.
 - **REQ-008-05** `[M1]` `submit_job` MUST fail with `E_BUDGET_WOULD_EXCEED` when the reserve exceeds the minimum of the job cap, the task's remaining budget and the project's remaining budget (all three read from the protected store), MUST pass `R = 0` only when `quote.confidence == "exact"`, MUST refuse any other job when `task_remaining < 0`, and MUST NOT start the runner or write a ledger row in that case. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-06** `[M1]` `Ledger.reserve` MUST be atomic across processes: with 8 processes each trying to reserve more than a quarter of the cap, the sum of reservations that succeed MUST NOT exceed the cap. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
@@ -254,23 +254,29 @@ the job keeps running.
 - **REQ-008-11** `[M1]` When a terminal job has no actual cost, `settle` MUST settle at the reserved amount, set `unreconciled` true and emit an `unreconciled_cost` warning. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-12** `[M1]` `run_worker` MUST call `backend.cancel` and end the job as `failed` with reason `budget_cap_hit` (reported to callers as `E_BUDGET_EXCEEDED`) when reported cost reaches the job cap while the job is not terminal. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-13** `[M1]` `cost.json` MUST have the shape in section 1.6, and `quote_error_bp` MUST be `null` when the quote is 0 and otherwise `((actual - quote) * 10000) // quote`. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-14** `[M1]` The five event models MUST validate through the `Event` discriminated union, reject unknown fields, and use the `ts` format `YYYY-MM-DDTHH:MM:SS.mmmZ`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-15** `[M1]` `EventWriter.append` MUST write one complete JSON line per event with `seq` equal to the previous `seq` plus one, and 4 concurrent writers appending 50 events each MUST produce `seq` 1 to 200 with no gap and no duplicate. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-16** `[M1]` `read_events` MUST ignore a final line that is not valid JSON, and `since_seq` MUST return only events with a higher `seq`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-17** `[M1]` `follow_events` MUST yield every event once and MUST stop after the terminal `StateEvent` of the job. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-18** `[M1]` `run_worker` MUST write exactly one `StateEvent` per state transition and MUST NOT write a progress or cost event when the value has not changed since the previous one. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-19** `[M1]` `wait_job` MUST map `succeeded` to `ok`, `cancelled` to `E_JOB_CANCELLED`, `failed` with `reason == "budget_cap_hit"` to `E_BUDGET_EXCEEDED`, and every other `failed` to `E_JOB_FAILED`, and MUST return `E_JOB_TIMEOUT` when `timeout_s` elapses while leaving the job running. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-20** `[M1]` `cancel_job` MUST be idempotent, MUST end a running fake job as `cancelled` through the worker, and cancelling a terminal job MUST return ok with an `already_terminal` warning and change nothing. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-14** `[M1 · S-M1-02]` The five event models MUST validate through the `Event` discriminated union, reject unknown fields, and use the `ts` format `YYYY-MM-DDTHH:MM:SS.mmmZ`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-15** `[M1 · S-M1-02]` `EventWriter.append` MUST write one complete JSON line per event with `seq` equal to the previous `seq` plus one, and 4 concurrent writers appending 50 events each MUST produce `seq` 1 to 200 with no gap and no duplicate. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-16** `[M1 · S-M1-02]` `read_events` MUST ignore a final line that is not valid JSON, and `since_seq` MUST return only events with a higher `seq`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-17** `[M1 · S-M1-02]` `follow_events` MUST yield every event once and MUST stop after the terminal `StateEvent` of the job. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-18** `[M1 · S-M1-02]` `run_worker` MUST write exactly one `StateEvent` per state transition and MUST NOT write a progress or cost event when the value has not changed since the previous one. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-19** `[M1 · S-M1-02]` `wait_job` MUST map `succeeded` to `ok`, `cancelled` to `E_JOB_CANCELLED`, `failed` with `reason == "budget_cap_hit"` to `E_BUDGET_EXCEEDED`, and every other `failed` to `E_JOB_FAILED`, and MUST return `E_JOB_TIMEOUT` when `timeout_s` elapses while leaving the job running. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-20** `[M1 · S-M1-02]` `cancel_job` MUST be idempotent, MUST end a running fake job as `cancelled` through the worker, and cancelling a terminal job MUST return ok with an `already_terminal` warning and change nothing. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-21** `[M1]` `submit_job` with an idempotency key MUST give the same `job_id` on a repeat, MUST hold only one reservation, and MUST NOT start a second worker. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-22** `[M1]` `refresh` MUST fail a non-terminal job whose heartbeat is stale or missing, whatever the worker pid says (a reused pid does not keep a job alive), with reason `worker_lost`, settle its ledger at the reserved amount with `unreconciled` true, and write `cost.json`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-23** `[M1]` Events with `source = "core"` MUST NOT contain any value from the training dataset, as checked with sentinel strings in the rows. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-22** `[M1 · S-M1-02]` `refresh` MUST fail a non-terminal job whose heartbeat is stale or missing, whatever the worker pid says (a reused pid does not keep a job alive), with reason `worker_lost`, settle its ledger at the reserved amount with `unreconciled` true, and write `cost.json`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-23** `[M1 · S-M1-02]` Events with `source = "core"` MUST NOT contain any value from the training dataset, as checked with sentinel strings in the rows. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
 - **REQ-008-24** `[M1]` `submit_job` with `dry_run` MUST return a `SubmitPlan` and MUST leave `jobs/`, `runs/` and the ledger byte-identical. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-25** `[M1]` When `backend.submit` raises inside the worker, the job MUST end `failed` with the exception class in `reason`, the reservation MUST be released with no spend, and `wait_job` MUST return `E_JOB_FAILED`. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-26** `[M1]` With `SubprocessRunner`, the worker MUST keep running after the process that started it exits, and the job MUST reach `succeeded` with its terminal event last in `events.jsonl`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-27** `[M1]` On `succeeded`, `run_worker` MUST fetch and verify the artifacts and write `predictions.parquet` before it appends the terminal `StateEvent`, and a failed verification MUST end the job `failed` with reason `artifact_hash_mismatch`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
-- **REQ-008-28** `[M1]` `refresh` MUST take the job state from the last `StateEvent` and MUST rewrite `state.json` and the `jobs` index row when they disagree with it. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
-- **REQ-008-29** `[M1]` `submit_job` MUST return `E_BACKEND_UNAVAILABLE` with `not_ready_reason` as the hint, and start no worker, when `capabilities().ready` is false. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-25** `[M1 · S-M1-02]` When `backend.submit` raises inside the worker, the job MUST end `failed` with `reason` set to the exception class name, or `<class>:<code>` for a `SubledgerError` (for example `SubledgerError:E_BACKEND_TRANSIENT`), and never the message; the reservation MUST be released with no spend, and `wait_job` MUST return `E_JOB_FAILED`. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-26** `[M1 · S-M1-02]` With `SubprocessRunner`, the worker MUST keep running after the process that started it exits, and the job MUST reach `succeeded` with its terminal event last in `events.jsonl`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-27** `[M1 · S-M1-02]` On `succeeded`, `run_worker` MUST fetch and verify the artifacts and write `predictions.parquet` before it appends the terminal `StateEvent`, and a failed verification MUST end the job `failed` with reason `artifact_hash_mismatch`. Trigger: the first job that runs longer than about a minute (detached worker, ADR-015).
+- **REQ-008-28** `[M1 · S-M1-02]` `refresh` MUST take the job state from the last `StateEvent` and MUST rewrite `state.json` and the `jobs` index row when they disagree with it. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
+- **REQ-008-29** `[M1 · S-M1-02]` `submit_job` MUST return `E_BACKEND_UNAVAILABLE` with `not_ready_reason` as the hint, and start no worker, when `capabilities().ready` is false. Trigger: the first paid backend (ledger, reservation and budget) or the first job that runs apart from the CLI process.
 - **REQ-008-30** `[M1]` Any log sink MUST declare `data_leaves_machine` and MUST pass `enforce_privacy` with kind `log_sink` before it receives an event.
+
+M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
+
+- **REQ-008-31** `[M1 · S-M1-02]` With no paid backend in this M1, `submit_job` MUST use a quote of 0 and write no ledger; a backend with a non-zero quote MUST be refused with `E_BUDGET_WOULD_EXCEED`. Ledger clauses in other requirements apply when the ledger is built.
+- **REQ-008-32** `[M1 · S-M1-02]` The worker MUST start with `python -m subledger.jobs.worker` as a new process (never `fork`), detached on Linux, macOS and Windows, and `cancel` MUST end its whole process tree on each; event and lock writes MUST work on Windows without `fcntl`.
+- **REQ-008-33** `[M1 · S-M1-02]` At most one local training job MUST run at a time per machine; a second job MUST stay queued until the first is terminal or its worker is lost.
 
 ## 3 Acceptance
 
@@ -292,18 +298,21 @@ the job keeps running.
 - **AC-008-16** `[REQ-008-16]` `tests/jobs/test_events.py::test_req_008_16_partial_line_and_since`
 - **AC-008-17** `[REQ-008-17]` `tests/jobs/test_events.py::test_req_008_17_follow_stops_at_terminal`
 - **AC-008-18** `[REQ-008-18]` `tests/jobs/test_worker.py::test_req_008_18_no_duplicate_events`
-- **AC-008-19** `[REQ-008-19]` `tests/jobs/test_service.py::test_req_008_19_wait_result_mapping_and_timeout`
-- **AC-008-20** `[REQ-008-20]` `tests/jobs/test_service.py::test_req_008_20_cancel_idempotent`
+- **AC-008-19** `[REQ-008-19]` `tests/jobs/test_service.py::test_req_008_19_wait_result_mapping_and_timeout`, `tests/jobs/test_commands.py::test_req_008_19_job_wait_command`
+- **AC-008-20** `[REQ-008-20]` `tests/jobs/test_service.py::test_req_008_20_cancel_idempotent`, `tests/jobs/test_commands.py::test_req_008_20_job_cancel_command`
 - **AC-008-21** `[REQ-008-21]` `tests/jobs/test_service.py::test_req_008_21_submit_idempotency`
 - **AC-008-22** `[REQ-008-22]` `tests/jobs/test_worker.py::test_req_008_22_worker_lost_detected`
 - **AC-008-23** `[REQ-008-23]` `tests/jobs/test_events.py::test_req_008_23_core_events_have_no_dataset_values`
 - **AC-008-24** `[REQ-008-24]` `tests/jobs/test_service.py::test_req_008_24_dry_run_changes_nothing`
 - **AC-008-25** `[REQ-008-25]` `tests/jobs/test_worker.py::test_req_008_25_submit_exception_releases_reservation`
 - **AC-008-26** `[REQ-008-26]` `tests/jobs/test_subprocess_runner.py::test_req_008_26_worker_outlives_starter`
-- **AC-008-27** `[REQ-008-27]` `tests/jobs/test_worker.py::test_req_008_27_artifacts_fetched_before_terminal_event`
-- **AC-008-28** `[REQ-008-28]` `tests/jobs/test_service.py::test_req_008_28_state_from_events`
+- **AC-008-27** `[REQ-008-27]` `tests/jobs/test_worker.py::test_req_008_27_artifacts_fetched_before_terminal_event`, `tests/jobs/test_worker.py::test_req_008_27_missing_dev_predictions_fail_the_job`
+- **AC-008-28** `[REQ-008-28]` `tests/jobs/test_service.py::test_req_008_28_state_from_events`, `tests/jobs/test_commands.py::test_req_008_28_job_status_and_list_commands`
 - **AC-008-29** `[REQ-008-29]` `tests/jobs/test_service.py::test_req_008_29_backend_not_ready`
 - **AC-008-30** `[REQ-008-30]` `tests/jobs/test_events.py::test_req_008_30_log_sink_privacy`
+- **AC-008-31** `[REQ-008-31]` `tests/jobs/test_submit.py::test_req_008_31_local_jobs_quote_zero`
+- **AC-008-32** `[REQ-008-32]` `tests/jobs/test_process.py::test_req_008_32_detach_and_cancel_tree`
+- **AC-008-33** `[REQ-008-33]` `tests/jobs/test_process.py::test_req_008_33_one_training_job`, `tests/jobs/test_process.py::test_req_008_33_lost_worker_frees_the_training_slot`
 
 ## 4 Failure modes
 

@@ -25,33 +25,83 @@ dependencies = [
 [project.optional-dependencies]
 train = ["scikit-learn>=1.10"]
 mcp = ["mcp>=2.4,<3"]
+# CUDA training (Windows and Linux). Installs NVIDIA software under NVIDIA's terms (ADR-022).
+cuda = [
+    "torch>=2.16; sys_platform != 'darwin'",
+    "transformers>=5.27; sys_platform != 'darwin'",
+    "peft>=0.22; sys_platform != 'darwin'",
+    "accelerate>=1.16; sys_platform != 'darwin'",
+    "bitsandbytes>=0.51; sys_platform != 'darwin'",
+]
+# MLX training (macOS arm64).
+mlx = [
+    "mlx>=0.33; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-lm>=0.32; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "torch>=2.16; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "transformers>=5.27; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [project.scripts]
 subledger = "subledger.surfaces.launcher:main"
 
-# Entry-point groups (subledger.backends, subledger.predictors, subledger.checks, subledger.shapes)
-# are NOT declared in M0. The M0 backend registry is a plain dict in code (SPEC-009).
-# Trigger: the second backend (M1) adds `subledger.backends` and `subledger.predictors`.
+# Backend discovery (SPEC-009, REQ-009-03). A factory takes the project root. An entry whose
+# module is not installed raises E_BACKEND_UNAVAILABLE when it is loaded.
+[project.entry-points."subledger.backends"]
+local-cpu = "subledger.backends.local_cpu:LocalCpuBackend"
+fake = "subledger.testing.fake_backend:make_fake_backend"
+local-cuda = "subledger.backends.local_cuda:LocalCudaBackend"
+local-mlx = "subledger.backends.local_mlx:LocalMlxBackend"
+
+# A predictor loader takes the artifact directory and its verified manifest.
+[project.entry-points."subledger.predictors"]
+local-cpu = "subledger.backends.local_cpu.predictor:load_local_predictor"
+fake = "subledger.testing.fake_backend:load_fake_predictor"
+local-cuda = "subledger.backends.local_cuda:load_cuda_predictor"
+local-mlx = "subledger.backends.local_mlx:load_mlx_predictor"
 
 [dependency-groups]
 dev = [
     "pytest>=8",
     "pytest-cov",
+    "pytest-xdist>=3.9",
     "ruff",
     "pyright",
     "import-linter>=2",
     "types-PyYAML",
     "types-jsonschema",
+    "hatchling==1.33.0",  # offline wheel builds (REQ-010-01)
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/subledger"]
 artifacts = ["src/subledger/core/iso4217.json"]
 
+# The presets live at the repository root and ship inside the package (`presets.loader`).
+[tool.hatch.build.targets.wheel.force-include]
+"presets" = "subledger/presets/packages"
+
 [tool.uv]
-# M0 supports Linux only (SPEC-001 section 1.4). A Linux-only lock holds no package that is
-# installed on another platform only, so the licence scan (REQ-001-30) can read every locked package.
-environments = ["sys_platform == 'linux'"]
+# The lock covers Linux, Windows and macOS arm64 (REQ-001-39). The licence scan needs a reviewed
+# entry for each locked package that the current platform cannot install (REQ-001-40).
+environments = [
+    "sys_platform == 'linux'",
+    "sys_platform == 'win32'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+# CUDA builds of torch come from the PyTorch index; macOS takes torch from PyPI.
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform != 'darwin'" }]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
@@ -60,6 +110,7 @@ testpaths = ["tests"]
 markers = [
     "e2e: end-to-end synthetic flow, labelled smoke",
     "slow: slow tests, run in their own job",
+    "gpu: needs a CUDA or MLX device; `tools.check` runs it only with --gpu",
 ]
 
 [tool.ruff]
@@ -119,11 +170,14 @@ layers = [
     "subledger.cli",
     "subledger.api",
     "subledger.scoring",
+    "subledger.planner",
+    "subledger.jobs",
     "subledger.backends | subledger.data",
+    "subledger.presets",
+    "subledger.checks : subledger.registry : subledger.hardware",
     "subledger.storage",
     "subledger.taskspec",
     "subledger.shapes",
-    "subledger.jobs",
     "subledger.core",
 ]
 
@@ -133,8 +187,13 @@ type = "forbidden"
 source_modules = ["subledger.cli"]
 forbidden_modules = [
     "subledger.backends",
+    "subledger.checks",
     "subledger.data",
+    "subledger.hardware",
     "subledger.jobs",
+    "subledger.planner",
+    "subledger.presets",
+    "subledger.registry",
     "subledger.scoring",
     "subledger.shapes",
     "subledger.storage",
@@ -143,6 +202,12 @@ forbidden_modules = [
     "subledger.testing",
 ]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "planner_reads_no_holdout"
+type = "forbidden"
+source_modules = ["subledger.planner"]
+forbidden_modules = ["subledger.scoring"]
 
 [[tool.importlinter.contracts]]
 name = "core_is_pure"

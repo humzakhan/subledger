@@ -14,7 +14,8 @@ from subledger.surfaces.mcp_manifest import (
 
 # The M0 table of SPEC-013 section 1.9: tool, profile, operation, CLI path, input fields.
 _TABLE = [
-    ("predict", "use", "predict.run", "predict run", "task run input? file? project?"),
+    ("submit_correction", "use", "data.correct", "data correct", "task row_id correct_output"),
+    ("predict", "use", "predict.run", "predict run", "task run? input? file? project?"),
     ("project_init", "research", "project.init", "project init", "path name?"),
     (
         "data_carve",
@@ -24,13 +25,39 @@ _TABLE = [
         "task file? provenance mapping_file? resume? project?",
     ),
     (
+        "data_profile",
+        "research",
+        "data.profile",
+        "data profile",
+        "task dataset? file? mapping_file? project?",
+    ),
+    (
+        "task_new",
+        "research",
+        "task.new",
+        "task new",
+        "recipe? name? description? labels? project?",
+    ),
+    ("task_plan", "research", "task.plan", "task plan", "task family? project?"),
+    (
         "task_run",
         "research",
         "run.start",
         "run start",
-        "task datasets backend? seed? params? project?",
+        "task datasets backend? seed? rung? params? project?",
     ),
+    ("eval_report", "research", "eval.report", "eval report", "run project?"),
     ("eval_run", "research", "eval.run", "eval run", "task run project?"),
+    ("model_champion", "research", "model.champion", "model champion", "task project?"),
+    ("job_status", "research", "job.status", "job status", "job project?"),
+    ("job_wait", "research", "job.wait", "job wait", "job timeout_s? project?"),
+    ("job_events", "research", "job.events", "job events", "job since? project?"),
+    ("job_cancel", "research", "job.cancel", "job cancel", "job project?"),
+    ("job_list", "research", "job.list", "job list", "run? project?"),
+    ("model_list", "research", "model.list", "model list", "all? project?"),
+    ("model_fetch", "research", "model.fetch", "model fetch", "id project?"),
+    ("hardware_show", "research", "hardware.show", "hardware show", "project?"),
+    ("preset_list", "research", "preset.list", "preset list", "project?"),
     ("commands", "research", "meta.commands", "commands", ""),
     ("schema", "research", "meta.schema", "schema", "type"),
     ("doctor", "research", "meta.doctor", "doctor", "project?"),
@@ -77,7 +104,7 @@ def test_req_013_26_forbidden_words_and_operations() -> None:
     names = [tool.name for tool in TOOLS]
     names += [field for tool in TOOLS for field in input_fields(tool)]
     assert [(n, w) for n in names for w in FORBIDDEN_WORDS if w in n.lower()] == []
-    assert {"approval.issue", "model.promote", "ledger.show"} == EXCLUDED_OPERATIONS
+    assert {"approval.issue", "model.promote", "ledger.show", "data.import"} == EXCLUDED_OPERATIONS
     assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS
 
 
@@ -98,3 +125,16 @@ def test_req_013_28_no_mcp_import() -> None:
     """REQ-013-28: `mcp_manifest.py` MUST NOT import the `mcp` package."""
     done = subprocess.run([sys.executable, "-c", _NO_MCP], capture_output=True, check=False)
     assert done.returncode == 0, done.stderr
+
+
+def test_req_013_41_m1_tool_set() -> None:
+    """REQ-013-41: `TOOLS` MUST hold the M0 tools plus the tools of section 1.11; `model.promote`,
+    `approval.issue`, `ledger.show` and `data.import` MUST have none; REQ-013-26 and REQ-013-31
+    MUST hold for the new tools."""
+    named = {tool.name for tool in TOOLS}
+    assert named == {row[0] for row in _TABLE}
+    assert {"task_new", "task_plan", "eval_report", "preset_list", "submit_correction"} <= named
+    assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS
+    for tool in TOOLS:
+        schema = input_schema(tool)
+        assert schema["additionalProperties"] is False, tool.name
