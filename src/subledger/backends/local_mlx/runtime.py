@@ -27,6 +27,7 @@ __all__ = [
 type ScoredIds = tuple[list[int], int]
 
 _LIBRARIES: Final = ("mlx", "mlx-lm")
+_UNNAMED_GPU: Final = "Apple GPU"
 
 
 class TrainSession(Protocol):
@@ -79,12 +80,28 @@ class MlxRuntime(Protocol):
 
 
 def _load_model(directory: Path, dtype: Dtype) -> Dynamic:
-    mx = load_ml("mlx.core")
     utils = load_ml("mlx_lm.utils")
     # `load_model` reads local files only. `mlx_lm.load` could reach for the hub.
     model, _ = utils.load_model(directory, lazy=False, strict=True, trust_remote_code=False)
-    model.set_dtype(getattr(mx, dtype))  # floating tensors only, as `local-cuda` loads them
+    _cast_floats(model, dtype)
     return model
+
+
+def _cast_floats(model: Dynamic, dtype: Dtype) -> None:
+    """Cast the floating tensors to `dtype`, but those the model keeps, as `mlx_lm.convert`.
+
+    `Module.set_dtype` casts every one. Qwen3.5 keeps `A_log` as stored.
+    """
+    mx, utils = load_ml("mlx.core"), load_ml("mlx.utils")
+    target = getattr(mx, dtype)
+    casts: Dynamic = getattr(model, "cast_predicate", None)  # says which paths to cast
+
+    def cast(path: str, value: Dynamic) -> Dynamic:
+        if (casts is None or casts(path)) and mx.issubdtype(value.dtype, mx.floating):
+            return value.astype(target)
+        return value
+
+    model.update(utils.tree_map_with_path(cast, model.parameters()))
 
 
 def _log_likelihoods(model: Dynamic, sequences: Sequence[ScoredIds]) -> Dynamic:
@@ -182,6 +199,6 @@ class AppleMlxRuntime:
     def device(self) -> DeviceRecord:
         """The GPU, and macOS as the driver: Metal ships with the system."""
         info = load_ml("mlx.core").device_info()
-        return DeviceRecord(
-            gpu_name=str(info["device_name"]), driver_version=f"macOS {platform.mac_ver()[0]}"
-        )
+        # The keys depend on the device, and the job has no lock yet: never fail here.
+        name = info.get("device_name") or info.get("architecture") or _UNNAMED_GPU
+        return DeviceRecord(gpu_name=str(name), driver_version=f"macOS {platform.mac_ver()[0]}")

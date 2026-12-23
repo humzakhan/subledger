@@ -20,10 +20,13 @@ from subledger.backends.base import (
     MANIFEST_FILE,
     ArtifactManifest,
     JobHandle,
+    JobStatus,
     Predictor,
+    resolve_output_dir,
 )
 from subledger.backends.local_mlx.lineage import read_device
 from subledger.backends.local_mlx.lora import mlx_lora
+from subledger.backends.local_mlx.oom import NO_VRAM, end_killed_job
 from subledger.backends.local_mlx.runtime import AppleMlxRuntime, MlxRuntime
 from subledger.backends.torch_common.backend import TorchBackend
 from subledger.backends.torch_common.device import make_deterministic
@@ -62,7 +65,12 @@ METHODS: Final[Mapping[str, Method]] = mlx_methods(AppleMlxRuntime())
 
 @functools.cache
 def probe_metal() -> str | None:
-    """Import MLX and PyTorch in a subprocess and say why Metal cannot run, or None. Cached."""
+    """Import MLX and PyTorch in a subprocess and say why Metal cannot run, or None. Cached.
+
+    A negative answer is cached too: it comes from the hardware or the installed packages, which
+    a running process does not see change, and each probe starts a new interpreter. So a repaired
+    install needs a restart. A probe that does not finish raises, and is not cached.
+    """
     done = subprocess.run(  # noqa: S603 - this interpreter and a fixed program, no shell
         [sys.executable, "-P", "-c", _PROBE],
         capture_output=True,
@@ -99,6 +107,18 @@ class LocalMlxBackend(TorchBackend):
     @override
     def not_ready_reason(self) -> str | None:
         return _not_ready_reason()
+
+    @override
+    def status(self, handle: JobHandle) -> JobStatus:
+        """As the torch backends, and a worker that Metal killed is `insufficient_vram`."""
+        found = super().status(handle)
+        if found.message != "worker_died":
+            return found
+        directory, job = self._job(handle)
+        out_dir = resolve_output_dir(self._root, job.output_dir)
+        if not end_killed_job(directory, out_dir, self.methods.values()):
+            return found
+        return found.model_copy(update={"message": NO_VRAM})
 
     @override
     def fetch_artifacts(self, handle: JobHandle, dest: Path) -> ArtifactManifest:

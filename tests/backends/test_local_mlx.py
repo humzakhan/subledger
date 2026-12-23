@@ -10,6 +10,7 @@ import ast
 import importlib
 import importlib.util
 import json
+import os
 import platform
 import socket
 import subprocess
@@ -17,10 +18,10 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar, override
 
 import pytest
-from test_local_cuda import _write_rows
 from test_torch_common import (
     EMBEDDING,
     GENERATIVE,
@@ -31,17 +32,19 @@ from test_torch_common import (
 )
 
 from subledger.backends import load_backend, read_dev_predictions, verify_manifest
-from subledger.backends.base import BackendProtocol, JobSpec, wait_for_job
+from subledger.backends.base import BackendProtocol, JobHandle, JobSpec, wait_for_job
 from subledger.backends.conformance import CONFORMANCE_CASES, WORKER_GROUP, BackendConformance
+from subledger.backends.local_cpu import jobfiles
 from subledger.backends.local_mlx import (
     METHODS,
     LocalMlxBackend,
     load_mlx_predictor,
     mlx_methods,
 )
+from subledger.backends.local_mlx import runtime as mlx_runtime
 from subledger.backends.local_mlx import worker as mlx_worker
 from subledger.backends.local_mlx.lineage import DeviceRecord, read_device
-from subledger.backends.local_mlx.runtime import ScoredIds
+from subledger.backends.local_mlx.runtime import AppleMlxRuntime, ScoredIds
 from subledger.backends.proc import spawn_detached
 from subledger.backends.torch_common import backend as torch_backend
 from subledger.backends.torch_common.backend import job_directory
@@ -55,6 +58,7 @@ from subledger.core import (
     PrivacyClass,
     PrivacyPolicy,
     SubledgerError,
+    canonical_json,
     enforce_privacy,
     sha256_file,
 )
@@ -83,6 +87,20 @@ _CASES = [
     pytest.param(case, id=case, marks=() if case in _CPU_CASES else pytest.mark.gpu)
     for case in CONFORMANCE_CASES
 ]
+
+# Invented merchants for the real-weight runs, two per label.
+_MERCHANTS = (
+    ("CAFE ORCHID", "meals"),
+    ("PAPERTRAIL SUPPLY", "office_supplies"),
+    ("NIMBUS SOFTWARE SUB", "software"),
+    ("METRO RAIL TICKET", "travel"),
+    ("HARBOR UTILITIES", "utilities"),
+    ("LANTERN NOODLE BAR", "meals"),
+    ("QUILL AND STAPLE CO", "office_supplies"),
+    ("CLOUDFERN HOSTING", "software"),
+    ("BLUEBIRD AIRPORT SHUTTLE", "travel"),
+    ("NORTHWIND POWER AND WATER", "utilities"),
+)
 
 # A worker with the hub switched off by its environment, no socket to open or look up, and no
 # way to import `mlx_embeddings`. `runtime` is `None`, the real MLX, or the stand-in.
@@ -227,6 +245,27 @@ def _fake_backend(
     return backend, root, ModelSource(registry, cache)
 
 
+def _write_learnable_rows(root: Path, *, n_train: int, n_dev: int) -> None:
+    pa = importlib.import_module("pyarrow")
+    parquet = importlib.import_module("pyarrow.parquet")
+    (root / "inputs").mkdir(parents=True)
+    for name, start, count in (("train", 0, n_train), ("dev", n_train, n_dev)):
+        rows = [(i, *_MERCHANTS[i % len(_MERCHANTS)]) for i in range(start, start + count)]
+        table = pa.table(
+            {
+                "row_id": [f"row_{i:04d}" for i, _, _ in rows],
+                "input_json": [
+                    canonical_json({"description": f"{merchant} #{100 + i * 7}"}).decode()
+                    for i, merchant, _ in rows
+                ],
+                "label_json": [
+                    canonical_json({"category": label}).decode() for _, _, label in rows
+                ],
+            }
+        )
+        parquet.write_table(table, root / "inputs" / f"{name}.parquet")
+
+
 class _MlxConformance(BackendConformance):
     backend_name: ClassVar[str] = "local-mlx"
     method: ClassVar[str] = "lora"
@@ -292,7 +331,6 @@ def _privacy_readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         patch.setattr(platform, "machine", lambda: "arm64")
         patch.setattr(importlib.util, "find_spec", lambda _: None)  # as without the extra
         assert 'pip install "subledger[mlx]"' in str(backend.capabilities().not_ready_reason)
-    _probe_in_subprocess(tmp_path)
 
 
 @pytest.mark.parametrize("case", [*_CASES, "privacy_readiness"])
@@ -391,22 +429,109 @@ def _cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not (root / "work" / "lora" / "manifest.json").exists()
 
 
+class _Array:
+    """An MLX array, as far as a cast reads it."""
+
+    def __init__(self, dtype: str) -> None:
+        self.dtype = dtype
+
+    def astype(self, dtype: str) -> "_Array":
+        return _Array(dtype)
+
+
+class _Model:
+    """A loaded model that keeps `A_log` uncast, as mlx-lm's Qwen3.5 does."""
+
+    def __init__(self) -> None:
+        self.tree = {
+            "layers": {"A_log": _Array("float32"), "weight": _Array("float32")},
+            "steps": _Array("int32"),
+        }
+
+    @property
+    def cast_predicate(self) -> Callable[[str], bool]:
+        return lambda path: not path.endswith("A_log")
+
+    def parameters(self) -> dict[str, object]:
+        return dict(self.tree)
+
+    def update(self, tree: dict[str, object]) -> None:
+        self.tree = tree
+
+    def freeze(self) -> None: ...
+
+    def eval(self) -> None: ...
+
+
+def _map_with_path(
+    fn: Callable[[str, object], object], tree: Mapping[str, object], prefix: str = ""
+) -> dict[str, object]:
+    return {
+        key: _map_with_path(fn, value, f"{prefix}{key}.")
+        if isinstance(value, dict)
+        else fn(f"{prefix}{key}", value)
+        for key, value in tree.items()
+    }
+
+
+def _cast(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    model = _Model()
+    modules = {
+        "mlx.core": SimpleNamespace(
+            bfloat16="bfloat16",
+            floating="floating",
+            issubdtype=lambda dtype, kind: dtype.startswith(("float", "bfloat")),
+        ),
+        "mlx.utils": SimpleNamespace(tree_map_with_path=_map_with_path),
+        "mlx_lm.utils": SimpleNamespace(load_model=lambda *args, **kwargs: (model, {})),
+        "mlx_lm.tuner.utils": SimpleNamespace(load_adapters=lambda *args: None),
+    }
+    monkeypatch.setattr(mlx_runtime, "load_ml", modules.__getitem__)
+
+    AppleMlxRuntime().scorer(tmp_path, tmp_path, dtype="bfloat16")
+
+    layers = model.tree["layers"]
+    assert isinstance(layers, dict)
+    assert (layers["A_log"].dtype, layers["weight"].dtype) == ("float32", "bfloat16")
+    steps = model.tree["steps"]
+    assert isinstance(steps, _Array)
+    assert steps.dtype == "int32"
+
+
+def _device_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for info, name in (
+        ({"device_name": "Apple M4", "architecture": "applegpu_g16g"}, "Apple M4"),
+        ({"architecture": "applegpu_g16g"}, "applegpu_g16g"),
+        ({}, "Apple GPU"),
+    ):
+        core = SimpleNamespace(device_info=lambda found=info: found)
+        monkeypatch.setattr(mlx_runtime, "load_ml", lambda _, core=core: core)
+        assert AppleMlxRuntime().device().gpu_name == name
+
+
+def _readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _probe_in_subprocess(tmp_path)
+
+
 def _real_qwen(
+    model_id: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     record_property: Callable[[str, object], None],
 ) -> None:
     _require_mac()
     root = tmp_path / "project"
-    _write_rows(root, n_train=160, n_dev=40)
+    _write_learnable_rows(root, n_train=160, n_dev=40)
     _use_offline_worker(monkeypatch, runtime="None")  # the real MLX
     backend = LocalMlxBackend(root, cache_dir=_REAL_CACHE)
     accuracy_bp: list[int] = []
     for attempt in ("first", "second"):
-        spec = _spec(root, params={"max_length": 64, "epochs": 2}, output=attempt)
+        spec = _spec(
+            root, base_model=model_id, params={"max_length": 64, "epochs": 2}, output=attempt
+        )
         dest = root / "artifacts" / attempt
 
-        manifest, log = run_job(backend, spec, dest, timeout_s=900)
+        manifest, log = run_job(backend, spec, dest, timeout_s=1800)
 
         assert {entry.path for entry in manifest.files} == _FILES
         assert {"mlx", "mlx-lm", "torch", "transformers"} <= set(manifest.library_versions)
@@ -435,7 +560,11 @@ def _real_qwen(
     [
         pytest.param("offline_lineage", marks=pytest.mark.xdist_group(WORKER_GROUP)),
         pytest.param("cancel", marks=pytest.mark.xdist_group(WORKER_GROUP)),
-        pytest.param("real_qwen", marks=pytest.mark.gpu),
+        "readiness",
+        "cast",
+        "device_name",
+        pytest.param("qwen3.5-0.8b", marks=pytest.mark.gpu),
+        pytest.param("qwen3.5-2b", marks=pytest.mark.gpu),
     ],
 )
 def test_req_009_37_lora_offline_lineage(
@@ -446,21 +575,24 @@ def test_req_009_37_lora_offline_lineage(
 ) -> None:
     """REQ-009-37: The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and
     qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights
-    as REQ-009-35 requires."""
-    if case == "offline_lineage":
-        _offline_lineage(tmp_path, monkeypatch)
-    elif case == "cancel":
-        _cancel(tmp_path, monkeypatch)
+    as REQ-009-35 requires. An out-of-memory error from Metal or MPS MUST end the job `failed`
+    with reason `insufficient_vram` and remove its partial files; its readiness check MUST NOT
+    import `torch` or `mlx` in the calling process."""
+    stand_in = {
+        "offline_lineage": _offline_lineage,
+        "cancel": _cancel,
+        "readiness": _readiness,
+        "cast": _cast,
+        "device_name": _device_name,
+    }
+    if case in stand_in:
+        stand_in[case](tmp_path, monkeypatch)
     else:
-        _real_qwen(tmp_path, monkeypatch, record_property)
+        _real_qwen(case, tmp_path, monkeypatch, record_property)
 
 
-@pytest.mark.xdist_group(WORKER_GROUP)
-def test_req_009_37_metal_oom_is_insufficient_vram(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """REQ-009-37: An out-of-memory error from Metal or MPS MUST end the job `failed` with reason
-    `insufficient_vram` and remove its partial files."""
+def _caught_out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The error reaches the worker as an exception."""
     metal = "[metal::malloc] Attempting to allocate 9 bytes which is greater than the maximum"
     mps = "MPS backend out of memory (MPS allocated: 1 GB)"
     cases = (
@@ -478,6 +610,63 @@ def test_req_009_37_metal_oom_is_insufficient_vram(
         assert not (root / "work" / "lora" / "manifest.json").exists()
         if reason == "insufficient_vram":
             assert not (root / "work" / "lora").exists()  # the half-written adapter is gone
+
+
+def _killed_out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """MLX aborts the worker: no `done.json`, no lock, and only its log says why."""
+    abort = (
+        "libc++abi: terminating due to uncaught exception of type std::runtime_error: [METAL] "
+        "Command buffer execution failed: Insufficient Memory "
+        "(00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)\n"
+    )
+    backend = LocalMlxBackend(tmp_path)
+    cases = (
+        ("0" * 16, abort, "insufficient_vram"),
+        ("1" * 16, "Killed: 9\n", "worker_died"),
+    )
+    for digits, log, reason in cases:
+        handle = JobHandle(backend="local-mlx", handle_id=f"mx_{digits}")
+        directory = job_directory(tmp_path, "local-mlx", handle.handle_id)
+        directory.mkdir(parents=True)
+        output = f"work/{digits}"
+        jobfiles.write_job(directory, jobfiles.Job(output_dir=output, max_accepted_error="0.02"))
+        out_dir = tmp_path / output
+        out_dir.mkdir(parents=True)
+        (out_dir / "adapters.safetensors").write_bytes(b"partial")
+        (out_dir / "adapter_config.json").write_bytes(b"{}")
+        (directory / "worker.log").write_text(log, encoding="utf-8")
+        later = out_dir / "model.json"  # written after the worker died, so not its file
+        later.write_bytes(b"{}")
+        after = (directory / "worker.log").stat().st_mtime_ns + 10**10
+        os.utime(later, ns=(after, after))
+
+        status = backend.status(handle)
+
+        assert (status.state, status.message) == ("failed", reason)
+        assert backend.status(handle) == status
+        partial = {"adapters.safetensors", "adapter_config.json"}
+        left = {path.name for path in out_dir.iterdir()}
+        assert left == (
+            {"model.json"} if reason == "insufficient_vram" else partial | {"model.json"}
+        )
+        with pytest.raises(SubledgerError) as caught:
+            backend.fetch_artifacts(handle, tmp_path / "artifacts")
+        assert caught.value.code is ErrorCode.E_JOB_FAILED
+        assert reason in caught.value.message
+
+
+@pytest.mark.parametrize(
+    "case", [pytest.param("caught", marks=pytest.mark.xdist_group(WORKER_GROUP)), "killed"]
+)
+def test_req_009_37_metal_oom_is_insufficient_vram(
+    case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-009-37: An out-of-memory error from Metal or MPS MUST end the job `failed` with reason
+    `insufficient_vram` and remove its partial files."""
+    if case == "caught":
+        _caught_out_of_memory(tmp_path, monkeypatch)
+    else:
+        _killed_out_of_memory(tmp_path, monkeypatch)
 
 
 def _never_imported() -> None:
@@ -530,7 +719,7 @@ def _worker_device(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def _real_embedding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _require_mac()
     root = tmp_path / "project"
-    _write_rows(root, n_train=60, n_dev=40)
+    _write_learnable_rows(root, n_train=60, n_dev=40)
     _use_offline_worker(monkeypatch, runtime="None")  # `mlx_embeddings` cannot be imported
     backend = LocalMlxBackend(root, cache_dir=_REAL_CACHE)
     source = ModelSource(cache_dir=_REAL_CACHE)
