@@ -1,16 +1,23 @@
 """The conformance suite that every backend passes (SPEC-009 1.5, cases C-01 to C-14).
 
-A backend passes when a subclass of `BackendConformance` passes under pytest. For a registered
-backend the subclass only names it and a training method:
+A backend passes when every case of `CONFORMANCE_CASES` passes on a subclass of
+`BackendConformance`. For a registered backend the subclass only names it and a training method,
+and its test module runs each case as its own test:
 
-    class TestLocalCudaConformance(BackendConformance):
+    class Cuda(BackendConformance):
         backend_name = "local-cuda"
         method = "embedding_head"
 
-Override `make_backend`, `make_job_spec` or `params` when the backend needs more. A backend that
-is not installed, or whose capabilities say it is not ready (no GPU, no extra), skips the cases
-that need it to run. All data is synthetic. This module needs pytest; nothing in the package
-imports it.
+    pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
+    @pytest.mark.parametrize("case", CONFORMANCE_CASES)
+    def test_conformance(case: str, tmp_path: Path) -> None:
+        getattr(Cuda(), case)(tmp_path)
+
+Override `make_backend`, `make_job_spec` or `params` when the backend needs more. A name that
+`list_backends()` does not know fails the suite. A case is skipped only when the backend's extra is
+not installed or its capabilities say it is not ready (no GPU). All data is synthetic. This module
+needs pytest; nothing in the package imports it.
 """
 
 # ruff: noqa: S101 - a pytest suite: `assert` is how a case fails
@@ -19,7 +26,7 @@ import importlib
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Final
 
 import pytest
 
@@ -33,7 +40,7 @@ from subledger.backends.base import (
     JobStatus,
     verify_manifest,
 )
-from subledger.backends.registry import load_backend
+from subledger.backends.registry import list_backends, load_backend
 from subledger.core import (
     CORE_NETWORK_ALLOWLIST,
     Destination,
@@ -47,7 +54,10 @@ from subledger.core import (
     sha256_file,
 )
 
-__all__ = ["BackendConformance"]
+__all__ = ["CONFORMANCE_CASES", "WORKER_GROUP", "BackendConformance"]
+
+# The `xdist_group` of every test that starts worker processes, so host load cannot time it out.
+WORKER_GROUP: Final = "backend-workers"
 
 _POLL_SECONDS = 0.05
 _LABELS = ("meals", "office_supplies", "software", "travel", "utilities")
@@ -86,13 +96,25 @@ def _snapshot(root: Path) -> dict[Path, tuple[int, int]]:
     } | {path: (0, 0) for path in root.rglob("*") if path.is_dir()}
 
 
+def _extra_missing(err: SubledgerError) -> bool:
+    """True when the backend says so itself, or a third-party module is not installed. A broken
+    entry point (a wrong module or attribute name in Subledger) is a failure, not a skip."""
+    cause = err.__cause__
+    if cause is None:
+        return True
+    if not isinstance(cause, ModuleNotFoundError) or cause.name is None:
+        return False
+    return cause.name.split(".")[0] != "subledger"
+
+
 class BackendConformance:
     """Subclass this. `backend_name` and `method` are required."""
 
     backend_name: ClassVar[str]
     method: ClassVar[str]
     base_model: ClassVar[str] = "none"
-    params: ClassVar[Mapping[str, bool | int | str]] = {}
+    # Added to the default params, or replacing them. A value of None removes the key.
+    params: ClassVar[Mapping[str, bool | int | str | None]] = {}
     slow_rows: ClassVar[int] = 100_000
     timeout_seconds: ClassVar[float] = 120.0
 
@@ -110,6 +132,14 @@ class BackendConformance:
         train, dev = inputs / "train.parquet", inputs / "dev.parquet"
         _write_rows(train, self.slow_rows if slow else _TINY_ROWS)
         _write_rows(dev, _DEV_ROWS)
+        defaults: dict[str, bool | int | str] = {
+            "text_fields": "description",
+            "label_field": "category",
+            "labels_json": canonical_json(list(_LABELS)).decode(),
+            "payee_field": "description",
+            "max_accepted_error": "0.1",
+        }
+        merged = {**defaults, **self.params}
         return JobSpec(
             schema_version=1,
             run_id="run_conformance",
@@ -120,14 +150,7 @@ class BackendConformance:
             backend=self.backend_name,
             base_model=self.base_model,
             method=self.method,
-            params={
-                "text_fields": "description",
-                "label_field": "category",
-                "labels_json": canonical_json(list(_LABELS)).decode(),
-                "payee_field": "description",
-                "max_accepted_error": "0.1",
-                **self.params,
-            },
+            params={key: value for key, value in merged.items() if value is not None},
             dataset_hash=f"dh_{name}",
             train_path=train.relative_to(self.allowed_root).as_posix(),
             dev_path=dev.relative_to(self.allowed_root).as_posix(),
@@ -145,10 +168,12 @@ class BackendConformance:
     def _open(self, tmp_path: Path) -> BackendProtocol:
         self.allowed_root = tmp_path / "project"
         self.allowed_root.mkdir(parents=True, exist_ok=True)
+        known = list_backends()
+        assert self.backend_name in known, f"unknown backend {self.backend_name!r}, known: {known}"
         try:
             return self.make_backend(tmp_path)
         except SubledgerError as err:
-            if err.code is not ErrorCode.E_BACKEND_UNAVAILABLE:
+            if err.code is not ErrorCode.E_BACKEND_UNAVAILABLE or not _extra_missing(err):
                 raise
             pytest.skip(f"{self.backend_name}: {err.message}")
 
@@ -342,3 +367,8 @@ class BackendConformance:
                     local_only, destination.model_copy(update={"requires_network": True})
                 )
             assert caught.value.code is ErrorCode.E_PRIVACY_REFUSED
+
+
+CONFORMANCE_CASES: Final = tuple(
+    sorted(name for name in vars(BackendConformance) if name.startswith("test_conf_"))
+)
