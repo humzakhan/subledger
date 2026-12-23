@@ -294,6 +294,32 @@ def test_req_001_43_new_tables_and_upgrade(tmp_path: Path) -> None:
         name: (columns, []) for name, columns in _M1_COLUMNS.items()
     }
 
+    # Identical runs share a `report_id`, so receipts are keyed by `(report_id, run_id)`, and each
+    # fresh score replaces the receipt of its key.
+    store = make_project(tmp_path / "receipts").protected()
+    first = Receipt(
+        report_id="rp_0",
+        task=TASK,
+        run_id="run_1",
+        project_id="prj_0",
+        holdout_hash="hh_0",
+        scorer_hash="sc_0",
+        report_sha256="0" * 64,
+        artifact_sha256="1" * 64,
+        threshold=None,
+    )
+    second = first.model_copy(update={"run_id": "run_2", "artifact_sha256": "2" * 64})
+    store.write_receipt(first)
+    store.write_receipt(second)
+    assert store.get_receipt(report_id="rp_0", run_id="run_1") == first
+    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second
+    assert store.get_receipt(report_id="rp_0", run_id="run_3") is None
+
+    rescored = first.model_copy(update={"scorer_hash": "sc_1"})
+    store.write_receipt(rescored)
+    assert store.get_receipt(report_id="rp_0", run_id="run_1") == rescored
+    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second
+
 
 def test_req_006_15_filter_excluded_picks_the_key_of_the_frozen_split(tmp_path: Path) -> None:
     """REQ-006-15 (store method): `ProtectedStore.filter_excluded` returns booleans only. The
@@ -345,31 +371,3 @@ def test_req_010_14_user_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert user_cache_dir("subledger") == Path(platformdirs.user_cache_dir("subledger"))
     assert user_cache_dir("subledger").is_relative_to(local)
     assert user_cache_dir("subledger") != user_data_dir()
-
-
-def test_req_001_43_receipts_keyed_by_report_and_run(tmp_path: Path) -> None:
-    """REQ-001-43, SPEC-007 section 1.6: identical runs share a `report_id`, so receipts are keyed
-    by `(report_id, run_id)`, and each fresh score replaces the receipt of its key."""
-    store = make_project(tmp_path).protected()
-    first = Receipt(
-        report_id="rp_0",
-        task=TASK,
-        run_id="run_1",
-        project_id="prj_0",
-        holdout_hash="hh_0",
-        scorer_hash="sc_0",
-        report_sha256="0" * 64,
-        artifact_sha256="1" * 64,
-        threshold=None,
-    )
-    second = first.model_copy(update={"run_id": "run_2", "artifact_sha256": "2" * 64})
-    store.write_receipt(first)
-    store.write_receipt(second)
-    assert store.get_receipt(report_id="rp_0", run_id="run_1") == first
-    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second
-    assert store.get_receipt(report_id="rp_0", run_id="run_3") is None
-
-    rescored = first.model_copy(update={"scorer_hash": "sc_1"})
-    store.write_receipt(rescored)
-    assert store.get_receipt(report_id="rp_0", run_id="run_1") == rescored
-    assert store.get_receipt(report_id="rp_0", run_id="run_2") == second

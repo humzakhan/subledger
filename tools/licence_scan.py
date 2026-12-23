@@ -6,8 +6,9 @@ skip (`licence_metadata_missing`). A package that only another platform can inst
 `name==version` allowlist entry with its licence, read at the source (`licence_unreviewed`).
 
 AGPL, GPL (not LGPL) and a missing licence fail. A missing licence, a proprietary one and an
-unknown `LicenseRef-` pass only with a reviewed `name==version` entry (ADR-025). The allowlist may
-exempt a GPL package by name. It never exempts an AGPL package.
+unknown `LicenseRef-` pass only with a reviewed `name==version` entry (ADR-025), and for the last
+two that entry's note must cite an ADR. The allowlist may exempt a GPL package by name. It never
+exempts an AGPL package.
 
 An NVIDIA-licensed package (ADR-022) passes only with a `name==version` entry that cites ADR-022,
 and only when it is reachable from the `cuda` extra and no other dependency group.
@@ -40,6 +41,7 @@ _LICENCE_REF = re.compile(r"LicenseRef-", re.IGNORECASE)
 _NVIDIA = re.compile(r"NVIDIA", re.IGNORECASE)
 _NVIDIA_EXTRA = "cuda"
 _NVIDIA_ADR = "ADR-022"
+_ADR_CITATION = re.compile(r"ADR-\d{3}")
 _LICENCE_FIELD_PREFIX_CHARS = 200  # a long `License` field is the licence text, not a name
 _NO_LICENCE_VALUES = frozenset({"", "unknown", "none", "n/a"})
 _VERSION_VARIABLES = frozenset({"python_version", "python_full_version"})
@@ -91,7 +93,8 @@ def parse_allowlist(text: str) -> dict[str, str]:
     """Parse the allowlist. Blank lines and `#` comments are ignored.
 
     `name: review note` exempts a GPL licence. `name==version: licence | review note` records a
-    licence read at the source, and admits one that is missing, proprietary or a `LicenseRef-`.
+    licence read at the source, and admits one that is missing. It admits one that is proprietary
+    or a `LicenseRef-` only when the note cites an ADR.
     """
     allowed: dict[str, str] = {}
     for number, raw in enumerate(text.splitlines(), start=1):
@@ -255,10 +258,11 @@ def _meaningful(licences: list[str]) -> list[str]:
     return [value for value in licences if value.strip().lower() not in _NO_LICENCE_VALUES]
 
 
-def _classify(licences: list[str], *, pinned: bool) -> str | None:
+def _classify(licences: list[str], *, cited: bool) -> str | None:
     """Return the failure code for a licence list, or None when it is acceptable.
 
-    `pinned` says that a reviewed `name==version` line covers this package.
+    `cited` says that a reviewed `name==version` line covers this package and that its note cites
+    an ADR.
     """
     meaningful = _meaningful(licences)
     if not meaningful:
@@ -267,9 +271,9 @@ def _classify(licences: list[str], *, pinned: bool) -> str | None:
         return "licence_agpl"
     if any(_GPL.search(value) for value in meaningful):
         return "licence_gpl"
-    if not pinned and any(_PROPRIETARY.search(value) for value in meaningful):
+    if not cited and any(_PROPRIETARY.search(value) for value in meaningful):
         return "licence_proprietary"
-    if not pinned and any(_LICENCE_REF.search(value) for value in meaningful):
+    if not cited and any(_LICENCE_REF.search(value) for value in meaningful):
         return "licence_unknown"
     return None
 
@@ -326,7 +330,8 @@ def _licence_finding(
             detail = f"reachable without the {_NVIDIA_EXTRA} extra"
             return Finding("licence_nvidia", name, version, detail)
 
-    code = _classify(licences, pinned=pin is not None)
+    cited = pin is not None and _ADR_CITATION.search(pin.partition("|")[2]) is not None
+    code = _classify(licences, cited=cited)
     if code is None or (code == "licence_gpl" and _normal(name) in allowlist):
         return None
     return Finding(code, name, version)
