@@ -90,6 +90,9 @@ class Lineage(BaseModel):
     dataset_hash: str
     recipe_id: str; backend: str; method: str
     artifact_manifest_sha256: str
+    library_versions: dict[str, str] = {}          # M1: recorded at training time (REQ-007-46)
+    gpu_name: str | None = None; driver_version: str | None = None   # None for a job that used no GPU
+    seeds: dict[str, int] = {}
     # No run_id, job_id, absolute path or timestamp: report_id is computed over a body without them (REQ-007-15).
 
 class Report(BaseModel):                           # extra="forbid"
@@ -227,7 +230,7 @@ CREATE TABLE receipts(report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEX
 - **REQ-007-14** `[M0 · S-M0-07]` `Report.evidence` MUST be `smoke` when any holdout row has provenance `synthetic`, `promotable` MUST be false whenever `evidence` is `smoke` or the gate failed, a smoke report MUST carry the `smoke_evidence` warning, and `report.md` MUST have the line order in section 1.3.
 - **REQ-007-15** `[M0 · S-M0-07]` `report_id` MUST be computed over a body that holds no `run_id`, `job_id`, `generated_at` or absolute path, so two `eval.run` calls on the same holdout and the same trained artifacts MUST give the same `report_id` and the same metrics. Replaying a stored protected score MUST NOT charge the quota again (REQ-007-03).
 - **REQ-007-16** `[withdrawn]` Withdrawn, merged into REQ-007-14. The ID stays so links and tests keep resolving.
-- **REQ-007-17** `[M1 · S-M1-05]` `Lineage` MUST be complete: every field set, except `cost_usd` which is `None` only when the job had no cost record. Trigger: the first report shown to a person other than the owner, or the first promotion.
+- **REQ-007-17** `[M1 · S-M1-05]` `Lineage` MUST be complete: every field set, with `library_versions`, `gpu_name`, `driver_version` and `seeds` copied from the candidate's artifact manifest, except `cost_usd`, which is `None` only when the job had no cost record, and `gpu_name` and `driver_version`, which are `None` only for a job that used no GPU. Trigger: the first report shown to a person other than the owner, or the first promotion.
 - **REQ-007-18** `[withdrawn]` Withdrawn, merged into ADR-019 (metrics may be floats). The ID stays so links and tests keep resolving.
 - **REQ-007-19** `[M1 · S-M1-05]` `promote` MUST read the confirmation from `/dev/tty`, MUST refuse with `E_APPROVAL_REQUIRED` when `/dev/tty` cannot be opened or when the typed text is not exactly `promote <run_id>`, and MUST NOT read stdin for the confirmation. Trigger: the first real gate pass (ADR-017: one human-only step, no token).
 - **REQ-007-20** `[M1 · S-M1-05]` The audit row in `approvals` MUST hold the SHA-256 of a random record id, `(task, run_id, report_id)` and `confirmed_at` only, and no value from it MUST ever be accepted as authority by any command. Trigger: the first real gate pass (ADR-017).
@@ -240,7 +243,7 @@ CREATE TABLE receipts(report_id TEXT PRIMARY KEY, task TEXT NOT NULL, run_id TEX
 - **REQ-007-27** `[M1]` An explicit `designated` evidence class MUST exist, MUST require the single human step of ADR-017 to set, and MUST make a gate-passing report promotable.
 - **REQ-007-28** `[M1]` `Report.teacher_margin` MUST be computed only when the task has a teacher and the teacher may see the data (privacy class not `local_only`), MUST gate on `gate.teacher_margin` when set, and MUST be absent for `local_only` tasks. OUT-01 is stated as beating the baselines on a real holdout; the teacher line is extra (ADR-019).
 - **REQ-007-29** `[M0 · S-M0-07]` Every `Report` MUST carry `tier` (`T1` after a carve, `T0` otherwise) and `scorer_hash` (SHA-256 over the bytes of `src/subledger/scoring/*.py` in name order), and the first line of `report.md` MUST name the tier. A `real` gate pass below T2 MUST say on that first line that an agent in the loop is not isolated from the holdout.
-- **REQ-007-30** `[M0 · S-M0-07]` Every `Report` MUST list the three comparators (`majority`, `keyword_rules`, `payee_lookup`) in `baselines` and the serving rung `tfidf_logreg` separately as `candidate`, each scored on the same holdout rows with its metrics, intervals and `automation` block, and `gate_inputs.comparators` MUST list the comparator IDs.
+- **REQ-007-30** `[M0 · S-M0-07]` Every `Report` MUST list the three comparators (`majority`, `keyword_rules`, `payee_lookup`) in `baselines` and the serving rung `tfidf_logreg` separately as `candidate`, each scored on the same holdout rows with its metrics, intervals and `automation` block, and `gate_inputs.comparators` MUST list the comparator IDs. From M1 the candidate is the one of REQ-007-42.
 - **REQ-007-31** `[M0 · S-M0-07]` `accuracy_at_coverage` MUST be computed at the frozen dev threshold as in section 1.2 (accuracy among accepted rows), MUST report `n_accepted`, `n_review`, `achieved_coverage` and `accepted_errors`, MUST NOT count a review row as an error, and a run with all-equal confidences and one with shifted confidences MUST give the counts the same `decide` function gives `predict run`.
 - **REQ-007-32** `[M0 · S-M0-07]` `eval.run` MUST score against the gate, metric and split frozen at carve, and MUST fail with `E_GATE_FAILED` and the message "gate changed since lock" when the current `task.yaml` hashes differently from the frozen `spec_hash`, or when the run's `task_spec_hash` differs from it (message "run trained under another spec", R-09 F-09-09), without reading any holdout row or using quota.
 - **REQ-007-33** `[M0 · S-M0-07]` `model.promote` MUST apply the precedence table of section 1.6 rows 1 to 5 (M0 form): no report gives `E_RUN_NOT_FOUND`; smoke evidence gives `E_GATE_EVIDENCE_NOT_REAL` (exit 4) even when the gate also failed; a failed real gate gives `E_GATE_FAILED` (exit 4); a stale report gives `E_GATE_FAILED`; any other run gives `E_APPROVAL_REQUIRED` (exit 6). It MUST carry the report's warnings (including `smoke_evidence`) in every failed envelope, MUST NEVER insert a `champions` row or read a token or terminal in M0, and each case MUST have a test with a fixed expected code.
@@ -256,9 +259,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-007-41** `[M1 · S-M1-05]` On Windows, `promote` MUST open `CONIN$` and `CONOUT$` where REQ-007-19 and REQ-007-35 say `/dev/tty`, with the same typed text, MUST NOT read stdin, and MUST refuse with `E_APPROVAL_REQUIRED` when either cannot be opened (ADR-023).
 - **REQ-007-42** `[M1 · S-M1-05]` The report `candidate` MUST be the `serving_rung` recorded in the run config (any implemented rung, `tfidf_logreg` by default), scored through its registered predictor with its dev threshold, against the same three comparators; this replaces the fixed candidate of REQ-007-30.
-- **REQ-007-43** `[M1 · S-M1-05]` `eval run` MUST stamp `T2` only when the protected store records an agent user whose identity differs from the process user and the store is owned by the process user with mode 0700, and MUST never stamp `T2` on native Windows (ADR-024).
+- **REQ-007-43** `[M1 · S-M1-05]` `eval run` MUST stamp `T2` only when all of these hold at run time: the protected store records an agent user whose identity differs from the process user; the store is owned by the process user with mode 0700; the agent uid is in none of the groups `admin`, `sudo` and `wheel` and cannot write the guard's interpreter or any directory on its path; and, on WSL, there is no `WSLInterop*` binfmt_misc entry and no Windows drive mount (type `drvfs`, or `9p` or `virtiofs` that names `drvfs`). A fact that cannot be read MUST count against `T2`, and native Windows MUST never be stamped `T2` (ADR-024).
 - **REQ-007-44** `[M1 · S-M1-05]` With `SUBLEDGER_AGENT=1`, `promote` MUST refuse with `E_APPROVAL_REQUIRED` even when a console opens. Row 5 of the M0 precedence table (REQ-007-33) is replaced by the M1 promotion of REQ-007-35.
 - **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first, MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
+- **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
 
 ## 3 Acceptance
 
@@ -297,6 +301,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-43** `[REQ-007-43]` `tests/scoring/test_tier.py::test_req_007_43_t2_stamp_rules`
 - **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
 - **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
+- **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
 
 ## 4 Failure modes
 
