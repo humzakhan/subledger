@@ -7,6 +7,7 @@ without the `mlx` extra: on a Mac, missing weights fail them (`subledger model f
 """
 
 import ast
+import dataclasses
 import importlib
 import importlib.util
 import json
@@ -41,6 +42,7 @@ from subledger.backends.local_mlx import (
 )
 from subledger.backends.local_mlx import worker as mlx_worker
 from subledger.backends.local_mlx.lineage import DeviceRecord, read_device
+from subledger.backends.local_mlx.oom import report_out_of_memory
 from subledger.backends.local_mlx.runtime import ScoredIds
 from subledger.backends.proc import spawn_detached
 from subledger.backends.torch_common import backend as torch_backend
@@ -113,13 +115,16 @@ class _FakeSession:
 
     num_layers = 1
 
-    def __init__(self, record: dict[str, object], step_seconds: float) -> None:
+    def __init__(self, record: dict[str, object], step_seconds: float, error: str) -> None:
+        self._error = error
         self._record = record
         self._step_seconds = step_seconds
         self._batches: list[list[list[int]]] = []  # per batch, per group: [rows, ids, scored]
 
     def step(self, groups: Sequence[Sequence[ScoredIds]], batch_size: int) -> float:
         time.sleep(self._step_seconds)
+        if self._error:
+            raise RuntimeError(self._error)
         shapes: list[list[int]] = []
         for group in groups:
             sizes = {(len(ids), scored) for ids, scored in group}
@@ -143,7 +148,8 @@ class FakeRuntime:
 
     libraries = ("pydantic",)  # any installed distribution: `mlx` is not one off a Mac
 
-    def __init__(self, step_seconds: float = 0) -> None:
+    def __init__(self, step_seconds: float = 0, error: str = "") -> None:
+        self._error = error
         self._step_seconds = step_seconds
 
     def train_session(
@@ -158,7 +164,7 @@ class FakeRuntime:
         assert (weights_dir / "model.safetensors").is_file()  # the local, fetched copy
         record = {"lora": dict(lora_parameters), "learning_rate": learning_rate, "seed": seed}
         record["dtype"] = dtype
-        return _FakeSession(record, self._step_seconds)
+        return _FakeSession(record, self._step_seconds, self._error)
 
     def scorer(self, weights_dir: Path, adapter_dir: Path, *, dtype: str) -> _FakeScorer:
         assert dtype == "bfloat16"  # what the job recorded
@@ -208,7 +214,7 @@ def _require_mac() -> None:
 
 
 def _fake_backend(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, step_seconds: float = 0
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, step_seconds: float = 0, error: str = ""
 ) -> tuple[LocalMlxBackend, Path, ModelSource]:
     """A backend over the tiny models whose offline worker runs on the stand-in."""
     for name in ("torch", "transformers", "tokenizers", "safetensors"):
@@ -216,7 +222,7 @@ def _fake_backend(
     registry, cache = tiny_models(tmp_path / "models")
     root = tmp_path / "project"
     write_split_pair(root / "inputs")
-    _use_offline_worker(monkeypatch, runtime=f"FakeRuntime({step_seconds})")
+    _use_offline_worker(monkeypatch, runtime=f"FakeRuntime({step_seconds}, {error!r})")
     backend = LocalMlxBackend(root, registry_path=registry, cache_dir=cache)
     monkeypatch.setattr(backend, "not_ready_reason", lambda: None)  # no Apple GPU is needed
     return backend, root, ModelSource(registry, cache)
@@ -237,6 +243,29 @@ class _MlxConformance(BackendConformance):
         if importlib.util.find_spec("transformers") is not None:
             registry, cache = tiny_models(models)
         return LocalMlxBackend(self.allowed_root, registry_path=registry, cache_dir=cache)
+
+
+def _probe_in_subprocess(tmp_path: Path) -> None:
+    """As on a Mac with the extra, so that the check reaches the probe."""
+    code = (
+        "import importlib.util, platform, sys\n"
+        "from pathlib import Path\n"
+        "from subledger.backends import load_backend\n"
+        "from subledger.backends.local_mlx import probe_metal\n"
+        "backend = load_backend('local-mlx', project_root=Path(sys.argv[1]))\n"
+        "platform.system = lambda: 'Darwin'\n"
+        "platform.machine = lambda: 'arm64'\n"
+        "importlib.util.find_spec = lambda name, package=None: True\n"
+        "assert backend.capabilities() == backend.capabilities()\n"
+        "info = probe_metal.cache_info()\n"
+        "assert (info.misses, info.hits) == (1, 1), info\n"
+        "loaded = sorted(m for m in sys.modules if m.split('.')[0] in ('torch', 'mlx'))\n"
+        "assert not loaded, loaded\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path)], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def _privacy_readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -264,6 +293,7 @@ def _privacy_readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         patch.setattr(platform, "machine", lambda: "arm64")
         patch.setattr(importlib.util, "find_spec", lambda _: None)  # as without the extra
         assert 'pip install "subledger[mlx]"' in str(backend.capabilities().not_ready_reason)
+    _probe_in_subprocess(tmp_path)
 
 
 @pytest.mark.parametrize("case", [*_CASES, "privacy_readiness"])
@@ -362,6 +392,27 @@ def _cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not (root / "work" / "lora" / "manifest.json").exists()
 
 
+def _out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    refused = "[metal::malloc] Attempting to allocate 9 bytes which is greater than the maximum"
+    for error, message in ((refused, "insufficient_vram"), ("shapes differ", "RuntimeError")):
+        backend, root, _ = _fake_backend(tmp_path / message, monkeypatch, error=error)
+
+        handle = backend.submit(_spec(root))
+        status = wait_for_job(backend, handle, timeout_s=240, poll_s=0.1)
+
+        assert (status.state, status.message) == ("failed", message)
+        assert not (root / "work" / "lora" / "manifest.json").exists()
+        if message == "insufficient_vram":
+            assert not (root / "work" / "lora").exists()
+
+    def on_mps(_: object) -> dict[str, int]:  # the embedding head runs torch
+        raise RuntimeError("MPS backend out of memory (MPS allocated: 1 GB)")
+
+    method = report_out_of_memory(dataclasses.replace(EMBEDDING_HEAD, train=on_mps))
+    with pytest.raises(importlib.import_module("torch").OutOfMemoryError):
+        method.train(None)
+
+
 def _real_qwen(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -406,6 +457,7 @@ def _real_qwen(
     [
         pytest.param("offline_lineage", marks=pytest.mark.xdist_group(WORKER_GROUP)),
         pytest.param("cancel", marks=pytest.mark.xdist_group(WORKER_GROUP)),
+        pytest.param("out_of_memory", marks=pytest.mark.xdist_group(WORKER_GROUP)),
         pytest.param("real_qwen", marks=pytest.mark.gpu),
     ],
 )
@@ -422,6 +474,8 @@ def test_req_009_37_lora_offline_lineage(
         _offline_lineage(tmp_path, monkeypatch)
     elif case == "cancel":
         _cancel(tmp_path, monkeypatch)
+    elif case == "out_of_memory":
+        _out_of_memory(tmp_path, monkeypatch)
     else:
         _real_qwen(tmp_path, monkeypatch, record_property)
 
@@ -468,7 +522,8 @@ def _worker_device(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (ran["backend"], ran["device"]) == ("local-mlx", "mps")  # torch, on MPS
     methods = ran["methods"]
     assert isinstance(methods, Mapping)
-    assert methods["embedding_head"] is EMBEDDING_HEAD  # the shared torch method
+    # The shared torch method, behind the out-of-memory guard.
+    assert methods["embedding_head"].train.__wrapped__ is EMBEDDING_HEAD.train
     assert read_device(job_dir) == FakeRuntime().device()
 
 

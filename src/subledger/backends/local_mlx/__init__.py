@@ -1,13 +1,17 @@
 """The `local-mlx` backend: `embedding_head` and `lora` jobs on an Apple GPU (SPEC-009 1.4).
 
 `embedding_head` runs with torch on MPS, and `lora` with `mlx-lm` (ADR-021). Nothing leaves the
-machine: weights come from the hash-checked model cache and the hub stays offline. The `mlx` extra
-is imported only when a capability, a job or a prediction needs it, so this package imports on
-every platform.
+machine: weights come from the hash-checked model cache and the hub stays offline. This package
+imports on every platform, and only prediction imports the `mlx` extra in the calling process:
+capabilities and `submit` ask a short subprocess whether Metal is there, once.
 """
 
+import functools
 import importlib.util
+import os
 import platform
+import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar, Final, Literal, override
@@ -25,7 +29,7 @@ from subledger.backends.torch_common.backend import TorchBackend
 from subledger.backends.torch_common.device import make_deterministic
 from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
 from subledger.backends.torch_common.method import Method, load_method_predictor
-from subledger.backends.torch_common.ml import load_ml
+from subledger.backends.torch_common.ml import OFFLINE_ENV
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, SubledgerError, atomic_write_bytes, canonical_json
 
@@ -35,11 +39,17 @@ __all__ = [
     "LocalMlxBackend",
     "load_mlx_predictor",
     "mlx_methods",
+    "probe_metal",
 ]
 
 BACKEND_NAME: Final = "local-mlx"
 _MODULES: Final = ("mlx", "mlx_lm", "torch", "transformers", "tokenizers", "safetensors")
 _INSTALL_MLX: Final = 'pip install "subledger[mlx]"'
+_PROBE: Final = (
+    "import mlx.core as mx, torch; "
+    "print('metal' if mx.metal.is_available() and torch.backends.mps.is_available() else 'none')"
+)
+_PROBE_SECONDS: Final = 600  # a first import can take minutes while it is scanned
 
 
 def mlx_methods(runtime: MlxRuntime) -> Mapping[str, Method]:
@@ -50,18 +60,33 @@ def mlx_methods(runtime: MlxRuntime) -> Mapping[str, Method]:
 METHODS: Final[Mapping[str, Method]] = mlx_methods(AppleMlxRuntime())
 
 
+@functools.cache
+def probe_metal() -> str | None:
+    """Import MLX and PyTorch in a subprocess and say why Metal cannot run, or None. Cached."""
+    done = subprocess.run(  # noqa: S603 - this interpreter and a fixed program, no shell
+        [sys.executable, "-P", "-c", _PROBE],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=_PROBE_SECONDS,
+        env={**os.environ, **OFFLINE_ENV},
+    )
+    if done.returncode != 0:
+        return f"MLX or PyTorch does not load. {_INSTALL_MLX}"
+    if done.stdout.strip() != "metal":
+        return "No Metal GPU. local-mlx needs an Apple silicon GPU."
+    return None
+
+
 def _not_ready_reason() -> str | None:
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         return "local-mlx needs macOS on Apple silicon."
     if any(importlib.util.find_spec(name) is None for name in _MODULES):
         return _INSTALL_MLX
     try:
-        torch, mx = load_ml("torch"), load_ml("mlx.core")
-    except (ImportError, OSError) as err:  # OSError: a native library does not load
-        return f"MLX or PyTorch does not load ({type(err).__name__}). {_INSTALL_MLX}"
-    if not (mx.metal.is_available() and torch.backends.mps.is_available()):
-        return "No Metal GPU. local-mlx needs an Apple silicon GPU."
-    return None
+        return probe_metal()
+    except (OSError, subprocess.TimeoutExpired) as err:  # not cached: the next call asks again
+        return f"The Metal check did not finish ({type(err).__name__})."
 
 
 class LocalMlxBackend(TorchBackend):
