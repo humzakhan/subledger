@@ -41,6 +41,8 @@ _MESSAGES: Final = (
     "insufficient memory",
     "mps backend out of memory",
 )
+# An abort writes its text last. Older text in the log is not why the worker died.
+_LOG_TAIL_BYTES: Final = 64 * 1024
 
 
 def _is_metal_text(text: str) -> bool:
@@ -48,8 +50,14 @@ def _is_metal_text(text: str) -> bool:
     return any(message in lowered for message in _MESSAGES)
 
 
+def _log_tail(path: Path) -> str:
+    with path.open("rb") as file:
+        file.seek(max(path.stat().st_size - _LOG_TAIL_BYTES, 0))
+        return file.read().decode("utf-8", errors="replace")
+
+
 def end_killed_job(directory: Path, out_dir: Path, methods: Iterable[Method]) -> bool:
-    """End the job of a dead worker as out of memory, if its log says Metal ran out.
+    """End the job of a dead worker as out of memory, if its log ends saying Metal ran out.
 
     Call it for a job that is `worker_died`. It removes the partial files, records how the job
     ended and returns True. A later job may use the same `out_dir`, so only files written no
@@ -58,14 +66,14 @@ def end_killed_job(directory: Path, out_dir: Path, methods: Iterable[Method]) ->
     log = directory / jobfiles.WORKER_LOG_FILE
     if jobfiles.read_done(directory) is not None or not log.is_file():
         return False
-    if not _is_metal_text(log.read_text(encoding="utf-8", errors="replace")):
+    if not _is_metal_text(_log_tail(log)):
         return False
     died_ns = log.stat().st_mtime_ns
     names = {name for method in methods for name in method.files}
     for name in (*names, CONFIG_FILE, DEV_PREDICTIONS_FILE, MANIFEST_FILE):
         path = out_dir / name
         if path.is_file() and path.stat().st_mtime_ns <= died_ns:
-            path.unlink()
+            path.unlink(missing_ok=True)  # another `status` may be removing it too
     if out_dir.is_dir() and not any(out_dir.iterdir()):
         out_dir.rmdir()
     jobfiles.write_done(directory, jobfiles.Done(state="failed", message=NO_VRAM))

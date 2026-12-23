@@ -623,6 +623,8 @@ def _killed_out_of_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     cases = (
         ("0" * 16, abort, "insufficient_vram"),
         ("1" * 16, "Killed: 9\n", "worker_died"),
+        # Metal text that the worker got past: a long log follows, then another death.
+        ("2" * 16, abort + "rows n_train=1\n" * 8_000 + "Killed: 9\n", "worker_died"),
     )
     for digits, log, reason in cases:
         handle = JobHandle(backend="local-mlx", handle_id=f"mx_{digits}")
