@@ -1,9 +1,10 @@
 """Jobs: `job status`, `job wait`, `job events`, `job cancel` and `job list` (SPEC-013)."""
 
-from collections.abc import Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
+from typing import Final
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from subledger.api.context import open_project
 from subledger.api.features.common import (
@@ -11,17 +12,23 @@ from subledger.api.features.common import (
     Operation,
     argument,
     command,
+    flag,
     operation,
     option,
     tool,
 )
 from subledger.api.models import CommandSpec
 from subledger.core import OpResult
+from subledger.core.envelope import Envelope
+from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.types import JsonValue
 from subledger.jobs import service, store
 from subledger.jobs.events import Event, LogEvent
 from subledger.jobs.models import JobRecord
 
-__all__ = ["FEATURE", "EventList", "JobList"]
+__all__ = ["FEATURE", "EventList", "JobList", "follow_job_events"]
+
+_FOLLOW_POLL_MS: Final = 200
 
 
 class _Request(BaseModel):
@@ -40,6 +47,7 @@ class JobWaitRequest(JobRequest):
 
 class JobEventsRequest(JobRequest):
     since: int = Field(default=0, ge=0)
+    follow: bool = False  # the command line only: it streams through `follow_job_events`
 
 
 class JobListRequest(_Request):
@@ -71,14 +79,55 @@ def _wait(request: JobWaitRequest) -> OpResult[BaseModel]:
     return _record(service.wait_job(project, request.job, timeout_s=request.timeout_s))
 
 
+def _safe(event: Event) -> Event:
+    """Backend log text may quote a row: withheld, whatever the class."""
+    hidden = isinstance(event, LogEvent) and event.source == "backend"
+    return event.model_copy(update={"message": "withheld"}) if hidden else event
+
+
+def _envelope(data: dict[str, JsonValue], record: JobRecord) -> Envelope:
+    return Envelope(
+        ok=True,
+        data=data,
+        warnings=[],
+        errors=[],
+        run_id=record.run_id,
+        job_id=record.job_id,
+        cost_usd=None,
+    )
+
+
+def follow_job_events(values: Mapping[str, object]) -> Generator[Envelope]:
+    """`job events --follow`: one envelope for each event as it is read, then one with `done`
+    and the terminal state (REQ-013-23)."""
+    try:
+        request = JobEventsRequest.model_validate(values)
+        project = open_project(request.project)
+        record = service.refresh(project, request.job)
+        events = service.follow_events(project, request.job, request.since, _FOLLOW_POLL_MS)
+        for event in events:
+            yield _envelope(_safe(event).model_dump(mode="json"), record)
+        record = service.refresh(project, request.job)
+        yield _envelope({"done": True, "state": record.state.value}, record)
+    except (SubledgerError, ValidationError) as err:
+        if isinstance(err, ValidationError):  # the value is not repeated: it may be row content
+            err = SubledgerError(ErrorCode.E_VALIDATION, "A `job events` option is out of range.")
+        yield Envelope(
+            ok=False,
+            data=None,
+            warnings=[],
+            errors=[err.to_item()],
+            run_id=None,
+            job_id=None,
+            cost_usd=None,
+        )
+
+
 def _events(request: JobEventsRequest) -> OpResult[BaseModel]:
-    """The events so far. Backend log text may quote a row: withheld, whatever the class."""
+    """The events so far."""
     project = open_project(request.project)
     record = service.refresh(project, request.job)
-    events: list[Event] = []
-    for event in store.job_events(project, request.job, request.since):
-        hidden = isinstance(event, LogEvent) and event.source == "backend"
-        events.append(event.model_copy(update={"message": "withheld"}) if hidden else event)
+    events = [_safe(event) for event in store.job_events(project, request.job, request.since)]
     return OpResult(data=EventList(events=events), run_id=record.run_id, job_id=record.job_id)
 
 
@@ -130,7 +179,11 @@ FEATURE = Feature(
             "job.events",
             "List the events of a job so far. Backend log text is withheld.",
             "event-list",
-            args=(_JOB, option("--since", "int", "Only events after this seq.")),
+            args=(
+                _JOB,
+                option("--since", "int", "Only events after this seq."),
+                flag("--follow", "Print one envelope for each event until the job ends."),
+            ),
             errors=(7,),
         ),
         command(
