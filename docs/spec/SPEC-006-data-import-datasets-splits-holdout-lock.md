@@ -58,7 +58,7 @@ class ImportRequest(BaseModel):
     task: str
     file: Path                                 # .csv (UTF-8, header row, BOM allowed) or .parquet
                                                # CSV is read as RFC 4180, every field a string: the header is the first line,
-                                               # spaces are data, and a row with a different field count fails the file (M1)
+                                               # spaces are data, and a row with a different field count fails the file (M1, REQ-006-28)
     provenance: Literal["real", "synthetic"]   # required, no default
     mapping: ImportMapping | None = None
     strict: bool = False                       # M1: any quarantined row -> E_CHECK_FAILED (exit 3)
@@ -263,6 +263,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-006-26** `[M1 · S-M1-04]` `data.correct` (MCP `submit_correction`) MUST take a `row_id`, MUST apply the correction (a row that keeps the split and provenance of its source row; the post-lock exclusion rule of REQ-006-15 is not re-applied to it) only when that ID is a train or dev row already visible to the agent, MUST queue every other ID for a person without applying it, MUST decide which from the visible rows alone without reading the protected store, MUST never write to the protected store, and MUST return the same response in both cases, and MUST make an applied correction supersede its source row in `select_rows` (latest correction wins, never counted as a label conflict); the test MUST submit the same correction over neighbouring holdouts and find all observable agent state identical: `data profile` counts, `dataset_hash`, visible rows and the tool response.
 - **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value. The band compares the largest class count with the smallest over labelled rows: `very_skewed` when there are fewer than two classes or the largest is at least 10 times the smallest, else `skewed` when it is at least 3 times, else `balanced`. After carve, per-class counts cover train and dev only (REQ-006-20).
+- **REQ-006-28** `[M1 · S-M1-04]` `data.import` MUST read a CSV file as RFC 4180 with every field a string: the header MUST be the first non-blank line, so a title line above it fails the file; spaces and quotes outside a quoted field MUST be kept as data (`1, "x"` reads as ` "x"`); a quote that ends a quoted field followed by more text (`"x"y`) MUST be read as one field (`xy`); and a row whose field count differs from the header (a trailing comma on data rows only, for example) MUST fail the file with `E_VALIDATION`, a message that names the row number and both field counts, and no row text.
 
 ## 3 Acceptance
 
@@ -284,11 +285,12 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-006-19** `[REQ-006-19]` `tests/data/test_materialize.py::test_req_006_19_materialize_rules`
 - **AC-006-20** `[REQ-006-20]` `tests/data/test_profile.py::test_req_006_20_profile_has_no_holdout_label_counts`
 - **AC-006-22** `[REQ-006-22]` `tests/data/test_import.py::test_req_006_22_concurrent_imports_one_dataset`
-- **AC-006-23** `[REQ-006-23]` `tests/data/test_carve.py::test_req_006_23_carve_seals_source_and_keeps_holdout_protected`
+- **AC-006-23** `[REQ-006-23]` `tests/data/test_carve.py::test_req_006_23_carve_seals_source_and_keeps_holdout_protected`, `tests/data/test_carve.py::test_req_006_23_no_copy_of_the_source_stays_under_the_project`
 - **AC-006-24** `[REQ-006-24]` `tests/data/test_split.py::test_req_006_24_time_default_group_and_random_flag`
 - **AC-006-25** `[REQ-006-25]` `tests/data/test_carve.py::test_req_006_25_carve_resume_and_agent_real_refused`
-- **AC-006-26** `[REQ-006-26]` `tests/data/test_correct.py::test_req_006_26_correction_never_reveals_holdout`
+- **AC-006-26** `[REQ-006-26]` `tests/data/test_correct.py::test_req_006_26_correction_never_reveals_holdout`, `tests/data/test_correct.py::test_req_006_26_torn_append_does_not_block`
 - **AC-006-27** `[REQ-006-27]` `tests/data/test_profile.py::test_req_006_27_precarve_profile_is_aggregate_only`
+- **AC-006-28** `[REQ-006-28]` `tests/data/test_import.py::test_req_006_28_csv_reading_rule`
 
 ## 4 Failure modes
 
