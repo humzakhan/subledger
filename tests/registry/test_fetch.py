@@ -9,6 +9,7 @@ import urllib.error
 from email.message import Message
 from pathlib import Path
 
+import platformdirs
 import pytest
 
 import subledger
@@ -16,7 +17,7 @@ from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.registry.fetch import OpenUrl, default_cache_dir, fetch_model
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry
-from subledger.storage.binding import user_cache_dir
+from subledger.storage.binding import user_cache_dir, user_data_dir
 
 _REVISION = "b" * 40
 _FILES = {"config.json": b'{"synthetic": true}', "1_Pooling/a b.json": b"{}"}
@@ -109,6 +110,16 @@ def _check_errors(tmp_path: Path) -> None:
         assert list((tmp_path / name / ".partial").iterdir()) == [], name
 
 
+def _check_user_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The `storage` helper is the `platformdirs` cache directory, apart from the data one."""
+    local = tmp_path / "cache-home"
+    for name in ("LOCALAPPDATA", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "XDG_CACHE_HOME"):
+        monkeypatch.setenv(name, str(local))
+    assert user_cache_dir("subledger") == Path(platformdirs.user_cache_dir("subledger"))
+    assert user_cache_dir("subledger").is_relative_to(local)
+    assert user_cache_dir("subledger") != user_data_dir()
+
+
 def _check_cache_location(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`$SUBLEDGER_MODEL_CACHE` when set, otherwise the user cache directory from `storage`."""
     monkeypatch.delenv("SUBLEDGER_MODEL_CACHE", raising=False)
@@ -155,6 +166,7 @@ def test_req_010_14_fetch_pinned_and_hashed(
     assert _refusal(_registry(), cache, hub) is ErrorCode.E_CHECK_FAILED
 
     _check_errors(tmp_path)
+    _check_user_cache_dir(tmp_path, monkeypatch)
     _check_cache_location(tmp_path, monkeypatch)
 
     # A file that differs is refused and leaves nothing behind.
