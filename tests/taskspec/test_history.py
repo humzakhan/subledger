@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.core.fsio import atomic_write_bytes
 from subledger.taskspec.history import save_task
 from subledger.taskspec.loader import TaskSpecError, load_task_file, spec_hash
 from tests.taskspec.conftest import EXAMPLE
@@ -69,16 +68,36 @@ def test_req_003_23_history_is_never_lost(tmp_path: Path, monkeypatch: pytest.Mo
     assert (history / "v2.yaml").read_bytes() == by_hand
     assert sorted(p.name for p in history.iterdir()) == ["v1.yaml", "v2.yaml", "v3.yaml"]
 
-    # Another save creates the history file of this version first: it keeps that content.
-    def write_after_another_save(path: Path, data: bytes, mode: int = 0o644) -> None:
-        (history / "v4.yaml").write_bytes(b"of another save")
-        atomic_write_bytes(path, data, mode=mode)
+    # Another save creates the history file of this version first. The loser writes nothing.
+    theirs = spec.model_copy(update={"version": 4, "description": "Of another save."})
+    their_bytes = save_task(tmp_path / "scratch", theirs).path.read_bytes()
+    make_directory = Path.mkdir
 
-    monkeypatch.setattr("subledger.taskspec.history.atomic_write_bytes", write_after_another_save)
-    with pytest.raises(SubledgerError) as refused:
-        save_task(tmp_path, spec.model_copy(update={"version": 4}))
+    def make_after_another_save(
+        path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
+    ) -> None:
+        make_directory(path, mode, parents, exist_ok)
+        if path == history:
+            (history / "v4.yaml").write_bytes(their_bytes)
+
+    at_three = first.path.read_bytes()
+    with monkeypatch.context() as during_the_save:
+        during_the_save.setattr(Path, "mkdir", make_after_another_save)
+        ours = spec.model_copy(update={"version": 4})
+        with pytest.raises(SubledgerError) as refused:
+            save_task(tmp_path, ours)
     assert refused.value.code is ErrorCode.E_VALIDATION
-    assert (history / "v4.yaml").read_bytes() == b"of another save"
+    assert "history/v4.yaml" in refused.value.message
+    assert first.path.read_bytes() == at_three
+    assert (history / "v4.yaml").read_bytes() == their_bytes
+
+    # The retry sees a newer version, not a hand edit: task.yaml is only one version behind.
+    with pytest.raises(TaskSpecError) as retried:
+        save_task(tmp_path, ours)
+    assert [i.code for i in retried.value.issues] == ["version_not_incremented"]
+    # The other save stopped before it wrote task.yaml: saving its spec completes it.
+    assert not save_task(tmp_path, theirs).created
+    assert first.path.read_bytes() == their_bytes
 
 
 def test_req_003_23_hand_edit_is_not_saved_over(tmp_path: Path) -> None:

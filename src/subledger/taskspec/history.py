@@ -70,7 +70,10 @@ def _write_version(path: Path, data: bytes) -> None:
     try:
         handle = path.open("xb")
     except FileExistsError as err:
-        message = f"history/{path.name} was written by another save. Save the task again."
+        message = (
+            f"history/{path.name} was written by another save, so nothing was written. Read it, "
+            "then save with a higher version if the two differ."
+        )
         raise SubledgerError(ErrorCode.E_VALIDATION, message) from err
     try:
         with handle:
@@ -88,9 +91,9 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
 
     An unchanged spec writes no new version. A changed spec needs a higher version than the
     latest one, else `TaskSpecError` with `version_not_incremented`. A version in `task.yaml`
-    with no history file counts as saved, and gets its file before a new one is written. A
-    `task.yaml` that differs from the latest version in more than comments and layout raises
-    `E_VALIDATION`, and nothing is written.
+    with no history file counts as saved, and gets its file before `task.yaml` is written. A
+    `task.yaml` that differs from the history file of its version in more than comments and
+    layout raises `E_VALIDATION`, and nothing is written.
     """
     folder = project_root / "tasks" / spec.name
     current = folder / "task.yaml"
@@ -100,41 +103,40 @@ def save_task(project_root: Path, spec: TaskSpec) -> SavedTask:
 
     on_disk = current.read_bytes() if current.is_file() else None
     edited = None if on_disk is None else _read(on_disk, spec.name, "task.yaml")
-    unsaved = edited is not None and not (history / f"v{edited.version}.yaml").exists()
-
     base = _latest(history)
     previous = None if base is None else _read(base.read_bytes(), spec.name, f"history/{base.name}")
-    if edited is not None and unsaved and (previous is None or edited.version > previous.version):
-        base, previous = current, edited  # written by hand or copied in: it is the latest
+    unkept: Path | None = None  # the history file that the version in `task.yaml` still lacks
+    if edited is not None:
+        own = history / f"v{edited.version}.yaml"
+        if not own.exists():
+            unkept = own
+            if previous is None or edited.version > previous.version:
+                base, previous = current, edited  # written by hand or copied in: it is the latest
+        elif spec_hash(_read(own.read_bytes(), spec.name, f"history/{own.name}")) != spec_hash(
+            edited
+        ):
+            message = (
+                f"task.yaml was edited by hand and differs from history/{own.name}. Give it a "
+                "higher version, or restore it from that file."
+            )
+            raise SubledgerError(ErrorCode.E_VALIDATION, message)
     history_path = history / f"v{spec.version}.yaml"
+    unchanged = previous is not None and spec_hash(previous) == new_hash
 
-    # Before any write: a save must not replace an edit that no history file holds.
-    differs = (
-        edited is not None and previous is not None and spec_hash(edited) != spec_hash(previous)
-    )
-    if base is not None and differs:
-        message = (
-            "task.yaml was edited by hand and differs from the latest version. Give it a "
-            f"higher version, or restore it from history/{base.name}."
-        )
-        raise SubledgerError(ErrorCode.E_VALIDATION, message)
-
-    if base is not None and previous is not None and spec_hash(previous) == new_hash:
-        if not history_path.exists():
-            _write_version(history_path, base.read_bytes())
-        if on_disk is None:
-            atomic_write_bytes(current, base.read_bytes())
-        return SavedTask(path=current, history_path=history_path, spec_hash=new_hash, created=False)
-
-    if previous is not None and spec.version <= previous.version:
+    if not unchanged and previous is not None and spec.version <= previous.version:
         message = f"A changed spec needs a version above {previous.version}."
         issue = TaskSpecIssue(path="/version", code="version_not_incremented", message=message)
         raise TaskSpecError(ErrorCode.E_TASK_SPEC_INVALID, message, [issue])
 
-    folder.mkdir(parents=True, exist_ok=True)
-    if on_disk is not None and edited is not None and unsaved:
-        _write_version(history / f"v{edited.version}.yaml", on_disk)
-    # `task.yaml` goes first: after a crash the history is behind, and the next save completes it.
-    atomic_write_bytes(current, data)
-    _write_version(history_path, data)
-    return SavedTask(path=current, history_path=history_path, spec_hash=new_hash, created=True)
+    if unkept is not None and on_disk is not None:
+        _write_version(unkept, on_disk)
+    if not unchanged:
+        # The history file goes first and is created exclusively: the loser of a race between
+        # two saves stops here. After a crash `task.yaml` is behind, and saving again completes it.
+        _write_version(history_path, data)
+        atomic_write_bytes(current, data)
+    elif edited is None or spec_hash(edited) != new_hash:
+        atomic_write_bytes(current, history_path.read_bytes())  # missing, or behind its history
+    return SavedTask(
+        path=current, history_path=history_path, spec_hash=new_hash, created=not unchanged
+    )
