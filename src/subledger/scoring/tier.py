@@ -109,10 +109,11 @@ def _can_write(agent: Account, status: Status) -> bool:
 def _code_paths(facts: HostFacts) -> set[Path]:
     """The interpreter and every `sys.path` entry, with symlinks resolved and all their parents.
 
-    The directory of an unresolved interpreter link counts too: whoever writes it swaps the link.
-    An entry of `''` is the working directory.
+    The directory of an unresolved interpreter link counts too, as named and as resolved: whoever
+    writes it swaps the link. An entry of `''` is the working directory.
     """
-    found = [facts.resolve(facts.executable), facts.executable.parent]
+    link_dir = facts.executable.parent
+    found = [facts.resolve(facts.executable), link_dir, facts.resolve(link_dir)]
     found += [facts.resolve(Path(entry)) for entry in facts.search_path]
     return {node for path in found for node in (path, *path.parents)}
 
@@ -126,12 +127,20 @@ def _writable(facts: HostFacts, agent: Account, path: Path) -> bool:
 
 
 def _windows_reachable(facts: HostFacts) -> bool:
-    """On WSL, whether Windows programs or Windows drives can be reached."""
+    """Whether Windows programs or Windows drives can be reached, on any Linux host.
+
+    A kernel need not name itself WSL, so every host is scanned. Only on WSL does an unmounted
+    `binfmt_misc` count, because it hides the interop registration.
+    """
     release = facts.read_text(_OSRELEASE).lower()
-    if "microsoft" not in release and "wsl" not in release:
-        return False
-    formats = facts.list_dir(_BINFMT)
-    if "status" not in formats or any(name.startswith("WSLInterop") for name in formats):
+    on_wsl = "microsoft" in release or "wsl" in release
+    try:
+        formats = facts.list_dir(_BINFMT)
+    except FileNotFoundError:
+        formats: Sequence[str] = []
+    if any(name.startswith("WSLInterop") for name in formats):
+        return True
+    if on_wsl and "status" not in formats:
         return True
     for line in facts.read_text(_MOUNTS).splitlines():
         source, _target, kind, options, *_rest = line.split()

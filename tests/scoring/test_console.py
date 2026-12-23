@@ -12,7 +12,7 @@ from tests.scoring.conftest import FakeTty, NoStdin
 def test_req_007_41_windows_console_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-007-41: on Windows, `promote` MUST open the console devices `CONIN$` and `CONOUT$`,
     require the same typed text, never read stdin, and refuse `E_APPROVAL_REQUIRED` when either
-    cannot be opened."""
+    cannot be opened. With no console window nobody can type, so it refuses instead of waiting."""
     monkeypatch.setattr("sys.stdin", NoStdin())
     opened: list[tuple[str, str]] = []
     handles: list[FakeTty] = []
@@ -30,6 +30,16 @@ def test_req_007_41_windows_console_only(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "summary" in screen.shown
     assert keyboard.closed
     assert screen.closed
+
+    def never_opened(name: str, _mode: str) -> TextIO:
+        raise AssertionError(f"{name} was opened")
+
+    with (
+        pytest.raises(SubledgerError) as windowless,
+        open_console("win32", never_opened, lambda: False),
+    ):
+        pytest.fail("the console opened")
+    assert windowless.value.code is ErrorCode.E_APPROVAL_REQUIRED
 
     for typed in ("promote run_2\n", "promote run_1 \n", " promote run_1\n", "y\n", ""):
         with (

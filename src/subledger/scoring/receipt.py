@@ -1,10 +1,8 @@
 """The protected receipt that ties a report to what was scored (REQ-007-39).
 
-`eval run` writes it from the report it wrote. Promotion and champion predictions compare it
-with the files as they are now, so an edited report or a swapped artifact is refused.
-
-The store keeps one receipt per report id, and two runs with identical artifacts share that id. So
-only the report file that was written first can be promoted; every other one is refused.
+A fresh `eval run` score writes it, keyed by `(report_id, run_id)` because identical runs share a
+report id. Promotion and champion predictions compare it with the files as they are now, so an
+edited report or a swapped artifact is refused.
 """
 
 import re
@@ -45,12 +43,9 @@ def _threshold(value: float | None) -> str | None:
 def record_receipt(project: "Project", report: Report, report_sha256: str) -> None:
     """Keep the receipt of a freshly written `report.json`, whose bytes hash to `report_sha256`.
 
-    The first receipt of a report id stays.
+    It replaces the receipt of an earlier score of the same run.
     """
-    store = project.protected()
-    if store.get_receipt(report.report_id) is not None:
-        return
-    store.write_receipt(
+    project.protected().write_receipt(
         Receipt(
             report_id=report.report_id,
             task=report.task,
@@ -65,15 +60,23 @@ def record_receipt(project: "Project", report: Report, report_sha256: str) -> No
     )
 
 
-def verify_receipt(project: "Project", report: Report, report_sha256: str, run_dir: Path) -> None:
+def verify_receipt(
+    project: "Project",
+    report: Report,
+    report_sha256: str,
+    run_dir: Path,
+    *,
+    bind_scorer: bool = True,
+) -> None:
     """Compare the receipt with the report file, the serving artifact, the holdout and the scorer.
 
-    `report` and `report_sha256` come from one read of `report.json`. `E_APPROVAL_REQUIRED` when
-    there is no receipt or any bound value differs. An artifact whose files do not match its own
+    `report` and `report_sha256` come from one read of `report.json`. `bind_scorer` is False only
+    to serve the champion, which a scorer upgrade must not stop. `E_APPROVAL_REQUIRED` when there
+    is no receipt or any bound value differs. An artifact whose files do not match its own
     manifest raises `E_VALIDATION`.
     """
     store = project.protected()
-    receipt = store.get_receipt(report.report_id)
+    receipt = store.get_receipt(report_id=report.report_id, run_id=report.run_id)
     if receipt is None:
         raise _mismatch("No evaluation receipt matches this report.")
     directory = artifact_dir(run_dir, report.gate_inputs.candidate)
@@ -84,7 +87,7 @@ def verify_receipt(project: "Project", report: Report, report_sha256: str, run_d
         run_id=report.run_id,
         project_id=project.config.project_id,
         holdout_hash=store.holdout_state(report.task).holdout_hash or "",
-        scorer_hash=scorer_hash(),
+        scorer_hash=scorer_hash() if bind_scorer else receipt.scorer_hash,
         report_sha256=report_sha256,
         artifact_sha256=sha256_file(directory / MANIFEST_FILE),
         threshold=_threshold(load_decision(directory).threshold),

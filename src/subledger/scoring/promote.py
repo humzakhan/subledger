@@ -112,7 +112,8 @@ def champion(project: "Project", task: str) -> Champion:
 def verified_champion(project: "Project", task: str) -> tuple[str, str]:
     """Return the run id and serving rung of the champion after its receipt is verified.
 
-    `E_APPROVAL_REQUIRED` when the report or the artifact no longer matches what was promoted.
+    Every binding but the scorer hash is checked (REQ-007-45). `E_APPROVAL_REQUIRED` when the
+    report or the artifact no longer matches what was promoted.
     """
     current = champion(project, task)
     run_dir = RunStore(project).get(current.run_id).run_dir
@@ -122,5 +123,5 @@ def verified_champion(project: "Project", task: str) -> tuple[str, str]:
             ErrorCode.E_APPROVAL_REQUIRED, "The report differs from the one that was promoted."
         )
     _check_report(project, report)
-    verify_receipt(project, report, digest, run_dir)
+    verify_receipt(project, report, digest, run_dir, bind_scorer=False)
     return current.run_id, report.gate_inputs.candidate

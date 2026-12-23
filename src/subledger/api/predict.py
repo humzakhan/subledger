@@ -39,14 +39,14 @@ def _invalid(message: str, hint: str | None = None) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message, hint)
 
 
-def _parse(request: PredictRequest, root: Path) -> list[dict[str, JsonValue]]:
+def _parse(request: PredictRequest, root: Path, store: Path) -> list[dict[str, JsonValue]]:
     """Read a JSON object, a JSON array or JSON Lines. No message holds any of the text."""
     if (request.input is None) == (request.file is None):
         raise _invalid("Give exactly one of --input and --file.")
     try:
         text = request.input
         if request.file is not None:
-            with open_caller_file(request.file, root) as handle:  # REQ-001-37
+            with open_caller_file(request.file, root, store=store) as handle:  # REQ-001-37
                 text = handle.read().decode("utf-8-sig")
         assert text is not None  # noqa: S101 - exactly one source was checked above
         value: JsonValue
@@ -115,7 +115,7 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     else:
         record = run_of_task(project, spec.name, request.run)
         rung = str(record.config["serving_rung"])
-    inputs = _parse(request, project.root)
+    inputs = _parse(request, project.root, project.protected().root)
     _validate(inputs, spec.input_schema)
     artifact_dir = record.run_dir / "artifacts" / rung
     predictor = load_predictor(artifact_dir)

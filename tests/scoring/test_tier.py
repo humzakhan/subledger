@@ -43,7 +43,10 @@ class _Host:
             _MOUNTS: "/dev/sda1 / ext4 rw 0 0\n",
         }
     )
-    binfmt: list[str] = field(default_factory=lambda: ["register", "status"])
+    binfmt: list[str] | None = field(default_factory=lambda: ["register", "status"])  # None: absent
+    links: dict[Path, Path] = field(
+        default_factory=lambda: {_PYTHON: _REAL_PYTHON, Path(): Path("/work")}
+    )
     account: Account = _AGENT
     path: tuple[str, ...] = (str(_SITE), "/usr/lib/python312.zip", "")
     platform: str = "linux"
@@ -60,17 +63,22 @@ class _Host:
                 raise KeyError(name)
             return self.account
 
+        def list_dir(path: Path) -> list[str]:
+            if self.binfmt is None:
+                raise FileNotFoundError(str(path))
+            return self.binfmt
+
         return HostFacts(
             platform=self.platform,
             ruid=1000,
             euid=self.euid,
             account=account,
             status=status,
-            resolve=lambda path: {_PYTHON: _REAL_PYTHON, Path(): Path("/work")}.get(path, path),
+            resolve=lambda path: self.links.get(path, path),
             executable=_PYTHON,
             search_path=self.path,
             read_text=lambda path: self.texts[path],
-            list_dir=lambda _path: self.binfmt,
+            list_dir=list_dir,
         )
 
 
@@ -81,6 +89,14 @@ def _stamp(host: _Host, *, agent: str | None = "agent", carve: str = "complete")
 def _wsl(mounts: str = _WSL_MOUNTS, binfmt: tuple[str, ...] = ("register", "status")) -> _Host:
     release = "5.15.167.4-microsoft-standard-WSL2\n"
     return _Host(texts={_OSRELEASE: release, _MOUNTS: mounts}, binfmt=list(binfmt))
+
+
+def _interpreter_directory_linked_elsewhere() -> _Host:
+    """The directory of the interpreter link is itself a link, below a writable directory."""
+    host = _Host()
+    host.links[_PYTHON.parent] = Path("/opt/shared/bin")
+    host.files[Path("/opt/shared")] = Status(0, 0, 0o777)
+    return host
 
 
 def _with(path: Path, status: Status) -> _Host:
@@ -100,6 +116,9 @@ def test_req_007_43_t2_stamp_rules(
     assert _stamp(_Host()) == "T2"
     assert _stamp(_wsl()) == "T2"
     assert _stamp(replace(_Host(), platform="darwin", texts={})) == "T2"
+    # Only on WSL does an unmounted or absent binfmt_misc hide something that matters.
+    assert _stamp(replace(_Host(), binfmt=[])) == "T2"
+    assert _stamp(replace(_Host(), binfmt=None)) == "T2"
 
     assert _stamp(_Host(), carve="none") == "T0"
     assert _stamp(_Host(), agent=None) == "T1"
@@ -131,6 +150,12 @@ def test_req_007_43_t2_stamp_rules(
         "interop": _wsl(binfmt=("status", "WSLInterop")),
         "late interop": _wsl(binfmt=("status", "WSLInterop-late")),
         "binfmt not mounted": _wsl(binfmt=()),
+        "binfmt absent on WSL": replace(_wsl(), binfmt=None),
+        "interop on any Linux": replace(_Host(), binfmt=["status", "WSLInterop"]),
+        "drvfs on any Linux": replace(
+            _Host(), texts={_OSRELEASE: "6.8.0-generic\n", _MOUNTS: "C: /mnt/c drvfs rw 0 0\n"}
+        ),
+        "real interpreter directory": _interpreter_directory_linked_elsewhere(),
         "drvfs": _wsl("C: /mnt/c drvfs rw 0 0\n"),
         "9p drive": _wsl(drive),
         "virtiofs drive": _wsl("drvfsa /mnt/c virtiofs rw 0 0\n"),

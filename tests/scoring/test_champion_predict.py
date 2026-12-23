@@ -10,6 +10,8 @@ from pydantic import JsonValue
 from subledger.api import predict as predict_module
 from subledger.api.models import PredictSummary
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
+from subledger.scoring import receipt
+from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import promote
 from subledger.taskspec.models import TaskSpec
 from tests.scoring.conftest import TASK, Bench, FakeTty, Stub, right_first
@@ -66,8 +68,17 @@ def test_req_007_45_predict_uses_verified_champion(
     assert flagged.value.data.n_needs_review == 1
 
     failing.clear()
+    # A scorer upgrade does not stop serving. Promoting again needs a report under the new scorer.
+    monkeypatch.setattr(receipt, "scorer_hash", lambda: "upgraded")
+    after_upgrade = predict()
+    assert isinstance(after_upgrade, PredictSummary)
+    assert after_upgrade.run_id == bench.run_id
+    with pytest.raises(ScoringFailure) as stale_scorer:
+        promote(bench.project, TASK, bench.run_id, tty=FakeTty(f"promote {bench.run_id}\n"))
+    assert stale_scorer.value.errors[0].code is ErrorCode.E_APPROVAL_REQUIRED
+
     decision = bench.run_dir / "artifacts" / "tfidf_logreg" / "decision.json"
     decision.write_bytes(decision.read_bytes().replace(b"0.5", b"0.1"))
     loaded.clear()
-    assert refusal() in (ErrorCode.E_APPROVAL_REQUIRED, ErrorCode.E_VALIDATION)
+    assert refusal() is ErrorCode.E_VALIDATION
     assert loaded == []

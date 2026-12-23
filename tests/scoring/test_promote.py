@@ -1,13 +1,16 @@
 """`model promote`: the refusals and the one human step. All data is synthetic."""
 
+import shutil
 import sqlite3
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import TextIO
 
 import pytest
 
+from subledger.api.model import ModelChampionRequest, show_champion
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.exitcodes import exit_code_for
 from subledger.core.ids import canonical_json, sha256_file
@@ -17,6 +20,7 @@ from subledger.scoring.promote import champion, promote
 from subledger.scoring.report import scorer_hash
 from subledger.storage.protected import ProtectedStore
 from subledger.storage.records import Receipt
+from subledger.storage.runs import RunStore
 from tests.scoring.conftest import TASK, Bench, FakeTty, NoStdin, right_first
 
 
@@ -202,6 +206,8 @@ def test_req_007_23_champion_row_and_single_use(make_bench: Callable[..., Bench]
     report_id = bench.evaluations()[0][1]
     assert (promoted.task, promoted.run_id, promoted.report_id) == (TASK, bench.run_id, report_id)
     assert champion(bench.project, TASK) == promoted
+    request = ModelChampionRequest(task=TASK, project=bench.project.root)
+    assert show_champion(request).data == promoted
     store = bench.project.protected()
     record = store.champion(TASK)
     assert record is not None
@@ -285,7 +291,7 @@ def test_req_007_39_receipt_binds_report_artifact_threshold(
     bench = _passed(make_bench)
     store = bench.project.protected()
     report_id = bench.evaluations()[0][1]
-    receipt = store.get_receipt(report_id)
+    receipt = store.get_receipt(report_id=report_id, run_id=bench.run_id)
     assert receipt is not None
     manifest = bench.run_dir / "artifacts" / "tfidf_logreg" / "manifest.json"
     report = bench.run_dir / "report.json"
@@ -332,22 +338,68 @@ def test_req_007_39_receipt_binds_report_artifact_threshold(
     assert _promote(bench, _yes(bench)).run_id == bench.run_id
 
     missing = _passed(make_bench)
-    db = missing.project.protected().connect()
+    _drop_receipts(missing)
+    not_matching(missing, _yes(missing))
+
+    _check_rescoring(_passed(make_bench))
+    _check_identical_runs(_passed(make_bench))
+
+
+def _drop_receipts(bench: Bench) -> None:
+    db = bench.project.protected().connect()
     try:
         db.execute("DELETE FROM receipts")
         db.commit()
     finally:
         db.close()
-    not_matching(missing, _yes(missing))
+
+
+def _check_rescoring(bench: Bench) -> None:
+    """A fresh score replaces the receipt; a replay of the stored report writes none."""
+    store = bench.project.protected()
+    key = {"report_id": bench.evaluations()[0][1], "run_id": bench.run_id}
+    first = store.get_receipt(**key)
+    assert first is not None
+
+    report = bench.run_dir / "report.json"
+    report.unlink()  # nothing to replay, so the run is scored again at another time
+    bench.evaluate(3)
+    second = store.get_receipt(**key)
+    assert second is not None
+    assert second.report_sha256 == sha256_file(report) != first.report_sha256
+
+    _drop_receipts(bench)
+    bench.evaluate(4)
+    assert store.get_receipt(**key) is None
+    with pytest.raises(ScoringFailure) as refused:
+        _promote(bench, _yes(bench))
+    assert refused.value.errors[0].code is ErrorCode.E_APPROVAL_REQUIRED
+
+
+def _check_identical_runs(bench: Bench) -> None:
+    """Two runs with identical artifacts share a report id and are both promotable."""
+    runs = RunStore(bench.project)
+    twin = runs.create(TASK, runs.get(bench.run_id).config, None)
+    for part in ("artifacts", "inputs"):
+        shutil.copytree(bench.run_dir / part, twin.run_dir / part, dirs_exist_ok=True)
+    other = replace(bench, run_id=twin.run_id, run_dir=twin.run_dir)
+    other.evaluate(3)
+    (_, first_id), (_, second_id) = bench.evaluations()
+    assert first_id == second_id
+    for each in (other, bench):
+        assert _promote(each, _yes(each)).run_id == each.run_id
 
 
 def _check_receipt_methods(store: ProtectedStore, receipt: Receipt) -> None:
-    store.write_receipt(receipt)  # the same receipt again changes nothing
-    with pytest.raises(SubledgerError) as second:
-        store.write_receipt(receipt.model_copy(update={"run_id": "run_other"}))
-    assert second.value.code is ErrorCode.E_VALIDATION
-    assert store.get_receipt(receipt.report_id) == receipt
-    assert store.get_receipt("rep_missing") is None
+    other = receipt.model_copy(update={"run_id": "run_other"})
+    store.write_receipt(other)  # the same report of another run is another receipt
+    store.write_receipt(other.model_copy(update={"report_sha256": "0" * 64}))  # and is replaced
+    key = {"report_id": receipt.report_id, "run_id": receipt.run_id}
+    assert store.get_receipt(**key) == receipt
+    replaced = store.get_receipt(report_id=receipt.report_id, run_id="run_other")
+    assert replaced is not None
+    assert replaced.report_sha256 == "0" * 64
+    assert store.get_receipt(report_id="rep_missing", run_id=receipt.run_id) is None
 
 
 def _facts_of(uid: int) -> tier.HostFacts:
