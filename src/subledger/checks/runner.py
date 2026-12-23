@@ -97,12 +97,10 @@ def _planned(task: TaskSpec, target: Target) -> list[tuple[str, dict[str, JsonVa
     return [*defaults, *listed]
 
 
-def _run_one(
-    check: type[Check], params: dict[str, JsonValue], context: CheckContext
-) -> CheckResult:
+def _run_one(check: Check, params: dict[str, JsonValue], context: CheckContext) -> CheckResult:
     try:
         checked = context.model_copy(update={"params": check.ParamsModel.model_validate(params)})
-        return check().run(checked)
+        return check.run(checked)
     except Exception:  # noqa: BLE001 - a check that raises fails the row (REQ-005-16)
         return CheckResult(
             check=check.name, target=context.target, status=CheckStatus.FAIL, code="check_error"
@@ -140,6 +138,7 @@ def run_checks(
 ) -> tuple[list[RowCheckResult], CheckReport]:
     """Run every check of `target` on every item. A row passes only if all of them do."""
     planned = [(get_check(name), params) for name, params in _planned(task, target)]
+    checks = [(check(), params) for check, params in planned]  # one instance for all the rows
     rows: list[RowCheckResult] = []
     for item in items:
         context = CheckContext(
@@ -150,7 +149,7 @@ def run_checks(
             tables=tables,
             params=NoParams(),  # each check puts its own in
         )
-        results = [_run_one(check, params, context) for check, params in planned]
+        results = [_run_one(check, params, context) for check, params in checks]
         ok = all(result.status is CheckStatus.PASS for result in results)
         rows.append(RowCheckResult(row_ref=item.row_ref, results=results, ok=ok))
     n_ok = sum(row.ok for row in rows)
