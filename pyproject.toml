@@ -48,7 +48,7 @@ subledger = "subledger.surfaces.launcher:main"
 # module is not installed raises E_BACKEND_UNAVAILABLE when it is loaded.
 [project.entry-points."subledger.backends"]
 local-cpu = "subledger.backends.local_cpu:LocalCpuBackend"
-fake = "subledger.testing.fake_backend:FakeBackend"
+fake = "subledger.testing.fake_backend:make_fake_backend"
 local-cuda = "subledger.backends.local_cuda:LocalCudaBackend"
 local-mlx = "subledger.backends.local_mlx:LocalMlxBackend"
 
