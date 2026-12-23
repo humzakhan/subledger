@@ -1,18 +1,26 @@
-"""The M0 in-code backend registry and predictor loading (SPEC-009 1.2). No entry points yet."""
+"""Backend and predictor discovery through entry points (SPEC-009 1.2, REQ-009-03).
 
-from collections.abc import Callable
+`subledger.backends` names a factory that takes the project root. `subledger.predictors` names a
+loader that takes the artifact directory and its verified manifest. Nothing is imported until it is
+asked for, so importing this module loads no backend and no ML library.
+"""
+
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
+from typing import Final
 
-from subledger.backends.base import BackendProtocol, Predictor, verify_manifest
-from subledger.backends.local_cpu import BACKEND_NAME, LocalCpuBackend
-from subledger.backends.local_cpu.predictor import load_local_predictor
+from subledger.backends.base import ArtifactManifest, BackendProtocol, Predictor, verify_manifest
 from subledger.core import ErrorCode, SubledgerError
 
 __all__ = ["list_backends", "load_backend", "load_predictor", "register_backend"]
 
+_BACKEND_GROUP: Final = "subledger.backends"
+_PREDICTOR_GROUP: Final = "subledger.predictors"
 
-# The one module-level registry SPEC-009 1.2 names. Tests that add to it restore it.
-_BACKENDS: dict[str, Callable[[Path], BackendProtocol]] = {BACKEND_NAME: LocalCpuBackend}
+# Backends added at run time, on top of the installed entry points. Tests that add to it restore it.
+_BACKENDS: dict[str, Callable[[Path], BackendProtocol]] = {}
 
 
 def register_backend(name: str, factory: Callable[[Path], BackendProtocol]) -> None:
@@ -21,26 +29,49 @@ def register_backend(name: str, factory: Callable[[Path], BackendProtocol]) -> N
 
 
 def list_backends() -> list[str]:
-    """Return the registered names, sorted."""
-    return sorted(_BACKENDS)
+    """Return the declared and registered names, sorted. A name is listed even when its module
+    is not installed."""
+    return sorted({*_BACKENDS, *(point.name for point in entry_points(group=_BACKEND_GROUP))})
+
+
+def _entry(group: str, name: str, kind: str, known: list[str]) -> EntryPoint:
+    """Return the entry point of `name`. `E_BACKEND_UNAVAILABLE` for an unknown name."""
+    found = entry_points(group=group, name=name)
+    if not found:
+        raise SubledgerError(
+            ErrorCode.E_BACKEND_UNAVAILABLE,
+            f"Unknown {kind} name.",
+            f"Use one of these {kind}s: {', '.join(known)}.",
+        )
+    return next(iter(found))
+
+
+@contextmanager
+def _installed(kind: str) -> Generator[None]:
+    """Turn a missing module or attribute of an entry point into `E_BACKEND_UNAVAILABLE`."""
+    try:
+        yield
+    except (ImportError, AttributeError) as err:
+        raise SubledgerError(
+            ErrorCode.E_BACKEND_UNAVAILABLE, f"The {kind} is not installed."
+        ) from err
 
 
 def load_backend(name: str, *, project_root: Path) -> BackendProtocol:
-    """Build a backend. An unknown name raises `E_BACKEND_UNAVAILABLE`."""
+    """Build a backend. An unknown or uninstalled name raises `E_BACKEND_UNAVAILABLE`."""
     factory = _BACKENDS.get(name)
     if factory is None:
-        known = ", ".join(list_backends())
-        raise SubledgerError(
-            ErrorCode.E_BACKEND_UNAVAILABLE,
-            "Unknown backend name.",
-            f"Use one of these backends: {known}.",
-        )
+        point = _entry(_BACKEND_GROUP, name, "backend", list_backends())
+        with _installed("backend"):
+            factory = point.load()
     return factory(project_root)
 
 
 def load_predictor(artifact_dir: Path) -> Predictor:
     """Run `verify_manifest`, then load the predictor the manifest names."""
     manifest = verify_manifest(artifact_dir)
-    if manifest.predictor != BACKEND_NAME:
-        raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, "Unknown predictor name.")
-    return load_local_predictor(artifact_dir, manifest)
+    known = sorted(point.name for point in entry_points(group=_PREDICTOR_GROUP))
+    point = _entry(_PREDICTOR_GROUP, manifest.predictor, "predictor", known)
+    with _installed("predictor"):
+        loader: Callable[[Path, ArtifactManifest], Predictor] = point.load()
+    return loader(artifact_dir, manifest)
