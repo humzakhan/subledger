@@ -54,3 +54,31 @@ def test_req_013_19_predict_checks_and_needs_review(
     store = Project.open(project.root).protected().root
     saved = (store / "outputs" / TASK / f"{data['result_ref']}.jsonl").read_text(encoding="utf-8")
     assert "label" in saved
+
+
+class _Fixed:
+    """A predictor that answers both rows with full confidence, the second outside the set."""
+
+    def predict(self, inputs: list[dict]) -> list[dict]:
+        return [{"label": label, "confidence": 1.0} for label in ("alpha", "nope")]
+
+
+def test_req_005_21_predict_checks_the_task_field(locked, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-005-21: For a Classify task all three MUST run on every imported label and every
+    `predict run` output without being listed in `task.yaml`, and a failing output MUST be
+    `needs_review`."""
+    project = locked(privacy_class="public")
+    run_id = project.start()
+    monkeypatch.setattr(predict_module, "load_predictor", lambda _directory: _Fixed())
+    rows = [{"date": "2024-01-01", "description": "alpha memo"}] * 2
+
+    result = project.run(
+        "predict", "run", "--task", TASK, "--run", run_id, "--input", json.dumps(rows)
+    )
+
+    assert result.error_code == "E_NEEDS_REVIEW"
+    items = result.envelope["data"]["items"]
+    assert [(item["label"], item["needs_review"]) for item in items] == [
+        ("alpha", False),
+        ("nope", True),
+    ]
