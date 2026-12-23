@@ -18,8 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final, Protocol
 
-import platformdirs
-
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry
@@ -61,8 +59,8 @@ class FetchResult:
 
 
 def default_cache_dir() -> Path:
-    """The local model cache of this user."""
-    return Path(platformdirs.user_cache_dir("subledger")) / "models"
+    """The local model cache of this user, the same place on every platform."""
+    return Path.home() / ".cache" / "subledger" / "models"
 
 
 def model_dir(entry: ModelEntry, cache_dir: Path) -> Path:
