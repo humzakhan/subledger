@@ -9,10 +9,13 @@ from conftest import LABELS, METHODS
 from safetensors.numpy import load_file
 
 from subledger.backends import load_predictor, read_dev_predictions
+from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.local_cpu.featurizer import apply_idf, hashed_vector
 from subledger.backends.local_cpu.predictor import MODEL_FILES, load_model
 from subledger.backends.local_cpu.train import TfidfParams, fit_tfidf
 from subledger.core import ErrorCode, SubledgerError
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 TOLERANCE = 1e-6  # Q-009-3
 DEV_INPUTS = {
