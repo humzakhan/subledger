@@ -16,7 +16,12 @@ from subledger.api.context import bound_controls, load_task, open_project, run_o
 from subledger.core.envelope import Envelope
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
 from subledger.core.types import JsonValue
-from subledger.surfaces.mcp_manifest import TOOLS, McpTool, input_fields
+from subledger.surfaces.mcp_manifest import (
+    REFUSED_UNDER_GUARD,
+    TOOLS,
+    McpTool,
+    input_fields,
+)
 
 __all__ = [
     "REPORT_TEMPLATE",
@@ -95,13 +100,17 @@ def call_tool(
     arguments: Mapping[str, object],
     *,
     on_unexpected: Callable[[Exception], None],
+    guarded: bool = False,
 ) -> tuple[str, bool]:
     """Run one tool call. Return the envelope as one JSON line and whether it succeeded."""
     fields = input_fields(tool)
     unknown = sorted(
         name if _ARGUMENT_NAME.fullmatch(name) else "*" for name in arguments if name not in fields
     )
-    if unknown:  # refused before the operation runs (REQ-013-37)
+    if guarded and tool.name in REFUSED_UNDER_GUARD:  # REQ-013-45
+        message = "An agent session cannot create a project. A person runs `project init`."
+        envelope = _refusal(ErrorCode.E_APPROVAL_REQUIRED, message)
+    elif unknown:  # refused before the operation runs (REQ-013-37)
         message = f"Unknown argument(s): {', '.join(unknown)}."
         envelope = _refusal(ErrorCode.E_VALIDATION, message)
     else:

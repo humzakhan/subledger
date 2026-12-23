@@ -360,6 +360,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written. The MCP `task_run` tool MUST take the same `rung`, and `task_plan` MUST take `family` as `task plan --family` does, so an agent can train every rung the plan allows.
 - **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
 - **REQ-013-44** `[M1 · S-M1-12]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs.
+- **REQ-013-45** `[M1 · S-M1-09]` When `SUBLEDGER_AGENT=1` is already in its environment at start, as under `subledger-guard` (REQ-001-36), `mcp serve` MUST NOT list or run `project_init`: a call to it returns `E_APPROVAL_REQUIRED` and creates nothing, so an agent cannot create a project as the store user.
 
 ## 3 Acceptance
 
@@ -404,6 +405,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-013-42** `[REQ-013-42]` `tests/cli/test_run_start.py::test_req_013_42_rung_selection`
 - **AC-013-43** `[REQ-013-43]` `tests/cli/test_intake.py::test_req_013_43_task_new_never_carves`
 - **AC-013-44** `[REQ-013-44]` `tests/e2e/test_m1_flow.py::test_req_013_44_four_recipes`
+- **AC-013-45** `[REQ-013-45]` `tests/surfaces/test_mcp_server.py::test_req_013_45_no_project_init_under_guard`
 
 ## 4 Failure modes
 

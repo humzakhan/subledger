@@ -25,7 +25,7 @@ from mcp.shared.exceptions import MCPError
 from subledger.api.context import open_project
 from subledger.core.errors import ErrorItem, OpFailure, SubledgerError
 from subledger.surfaces import mcp_calls
-from subledger.surfaces.mcp_manifest import TOOLS
+from subledger.surfaces.mcp_manifest import REFUSED_UNDER_GUARD, TOOLS
 
 __all__ = ["build_server", "serve"]
 
@@ -57,9 +57,12 @@ def _guarded[T](work: Callable[[], T], report: Callable[[str], None]) -> T:
 
 
 def build_server(
-    profile: Profile, report: Callable[[str], None], root: Path | None
+    profile: Profile, report: Callable[[str], None], root: Path | None, *, guarded: bool
 ) -> Server[dict[str, object]]:
-    """Build the server of one profile. `root` is the project of the report resource."""
+    """Build the server of one profile. `root` is the project of the report resource.
+
+    `guarded` says that the server started in an agent session (REQ-013-45).
+    """
     tools = {tool.name: tool for tool in TOOLS if tool.profile == profile}
 
     async def list_tools(
@@ -73,6 +76,7 @@ def build_server(
                     input_schema=mcp_calls.input_schema(tool),
                 )
                 for tool in tools.values()
+                if not (guarded and tool.name in REFUSED_UNDER_GUARD)
             ]
             return types.ListToolsResult(tools=listed)
 
@@ -89,6 +93,7 @@ def build_server(
                 tool,
                 params.arguments or {},
                 on_unexpected=lambda error: report(type(error).__name__),
+                guarded=guarded,
             )
             content = types.TextContent(type="text", text=text)
             return types.CallToolResult(content=[content], is_error=not ok)
@@ -188,13 +193,14 @@ async def _run(server: Server[dict[str, object]]) -> None:
 def serve(profile: Profile) -> int:
     """Serve one profile over stdio until the client closes. Return the exit code."""
     report = _silence()
+    guarded = "SUBLEDGER_AGENT" in os.environ  # read before this process sets it for itself
     os.environ["SUBLEDGER_AGENT"] = "1"  # the data layer refuses a real carve
     try:
         try:
             root = open_project(None).root
         except SubledgerError:
             root = None  # only the report resource needs the project of the start
-        asyncio.run(_run(build_server(profile, report, root)))
+        asyncio.run(_run(build_server(profile, report, root, guarded=guarded)))
     except KeyboardInterrupt:
         return 0
     except Exception as error:  # noqa: BLE001 - a traceback could hold row text

@@ -33,6 +33,7 @@ __all__ = [
     "TaskSpecError",
     "TaskSpecIssue",
     "TaskSpecIssues",
+    "load_task_bytes",
     "load_task_file",
     "load_task_text",
     "spec_hash",
@@ -377,12 +378,18 @@ def _check(
 
 def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
     try:
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
     except FileNotFoundError as err:
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "task.yaml was not found.") from err
+    return _decode(data, path.absolute().parent.name)
+
+
+def _decode(data: bytes, directory: str) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
+    try:
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         return None, [_issue("", "yaml_syntax", "The file is not UTF-8 text.")], False
-    return _parse(text, path.absolute().parent.name)
+    return _parse(text, directory)
 
 
 def _parse(text: str, directory: str) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
@@ -432,6 +439,11 @@ def _error_code(issues: list[TaskSpecIssue], unbuilt_shape: bool) -> ErrorCode:
 def load_task_file(path: Path) -> TaskSpec:
     """Return the spec in `path`, or raise `TaskSpecError` with all issues."""
     return _accept(*_load(path))
+
+
+def load_task_bytes(data: bytes, directory: str) -> TaskSpec:
+    """`load_task_file` for the bytes of a `task.yaml` that the caller has read."""
+    return _accept(*_decode(data, directory))
 
 
 def load_task_text(text: str, directory: str) -> TaskSpec:
