@@ -20,6 +20,7 @@ from subledger.data.lock import project_lock
 from subledger.data.models import ImportRequest, ImportResult
 from subledger.data.split import partition
 from subledger.storage.project import Project
+from subledger.storage.records import SplitKeys
 from subledger.taskspec.loader import load_task_file, spec_hash
 from subledger.taskspec.models import TaskSpec
 
@@ -39,26 +40,28 @@ def _split_after_carve(
     if frozen is None or frozen.spec_hash != spec_hash(spec):
         message = "The task changed since the carve: restore task.yaml."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
-    # The key kind follows the frozen method, never a guess: the wrong one would let rows of the
-    # holdout into training. `spec_hash` above pins `time_field` and `group_by`.
     method = frozen.split["method"]
-    if method == "time":
-        keys = [str(r.input[spec.split.time_field or ""]) for r in records]
-    elif method == "group":
-        keys = [r.group_key for r in records]
-    elif method == "random":
-        keys = [r.row_id for r in records]
-    else:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The frozen split method is unknown.")
-    excluded = store.filter_excluded(spec.name, keys)
+    field = spec.split.time_field
+    # The store picks the key from the frozen method: the wrong one would let rows of the
+    # holdout into training. `spec_hash` above pins `time_field` and `group_by`.
+    rows = [
+        SplitKeys(
+            row_id=r.row_id,
+            group_key=r.group_key,
+            time=str(r.input[field]) if field is not None and field in r.input else None,
+        )
+        for r in records
+    ]
+    excluded = store.filter_excluded(spec.name, rows)
     cutoff = frozen.split["cutoff"]
     kept: list[DatasetRecord] = []
-    for record, key, drop in zip(records, keys, excluded, strict=True):
+    for record, row, drop in zip(records, rows, excluded, strict=True):
         if drop:
             continue
         if method == "time" and isinstance(cutoff, dict):
-            name = "dev" if key >= str(cutoff["dev_cut"]) else "train"
+            name = "dev" if str(row.time) >= str(cutoff["dev_cut"]) else "train"
         else:
+            key = row.row_id if method == "random" else row.group_key
             name = partition(store.bucket(key), spec.split)
         kept.append(replace(record, split=name))
     return kept
@@ -86,7 +89,7 @@ def import_rows(
 
 
 def _import(project: Project, spec: TaskSpec, request: ImportRequest) -> OpResult[ImportResult]:
-    content, table = read_caller_source(request.file, project.root)
+    content, table = read_caller_source(request.file, project)
     validated = validate_rows(spec, table, request.mapping)
     kept = _split_after_carve(project, spec, validated.records)
     n_excluded = len(validated.records) - len(kept)

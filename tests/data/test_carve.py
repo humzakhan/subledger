@@ -1,5 +1,7 @@
 """REQ-006-23 and 006-25. All data is synthetic."""
 
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -211,3 +213,33 @@ def test_req_006_25_carve_resume_and_agent_real_refused(tmp_path: Path) -> None:
     assert refusal.code is ErrorCode.E_APPROVAL_REQUIRED
     assert source.is_file()
     assert project.protected().carve_record(TASK) is None
+
+
+def test_req_006_23_no_copy_of_the_source_stays_under_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-006-23: holdout rows never enter the project directory (SPEC-006, RISK-02). No
+    scratch copy of the source is written, so none is left when a removal fails."""
+    project, source, request = _setup(tmp_path, "copy")
+    # The column is not mapped, so no dataset holds it: a hit is a copy of the source.
+    write_csv(source, [{**row, "note": "RAWSOURCE"} for row in synthetic_rows(40)])
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+
+    def keep(path: str, ignore_errors: bool = False) -> None:
+        """A removal that fails, as on Windows while another program reads the file."""
+
+    monkeypatch.setattr(shutil, "rmtree", keep)
+    before = set(project.root.rglob("*"))
+
+    outcome = carve(project, request, scorer_hash="sc_stub")
+
+    assert outcome.data is not None
+    assert not source.exists()
+    assert scan(project.root, ["RAWSOURCE"]) == []
+    assert list(temporary.iterdir()) == []
+    dataset = project.root / "data" / TASK
+    lock = project.root / ".subledger" / "lock"
+    written = set(project.root.rglob("*")) - before
+    assert [p for p in written if p != lock and not p.is_relative_to(dataset)] == []

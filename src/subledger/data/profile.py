@@ -1,6 +1,7 @@
 """`data.profile`: aggregates of a dataset, or of a source file before the carve (REQ-006-27)."""
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -72,7 +73,7 @@ def profile_dataset(project: Project, task: str, dataset_id: str) -> DatasetProf
         n_train=len(selection.train_ids),
         n_dev=len(selection.dev_ids),
         n_holdout=project.protected().holdout_state(task).n_rows,
-        label_counts={label: labels.count(label) for label in sorted(set(labels))},
+        label_counts=dict(sorted(Counter(labels).items())),
         quarantine_by_reason=manifest["quarantine_by_reason"],
         provenance=manifest["provenance"],
     )
@@ -82,7 +83,7 @@ def profile_source(
     project: Project, spec: TaskSpec, path: Path, mapping: ImportMapping | None = None
 ) -> SourceProfile:
     """Aggregate a source file. It reads the file only: nothing of the project's datasets."""
-    _content, table = read_caller_source(path, project.root)
+    _content, table = read_caller_source(path, project)
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     check_mapping(chosen, spec.input_schema, table.columns)
     check_float_money(table, chosen)
@@ -92,7 +93,7 @@ def profile_source(
     }
     label_column = chosen.labels[str(spec.shape_config["label_field"])]
     labels = [str(row[label_column]) for row in table.rows if row[label_column] not in (None, "")]
-    counts = [labels.count(label) for label in set(labels)]
+    counts = list(Counter(labels).values())
     n_rows = len(table.rows)
     return SourceProfile(
         n_rows=n_rows,

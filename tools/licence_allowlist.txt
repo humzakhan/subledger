@@ -3,8 +3,8 @@
 #
 # `name: review note` exempts a GPL package.
 # `name==version: licence | review note` records the licence of a locked package that some platform
-# cannot install, read from its metadata on PyPI. It also admits a missing or proprietary licence
-# (ADR-025). A new version needs a new line.
+# cannot install, read from its metadata on PyPI. It admits a missing, proprietary or `LicenseRef-`
+# licence only when the note cites an ADR (ADR-025). A new version needs a new line.
 
 # NVIDIA licences, allowed only through the `cuda` extra (ADR-022). Read 2026-12-23.
 cuda-toolkit==13.2.2: none declared (NVIDIA metapackage) | ADR-025, under the ADR-022 exception; NVIDIA CUDA Toolkit

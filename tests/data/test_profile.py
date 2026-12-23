@@ -60,3 +60,16 @@ def test_req_006_27_precarve_profile_is_aggregate_only(carved: Carved, tmp_path:
     text = profile.model_dump_json()
     assert "SENTINEL" not in text
     assert not scan(carved.project.root / "data", ["SENTINEL"])
+    for counts, balance in (
+        ((3, 1), "skewed"),  # exactly 3 times
+        ((29, 10), "balanced"),  # just under 3 times
+        ((99, 10), "skewed"),  # just under 10 times
+        ((10, 1), "very_skewed"),  # exactly 10 times
+        ((4,), "very_skewed"),  # one class
+    ):
+        labelled = [f"class {index}" for index, n in enumerate(counts) for _ in range(n)]
+        source = carved.csv(
+            [{**row, "description": "x", "category": label} for label in labelled], "bands.csv"
+        )
+        found = profile_source(carved.project, spec, source)
+        assert (found.n_classes, found.balance) == (len(counts), balance), counts

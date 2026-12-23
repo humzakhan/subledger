@@ -10,7 +10,7 @@ import pytest
 from subledger.scoring.models import COMPARATORS, Report, ScoringFailure
 from subledger.scoring.report import scorer_hash
 from subledger.testing.leakscan import scan
-from tests.scoring.conftest import LABELS, Bench, payee_name, right, right_first
+from tests.scoring.conftest import ENVIRONMENT, LABELS, Bench, payee_name, right, right_first
 
 
 def _report(bench: Bench) -> Report:
@@ -186,3 +186,14 @@ def test_req_007_38_increment_over_payee_lookup(make_bench: Callable[..., Bench]
     result = _report(lower)
     assert result.increment.reviews_saved_per_100.value < 0
     assert result.gate.passed
+
+
+def test_req_007_17_lineage_complete(make_bench: Callable[..., Bench]) -> None:
+    """REQ-007-17: `Lineage` MUST have every field set; `library_versions`, `gpu_name`,
+    `driver_version` and `seeds` are copied from the candidate's artifact manifest."""
+    lineage = _report(make_bench()).lineage
+
+    assert [name for name, value in lineage.model_dump().items() if value in (None, "", {})] == []
+    assert lineage.library_versions == ENVIRONMENT["library_versions"]
+    assert (lineage.gpu_name, lineage.driver_version) == ("synthetic-gpu", "000.00")
+    assert lineage.seeds == ENVIRONMENT["seeds"]

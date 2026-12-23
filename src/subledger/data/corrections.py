@@ -1,25 +1,27 @@
 """`data.correct` and the applied corrections (SPEC-006 section 1.7, REQ-006-26).
 
 Whether a correction is applied follows from the visible rows alone. Nothing here opens the
-protected store: a row the caller can see shares its split key with itself, so the post-lock
-exclusion rule (REQ-006-15) can never send its corrected copy to the holdout.
+protected store. A corrected row keeps the split of its source row, and the post-lock exclusion
+rule (REQ-006-15) is not applied to it again. Under a `random` split the key is the row id,
+which changes with the label, so that rule could answer differently for the corrected copy.
 """
 
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Literal
+from pathlib import Path
+from typing import Final, Literal
 
+import duckdb
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.checks.base import CheckStatus, Target
 from subledger.checks.runner import CheckItem, run_checks
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, content_id, random_id
 from subledger.core.types import JsonValue
 from subledger.data.lock import project_lock
-from subledger.storage.parquet import read_parquet
 from subledger.storage.project import Project
 from subledger.storage.records import Provenance
 from subledger.taskspec.loader import load_task_file
@@ -28,6 +30,8 @@ from subledger.taskspec.models import TaskSpec
 __all__ = ["Correction", "CorrectionResult", "correct", "read_corrections"]
 
 _APPLIED = "corrections.jsonl"
+# DuckDB reads a path as a glob pattern, even when a folder has that exact name.
+_GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _QUEUE = "correction_queue.jsonl"
 
 
@@ -62,12 +66,17 @@ def _changed() -> SubledgerError:
 
 
 def read_corrections(project: Project, task: str) -> list[Correction]:
-    """The applied corrections of a task, oldest first: by time, then by correction ID."""
+    """The applied corrections of a task, oldest first: by time, then by correction ID.
+
+    A last line with no line end is an append that is under way or was cut off: it is not read.
+    """
     path = project.root / "data" / task / _APPLIED
     if not path.is_file():
         return []
+    content = path.read_bytes()
+    lines = content[: content.rfind(b"\n") + 1].splitlines()
     try:
-        found = [Correction.model_validate_json(line) for line in path.read_bytes().splitlines()]
+        found = [Correction.model_validate_json(line) for line in lines]
         for item in found:
             input_hash = content_id("in", json.loads(item.input_json))
             label_hash = content_id("lb", json.loads(item.label_json))
@@ -101,20 +110,37 @@ def _check_output(spec: TaskSpec, output: dict[str, JsonValue]) -> None:
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
 
 
+def _dataset_row(project: Project, task: str, row_id: str) -> tuple[str, Path] | None:
+    """The `input_json` and dataset folder of a visible train or dev row. Only that row is read."""
+    found = (project.root / "data" / task).glob("ds_*/rows.parquet")
+    files = [path for path in sorted(found) if not path.parent.suffix]  # no .partial folder
+    paths = [str(path).translate(_GLOB_ESCAPES) for path in files]
+    if not paths:
+        return None
+    con = duckdb.connect()
+    try:
+        row = con.execute(
+            "SELECT input_json, filename FROM read_parquet(?, filename = true) "
+            "WHERE row_id = ? AND split IN ('train', 'dev') ORDER BY filename LIMIT 1",
+            [paths, row_id],
+        ).fetchone()
+    except duckdb.Error as err:
+        raise _changed() from err
+    finally:
+        con.close()
+    return None if row is None else (str(row[0]), Path(str(row[1])).parent)
+
+
 def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str, Provenance] | None:
     """The `(row id, input_json, provenance)` that a correction of `row_id` supersedes.
 
     `None` when the caller cannot see a train or dev row with that ID.
     """
-    folders = sorted((project.root / "data" / task).glob("ds_*"))
-    for folder in folders:
-        if folder.suffix or not (folder / "rows.parquet").is_file():  # not a `.partial` one
-            continue
-        table = read_parquet(folder / "rows.parquet", ["row_id", "split", "input_json"])
-        for row in table.rows:
-            if row["row_id"] == row_id and row["split"] in {"train", "dev"}:
-                manifest = json.loads((folder / "manifest.json").read_bytes())
-                return row_id, str(row["input_json"]), manifest["provenance"]
+    stored = _dataset_row(project, task, row_id)
+    if stored is not None:
+        input_json, folder = stored
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        return row_id, input_json, manifest["provenance"]
     for item in read_corrections(project, task):
         if item.row_id == row_id:  # a correction of a correction
             return item.source_row_id, item.input_json, item.provenance
@@ -122,10 +148,20 @@ def _visible_source(project: Project, task: str, row_id: str) -> tuple[str, str,
 
 
 def _append(project: Project, task: str, name: str, line: bytes) -> None:
+    """Add one line. The caller holds the project lock.
+
+    A last line with no line end is cut first, so that a torn append does not spoil the next one.
+    """
     path = project.root / "data" / task / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    before = path.read_bytes() if path.is_file() else b""
-    atomic_write_bytes(path, before + line + b"\n")
+    with path.open("a+b") as handle:  # every write goes to the end
+        handle.seek(0)
+        content = handle.read()
+        if content and not content.endswith(b"\n"):
+            handle.truncate(content.rfind(b"\n") + 1)
+        handle.write(line + b"\n")
+        handle.flush()
+        os.fsync(handle.fileno())
 
 
 def correct(

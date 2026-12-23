@@ -20,7 +20,7 @@ from subledger.data.corrections import CorrectionResult
 from subledger.data.models import ImportResult
 from subledger.data.profile import DatasetProfile, SourceProfile
 from subledger.presets.listing import PresetList
-from subledger.scoring.models import Report
+from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
 
@@ -46,6 +46,7 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "project-info": ProjectInfo,
     "predict-summary": PredictSummary,
     "report-ref": ReportRef,
+    "champion": Champion,
     "preset-list": PresetList,
 }
 MONEY_SCHEMA: Final = "money"  # `$defs/money`, a definition with no model (REQ-013-39)

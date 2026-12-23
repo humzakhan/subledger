@@ -1,7 +1,6 @@
 """Read a source file and run the per-row pipeline (SPEC-006 section 1.3)."""
 
 import re
-import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -9,7 +8,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
-import duckdb
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError as SchemaError
 
@@ -19,10 +17,12 @@ from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.inputs import open_caller_file
 from subledger.core.money import parse_amount
 from subledger.core.types import JsonValue
+from subledger.data.csv_bytes import CsvError, read_csv_bytes
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
 from subledger.data.mapping import check_mapping, default_mapping, properties_of
 from subledger.data.models import ImportMapping, MoneySource
 from subledger.storage.parquet import ParquetError, read_parquet
+from subledger.storage.project import Project
 from subledger.taskspec.models import TaskSpec
 from subledger.taskspec.schemas import strict_validator
 
@@ -30,12 +30,13 @@ __all__ = [
     "SourceTable",
     "Validated",
     "check_float_money",
+    "read_caller_bytes",
     "read_caller_source",
     "read_source",
+    "read_source_bytes",
     "validate_rows",
 ]
 
-_GLOB_ESCAPES: Final = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 _ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _INTEGER: Final = re.compile(r"-?\d+")
 _DECIMAL: Final = re.compile(r"-?\d+(\.\d+)?")
@@ -63,31 +64,18 @@ def _invalid(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
 
 
-def _read_csv(path: Path) -> SourceTable:
-    if not path.read_bytes().removeprefix(b"\xef\xbb\xbf").strip():
-        raise _invalid("The CSV file has no header row.")
-    # DuckDB reads a path as a glob pattern, even when a file has that exact name.
-    con = duckdb.connect()
+def _read_csv(content: bytes) -> SourceTable:
     try:
-        cursor = con.execute(
-            "SELECT * FROM read_csv(?, header = true, all_varchar = true, delim = ',', "
-            "quote = '\"', escape = '\"')",
-            [str(path).translate(_GLOB_ESCAPES)],
-        )
-        columns = [str(item[0]) for item in cursor.description or []]
-        values = cursor.fetchall()
-    except duckdb.Error as err:
-        # DuckDB's message quotes the offending line, so it is not passed on.
-        raise _invalid("The file is not a readable UTF-8 CSV with a header row.") from err
-    finally:
-        con.close()
+        columns, values = read_csv_bytes(content)
+    except CsvError as err:
+        raise _invalid(str(err)) from err
     rows = [dict(zip(columns, row, strict=True)) for row in values]
     return SourceTable(columns, frozenset(), rows)
 
 
-def _read_parquet(path: Path) -> SourceTable:
+def _read_parquet(content: bytes) -> SourceTable:
     try:
-        table = read_parquet(path)
+        table = read_parquet(content)
     except ParquetError as err:
         raise _invalid("The file is not a readable Parquet file.") from err
     return SourceTable(table.columns, table.float_columns, table.rows)
@@ -97,29 +85,31 @@ def read_source(path: Path) -> SourceTable:
     """Read a `.csv` or `.parquet` file. Any other suffix is `E_VALIDATION`."""
     if not path.is_file():
         raise _invalid("The source file does not exist.")
-    suffix = path.suffix.lower()
+    return read_source_bytes(path.read_bytes(), path.suffix.lower())
+
+
+def read_source_bytes(content: bytes, suffix: str) -> SourceTable:
+    """Parse bytes that were already opened, in memory: no copy of them is written."""
     if suffix == ".csv":
-        return _read_csv(path)
+        return _read_csv(content)
     if suffix == ".parquet":
-        return _read_parquet(path)
+        return _read_parquet(content)
     raise _invalid("The source file must be .csv or .parquet.")
 
 
-def read_caller_source(path: Path, root: Path) -> tuple[bytes, SourceTable]:
-    """Read a caller-named source file once, through `open_caller_file` (REQ-001-37).
-
-    The rows are read from a private copy of the bytes that were opened, so what is parsed is
-    what was checked and hashed.
-    """
+def read_caller_bytes(path: Path, project: Project) -> bytes:
+    """Read a caller-named source file once, through `open_caller_file` (REQ-001-37)."""
     try:
-        with open_caller_file(path, root) as handle:
-            content = handle.read()
+        with open_caller_file(path, project.root, store=project.protected().root) as handle:
+            return handle.read()
     except OSError:
         raise _invalid("The source file does not exist.") from None
-    with tempfile.TemporaryDirectory() as folder:
-        copy = Path(folder) / f"source{path.suffix.lower()}"
-        copy.write_bytes(content)
-        return content, read_source(copy)
+
+
+def read_caller_source(path: Path, project: Project) -> tuple[bytes, SourceTable]:
+    """The bytes of a caller-named source file and its rows."""
+    content = read_caller_bytes(path, project)
+    return content, read_source_bytes(content, path.suffix.lower())
 
 
 def _from_text(value: str, kind: JsonValue) -> JsonValue:
@@ -233,17 +223,18 @@ def _inputs(
     return found, unparsable
 
 
-def _label_rejection(
-    spec: TaskSpec, number: int, input_obj: dict[str, JsonValue], label: dict[str, JsonValue]
-) -> Quarantined | None:
-    """Run the task's `label` checks on one row."""
-    item = CheckItem(row_ref=str(number), input=input_obj, value=label)
-    rows, _ = run_checks(spec, Target.LABEL, [item], {})
-    for result in rows[0].results:
-        if result.status is CheckStatus.FAIL and result.code is not None:
-            field = result.field.split("/")[1] if result.field else None
-            return Quarantined(number, result.code, field)
-    return None
+def _label_rejections(spec: TaskSpec, items: list[CheckItem]) -> dict[int, Quarantined]:
+    """Run the task's `label` checks over all the rows at once, by source row number."""
+    checked, _ = run_checks(spec, Target.LABEL, items, {})
+    rejected: dict[int, Quarantined] = {}
+    for row in checked:
+        for result in row.results:
+            if result.status is CheckStatus.FAIL and result.code is not None:
+                field = result.field.split("/")[1] if result.field else None
+                number = int(row.row_ref)
+                rejected[number] = Quarantined(number, result.code, field)
+                break
+    return rejected
 
 
 def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
@@ -263,7 +254,7 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
     input_validator = _validator(spec.input_schema)
     time_field = spec.split.time_field if spec.split.method == "time" else None
 
-    accepted: list[DatasetRecord] = []
+    parsed: list[CheckItem] = []  # the rows that fit `input_schema`
     quarantine: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
         input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
@@ -281,13 +272,18 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
         if failed is not None:
             quarantine.append(Quarantined(number, "schema_invalid", failed or None))
             continue
-        rejected = _label_rejection(spec, number, input_obj, label)
-        if rejected is not None:
-            quarantine.append(rejected)
+        parsed.append(CheckItem(row_ref=str(number), input=input_obj, value=label))
+
+    rejections = _label_rejections(spec, parsed)
+    accepted: list[DatasetRecord] = []
+    for item in parsed:
+        number = int(item.row_ref)
+        if number in rejections:
+            quarantine.append(rejections[number])
             continue
         try:
             record = make_record(
-                input_obj, label, split="", group_by=spec.split.group_by, source_row=number
+                item.input, item.value, split="", group_by=spec.split.group_by, source_row=number
             )
         except SubledgerError:  # a NaN or an absolute path under a path key
             quarantine.append(Quarantined(number, "schema_invalid", None))

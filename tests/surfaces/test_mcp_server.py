@@ -16,6 +16,7 @@ _RESEARCH = [
     "data_profile",
     "task_run",
     "eval_run",
+    "model_champion",
     "model_list",
     "model_fetch",
     "hardware_show",

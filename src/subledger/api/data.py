@@ -22,6 +22,7 @@ from subledger.core.operation import OpResult
 from subledger.core.privacy import PrivacyClass
 from subledger.data.corrections import correct
 from subledger.data.holdout import carve
+from subledger.data.importer import read_caller_bytes
 from subledger.data.later_import import import_rows
 from subledger.data.models import CarveRequest, ImportMapping, ImportRequest
 from subledger.data.profile import (
@@ -31,6 +32,7 @@ from subledger.data.profile import (
     profile_source,
 )
 from subledger.scoring.report import scorer_hash
+from subledger.storage.project import Project
 
 __all__ = [
     "DataCorrectRequest",
@@ -81,25 +83,17 @@ class ProfileResult(RootModel[DatasetProfile | SourceProfile]):
     """What `data.profile` returns: of a dataset, or of a source file."""
 
 
-def _mapping(path: Path | None, root: Path) -> ImportMapping | None:
+def _mapping(path: Path | None, project: Project) -> ImportMapping | None:
     if path is None:
         return None
     try:
-        with open_caller_file(path, root) as handle:
+        store = project.protected().root
+        with open_caller_file(path, project.root, store=store) as handle:
             text = handle.read().decode("utf-8")
         return ImportMapping.model_validate(yaml.safe_load(text))
     except (OSError, UnicodeError, yaml.YAMLError, ValidationError):
         message = "The mapping file could not be read as a mapping."
         raise SubledgerError(ErrorCode.E_VALIDATION, message) from None
-
-
-def _check_source(path: Path, root: Path) -> None:
-    """Refuse a source path this session may not open, before the carve takes it (REQ-001-37)."""
-    try:
-        with open_caller_file(path, root):
-            pass
-    except OSError:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The source file does not exist.") from None
 
 
 def carve_data(request: DataCarveRequest) -> OpResult[BaseModel]:
@@ -109,15 +103,17 @@ def carve_data(request: DataCarveRequest) -> OpResult[BaseModel]:
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     project = open_project(request.project)
     spec = load_task(project, request.task)
+    content = None
     if request.file is not None and not request.resume:
-        _check_source(request.file, project.root)
+        content = read_caller_bytes(request.file, project)  # once: the carve parses these bytes
     result = carve(
         project,
         CarveRequest(
             task=spec.name,
             file=request.file or Path(),  # ignored with `resume`
+            content=content,
             provenance=request.provenance,
-            mapping=_mapping(request.mapping_file, project.root),
+            mapping=_mapping(request.mapping_file, project),
             resume=request.resume,
         ),
         scorer_hash=scorer_hash(),
@@ -138,7 +134,7 @@ def import_data(request: DataImportRequest) -> OpResult[BaseModel]:
             task=spec.name,
             file=request.file,
             provenance=request.provenance,
-            mapping=_mapping(request.mapping_file, project.root),
+            mapping=_mapping(request.mapping_file, project),
             strict=request.strict,
         ),
     )
@@ -159,7 +155,7 @@ def profile_data(request: DataProfileRequest) -> OpResult[BaseModel]:
         message = "Give a dataset or a source file, not both."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     if request.file is not None:
-        mapping = _mapping(request.mapping_file, project.root)
+        mapping = _mapping(request.mapping_file, project)
         return OpResult[BaseModel](data=profile_source(project, spec, request.file, mapping))
     privacy_class = spec.privacy.privacy_class
     # A class relaxed in task.yaml after the carve is refused, not believed.

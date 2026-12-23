@@ -7,8 +7,11 @@ from pathlib import Path
 import pytest
 
 from subledger.backends import ArtifactManifest, JobHandle, JobSpec, load_backend
+from subledger.backends.base import wait_for_job
 from subledger.core import PrivacyClass, canonical_json, sha256_file
 from subledger.testing.splits import write_split_pair
+
+pytest.register_assert_rewrite("subledger.backends.conformance")
 
 METHODS = ("majority", "keyword_rules", "payee_lookup", "tfidf_logreg")
 # `utilities` is configured but absent from the train rows.
@@ -51,7 +54,7 @@ class Bench:
     def run(self, method: str) -> tuple[JobHandle, Path, ArtifactManifest]:
         backend = load_backend("local-cpu", project_root=self.root)
         handle = backend.submit(self.spec(method))
-        status = backend.status(handle)
+        status = wait_for_job(backend, handle, timeout_s=120, poll_s=0.05)
         assert status.state == "succeeded", status.message
         dest = self.root / "artifacts" / method
         return handle, dest, backend.fetch_artifacts(handle, dest)
