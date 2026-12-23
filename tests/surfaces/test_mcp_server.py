@@ -33,7 +33,7 @@ def test_req_013_29_stdio_server_profiles(serve: Serve, tmp_path: Path) -> None:
     provenance `real` refuses with `E_APPROVAL_REQUIRED` (REQ-006-25)."""
     root = make_project(tmp_path, name="demo").root
     write_task(root, ("alpha", "bravo"), "local_only")
-    source = write_rows(tmp_path / "rows.csv", ("alpha", "bravo"))
+    source = write_rows(root / "rows.csv", ("alpha", "bravo"))
     carve = {"task": TASK, "file": str(source), "provenance": "real"}
     for args, expected in (
         ([], ["submit_correction", "predict"]),
@@ -116,8 +116,8 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
     labels = ("zqclassone", "zqclasstwo")
     root = make_project(tmp_path, name="demo").root
     write_task(root, labels, "local_only")
-    source = write_rows(tmp_path / "rows.csv", labels, train="zqtrain", holdout="zqholdout")
-    bad = tmp_path / "bad.csv"
+    source = write_rows(root / "rows.csv", labels, train="zqtrain", holdout="zqholdout")
+    bad = root / "bad.csv"
     bad.write_text("zqheader,zqheader\nzqcell,zqcell\n", encoding="utf-8")
     good = '{"date":"2024-01-01","description":"zqinput"}'
     predictions = [
@@ -205,6 +205,7 @@ def test_req_013_31_local_only_results_have_no_row_text(  # noqa: PLR0915 - one 
         stderr="".join(errors),
     )
     assert hits == []
+    bad.unlink()  # the caller's own file, in the project: an agent session opens only those
     # The project holds the training rows and class names by design, never anything else.
     assert leakscan.scan(root, [*sentinels, "zqholdout"]) == []
 
