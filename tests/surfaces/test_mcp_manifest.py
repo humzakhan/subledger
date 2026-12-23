@@ -48,6 +48,7 @@ _TABLE = [
     ("model_list", "research", "model.list", "model list", "all? project?"),
     ("model_fetch", "research", "model.fetch", "model fetch", "id project?"),
     ("hardware_show", "research", "hardware.show", "hardware show", "project?"),
+    ("preset_list", "research", "preset.list", "preset list", "project?"),
     ("commands", "research", "meta.commands", "commands", ""),
     ("schema", "research", "meta.schema", "schema", "type"),
     ("doctor", "research", "meta.doctor", "doctor", "project?"),
