@@ -186,5 +186,5 @@ def test_req_001_37_refusal_survives_a_failed_cleanup(
     assert caught.value.code is ErrorCode.E_VALIDATION
     assert isinstance(caught.value.__cause__, OSError)
     assert len(seen) == 2
-    with pytest.raises(OSError, match="Bad file descriptor|handle is invalid"):  # closed
+    with pytest.raises(OSError, match=r"Bad file descriptor|handle is invalid"):  # closed
         os.fstat(seen[-1])
