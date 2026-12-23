@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from subledger.core import inputs
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.inputs import open_caller_file, open_caller_output
+from subledger.storage.binding import user_data_dir
 
 if sys.platform == "win32":
     import _winapi
@@ -121,3 +123,68 @@ def test_req_001_37_paths_confined(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     _swap_around_open(monkeypatch, swap, restore)
     _refused(lambda: open_caller_output(root / "in" / "fresh.txt", root))
     assert not (outside / "fresh.txt").exists()
+
+
+def test_req_001_37_protected_places_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-001-37: an agent session MUST refuse a path that is not outside the protected home,
+    which is the per-user data directory, or the store the project is bound to, whatever the
+    environment says."""
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+    monkeypatch.delenv("SUBLEDGER_PROTECTED_HOME")
+
+    # The store a project is bound to, wherever `project init` put it.
+    root = tmp_path / "project"
+    store = root / "vault"
+    store.mkdir(parents=True)
+    (store / "rows.jsonl").write_bytes(b"sealed")
+    with open_caller_file(store / "rows.jsonl", root) as handle:
+        assert handle.read() == b"sealed"
+    _refused(lambda: open_caller_file(store / "rows.jsonl", root, store=store))
+    _refused(lambda: open_caller_output(store / "rows.jsonl", root, store=store))
+    assert (store / "rows.jsonl").read_bytes() == b"sealed"
+
+    # The default per-user data directory, exactly where `storage` puts it. Nothing is opened:
+    # a path that got through would raise FileNotFoundError instead.
+    for name in ("LOCALAPPDATA", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    data = user_data_dir()
+    _refused(lambda: open_caller_file(data / "bindings" / "absent.json", data.parent))
+
+    # The same directory moved into the project by the environment.
+    for name in ("LOCALAPPDATA", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "XDG_DATA_HOME"):
+        monkeypatch.setenv(name, str(root / "local"))
+    data = user_data_dir()
+    assert data.is_relative_to(root)
+    data.mkdir(parents=True)
+    (data / "binding.json").write_bytes(b"bound")
+    _refused(lambda: open_caller_file(data / "binding.json", root))
+    _refused(lambda: open_caller_output(data / "binding.json", root))
+    assert (data / "binding.json").read_bytes() == b"bound"
+
+
+def test_req_001_37_refusal_survives_a_failed_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-001-37: the output twin MUST NOT write a file before the check passes, and a check that
+    cannot clean up still refuses, with the file closed."""
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+    root = tmp_path / "project"
+    root.mkdir()
+    seen: list[int] = []
+
+    def opened_path(fd: int) -> Path:
+        seen.append(fd)
+        if len(seen) == 1:
+            return tmp_path / "elsewhere"  # the check refuses the open file
+        raise OSError("synthetic: the path of the open file is gone")
+
+    monkeypatch.setattr(inputs, "_opened_path", opened_path)
+    with pytest.raises(SubledgerError) as caught:
+        open_caller_output(root / "new.txt", root)
+    assert caught.value.code is ErrorCode.E_VALIDATION
+    assert isinstance(caught.value.__cause__, OSError)
+    assert len(seen) == 2
+    with pytest.raises(OSError, match="Bad file descriptor|handle is invalid"):  # closed
+        os.fstat(seen[-1])
