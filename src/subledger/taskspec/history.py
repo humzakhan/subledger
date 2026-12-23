@@ -8,7 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.taskspec.files import read_task_bytes, write_task_bytes
+from subledger.taskspec.files import read_task_bytes, remove_stale_temps, write_task_bytes
 from subledger.taskspec.loader import TaskSpecError, TaskSpecIssue, load_task_text, spec_hash
 from subledger.taskspec.models import TaskSpec
 
@@ -94,6 +94,7 @@ def save_task(project_root: Path, spec: TaskSpec, *, store: Path | None = None) 
     new_hash = spec_hash(load_task_text(data.decode(), spec.name))  # invalid: nothing is written
 
     on_disk = read_task_bytes(current, root=project_root, store=store)
+    remove_stale_temps(history, root=project_root, store=store)  # before a history file is read
     edited = None if on_disk is None else _read(on_disk, spec.name, "task.yaml")
     base = _latest(history)
     previous = None

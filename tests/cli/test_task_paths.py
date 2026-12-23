@@ -1,12 +1,15 @@
 """REQ-001-37: task files are confined in an agent session. All data is synthetic."""
 
+import os
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.storage.project import Project
+from subledger.taskspec.files import write_task_bytes
 from subledger.testing.project import make_project
 
 if sys.platform == "win32":
@@ -132,3 +135,67 @@ def test_req_001_37_task_files_confined(
         assert link.is_symlink()
         link.unlink()
         shutil.copyfile(kept, link)
+
+
+def test_req_001_37_leftover_temp_does_not_block(
+    cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-001-37: an agent session refuses a file with two names, so what a save that stopped
+    half way left beside a history file MUST NOT block the next read or save."""
+    root = make_project(tmp_path, name="books").root
+    tail = ["--project", str(root), "--json"]
+    custom = [
+        *("task", "new", "--name", _TASK, "--description", "Tag a synthetic expense."),
+        *("--label", "meals", "--label", "travel", *tail),
+    ]
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+    assert cli(*custom).code == 0
+    history = root / "tasks" / _TASK / "history"
+    version = history / "v1.yaml"
+    version.chmod(0o644)  # a crash comes before the file is made read-only
+    (history / ".v1.yaml.0123456789abcdef.tmp").hardlink_to(version)
+    old = history / ".v2.yaml.0123456789abcdef.tmp"
+    old.write_bytes(b"half")
+    os.utime(old, (0, 0))
+    running = history / ".v3.yaml.0123456789abcdef.tmp"
+    running.write_bytes(b"half")  # new and with one name: another save may be writing it
+
+    assert cli(*custom).code == 0
+    assert cli("task", "plan", "--task", _TASK, *tail).error_code == "E_HOLDOUT_NOT_LOCKED"
+    assert sorted(path.name for path in history.iterdir()) == [running.name, "v1.yaml"]
+
+
+def test_req_001_37_missing_and_new_folders(
+    cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-001-37: a task folder that is a plain file holds no task, and a folder that a write
+    makes is checked again before anything is written in it."""
+    root = make_project(tmp_path, name="books").root
+    store = Project.open(root).protected().root
+    tasks = root / "tasks"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+
+    (tasks / _TASK).write_bytes(b"not a folder")
+    result = cli("task", "plan", "--task", _TASK, "--project", str(root), "--json")
+    assert result.error_code == "E_TASK_NOT_FOUND"
+    (tasks / _TASK).unlink()
+
+    # `tasks` is swapped for a link that leads out after the first check and before the folder
+    # is made.
+    make_directory = Path.mkdir
+
+    def make_through_a_link(
+        path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
+    ) -> None:
+        monkeypatch.setattr(Path, "mkdir", make_directory)
+        tasks.rmdir()
+        _link_dir(tasks, outside)
+        make_directory(path, mode, parents, exist_ok)
+
+    monkeypatch.setattr(Path, "mkdir", make_through_a_link)
+    with pytest.raises(SubledgerError) as refused:
+        write_task_bytes(tasks / _TASK / "task.yaml", b"synthetic", root=root, store=store)
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert list(outside.iterdir()) == []
