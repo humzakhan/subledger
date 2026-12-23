@@ -177,7 +177,9 @@ def _jobs(  # noqa: PLR0913, PLR0917 - the inputs of one JobSpec, already valida
             seed=request.seed,
             budget_cap_micro_usd=0,
         )
-        for method, rung in zip(methods, descriptor.ladder, strict=True)
+        for method, rung in zip(
+            methods, [r for r in descriptor.ladder if r.min_milestone == "M0"], strict=True
+        )
     ]
 
 
