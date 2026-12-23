@@ -275,11 +275,12 @@ def run_worker(
     with hold_lock(
         job.directory / store.WORKER_LOCK_FILE, wait_seconds=_LOCK_WAIT_SECONDS
     ) as taken:
-        with job.writer().locked() as log:
-            record = store.read_record(job, log)
-        if not taken or record.state in TERMINAL_JOB_STATES:
-            return record  # another worker has this job, or it has ended
-        with _heartbeat(job):
-            _Supervisor(job, backend, seconds, stop or threading.Event()).run()
+        if taken:  # else another worker has this job
+            # Beat before asking for the event lock: a reader that polls can hold it a long time.
+            with _heartbeat(job):
+                with job.writer().locked() as log:
+                    state = store.read_record(job, log).state
+                if state not in TERMINAL_JOB_STATES:
+                    _Supervisor(job, backend, seconds, stop or threading.Event()).run()
     with job.writer().locked() as log:
         return store.read_record(job, log)

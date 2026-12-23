@@ -34,9 +34,9 @@ def test_req_008_33_one_training_job(bench) -> None:
     first_backend = FakeBackend(finish_after_polls=10**9)
     first = bench.queue(first_backend)
     second_backend = FakeBackend()
-    second = bench.queue(second_backend)
     one = bench.work_in_thread(first.job_id, first_backend)
     until(lambda: JobState.RUNNING in bench.states(first))
+    second = bench.queue(second_backend)  # only now: nothing beats for a job with no worker
     two = bench.work_in_thread(second.job_id, second_backend)
     two.join(timeout=0.5)
     assert two.is_alive()
