@@ -58,6 +58,12 @@ W4  S-M1-10  ||  S-M1-12
 Paths are disjoint inside a wave. A later slice may own a file that an earlier, merged slice wrote. A slice
 that needs a file it does not own stops and reports.
 
+Shared expectation files. A slice that owns a feature module (`src/subledger/api/features/<name>.py`)
+registers that module's operations itself. It may add the expected entries those operations create to
+`tests/cli/test_command_registry.py`, `tests/cli/test_holdout_isolation.py` and
+`tests/surfaces/test_mcp_manifest.py`. It edits only the expected entries, never the test logic. The coordinator
+resolves merge conflicts in these files. S-M1-09 keeps the test logic.
+
 | Slice | Paths |
 |---|---|
 | S-M1-01 | `pyproject.toml`, `uv.lock`, `.gitattributes`, `tools/check.py`, `tools/licence_scan.py`, `tools/licence_allowlist.txt`, `tools/banned_deps.txt`, `src/subledger/core/**`, `src/subledger/storage/**`, `src/subledger/api/features/**`, `src/subledger/api/catalog.py`, `src/subledger/api/registry.py`, `src/subledger/surfaces/mcp_manifest.py`, `src/subledger/backends/registry.py`, `src/subledger/backends/base.py`, `src/subledger/scoring/models.py`, `src/subledger/registry/models.py`, `src/subledger/checks/__init__.py`, `src/subledger/registry/__init__.py`, `src/subledger/hardware/__init__.py`, `src/subledger/planner/__init__.py`, `src/subledger/presets/__init__.py`, `tests/conftest.py`, `tests/repo/**`, `tests/core/**`, `tests/storage/**` |
