@@ -115,6 +115,7 @@ Read in this order.
 | Path | What it is |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Permanent rules for every agent. Start here if you are an agent. |
+| [docs/agents/](docs/agents/) | Full rule text for AGENTS.md sections 4 to 11. Agents open one file when its trigger matches. |
 | [docs/00-vision.md](docs/00-vision.md) | The 2-3 year picture and what Subledger will never be. |
 | [docs/01-outcomes.md](docs/01-outcomes.md) | OUT-01 to OUT-08: what success means and how it is measured. |
 | [docs/architecture/](docs/architecture/) | `overview.md` (layers, components), `data-flow.md` (task lifecycle, improve loop), `surfaces.md`, `training-backends.md`, `security-privacy.md`. |
