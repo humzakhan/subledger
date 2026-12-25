@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 All rules for agents working in this repo are in [AGENTS.md](AGENTS.md). Read it
-first and follow it exactly. This file adds nothing to it.
+first and follow it exactly. It says which `docs/agents/` file to open.
 
 Quick reminders (full text in AGENTS.md):
 
@@ -12,4 +12,4 @@ Quick reminders (full text in AGENTS.md):
   engineering or experiment role.
 - Money is integer minor units plus an ISO currency code. Never a float.
 - No real client data in this repo. No AGPL dependencies.
-- Project skills live in `.claude/skills/` (AGENTS.md section 14). Load the one that fits before you start.
+- Project skills live in `.claude/skills/` (AGENTS.md section 14). Load the one that fits.
