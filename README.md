@@ -51,6 +51,13 @@ baselines on this narrow task" a repeatable process, and it proves the result
 with numbers from real data (OUT-01). Matching a big model is a goal it
 measures only where the big model may see the data. It is never assumed.
 
+## Research
+
+We compared 14 of Subledger's design decisions with published research, and recorded where it supports them, where it is mixed
+and where no evidence was found. The [research library](docs/research/README.md) holds notes on 150 sources about training,
+small models, measurement and agent safety. AI agents wrote the notes and other AI agents checked them against the sources. The
+first design came before the library. Proposed changes to training and measurement cite it. None is built yet.
+
 ## The 60-second picture
 
 ```

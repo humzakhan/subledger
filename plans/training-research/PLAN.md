@@ -1,6 +1,6 @@
 # Training research plan
 
-- Status: draft, waiting for the owner. The full research has not started.
+- Status: done. The owner approved it and the research ran on 2026-12-28. Results: [RECOMMENDATIONS.md](RECOMMENDATIONS.md), [BUILD-PLAN.md](BUILD-PLAN.md), [research library](../../docs/research/README.md). This file keeps the plan as it was before the research, so some views below have changed.
 - Date: 2026-12-28
 - Sources: [sources.md](sources.md) (57 papers and 7 other sources, each with date, licence and how far it was checked)
 - Changes no code, spec, ADR or recipe.
