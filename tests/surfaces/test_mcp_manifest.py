@@ -44,7 +44,8 @@ _TABLE = [
         "research",
         "run.start",
         "run start",
-        "task datasets backend? seed? rung? params? lookup_first? project?",
+        "task datasets backend? seed? rung? params? lookup_first? blend_rung? blend_backend? "
+        "blend_params? blend_percent? project?",
     ),
     ("task_batch", "research", "run.batch", "run batch", "task datasets file project?"),
     ("eval_report", "research", "eval.report", "eval report", "run project?"),

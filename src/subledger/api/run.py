@@ -7,14 +7,18 @@ job runner and waits for it: the comparators first, the serving rung last.
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project
 from subledger.api.features.jobs import require_weights, run_job
+from subledger.api.improving import checked_improve
+from subledger.api.input_fields import check_input_fields
 from subledger.api.models import RungDev, RunStartRequest, RunStartResult, TaskPlanRequest
 from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.backends.blend import BLEND, BLEND_SECOND, build_blend
 from subledger.backends.lookup_first import LOOKUP_FIRST, build_lookup_first
 from subledger.backends.registry import list_backends, load_backend
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
@@ -30,7 +34,7 @@ from subledger.core.privacy import (
 )
 from subledger.core.types import JsonValue
 from subledger.data.materialize import materialize, select_rows
-from subledger.data.models import MaterializedSets, Selection
+from subledger.data.models import MaterializedSets
 from subledger.data.profile import profile_dataset
 from subledger.hardware.detect import detect_hardware
 from subledger.planner import (
@@ -53,7 +57,7 @@ from subledger.storage.runs import RunRecord, RunStore
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import TaskSpec
 
-__all__ = ["start_run", "task_plan"]
+__all__ = ["Prepared", "Step", "prepare_run", "start_run", "task_plan", "train_steps"]
 
 _DATASET_ID = re.compile(r"ds_[0-9a-f]{16}")
 _INT = re.compile(r"-?[0-9]+")
@@ -233,8 +237,46 @@ def _with_backends(
     return trained
 
 
-def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
-    """`run.start`: returns `RunStartResult`. The step numbers are those of section 1.5."""
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One training job of a run: what it trains, where, and in which artifact folder."""
+
+    method: str
+    base_model: str
+    backend: str
+    params: dict[str, bool | int | str]
+    folder: str
+
+
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """A checked request. `steps` holds the comparators, then the model, then the blend's second."""
+
+    project: Project
+    spec: TaskSpec
+    recipe_id: str
+    privacy_class: str
+    backends: Mapping[str, BackendProtocol]
+    steps: tuple[Step, ...]
+    seed: int
+    lookup_first: bool
+    blend_percent: int | None  # none without a blend
+
+    @property
+    def models(self) -> tuple[Step, ...]:
+        """The steps that are not comparators of the served model."""
+        return self.steps[-1:] if self.blend_percent is None else self.steps[-2:]
+
+    @property
+    def served(self) -> str:
+        """The artifact folder that answers."""
+        if self.lookup_first:
+            return LOOKUP_FIRST
+        return self.models[0].folder if self.blend_percent is None else BLEND
+
+
+def prepare_run(request: RunStartRequest) -> Prepared:
+    """Steps 1 to 7 of section 1.5: every check that needs no row. Trains and writes nothing."""
     params = _params(request.param)
     if not request.dataset:
         raise SubledgerError(ErrorCode.E_VALIDATION, "Give at least one --dataset.")
@@ -245,6 +287,7 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, "This shape has no recipe.")
     frozen = bound_controls(project, spec, request.dataset)  # 3 and 4
     _require_datasets(project, spec.name, request.dataset)  # 5
+    check_input_fields(spec, params)
     policy = PrivacyPolicy.model_validate(
         {"class": frozen.privacy_class, "allow": spec.privacy.allow}
     )
@@ -266,8 +309,8 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     served = _plan(project, spec, data, explicit) if explicit else result
     serving = serving_rung(served, descriptor, request.rung)
     model_method = method_of(descriptor, serving.rung)
-    if request.lookup_first and model_method in COMPARATORS:
-        message = "--lookup-first needs a --rung that is a model, not a baseline."
+    if (request.lookup_first or request.blend_rung) and model_method in COMPARATORS:
+        message = "--lookup-first and a blend need a --rung that is a model, not a baseline."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     chosen = [
         item
@@ -278,65 +321,111 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     trained = _with_backends(descriptor, chosen, serving, backends, explicit)  # 6
     for _method, _item, name in trained:
         _enforce(policy, name, backends[name])  # 7
+    backend_name = trained[-1][2]
+    steps = [  # `--param` goes to the backend it was written for
+        Step(
+            method=method,
+            base_model=item.rung.model_ref or method,
+            backend=name,
+            params=params if name == backend_name else {},
+            folder=method,
+        )
+        for method, item, name in trained
+    ]
+    if request.blend_rung is not None:
+        second = prepare_run(
+            request.model_copy(
+                update={
+                    "rung": request.blend_rung,
+                    "backend": request.blend_backend,
+                    "param": request.blend_param,
+                    "blend_rung": None,
+                }
+            )
+        )
+        backends = {**second.backends, **backends}
+        steps.append(replace(second.models[0], folder=BLEND_SECOND))
+    return Prepared(
+        project=project,
+        spec=spec,
+        recipe_id=descriptor.recipe.recipe_id,
+        privacy_class=frozen.privacy_class,
+        backends=backends,
+        steps=tuple(steps),
+        seed=request.seed,
+        lookup_first=request.lookup_first,
+        blend_percent=None if request.blend_rung is None else request.blend_percent,
+    )
+
+
+def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
+    """`run.start`: returns `RunStartResult`. The step numbers are those of section 1.5."""
+    ready = prepare_run(request)
+    project, spec = ready.project, ready.spec
     selection = select_rows(project, spec.name, request.dataset)  # 8
     if not selection.dev_ids:
         raise SubledgerError(
             ErrorCode.E_VALIDATION, "No dev row in the datasets, so no rung can be measured."
         )
-    backend_name = trained[-1][2]
-    served_method = LOOKUP_FIRST if request.lookup_first else model_method
-    built = [LOOKUP_FIRST] if request.lookup_first else []
+    model = ready.models[0]
+    joined = [
+        name
+        for name, wanted in (
+            (BLEND, ready.blend_percent is not None),
+            (LOOKUP_FIRST, ready.lookup_first),
+        )
+        if wanted
+    ]
     config: dict[str, JsonValue] = {  # 9
         "task": spec.name,
         "task_version": spec.version,
         "task_spec_hash": spec_hash(spec),
         "dataset_ids": list(selection.dataset_ids),
         "dataset_hash": selection.dataset_hash,
-        "backend": backend_name,
-        "rungs": [*(name for name, _, _ in trained), *built],
-        "serving_rung": served_method,
-        "candidate": served_method,
-        "base_model": serving.rung.model_ref or model_method,
-        "privacy_class": frozen.privacy_class,
-        "params": dict(params),
+        "backend": model.backend,
+        "rungs": [*(step.folder for step in ready.steps), *joined],
+        "serving_rung": ready.served,
+        "candidate": ready.served,
+        "base_model": model.base_model,
+        "privacy_class": ready.privacy_class,
+        "params": dict(model.params),
         "seed": request.seed,
-        "recipe_id": descriptor.recipe.recipe_id,
+        "recipe_id": ready.recipe_id,
     }
+    if ready.blend_percent is not None:
+        second = ready.models[1]
+        config["blend"] = {
+            "method": second.method,
+            "base_model": second.base_model,
+            "backend": second.backend,
+            "params": dict(second.params),
+            "first_percent": ready.blend_percent,
+        }
     record = RunStore(project).create(spec.name, config, None)  # 10: the only run id
     try:
         sets = materialize(project, selection, record.run_dir / "inputs")  # 11
-        jobs = [  # 12: `--param` goes to the backend it was written for
-            _job(
-                project,
-                record,
-                spec,
-                selection,
-                sets,
-                backend=name,
-                method=trained_method,
-                base_model=item.rung.model_ref or trained_method,
-                params=params if name == backend_name else {},
-                seed=request.seed,
-            )
-            for trained_method, item, name in trained
-        ]
-        results, job_id = _train(
-            project, record, spec, backends, jobs, sets, lookup_first=request.lookup_first
-        )  # 13
+        metrics, job_id = train_steps(  # 12 and 13
+            ready, record, ready.steps, sets, record.run_dir / "artifacts"
+        )
+        document = {"rungs": [item.model_dump(mode="json") for item in metrics]}
+        atomic_write_text(record.run_dir / "dev_metrics.json", json.dumps(document) + "\n")
     except Exception as err:
         atomic_write_text(record.run_dir / "failed.json", json.dumps({"code": _code(err)}) + "\n")
         raise
+    improve, warnings = checked_improve(project, spec, record)
     return OpResult[BaseModel](
         data=RunStartResult(
             run_id=record.run_id,
-            backend=backend_name,
+            backend=model.backend,
             task=spec.name,
             dataset_ids=list(selection.dataset_ids),
             dataset_hash=selection.dataset_hash,
             n_train=sets.n_train,
             n_dev=sets.n_dev,
-            rungs=results,
+            rungs=[_rung_dev(item) for item in metrics],
+            improve=improve,
         ),
+        warnings=warnings,
         run_id=record.run_id,
         job_id=job_id,
     )
@@ -361,82 +450,79 @@ def _enforce(policy: PrivacyPolicy, name: str, backend: BackendProtocol) -> None
     )
 
 
-def _job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
-    project: Project,
-    record: RunRecord,
-    spec: TaskSpec,
-    selection: Selection,
-    sets: MaterializedSets,
-    *,
-    backend: str,
-    method: str,
-    base_model: str,
-    params: dict[str, bool | int | str],
-    seed: int,
+def _job(
+    ready: Prepared, record: RunRecord, step: Step, sets: MaterializedSets, artifacts: Path
 ) -> JobSpec:
     def relative(path: Path) -> str:
-        return path.resolve().relative_to(project.root.resolve()).as_posix()
+        return path.resolve().relative_to(ready.project.root.resolve()).as_posix()
 
     return JobSpec(
         schema_version=1,
         run_id=record.run_id,
-        task=spec.name,
-        task_version=spec.version,
-        task_spec_hash=spec_hash(spec),
-        privacy_class=PrivacyClass(str(record.config["privacy_class"])),
-        backend=backend,
-        base_model=base_model,
-        method=method,
-        params={**params, **_task_params(spec)},
-        dataset_hash=selection.dataset_hash,
+        task=ready.spec.name,
+        task_version=ready.spec.version,
+        task_spec_hash=spec_hash(ready.spec),
+        privacy_class=PrivacyClass(ready.privacy_class),
+        backend=step.backend,
+        base_model=step.base_model,
+        method=step.method,
+        params={**step.params, **_task_params(ready.spec)},
+        dataset_hash=sets.dataset_hash,
         train_path=relative(sets.train_path),
         dev_path=relative(sets.dev_path),
         train_sha256=sets.train_sha256,
         dev_sha256=sets.dev_sha256,
-        output_dir=relative(record.run_dir / "artifacts" / method),
-        seed=seed,
+        output_dir=relative(artifacts / step.folder),
+        seed=ready.seed,
         budget_cap_micro_usd=0,
     )
 
 
-def _train(  # noqa: PLR0913, PLR0917 - the run, its jobs and what measures them
-    project: Project,
+def train_steps(
+    ready: Prepared,
     record: RunRecord,
-    spec: TaskSpec,
-    backends: Mapping[str, BackendProtocol],
-    jobs: list[JobSpec],
+    steps: Sequence[Step],
     sets: MaterializedSets,
-    *,
-    lookup_first: bool,
-) -> tuple[list[RungDev], str | None]:
-    """Run the jobs one after another. Return the dev results and the id of the last job.
+    artifacts: Path,
+) -> tuple[list[DevMetrics], str | None]:
+    """Train `steps` on the rows of `sets`, one after another, then join them as `ready` asks.
 
-    With `lookup_first` the payee lookup and the last job's model are then joined (REQ-009-40).
+    `artifacts / ready.served` is then the artifact that answers. Returns the dev results, the
+    served one last, and the id of the last job. `run start` and the replay both use it.
     """
+    limit = str(ready.spec.gate.max_accepted_error)
     metrics: list[DevMetrics] = []
     job_id: str | None = None
-    for job in jobs:
-        job_id = run_job(project, job, spec, backends[job.backend])
-        metrics.append(dev_metrics(job.method, project.root / job.output_dir, sets.dev_path))
-    if lookup_first:
-        joined = build_lookup_first(
-            record.run_dir / "artifacts",
-            jobs[-1].method,
+    for step in steps:
+        job = _job(ready, record, step, sets, artifacts)
+        job_id = run_job(ready.project, job, ready.spec, ready.backends[step.backend])
+        metrics.append(dev_metrics(step.folder, artifacts / step.folder, sets.dev_path))
+    model = ready.models[0].folder
+    if ready.blend_percent is not None:
+        joined = build_blend(
+            artifacts,
+            model,
+            BLEND_SECOND,
+            first_percent=ready.blend_percent,
             dev_path=sets.dev_path,
-            max_accepted_error=str(spec.gate.max_accepted_error),
+            max_accepted_error=limit,
+        )
+        metrics.append(dev_metrics(BLEND, joined, sets.dev_path))
+        model = BLEND
+    if ready.lookup_first:
+        joined = build_lookup_first(
+            artifacts, model, dev_path=sets.dev_path, max_accepted_error=limit
         )
         metrics.append(dev_metrics(LOOKUP_FIRST, joined, sets.dev_path))
-    document = {"rungs": [item.model_dump(mode="json") for item in metrics]}
-    atomic_write_text(record.run_dir / "dev_metrics.json", json.dumps(document) + "\n")
-    results = [
-        RungDev(
-            rung=m.rung,
-            dev_correct=m.dev_correct,
-            n_dev=m.n_dev,
-            threshold=m.threshold,
-            n_accepted=m.automation.n_accepted,
-            accepted_errors=m.automation.accepted_errors,
-        )
-        for m in metrics
-    ]
-    return results, job_id
+    return metrics, job_id
+
+
+def _rung_dev(m: DevMetrics) -> RungDev:
+    return RungDev(
+        rung=m.rung,
+        dev_correct=m.dev_correct,
+        n_dev=m.n_dev,
+        threshold=m.threshold,
+        n_accepted=m.automation.n_accepted,
+        accepted_errors=m.automation.accepted_errors,
+    )

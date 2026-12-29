@@ -10,12 +10,14 @@ from typing import Final
 from subledger.api.features import (
     data,
     hardware,
+    improve,
     jobs,
     meta,
     planning,
     presets,
     project,
     promotion,
+    replay,
 )
 from subledger.api.features.common import compose_commands
 from subledger.api.models import ArgSpec
@@ -27,6 +29,8 @@ FEATURES: Final = (
     project.FEATURE,
     data.FEATURE,
     planning.FEATURE,
+    replay.FEATURE,
+    improve.FEATURE,
     promotion.FEATURE,
     jobs.FEATURE,
     hardware.FEATURE,

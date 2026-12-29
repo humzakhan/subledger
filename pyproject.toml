@@ -57,6 +57,7 @@ local-mlx = "subledger.backends.local_mlx:LocalMlxBackend"
 local-cpu = "subledger.backends.local_cpu.predictor:load_local_predictor"
 fake = "subledger.testing.fake_backend:load_fake_predictor"
 lookup-first = "subledger.backends.lookup_first:load_lookup_first"
+blend = "subledger.backends.blend:load_blend"
 local-cuda = "subledger.backends.local_cuda:load_cuda_predictor"
 local-mlx = "subledger.backends.local_mlx:load_mlx_predictor"
 
@@ -170,8 +171,10 @@ layers = [
     "subledger.surfaces",
     "subledger.cli",
     "subledger.api",
+    "subledger.improve",
     "subledger.scoring",
     "subledger.planner",
+    "subledger.replay",
     "subledger.jobs",
     "subledger.backends | subledger.data",
     "subledger.presets",
@@ -209,6 +212,16 @@ name = "planner_reads_no_holdout"
 type = "forbidden"
 source_modules = ["subledger.planner"]
 forbidden_modules = ["subledger.scoring"]
+
+[[tool.importlinter.contracts]]
+name = "replay_reads_no_holdout"
+type = "forbidden"
+source_modules = ["subledger.replay"]
+forbidden_modules = [
+    "subledger.scoring",
+    "subledger.data.holdout",
+    "subledger.storage.protected",
+]
 
 [[tool.importlinter.contracts]]
 name = "core_is_pure"
