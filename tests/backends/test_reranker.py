@@ -73,7 +73,7 @@ def test_req_009_42_text_stays_data() -> None:
     assert len(prompt.ids(long, long)) == len(empty) + 2 * _MAX_LENGTH
 
 
-def test_req_009_40_pair_score_reads_the_label() -> None:
+def test_req_009_44_pair_score_reads_the_label() -> None:
     """SPEC-009 1.6: The score of a pair is `confidence` for `yes` and `1 - confidence` for
     `no`."""
     assert pair_score({"label": "yes", "confidence": 0.9}) == 0.9

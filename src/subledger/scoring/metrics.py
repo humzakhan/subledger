@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from subledger.backends.base import verify_manifest
 from subledger.backends.predictions import DEV_PREDICTIONS_FILE, read_dev_predictions
@@ -230,6 +230,7 @@ def increment(  # noqa: PLR0913 - the two rungs, the rows they share and the boo
     *,
     seed: int,
     min_units: int,
+    versus: Literal["payee_lookup", "reference"] = "payee_lookup",
 ) -> Increment:
     """Return the candidate minus the payee lookup on the same rows (D16, REQ-007-38)."""
     sufficient = len(set(units)) >= min_units
@@ -259,7 +260,7 @@ def increment(  # noqa: PLR0913 - the two rungs, the rows they share and the boo
         }
     return Increment.model_validate(
         {
-            "versus": "payee_lookup",
+            "versus": versus,
             "reviews_saved_per_100": paired_delta(saved, units, used),
             "accepted_errors_per_100": paired_delta(errors, units, used),
             "interval": "unit_bootstrap",

@@ -518,12 +518,19 @@ def _refused_v10(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPat
         ("qwen3.5-4b", "mlx", 8888),
         ("qwen3.5-2b", "cuda", 4338),
         ("qwen3-embedding-0.6b", "cuda", 2273),
+        ("modernbert-base", "cuda", 571),
     ):
         named = _Named(base_model=model)
         for limit, expected in ((needed, []), (needed - 1, ["above the memory limit"])):
             limits = LimitsSpec(max_memory_mb=limit)
             found = _limit_faults(named, registry, limits, accelerator=accelerator)
             assert found == expected, (model, accelerator, limit)
+    # An encoder stays at 32 bits above the size where another model loads 4.
+    encoder = next(e for e in registry.entries if e.id == "modernbert-base")
+    large = Registry((encoder.model_copy(update={"params_total": 4_000_000_000}),))
+    named = _Named(base_model=encoder.id)
+    found = _limit_faults(named, large, LimitsSpec(max_memory_mb=570), accelerator="cuda")
+    assert found == ["above the memory limit"]
     four_bit = _Named(base_model="qwen3.5-4b")
     assert _limit_faults(four_bit, registry, LimitsSpec(), 2667, "cuda") == []
     too_small = _limit_faults(four_bit, registry, LimitsSpec(), 2666, "cuda")
@@ -535,7 +542,9 @@ def _refused_v10(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPat
     found = _limit_faults(rules, registry, LimitsSpec(), 10**9, "cpu", on_cuda)
     assert found == ["does not fit this machine"]
     # A model in any field of the config is judged, each one of them.
-    elsewhere = _Elsewhere(encoder="modernbert-base", members=[{"model_id": "glm-ocr-0.9b"}])
+    elsewhere = _Elsewhere(
+        encoder="gte-reranker-modernbert-base", members=[{"model_id": "glm-ocr-0.9b"}]
+    )
     found = _limit_faults(elsewhere, registry, LimitsSpec())
     assert found == ["unverified model", "unverified model"]
 

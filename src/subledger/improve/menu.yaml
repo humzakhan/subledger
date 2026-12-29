@@ -1,0 +1,92 @@
+# The symptoms, their numbers and the options of the target check (SPEC-018 section 1.4).
+version: 1
+symptoms:  # the order here breaks ties of the ranking
+  new_values_held:
+    min_rows: 20
+    min_percent: 60
+    options: [add_inputs, lookup_first, embedding_head, small_encoder, neighbours]
+  right_but_held:
+    min_rows: 20
+    min_percent: 40
+    options: [combine_scores, try_settings, replay]
+  confused_pair:
+    min_rows: 5
+    min_percent: 15
+    options: [clarify_labels, add_inputs]
+  rare_label:
+    min_rows: 5
+    max_train_rows: 20
+    options: [label_rare, merge_label]
+  settings_used_up:
+    options: [embedding_head, label_more, review_labels]
+# Used when the target is missed and no symptom fires.
+fallback: [add_inputs, lookup_first, try_settings, replay, label_more]
+options:
+  lookup_first:
+    summary: Let the group key lookup answer known values and the model answer the rest.
+    who: agent
+    cost: minutes_cpu
+    operation: run.start
+    arguments: {lookup_first: true}
+  try_settings:
+    summary: Try another setting of the current model.
+    who: agent
+    cost: minutes_cpu
+    operation: run.start
+    ranges: {c_milli: [500, 100000]}
+  add_inputs:
+    summary: Give the model character pieces, amount and date.
+    who: agent
+    cost: minutes_cpu
+    operation: run.start
+    arguments: {rung: tfidf_logreg}
+    params: {char_ngram_min: 2, char_ngram_max: 5}
+  embedding_head:
+    summary: Train a head on text embeddings.
+    who: agent
+    cost: minutes_gpu
+    operation: run.start
+    arguments: {rung: embedding_head}
+  neighbours:
+    summary: Answer from the nearest train rows in embedding space.
+    who: agent
+    cost: minutes_gpu
+    operation: run.start
+    arguments: {rung: embedding_head}
+    params: {head: neighbours}
+  combine_scores:
+    summary: Join two models by a fixed weight.
+    who: agent
+    cost: minutes_gpu
+    operation: run.start
+    arguments: {rung: tfidf_logreg, blend_rung: embedding_head}
+  replay:
+    summary: Compare candidates over past months before the final test.
+    who: agent
+    cost: minutes_cpu
+    operation: replay.run
+  clarify_labels:
+    summary: A person writes down what separates the two labels.
+    who: person
+    cost: person_time
+  label_rare:
+    summary: A person labels more rows of the rare labels.
+    who: person
+    cost: person_time
+  merge_label:
+    summary: A person decides whether a rare label should be merged into another.
+    who: person
+    cost: person_time
+  label_more:
+    summary: A person labels more rows.
+    who: person
+    cost: person_time
+  review_labels:
+    summary: A person checks the labels of rows the model doubts.
+    who: person
+    cost: person_time
+  small_encoder:
+    summary: Fine-tune a small text encoder.
+    who: agent
+    cost: minutes_gpu
+    built: false

@@ -23,8 +23,8 @@ def _refusal(raw: dict[str, JsonValue]) -> SubledgerError:
     raise AssertionError(f"accepted: {raw}")
 
 
-def test_req_007_48_accept_and_threshold() -> None:
-    """REQ-007-48: one accept rule, and the lowest dev confidence that meets the limit."""
+def test_req_007_57_accept_and_threshold() -> None:
+    """REQ-007-57: one accept rule, and the lowest dev confidence that meets the limit."""
     output = parse_link_output(
         {
             "links": [["rec_b", "rec_a"], ["rec_c", "rec_d"], ["rec_e", "rec_f"]],

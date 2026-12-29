@@ -64,7 +64,9 @@ class GateSpec(BaseModel):            # ADR-019, D16: relative to the best compa
 
 class SplitSpec(BaseModel):
     method: Literal["time", "group", "random"] = "time"
-    train: int; dev: int; holdout: int        # whole percents, each >= 1, sum to 100
+    train: int = 0; dev: int = 0; holdout: int = 0   # whole percents, each >= 1, sum to 100; none of them with the two dates below
+    dev_from: str | None = None               # method "time": the first day of dev, a quoted YYYY-MM-DD
+    holdout_from: str | None = None           # method "time": the first day of the holdout; both dates or neither (REQ-003-28)
     time_field: str | None = None             # input field holding an ISO date; required for method "time"
     group_by: list[str] = []                  # input field names; rows with equal values land in one partition; required for method "group" and rejected for "time" and "random"
     allow_random: bool = False                # must be true for method "random"; the report says so
@@ -246,6 +248,7 @@ teacher: null
 - **REQ-003-25** `[M1]` `json_schema()` MUST equal the snapshot `tests/taskspec/snapshots/task_spec.schema.json`. Trigger: a spec format change that old files must survive, or the first task spec edit after a run.
 - **REQ-003-26** `[M0 · S-M0-03]` The loader MUST accept the full example in section 1.6 unchanged (the test embeds that YAML as a fixture).
 - **REQ-003-27** `[withdrawn]` Withdrawn, merged into REQ-004-05. The ID stays so links and tests keep resolving.
+- **REQ-003-28** `[M1 · S-M1-04]` For method `time` the loader MUST accept `split.dev_from` and `split.holdout_from` in place of the three percents: two `YYYY-MM-DD` texts with `dev_from` before `holdout_from`. It MUST report `bad_split` when only one is given, when they are out of order or not such dates, when a percent is given as well, or when the method is not `time`. `spec_hash` of a task without the dates MUST NOT change. Trigger: the first comparison with an earlier model that was tested from a known date.
 
 ## 3 Acceptance
 
@@ -271,6 +274,7 @@ teacher: null
 - **AC-003-24** `[REQ-003-24]` `tests/taskspec/test_template.py::test_req_003_24_classify_template_loads`
 - **AC-003-25** `[REQ-003-25]` `tests/taskspec/test_schema_snapshot.py::test_req_003_25_json_schema_matches_snapshot`
 - **AC-003-26** `[REQ-003-26]` `tests/taskspec/test_loader.py::test_req_003_26_full_example_loads`
+- **AC-003-28** `[REQ-003-28]` `tests/taskspec/test_loader.py::test_req_003_28_split_by_date`
 
 ## 4 Failure modes
 

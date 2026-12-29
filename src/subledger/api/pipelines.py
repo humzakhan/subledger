@@ -464,20 +464,18 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
                 project,
                 record,
                 spec,
-                selection,
                 job_sets,
                 backend=name,
                 method=method,
                 base_model=job_base_model(method),
                 params=dict(params),
                 seed=pipeline.seed,
+                output_dir=artifacts / folder,
                 task_keys=keys,
             )
             job_id = run_job(project, job, spec, ready.backends(name))
             jobs.setdefault(step, []).append(job_id)
             job_ids.append(job_id)
-            if folder != method:  # the job runner always fetches into `artifacts/<method>`
-                (artifacts / method).rename(artifacts / folder)
             return ModelValue(folder, artifacts / folder)
 
         rows, _ = _records(ready)
@@ -509,7 +507,12 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
             n_dev=sets.n_dev,
             rungs=[
                 RungDev(
-                    rung=m.rung, dev_correct=m.dev_correct, n_dev=m.n_dev, threshold=m.threshold
+                    rung=m.rung,
+                    dev_correct=m.dev_correct,
+                    n_dev=m.n_dev,
+                    threshold=m.threshold,
+                    n_accepted=m.automation.n_accepted,
+                    accepted_errors=m.automation.accepted_errors,
                 )
                 for m in metrics
             ],

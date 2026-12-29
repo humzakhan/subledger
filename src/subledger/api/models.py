@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel
 
+from subledger.improve.models import Improve
 from subledger.scoring.models import Report
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "DoctorCheck",
     "DoctorReport",
     "DoctorRequest",
+    "EvalCompareRequest",
     "EvalOutput",
     "EvalReportRequest",
     "EvalRunRequest",
@@ -38,6 +40,7 @@ __all__ = [
     "ProjectInfo",
     "ProjectInitRequest",
     "ReportRef",
+    "RunBatchRequest",
     "RunStartRequest",
     "RunStartResult",
     "RungDev",
@@ -80,6 +83,19 @@ class RunStartRequest(_Request):
     param: list[str] = Field(  # each "KEY=VALUE"
         default_factory=list, validation_alias=AliasChoices("param", "params")
     )
+    lookup_first: bool = False
+    blend_rung: str | None = None  # a second model, joined with the first by a fixed weight
+    blend_backend: str | None = None
+    blend_param: list[str] = Field(
+        default_factory=list, validation_alias=AliasChoices("blend_param", "blend_params")
+    )
+    blend_percent: int = Field(default=50, ge=0, le=100)  # the weight of the first model
+
+
+class RunBatchRequest(_Request):
+    task: str
+    dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
+    file: Path
 
 
 class TaskNewRequest(_Request):
@@ -107,6 +123,16 @@ class EvalReportRequest(_Request):
 class EvalRunRequest(_Request):
     task: str
     run: str
+
+
+class EvalCompareRequest(_Request):
+    task: str
+    run: str
+    file: Path
+    split: Literal["dev", "holdout"]
+    label_column: str
+    accepted_column: str
+    mapping_file: Path | None = None
 
 
 class ModelPromoteRequest(_Request):
@@ -140,6 +166,8 @@ class RungDev(BaseModel):
     dev_correct: int
     n_dev: int
     threshold: float | None  # the frozen dev threshold of REQ-009-31; a metric, not money
+    n_accepted: int  # dev rows at or above the threshold
+    accepted_errors: int
 
 
 class RunStartResult(BaseModel):
@@ -151,6 +179,7 @@ class RunStartResult(BaseModel):
     n_train: int
     n_dev: int
     rungs: list[RungDev]  # dev results only, never the holdout
+    improve: Improve | None = None  # the target check and next steps; none when it failed
 
 
 class PipelineStep(BaseModel):

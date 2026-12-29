@@ -145,12 +145,17 @@ def test_req_001_36_allowlist_and_agent_mode(capsys: pytest.CaptureFixture[str])
         "job_1",
     ]
 
-    # The fixed allowlist names real commands and real options, and covers all but three.
+    # The fixed allowlist names real commands and real options, and covers all but eight.
     specs = {tuple(spec.path): spec for spec in COMMANDS}
     assert set(specs) - set(guard.ALLOWLIST) == {
         ("project", "init"),
         ("data", "import"),
         ("model", "promote"),
+        ("eval", "compare"),
+        ("run", "batch"),
+        ("replay", "run"),
+        ("replay", "show"),
+        ("improve", "diagnose"),
     }
     assert set(guard.ALLOWLIST) - set(specs) == {("mcp", "serve")}
     for path, rule in guard.ALLOWLIST.items():

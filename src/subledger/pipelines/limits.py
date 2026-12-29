@@ -92,13 +92,15 @@ def check_destination(
 def _precision(entry: ModelEntry, named: object, hardware: HardwareProfile) -> Quant:
     """The `memory_mb` key a step loads: its `quant`, else what the training methods load.
 
-    A frozen embedding model runs in float32. Above the QLoRA size a CUDA card loads 4 bits.
+    A frozen embedding model and an encoder run in float32 at any size. Above the QLoRA size a
+    CUDA card loads any other model in 4 bits.
     Else a generative model loads 16 bits and a reranker 32 (SPEC-009 sections 1.4 and 1.6).
     """
     given = next((quant for quant in get_args(Quant) if quant == named), None)
     if given is not None:
         return given
-    four_bit = entry.kind is not ModelKind.EMBEDDING and needs_four_bit(entry.params_total)
+    float32_only = entry.kind in (ModelKind.EMBEDDING, ModelKind.ENCODER)
+    four_bit = not float32_only and needs_four_bit(entry.params_total)
     if four_bit and hardware.accelerator != "mlx":
         return "q4"
     return "fp16" if entry.kind is ModelKind.GENERATIVE else "fp32"

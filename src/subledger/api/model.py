@@ -4,11 +4,12 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from subledger.api.context import load_task, open_project, redacted
+from subledger.api.context import load_task, open_project, redacted, require_normal_run
 from subledger.api.models import ModelPromoteRequest
 from subledger.core.operation import OpResult
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import champion, promote
+from subledger.storage.runs import RunStore
 
 __all__ = ["ModelChampionRequest", "promote_model", "show_champion"]
 
@@ -28,6 +29,7 @@ def promote_model(request: ModelPromoteRequest) -> OpResult[BaseModel]:
     spec = load_task(project, request.task)
     frozen = project.protected().holdout_state(spec.name).frozen
     privacy_class = spec.privacy.privacy_class.value if frozen is None else frozen.privacy_class
+    require_normal_run(RunStore(project).get(request.run))
     try:
         champion = promote(project, spec.name, request.run)
     except ScoringFailure as failure:

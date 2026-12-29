@@ -125,8 +125,8 @@ def _model_page(directory: Path, task: str) -> tuple[list[list[int]], list[float
 
 
 @pytest.mark.gpu
-def test_req_009_40_stock_score_parity(record_property: Callable[[str, object], None]) -> None:
-    """REQ-009-40: The stock model's score MUST equal the score of the model page's own method on
+def test_req_009_44_stock_score_parity(record_property: Callable[[str, object], None]) -> None:
+    """REQ-009-44: The stock model's score MUST equal the score of the model page's own method on
     fixed pairs, within an absolute difference of 0.001 in the same dtype on the same device."""
     weights = _require_weights()
     rows = [{"query": query, "document": document} for query, document in _PARITY_PAIRS]

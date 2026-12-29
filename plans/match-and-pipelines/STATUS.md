@@ -11,7 +11,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | merged; review [R-18](../../reviews/R-18-s-m3-01.md) | `ed3a260` | 402 passed, 13 skipped, with slow and e2e |
-| S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
+| S-M3-05 | Match task and import | merged; review [R-24](../../reviews/R-24-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | merged; review [R-22](../../reviews/R-22-s-m3-02.md) | `d9cb18c` | 431 passed, 15 skipped at `4a54aba`, with slow and e2e |
@@ -46,10 +46,9 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - `main` moved to `8873cab` (real-data loop). It conflicts here in 8 files, among them the scorer. It is merged here after S-M3-13, by one
   agent, and reviewed by another. `eval compare` reads the holdout too, so it must refuse a Match run and apply the checks of S-M3-13.
 - The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in. It is
-  finished at `636a458`, with review R-30. One agent merges `main` and then that commit.
-  Both are joined at `75281d6` on a separate branch: 462 passed, 18 skipped. An independent review is running, and S-M3-13 is joined there.
+  finished at `636a458`, with review R-30, and both `main` and that commit are merged here. Both branches had a review R-16. The one
+  here is now R-24. S-M3-13 and S-M3-02 are joined with them on the same branch.
   The pipeline blocks of SPEC-017 are not built.
-  Both branches have a review R-16. The one here is renumbered at that merge.
 
 - S-M3-10 found that MCP `predict` fails on a Match task that is not `local_only`: it expects a label on each item. The fault is on
   this branch since S-M3-07. REQ-015-55 covers it.

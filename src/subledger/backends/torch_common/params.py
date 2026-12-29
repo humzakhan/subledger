@@ -4,7 +4,7 @@
 
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -37,7 +37,7 @@ class TrainingParams(BaseModel):
     max_accepted_error: str
     max_length: int = Field(default=256, ge=16, le=4096)  # tokens per row, or per text of a pair
     batch_size: int = Field(default=8, ge=1, le=256)
-    epochs: int = Field(default=3, ge=1, le=100)  # lora and pair_reranker
+    epochs: int = Field(default=3, ge=1, le=100)  # lora, encoder_finetune and pair_reranker
     learning_rate_micro: int = Field(default=200, ge=1, le=100_000)  # 200 is 2e-4
     lora_rank: int = Field(default=8, ge=1, le=256)  # alpha is twice the rank
 
@@ -49,6 +49,10 @@ class Params(TrainingParams):
     payee_field: str = Field(min_length=1)  # part of every Classify job; not used here
     c_milli: int = Field(default=10_000, ge=1)  # embedding_head: C = c_milli / 1000
     max_iter: int = Field(default=200, ge=1)  # embedding_head
+    head: Literal["logreg", "neighbours"] = "logreg"  # embedding_head
+    neighbours_k: int = Field(default=5, ge=1, le=50)  # embedding_head, head=neighbours
+    min_steps: int = Field(default=500, ge=1, le=20_000)  # encoder_finetune
+    warmup_percent: int = Field(default=10, ge=0, le=50)  # encoder_finetune: rising share of steps
 
 
 class PairParams(TrainingParams):

@@ -6,7 +6,7 @@
 
 ## Builds
 
-REQ-007-47 to REQ-007-51.
+REQ-007-49 to REQ-007-51, REQ-007-56 and REQ-007-57.
 
 ## Owns
 

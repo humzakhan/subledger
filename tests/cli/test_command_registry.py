@@ -39,6 +39,11 @@ _TABLE = {
     ("task", "new"): ("task.new", True, False),
     ("task", "plan"): ("task.plan", False, False),
     ("eval", "report"): ("eval.report", False, False),
+    ("eval", "compare"): ("eval.compare", True, False),
+    ("run", "batch"): ("run.batch", True, False),
+    ("replay", "run"): ("replay.run", True, False),
+    ("replay", "show"): ("replay.show", False, False),
+    ("improve", "diagnose"): ("improve.diagnose", False, False),
 }
 # SPEC-013 section 1.11: command -> (operation, mutating, MCP tool)
 _M1_TABLE = {
@@ -49,6 +54,8 @@ _M1_TABLE = {
     "data import": ("data.import", True, None),
     "data correct": ("data.correct", True, "submit_correction"),
     "eval report": ("eval.report", False, "eval_report"),
+    "eval compare": ("eval.compare", True, None),
+    "run batch": ("run.batch", True, "task_batch"),
     "model list": ("model.list", False, "model_list"),
     "model fetch": ("model.fetch", True, "model_fetch"),
     "model champion": ("model.champion", False, "model_champion"),
@@ -58,6 +65,9 @@ _M1_TABLE = {
     "job events": ("job.events", False, "job_events"),
     "job list": ("job.list", False, "job_list"),
     "job cancel": ("job.cancel", True, "job_cancel"),
+    "replay run": ("replay.run", True, "replay_run"),
+    "replay show": ("replay.show", False, "replay_show"),
+    "improve diagnose": ("improve.diagnose", False, "improve_diagnose"),
 }
 
 

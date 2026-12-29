@@ -39,7 +39,12 @@ REPORT_TEMPLATE: Final = "subledger://runs/{run_id}/report"
 _RUN_ID = re.compile(r"run_[0-9a-f]{16}")
 _ARGUMENT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # A tool input field that the operation request names differently (both are accepted).
-_REQUEST_FIELD: Final = {"datasets": "dataset", "labels": "label", "params": "param"}
+_REQUEST_FIELD: Final = {
+    "datasets": "dataset",
+    "labels": "label",
+    "params": "param",
+    "blend_params": "blend_param",
+}
 _WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 
 

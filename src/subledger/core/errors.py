@@ -97,6 +97,7 @@ WARNING_CODES: Final[frozenset[str]] = frozenset(
         "random_split",
         "budget_overrun",
         "rule_is_candidate",
+        "improve_check_failed",
     }
 )
 

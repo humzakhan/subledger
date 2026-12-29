@@ -102,11 +102,13 @@ class Delta(BaseModel):
 
 
 class Increment(BaseModel):
-    """Candidate minus the payee_lookup (Classify) or exact_rule (Match) comparator."""
+    """Candidate minus another model on the same rows: in a report, payee_lookup (Classify) or
+    exact_rule (Match)."""
 
     model_config = _STRICT
 
-    versus: Literal["payee_lookup", "exact_rule"]
+    # `reference` is in `eval.compare` only.
+    versus: Literal["payee_lookup", "exact_rule", "reference"]
     reviews_saved_per_100: Delta
     accepted_errors_per_100: Delta
     interval: Literal["unit_bootstrap"]

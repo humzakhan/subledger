@@ -7,9 +7,9 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from subledger.backends.base import DECISION_FILE, verify_manifest
-from subledger.core import ErrorCode, SubledgerError
+from subledger.core import ErrorCode, SubledgerError, atomic_write_bytes, canonical_json
 
-__all__ = ["Decision", "decide", "load_decision", "select_threshold"]
+__all__ = ["Decision", "decide", "load_decision", "select_threshold", "write_decision"]
 
 
 class Decision(BaseModel):
@@ -50,6 +50,22 @@ def select_threshold(
 def decide(confidence: float, threshold: float | None) -> bool:
     """Return True when the row is accepted, False when it goes to review."""
     return threshold is not None and confidence >= threshold
+
+
+def write_decision(
+    max_accepted_error: str, dev: Sequence[tuple[float, bool]], artifact_dir: Path
+) -> None:
+    """Choose the threshold on `dev` and write `decision.json`."""
+    threshold = select_threshold(dev, max_accepted_error)
+    accepted = [correct for confidence, correct in dev if decide(confidence, threshold)]
+    decision = Decision(
+        threshold=threshold,
+        max_accepted_error=max_accepted_error,
+        n_dev=len(dev),
+        dev_accepted=len(accepted),
+        dev_errors=accepted.count(False),
+    )
+    atomic_write_bytes(artifact_dir / DECISION_FILE, canonical_json(decision.model_dump()))
 
 
 def load_decision(artifact_dir: Path) -> Decision:

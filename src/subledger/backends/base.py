@@ -1,5 +1,6 @@
 """Backend types, the Backend and Predictor protocols and artifact verification (SPEC-009 1.1)."""
 
+import json
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -22,6 +23,7 @@ from subledger.core import (
     PrivacyClass,
     SubledgerError,
     content_id,
+    sha256_bytes,
     sha256_file,
 )
 
@@ -42,8 +44,10 @@ __all__ = [
     "JobStatus",
     "LogChunk",
     "Predictor",
+    "UpstreamRun",
     "job_spec_id",
     "resolve_output_dir",
+    "sibling_artifacts",
     "verify_manifest",
     "wait_for_job",
 ]
@@ -52,6 +56,9 @@ MAX_PARAMS: Final = 9_000_000_000
 MANIFEST_FILE: Final = "manifest.json"
 DECISION_FILE: Final = "decision.json"
 MEMBERS_DIR: Final = "members"  # the member artifacts of a chain (ADR-028)
+# The joined predictors. Their artifacts name sibling artifacts of the same run in `members.json`.
+_JOINED: Final = frozenset({"blend", "lookup-first"})
+_SIBLINGS_FILE: Final = "members.json"
 TERMINAL_STATES: Final = frozenset({"succeeded", "failed", "cancelled"})
 
 
@@ -133,9 +140,17 @@ class ArtifactFile(_Frozen):
     bytes: int
 
 
+class UpstreamRun(_Frozen):
+    """The run of another task that a member was copied from (SPEC-007 section 1.2b)."""
+
+    task: str = Field(pattern=r"^[a-z][a-z0-9-]{1,62}$")
+    run_id: str = Field(pattern=r"^run_[0-9a-f]{16}$")
+
+
 class ArtifactMember(_Frozen):
     name: str  # the folder under `members/`
     manifest_sha256: str
+    upstream: UpstreamRun | None = None
 
 
 class ArtifactManifest(_Frozen):
@@ -227,7 +242,7 @@ def _mismatch() -> SubledgerError:
 
 
 def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
-    """Recompute every sha256, of the members too.
+    """Recompute every sha256, of the members and the named sibling artifacts too.
 
     Raise `E_VALIDATION` `artifact_hash_mismatch` on any difference.
     """
@@ -245,7 +260,44 @@ def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
         if target.stat().st_size != entry.bytes or sha256_file(target) != entry.sha256:
             raise _mismatch()
     _verify_members(artifact_dir / MEMBERS_DIR, manifest.members)
+    for sibling, _ in sibling_artifacts(artifact_dir, manifest):
+        verify_manifest(sibling)  # no cycle: each manifest fixes the hashes of those it names
     return manifest
+
+
+class _Sibling(_Frozen):
+    rung: str = Field(pattern=r"^[a-z][a-z0-9_]*$")  # one plain folder name
+    manifest_sha256: str
+
+
+def sibling_artifacts(artifact_dir: Path, manifest: ArtifactManifest) -> list[tuple[Path, str]]:
+    """The sibling artifacts that a `lookup_first` or a `blend` artifact answers with.
+
+    Each comes with the manifest hash that `members.json` lists for it. `members.json` is read
+    once and must hold the bytes that `manifest` lists. Empty for every other artifact. Raise
+    `artifact_hash_mismatch` when a named one is missing or changed.
+    """
+    listed = {entry.path: entry.sha256 for entry in manifest.files}
+    if manifest.predictor not in _JOINED or _SIBLINGS_FILE not in listed:
+        return []  # without the file, the loader of a joined predictor refuses
+    try:
+        content = (artifact_dir / _SIBLINGS_FILE).read_bytes()
+        if sha256_bytes(content) != listed[_SIBLINGS_FILE]:
+            raise _mismatch()
+        document = json.loads(content)
+        named = [_Sibling.model_validate(v) for v in document.values() if isinstance(v, dict)]
+    except (OSError, ValueError, AttributeError) as err:
+        raise _mismatch() from err
+    found: list[tuple[Path, str]] = []
+    for sibling in named:
+        directory = artifact_dir.parent / sibling.rung
+        file = directory / MANIFEST_FILE
+        if not _is_folder(directory) or not file.is_file():
+            raise _mismatch()
+        if sha256_file(file) != sibling.manifest_sha256:
+            raise _mismatch()
+        found.append((directory, sibling.manifest_sha256))
+    return found
 
 
 def _is_folder(path: Path) -> bool:

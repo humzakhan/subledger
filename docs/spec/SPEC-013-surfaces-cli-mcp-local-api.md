@@ -102,9 +102,12 @@ class CommandSpec(BaseModel):
 class CommandCatalog(BaseModel): catalog_version: Literal[1]; commands: list[CommandSpec]
 
 class RungDev(BaseModel):       rung: str; dev_correct: int; n_dev: int; threshold: float | None     # threshold: the frozen dev threshold of SPEC-009 REQ-009-31
+                                n_accepted: int; accepted_errors: int                      # dev rows at or above the threshold, and the wrong ones among them
 class RunStartResult(BaseModel):
     run_id: str; backend: str; task: str; dataset_ids: list[str]; dataset_hash: str
-    n_train: int; n_dev: int; rungs: list[RungDev]                    # four rungs; dev results only, never the holdout
+    n_train: int; n_dev: int; rungs: list[RungDev]                    # four rungs, and `lookup_first` with that option (M1); dev results only, never the holdout
+class BatchRun(BaseModel):      index: int; asked_rung: str; state: Literal["succeeded","failed"]; run_id: str | None; error_code: str | None; served: RungDev | None   # M1, REQ-013-46; index from 1
+class RunBatchResult(BaseModel): task: str; n_failed: int; runs: list[BatchRun]
 class PredictItem(BaseModel):   label: str; confidence: float; needs_review: bool          # needs_review = not decide(confidence, threshold); no input text is echoed
 class PredictResult(BaseModel): run_id: str; rung: str; items: list[PredictItem]           # non-local_only tasks, and the in-process API
 class PredictSummary(BaseModel):   run_id: str; rung: str; n_items: int; n_needs_review: int; result_ref: str   # local_only: counts and an opaque reference; the raw items are in <protected>/outputs/<task>/<result_ref>.jsonl
@@ -135,7 +138,8 @@ for `model promote`.
 
 `schema TYPE` names (kebab-case of the class name): `envelope`, `error-item`, `task-spec`, `job-spec`,
 `report`, `import-result`, `capabilities`, `artifact-manifest`, `project-config`, `predict-result`,
-`command-catalog`, `run-start-result`, `doctor-report`.
+`command-catalog`, `run-start-result`, `doctor-report`; from M1 also `run-batch-result` and `comparison`
+(SPEC-007 REQ-007-47).
 
 ### 1.5 `run start` order
 
@@ -190,7 +194,7 @@ tool, except the excluded ones.
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
-EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import"})
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import", "eval.compare"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
@@ -297,6 +301,8 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 | `data import` | `data.import` | yes | none (a person only) |
 | `data correct` | `data.correct` | yes | `submit_correction` |
 | `eval report` | `eval.report` | no | `eval_report` |
+| `eval compare` | `eval.compare` | yes | none (a person only) |
+| `run batch` | `run.batch` | yes | `task_batch` |
 | `model list` | `model.list` | no | `model_list` |
 | `model fetch` | `model.fetch` | yes | `model_fetch` |
 | `model champion` | `model.champion` | no | `model_champion` |
@@ -356,11 +362,13 @@ in profile `use` and its `run` input becomes optional (the champion).
 M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-013-40** `[M1 · S-M1-09]` The command paths MUST equal the M0 table of section 1.3 plus the M1 table of section 1.11, with matching `operation`, `mutating` and `costly`; this replaces the set rule of REQ-013-02.
-- **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show` and `data.import` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
+- **REQ-013-41** `[M1 · S-M1-09]` `TOOLS` MUST hold the M0 tools plus the tools of section 1.11, `model.promote`, `approval.issue`, `ledger.show`, `data.import` and `eval.compare` MUST have none, and REQ-013-26 and REQ-013-31 MUST hold for every new tool; this replaces the set rule of REQ-013-25.
 - **REQ-013-42** `[M1 · S-M1-09]` `run start` MUST take `--rung` (default `tfidf_logreg`), record it as `serving_rung`, submit the job through the job runner to the backend the plan names, and refuse a blocked rung before any file is written. The MCP `task_run` tool MUST take the same `rung`, and `task_plan` MUST take `family` as `task plan --family` does, so an agent can train every rung the plan allows.
 - **REQ-013-43** `[M1 · S-M1-09]` `task new` MUST write `tasks/<name>/task.yaml` from a recipe or from a custom Classify description, MUST NOT carve or lock anything, and its help and result MUST say that the owner approves the file by running `data carve` at a terminal.
 - **REQ-013-44** `[M1 · S-M1-12]` An end-to-end test MUST run intake, carve, plan, train, eval, promote (test console seam) and champion predict on synthetic data for each of the four recipes, labelled smoke, using only CPU rungs. Promotion refuses evidence that is not `real` (REQ-007-33), so the test MUST assert that refusal on the smoke project, then run promote and champion predict in a second test-only project whose same synthetic rows are stamped `real`; that result is still a smoke result and MUST NOT be presented as evidence on real data.
 - **REQ-013-45** `[M1 · S-M1-09]` When `SUBLEDGER_AGENT=1` is already in its environment at start, as under `subledger-guard` (REQ-001-36), `mcp serve` MUST NOT list or run `project_init`: a call to it returns `E_APPROVAL_REQUIRED` and creates nothing, so an agent cannot create a project as the store user.
+- **REQ-013-46** `[M1 · S-M1-09]` `run batch` MUST read a YAML or JSON file with `runs`, a list of 1 to 50 items with only the keys `rung`, `backend`, `seed`, `params` and `lookup_first`, MUST validate the whole file before the first run, and MUST then do one `run start` per item in order, going on after a failure. The result MUST hold for each item its state, and for a run that succeeded its run id and the dev result of its serving rung, for a failed one the error code (`E_INTERNAL` for an unexpected error, without its text) and no run id; when any item failed the command MUST return the first error code with the full result as `data`. Trigger: the first comparison of more than two settings.
+- **REQ-013-47** `[M1 · S-M1-09]` `eval compare` MUST refuse an agent session (`SUBLEDGER_AGENT` is set) with `E_APPROVAL_REQUIRED` before it opens the file, because the file holds the labels of holdout rows; MUST match its rows to the split through the import pipeline and the mapping of the carve; MUST refuse an accepted value other than true or false, in any letter case; and MUST print the totals of REQ-007-47 only, for a `local_only` task too.
 
 ## 3 Acceptance
 
@@ -406,6 +414,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-013-43** `[REQ-013-43]` `tests/cli/test_intake.py::test_req_013_43_task_new_never_carves`
 - **AC-013-44** `[REQ-013-44]` `tests/e2e/test_m1_flow.py::test_req_013_44_four_recipes`
 - **AC-013-45** `[REQ-013-45]` `tests/surfaces/test_mcp_server.py::test_req_013_45_no_project_init_under_guard`
+- **AC-013-46** `[REQ-013-46]` `tests/cli/test_real_data_loop.py::test_req_013_46_run_batch` and `tests/pipelines/test_match_run.py::test_req_013_46_match_task_batch_is_refused`
+- **AC-013-47** `[REQ-013-47]` `tests/cli/test_real_data_loop.py::test_req_013_47_eval_compare`
 
 ## 4 Failure modes
 

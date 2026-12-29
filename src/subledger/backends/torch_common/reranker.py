@@ -7,7 +7,7 @@ logit minus the `no` logit.
 
 Training runs in `bfloat16`, as `lora` does. Scoring runs in `float32`: in `bfloat16` the score of
 a pair moved by up to 0.027 with the batch it was in, so the model page's method did not even agree
-with itself within REQ-009-40's 0.001 (measured on an RTX 3080 Ti). A 4-bit model, above 3B
+with itself within REQ-009-44's 0.001 (measured on an RTX 3080 Ti). A 4-bit model, above 3B
 parameters, scores with `bfloat16` compute and has no such guarantee.
 
 The query and the document are data. They are tokenised by a copy of the tokenizer that has no
@@ -150,7 +150,7 @@ def _probabilities(
             part = group[start : start + batch_size]
             with torch.inference_mode():
                 answers = _answer_logits(causal, prompt, [sequences[i][0] for i in part], device)
-                # The arithmetic of the model page, in the dtype of the logits (REQ-009-40).
+                # The arithmetic of the model page, in the dtype of the logits (REQ-009-44).
                 found = answers.log_softmax(dim=1)[:, 1].exp()
             for position, score in zip(part, found.tolist(), strict=True):
                 scores[position] = finite_confidence(float(score))

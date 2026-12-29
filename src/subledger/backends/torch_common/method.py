@@ -8,7 +8,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -60,6 +60,10 @@ class ModelConfig(BaseModel):
     four_bit: bool = False
     dtype: Dtype = "float32"  # of the base model, or of its 4-bit compute
     instruction: str | None = None  # pair_reranker only
+    # The `neighbours` head of `embedding_head` only; left out of the file for every other model.
+    head: Literal["neighbours"] | None = None
+    neighbours_k: int | None = None
+    vector_labels: list[str] | None = None  # the label of each stored train vector, in order
 
 
 @dataclass(frozen=True, slots=True)

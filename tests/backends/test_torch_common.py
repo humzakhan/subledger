@@ -379,7 +379,8 @@ def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     finally:
         probe_cuda.cache_clear()
 
-    assert (capabilities.ready, capabilities.methods) == (True, ["embedding_head"])
+    offered = ["embedding_head", "encoder_finetune"]  # the encoder trains without bf16
+    assert (capabilities.ready, capabilities.methods) == (True, offered)
     assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
     assert "bf16" in caught.value.message
     assert not (root / ".subledger").exists()

@@ -141,7 +141,7 @@ transport first.
 
 | Profile | M0 tools | Added from M1 | For |
 |---|---|---|---|
-| `research` | `project_init`, `data_carve`, `task_run`, `eval_run`, `commands`, `schema`, `doctor` | `task_plan`, `eval_report`, `job_*` | An agent developing a model |
+| `research` | `project_init`, `data_carve`, `task_run`, `eval_run`, `commands`, `schema`, `doctor` | `task_plan`, `task_batch`, `eval_report`, `job_*` | An agent developing a model |
 | `use` | `predict` | `submit_correction` | An assistant doing daily work with a trained model |
 
 Rules, from [ADR-008](../adr/ADR-008-mcp-server-profiles.md):
