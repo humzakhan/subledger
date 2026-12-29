@@ -164,6 +164,10 @@ def _model_promote(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[s
         return json.loads(capfd.readouterr().out)["warnings"]
 
     assert any(warning["message"] != warning["code"] for warning in warnings())
+    chain = _chain(root, run_id)
+    assert all(warning["message"] == warning["code"] for warning in warnings())
+    chain.unlink()
+    assert any(warning["message"] != warning["code"] for warning in warnings())
     _store_class(root, run_id, privacy_class="local_only")
     closed = warnings()
     assert closed

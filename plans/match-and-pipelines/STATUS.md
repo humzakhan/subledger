@@ -15,11 +15,11 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | merged; review [R-22](../../reviews/R-22-s-m3-02.md) | `d9cb18c` | 431 passed, 15 skipped at `4a54aba`, with slow and e2e |
-| S-M3-03 | Background runs, GPU Classify | done, waits for the join; review [R-26](../../reviews/R-26-s-m3-03.md) | `7bb1ecf` on its branch | 457 passed, 15 skipped, 1 failed at `6582470` (guard list, fixed at `21cdba1`); affected tests again at `daa083d` and `7bb1ecf`. GPU: both real pipeline cases passed |
+| S-M3-03 | Background runs, GPU Classify | merged; review [R-26](../../reviews/R-26-s-m3-03.md) | `64e0a2a` | 457 passed, 15 skipped, 1 failed at `6582470` (guard list, fixed at `21cdba1`); affected tests again at `daa083d` and `7bb1ecf`. GPU: both real pipeline cases passed |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
 | S-M3-13 | Scorer hooks for chains | merged with the join; reviews [R-23](../../reviews/R-23-s-m3-13.md), [R-25](../../reviews/R-25-join.md) | `eba316e` | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
-| S-M3-04 | Plugin blocks | built; review and last tests in progress | `9bdc7e6` on its branch | 162 of 215 tests run, no failure |
-| S-M3-10 | Two-task chains | built; review in progress | `2f19388` on its branch | 244 passed, 1 skipped in six test folders |
+| S-M3-04 | Plugin blocks | merged; last three review fixes in progress | `53740fc` | 105 passed at `d36dacd` in five test files; 68 more passed before a longer run was stopped |
+| S-M3-10 | Two-task chains | merged; review [R-27](../../reviews/R-27-s-m3-10.md) | `18f9b25` | 244 passed, 1 skipped in six test folders at `2f19388`; 31 passed in the three changed files at `e6e4935` |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
 | S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |

@@ -1,6 +1,6 @@
 """Operations on models.
 
-Warnings are redacted by the stricter of the class the run stored and the class of its task.
+Warnings are redacted by the strictest of the classes of the task, the run and its chain.
 """
 
 from pathlib import Path
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from subledger.api.context import load_task, open_project, redacted, require_normal_run
 from subledger.api.models import ModelPromoteRequest
 from subledger.core.operation import OpResult
-from subledger.core.privacy import PrivacyClass, stricter_policy
+from subledger.core.privacy import PrivacyClass, run_policy
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import champion, promote
 from subledger.storage.runs import RunStore
@@ -36,8 +36,8 @@ def promote_model(request: ModelPromoteRequest) -> OpResult[BaseModel]:
     try:
         champion = promote(project, spec.name, request.run)
     except ScoringFailure as failure:  # `promote` found the run before it could fail this way
-        stored = RunStore(project).get(request.run).config
-        now = stricter_policy(spec.privacy, stored).privacy_class
+        record = RunStore(project).get(request.run)
+        now = run_policy(spec.privacy, record.config, record.run_dir).privacy_class
         carved = None if frozen is None else frozen.privacy_class
         if carved != "local_only" and now is not PrivacyClass.LOCAL_ONLY:
             raise

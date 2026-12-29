@@ -112,9 +112,11 @@ def stricter_policy(own: PrivacyPolicy, stored: Mapping[str, object]) -> Privacy
 def run_policy(own: PrivacyPolicy, config: Mapping[str, object], run_dir: Path) -> PrivacyPolicy:
     """The stricter of the task's own policy, the run config's and that of the run's chain."""
     policy = stricter_policy(own, config)
+    # A run that used another task's data has a chain that says what both allow.
+    without_chain = PrivacyPolicy() if "upstream" in config else policy
     path = run_dir / "artifacts" / "chain" / "chain.json"
     if not path.is_file():
-        return policy
+        return without_chain
     try:
         chain: object = json.loads(path.read_bytes())
     except (OSError, ValueError):
@@ -123,7 +125,7 @@ def run_policy(own: PrivacyPolicy, config: Mapping[str, object], run_dir: Path) 
         return PrivacyPolicy()
     kept = cast("dict[str, object]", chain).get("privacy")
     if kept is None:  # a chain of one task
-        return policy
+        return without_chain
     if not isinstance(kept, dict):
         return PrivacyPolicy()
     return stricter_policy(policy, cast("dict[str, object]", kept))

@@ -1,6 +1,8 @@
 """REQ-002-22, REQ-002-24 and REQ-015-52: the decision table, validation and combination."""
 
 import itertools
+import json
+from pathlib import Path
 
 import pytest
 from pydantic import BaseModel, Field, ValidationError
@@ -15,7 +17,7 @@ from subledger.core import (
     enforce_privacy,
 )
 from subledger.core import privacy as privacy_module
-from subledger.core.privacy import combine_policies, is_looser, stricter_policy
+from subledger.core.privacy import combine_policies, is_looser, run_policy, stricter_policy
 
 
 def _dest(leaves: bool | None, network: bool = False, name: str = "backend-a") -> Destination:
@@ -142,3 +144,18 @@ def test_req_015_52_classes_combine() -> None:
         {"privacy_class": "cloud_allowed", "privacy_allow": "a"},
     ):
         assert stricter_policy(_PUBLIC, broken) == _LOCAL, broken
+
+
+def test_req_015_52_a_run_of_two_tasks_needs_its_chain(tmp_path: Path) -> None:
+    """REQ-015-52: a run that names another task is `local_only` when its chain gives no class."""
+    config: dict[str, object] = {"privacy_class": "public", "privacy_allow": []}
+    two = {**config, "upstream": []}
+    chain = tmp_path / "artifacts" / "chain" / "chain.json"
+    assert run_policy(_PUBLIC, config, tmp_path) == _PUBLIC
+    assert run_policy(_PUBLIC, two, tmp_path) == _LOCAL  # the chain is gone
+    chain.parent.mkdir(parents=True)
+    chain.write_text(json.dumps({"steps": []}), encoding="utf-8")
+    assert run_policy(_PUBLIC, config, tmp_path) == _PUBLIC  # a chain of one task
+    assert run_policy(_PUBLIC, two, tmp_path) == _LOCAL  # its class is gone
+    chain.write_text(json.dumps({"steps": [], "privacy": config}), encoding="utf-8")
+    assert run_policy(_PUBLIC, two, tmp_path) == _PUBLIC
