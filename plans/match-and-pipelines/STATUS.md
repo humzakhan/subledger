@@ -15,11 +15,11 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | reviewed: 3 major, 6 minor; fixes in progress | `90f8b3b` on its branch | 411 passed, 13 skipped, 2 failed under load; both pass alone |
-| S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
+| S-M3-03 | Background runs, GPU Classify | stage A in progress; stage B waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
 | S-M3-13 | Scorer hooks for chains | reviewed: 1 major, 4 minor; fixes in progress | `8ebc3b9` on its branch | 407 passed, 13 skipped after re-runs of parts |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
-| S-M3-10 | Two-task chains | waits for 03, 07, 13 | | |
+| S-M3-10 | Two-task chains | stage A built; stage B waits for 02, 13 | `def564d` on its branch | 155 passed in four test folders |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
 | S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
@@ -45,8 +45,12 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 
 - `main` moved to `8873cab` (real-data loop). It conflicts here in 8 files, among them the scorer. It is merged here after S-M3-13, by one
   agent, and reviewed by another. `eval compare` reads the holdout too, so it must refuse a Match run and apply the checks of S-M3-13.
-- The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in.
-  Both branches had a review R-16. The one here is now R-24.
+- The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in. It is
+  finished at `636a458`, with review R-30, and both `main` and that commit are merged here. Both branches had a review R-16. The one here is
+  now R-24.
+
+- S-M3-10 found that MCP `predict` fails on a Match task that is not `local_only`: it expects a label on each item. The fault is on
+  this branch since S-M3-07. REQ-015-55 covers it.
 
 ## Open for the owner
 

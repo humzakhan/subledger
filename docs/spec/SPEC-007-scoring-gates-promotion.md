@@ -131,9 +131,10 @@ refused before them, so no check reads a holdout row then. The charge repeats th
    this task's holdout. A row with no date is a refusal. That date is stored in the frozen split: `holdout_cut` for Classify
    and `first_record` for Match (SPEC-006), so this check reads no holdout row. Each `row_id` of the upstream files is
    computed again from the row, so an edited date is a refusal.
-3. **Rows.** `trained_on.dataset_hash` of the served artifact, of both comparators and of each member with no `upstream` must be
-   the run's `dataset_hash`. For a member with `upstream` it must be that of the upstream run. This finds a copied model that
-   does not say where it came from. It does not find a forged manifest.
+3. **Rows.** `trained_on.dataset_hash` of the served artifact, of both comparators and of each member outside every upstream
+   member must be the run's `dataset_hash`. For a member with `upstream`, and for each member inside it that names no run of
+   its own, it must be that of the upstream run. This finds a copied model that does not say where it came from. It does not
+   find a forged manifest.
 4. **Load.** The scorer loads each predictor from the manifest that it checked. A manifest that changed since is refused before
    the predictor is imported.
 
