@@ -3,13 +3,15 @@
 from collections.abc import Sequence
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, JsonValue, StrictInt
+from pydantic import BaseModel, ConfigDict, JsonValue, StrictInt, model_validator
 
 from subledger.core.errors import ErrorItem, OpFailure, WarningItem
 
 __all__ = [
     "CANDIDATE",
     "COMPARATORS",
+    "MATCH_COMPARATORS",
+    "MATCH_RULE",
     "RUNGS",
     "SCORER_VERSION",
     "Automation",
@@ -31,7 +33,10 @@ __all__ = [
 CANDIDATE: Final = "tfidf_logreg"
 COMPARATORS: Final[tuple[str, ...]] = ("majority", "keyword_rules", "payee_lookup")
 RUNGS: Final[tuple[str, ...]] = (*COMPARATORS, CANDIDATE)
-SCORER_VERSION: Final = "3"
+# Match (SPEC-007 section 1.2a). `no_link` never proposes a link.
+MATCH_RULE: Final = "exact_rule"
+MATCH_COMPARATORS: Final[tuple[str, ...]] = ("no_link", MATCH_RULE)
+SCORER_VERSION: Final = "4"
 
 _STRICT = ConfigDict(extra="forbid", frozen=True)
 
@@ -83,7 +88,8 @@ class RungRow(BaseModel):
     model_config = _STRICT
 
     rung: str
-    metrics: dict[str, Metric]  # accuracy, macro_f1, accuracy_at_coverage
+    # Classify: accuracy, macro_f1, accuracy_at_coverage. Match: the names of section 1.2a.
+    metrics: dict[str, Metric]
     automation: Automation
 
 
@@ -96,11 +102,11 @@ class Delta(BaseModel):
 
 
 class Increment(BaseModel):
-    """Candidate minus the payee_lookup comparator on the same rows."""
+    """Candidate minus the payee_lookup (Classify) or exact_rule (Match) comparator."""
 
     model_config = _STRICT
 
-    versus: Literal["payee_lookup"]
+    versus: Literal["payee_lookup", "exact_rule"]
     reviews_saved_per_100: Delta
     accepted_errors_per_100: Delta
     interval: Literal["unit_bootstrap"]
@@ -158,7 +164,11 @@ class Lineage(BaseModel):
 
 
 class Report(BaseModel):
-    """`report.json`. `report_id` covers every field except itself, `run_id`, `generated_at`."""
+    """`report.json`, version 4; a stored version 3 report still loads.
+
+    `report_id` covers every field except itself, `run_id`, `generated_at` and
+    `n_prior_evaluations`. A version 3 report holds none of the version 4 fields.
+    """
 
     model_config = _STRICT
 
@@ -166,7 +176,7 @@ class Report(BaseModel):
     run_id: str
     generated_at: str
     task: str
-    scorer_version: Literal["3"]
+    scorer_version: Literal["3", "4"]
     tier: Literal["T0", "T1", "T2"]
     scorer_hash: str
     evidence: Literal["real", "smoke"]
@@ -174,8 +184,11 @@ class Report(BaseModel):
     split: dict[str, JsonValue]
     n_holdout: int
     holdout_hash: str
-    sampling_unit: Literal["payee_key"]
+    sampling_unit: Literal["payee_key", "match_unit"]
     n_units: int
+    n_cases: int | None = None  # Match only
+    n_distinct_unit_values: int | None = None  # Match only
+    n_prior_evaluations: int | None = None  # charged on this holdout before this one
     candidate: RungRow
     baselines: list[RungRow]
     increment: Increment
@@ -185,6 +198,19 @@ class Report(BaseModel):
     promotable: bool
     teacher_margin: float | None  # M1; None in M0
     lineage: Lineage
+
+    @model_validator(mode="after")
+    def _fields_fit_version_and_shape(self) -> "Report":
+        match = self.sampling_unit == "match_unit"
+        counts = (self.n_cases, self.n_distinct_unit_values)
+        if (self.increment.versus == MATCH_RULE) != match:
+            raise ValueError("the increment does not fit the sampling unit")
+        if self.scorer_version == "3":
+            if match or self.n_prior_evaluations is not None or counts != (None, None):
+                raise ValueError("a version 3 report holds no version 4 value")
+        elif self.n_prior_evaluations is None or any((n is None) == match for n in counts):
+            raise ValueError("a version 4 count is missing or does not fit the sampling unit")
+        return self
 
 
 class DevMetrics(BaseModel):
