@@ -43,6 +43,7 @@ class RunFacts:
     rungs: Sequence[DevMetrics]
     served: str
     model: str  # the method of the run's model, for example `tfidf_logreg`
+    ladder_model: bool  # `model` is a ladder method, which `run start --rung` takes
     params: Mapping[str, JsonValue]
     lookup_first: bool
     blend: bool
@@ -94,7 +95,7 @@ def _option(name: str, menu: Menu, facts: RunFacts) -> NextOption:
         status, reason = "needs_person", "Only a person can do this step."
     elif name == "try_settings" and facts.model != _MODEL:
         status, reason = "blocked", "Only tfidf_logreg has a settings range."
-    elif name == "lookup_first" and facts.model in {"majority", "keyword_rules", "payee_lookup"}:
+    elif name == "lookup_first" and not facts.ladder_model:  # a baseline or a pipeline run
         status, reason = "blocked", "The run has no model to put behind the lookup."
     elif name == "replay":
         reason = "The caller writes the candidate file and passes it as `file`."

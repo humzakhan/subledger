@@ -53,6 +53,7 @@ def facts(**changes: object) -> RunFacts:
         rungs=[_metrics(dev)],
         served="tfidf_logreg",
         model="tfidf_logreg",
+        ladder_model=True,
         params={},
         lookup_first=False,
         blend=False,

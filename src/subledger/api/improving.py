@@ -144,6 +144,7 @@ def _facts(project: Project, spec: TaskSpec, record: RunRecord) -> RunFacts:
         rungs=rungs,
         served=served,
         model=served if found is None else found[1],
+        ladder_model=found is not None,
         params=params if isinstance(params, dict) else {},
         lookup_first=served == "lookup_first",
         blend="blend" in config,

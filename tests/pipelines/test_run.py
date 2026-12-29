@@ -9,16 +9,20 @@ import pyarrow.parquet
 import pytest
 
 from subledger.api import pipelines as pipelines_module
+from subledger.api.improving import _facts  # pyright: ignore[reportPrivateUsage]
 from subledger.backends.base import verify_manifest
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.registry import load_predictor
 from subledger.backends.rows import read_rows
 from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.improve.diagnose import RunFacts
 from subledger.jobs.store import JOB_SPEC_FILE
 from subledger.scoring import console
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import promote
 from subledger.storage.project import Project
+from subledger.storage.runs import RunStore
+from subledger.taskspec.loader import load_task_file
 from tests.pipelines.conftest import TASK, LockedProject, document, write_pipeline
 from tests.scoring.conftest import FakeTty
 
@@ -124,3 +128,21 @@ def test_req_015_01_a_failed_run_is_recorded(
     assert result.error_code == "E_JOB_FAILED", result.stdout
     [run_dir] = (project.root / "runs").glob("run_*")
     assert json.loads((run_dir / "failed.json").read_bytes()) == {"code": "E_JOB_FAILED"}
+
+
+def test_req_018_09_a_pipeline_run_is_not_offered_the_lookup(composed: Composed) -> None:
+    """REQ-018-09: `run start --rung chain` always fails, so the target check knows that the
+    model of a pipeline run is no ladder method."""
+    project, run_id = composed()
+    opened = Project.open(project.root)
+    spec = load_task_file(project.root / "tasks" / TASK / "task.yaml")
+
+    def facts_of(run: str) -> RunFacts:
+        return _facts(opened, spec, RunStore(opened).get(run))
+
+    piped = facts_of(run_id)
+    assert (piped.model, piped.ladder_model) == ("chain", False)
+    assert facts_of(project.start()).ladder_model
+    diagnosed = project.run("improve", "diagnose", "--task", TASK, "--run", run_id)
+    assert diagnosed.code == 0, diagnosed.stdout
+    assert '"rung":"chain"' not in diagnosed.stdout.replace(" ", "")

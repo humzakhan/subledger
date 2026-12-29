@@ -37,3 +37,16 @@ def test_req_018_09_every_call_validates() -> None:
             "    who: agent\n    cost: minutes_cpu\n    operation: run.start\n"
             "    params: {nope: 1}\n"
         )
+
+
+def test_req_018_09_the_lookup_needs_a_ladder_model() -> None:
+    """REQ-018-09: `run start --rung` takes a ladder method only, so a run of a pipeline or of
+    baselines is not offered a call that names its model."""
+    menu = load_menu()
+    # One symptom with one option, so that the limit of 5 cuts nothing off.
+    rule = menu.symptoms["new_values_held"].model_copy(update={"options": ["lookup_first"]})
+    only = menu.model_copy(update={"symptoms": {"new_values_held": rule}})
+    offered = diagnose(facts(), only).options[0]
+    assert (offered.id, offered.status) == ("lookup_first", "available")
+    held = diagnose(facts(model="chain", ladder_model=False), only).options[0]
+    assert (held.id, held.status, held.call) == ("lookup_first", "blocked", None)
