@@ -50,6 +50,7 @@ class BlockShowResult(BlockLine):
     determinism: str
     whole_batch: bool
     source: str
+    data_leaves_machine: bool
     config_schema: dict[str, JsonValue]
     example: dict[str, JsonValue]  # one step, under its name
     file: PipelineFile

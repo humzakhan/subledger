@@ -134,6 +134,7 @@ def block_show(block: Block) -> BlockShowResult:
         determinism=descriptor.determinism,
         whole_batch=descriptor.whole_batch,
         source=descriptor.source,
+        data_leaves_machine=descriptor.data_leaves_machine,
         config_schema=descriptor.config_model.model_json_schema(),
         example={_example_name(block, step): step},
         file=PIPELINE_FILE,

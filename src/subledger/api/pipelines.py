@@ -591,12 +591,17 @@ def list_blocks(request: BlockListRequest) -> OpResult[BaseModel]:
 
 def show_block(request: BlockShowRequest) -> OpResult[BaseModel]:
     """`block.show`: the descriptor, the config schema and one valid example step."""
-    blocks = load_blocks(BUILTIN_BLOCKS).blocks
+    registry = load_blocks(BUILTIN_BLOCKS)
+    blocks = registry.blocks
     block = blocks.get(request.name)
     if block is None:
+        reasons = {found.entry: found.reason for found in registry.skipped}
+        reason = reasons.get(request.name)
         raise SubledgerError(
             ErrorCode.E_BLOCK_UNKNOWN,
-            "No block has this name and version.",
+            "No block has this name and version."
+            if reason is None
+            else f"This plugin block is not registered: {reason}.",
             path="/name",
             expected="name@version of a block",
             actual="unknown block",
