@@ -1,184 +1,119 @@
-# Build plan from the research
+# Grand build plan
 
-- Status: proposed. Nothing is built. The owner approves before TR-0 starts.
+- Status: proposed. The specs are written. No product code is built.
 - Date: 2026-12-28
 - Why each change: [RECOMMENDATIONS.md](RECOMMENDATIONS.md). Evidence: [research library](../../docs/research/README.md)
 
-`TR-n` labels are working names. TR-0 assigns the real slice, requirement and ADR numbers, after the numbers that branch
-`docs/match-pipelines-plan` proposes (ADR-026 to ADR-029, SPEC-015, RISK-16, S-M3-00 to S-M3-13).
-
 ## 1. Outcome
 
-The owner can replay the past on their own rows, see which model files more at the same error, and see when the data
-cannot tell. Four stronger candidates are ready to compare: better linear inputs, tuned LoRA, a small encoder, and a
-combination. Each change cites its sources.
+One system with three parts:
 
-## 2. Order
+1. **Build.** An agent describes a model as a pipeline file. Branch `docs/match-pipelines-plan` builds this now.
+2. **Choose.** A replay trains each pipeline on past months and scores it on the next one. It shows which model files more at the same error.
+3. **Prove.** The locked scorer checks the final candidate once on the holdout. It can say "cannot tell".
+
+This plan adds part 2, makes part 3 more careful, and adds four stronger candidates to part 1.
+
+## 2. How it fits the pipelines branch
+
+The first version of this plan said its first wave should go before that branch. That has changed. The pipeline engine (S-M3-01) is now merged on
+that branch, and a replay can use the pipeline file as it is. So this plan is built **on top of** it. That removes a second
+way to describe a candidate, and a second way to join models.
+
+| That branch gives | This plan uses it for |
+|---|---|
+| S-M3-01, S-M3-02 pipeline engine and discovery | the candidate format of the replay |
+| S-M3-07 Match blocks | nothing. It edits the same files, so it goes first |
+| S-M3-03 GPU blocks for Classify | LoRA, the encoder and neighbours as blocks |
+| S-M3-06, S-M3-13 scorer changes | the honest comparison comes last, so the scorer changes together |
+
+Reranker training, Match and two-task chains stay on that branch.
+
+## 3. Order
+
+**Step 0. Join the two code lines.** The pipelines branch started before `main` got the real-data loop (commits `21961a6` to `8873cab`). So it has no
+`eval compare`, no `--lookup-first` and no date split. A trial merge of `main` into it conflicts in 8 files, among them `api/run.py` and three files of the scorer.
+The thread that owns that branch should do this merge, with a review. Every day of building makes it harder. My estimate is 45 agent minutes.
 
 ```
-TR-0 specs and ADRs
+Step 0, then S-M3-02, 03, 07 and 08 merged on that branch
   |
-  +-- wave 1, in parallel --+-- TR-1 replay
-  |                         +-- TR-2 linear inputs
-  |                         +-- TR-3 accept-rule bound
-  |                         +-- TR-4 LoRA sweep support
+  +-- S-M3-14 replay ------+-- S-M3-15 linear inputs --+-- S-M3-19 encoder --> S-M3-20 neighbours, blend
+  |                        |                           +-- S-M3-16 error bound   (also after S-M3-06)
+  +-- S-M3-17 LoRA --------(finish before 15 starts)
+  |                        +-- S-M3-18 label review
   |
-  +-- wave 2, in parallel --+-- TR-5 label review queue      (needs TR-1)
-  |                         +-- TR-6 small encoder           (needs TR-4)
-  |                         +-- TR-7 neighbours, combination (needs TR-1)
-  |                         +-- TR-8 honest comparison       (needs TR-3)
-  |
-  +-- TR-9 real experiments, run by the owner
+  +-- S-M3-21 honest comparison   (after S-M3-13; merge next to S-M3-16)
+
+Then real experiments, run by the owner (section 5)
 ```
 
-| Slice | Agent minutes | Sensitive | Mainly from |
+| Slice | Was | Agent minutes | Sensitive | Sources |
+|---|---|---|---|---|
+| [S-M3-14](slices/S-M3-14-replay.md) Replay | TR-1 | 80 | yes | `2103.03098`, `2211.14238`, `1807.07838`, `cawley2010` |
+| [S-M3-15](slices/S-M3-15-linear-inputs.md) Linear inputs, lookup-first block | TR-2 | 55 | no | `2404.08664`, `2305.18430` |
+| [S-M3-16](slices/S-M3-16-error-bound.md) Error bound | TR-3 | 30 | yes | `2110.01052`, `2606.15153`, `1705.08500` |
+| [S-M3-17](slices/S-M3-17-lora-settings.md) LoRA settings | TR-4 | 60 | no | `2602.04998`, `2602.09492`, `2006.05987` |
+| [S-M3-18](slices/S-M3-18-label-review.md) Label review | TR-5 | 45 | yes | `1911.00068`, `2103.14749` |
+| [S-M3-19](slices/S-M3-19-small-encoder.md) Small encoder | TR-6 | 60 | no | `2608.18033`, `2003.04807`, `2006.04884`, `2412.13663` |
+| [S-M3-20](slices/S-M3-20-neighbours-and-blend.md) Neighbours and blend | TR-7 | 45 | no | `2506.09234`, `2003.06505`, `1612.01474` |
+| [S-M3-21](slices/S-M3-21-honest-comparison.md) Honest comparison | TR-8 | 60 | yes | `2411.00640`, `2010.06595`, `2606.03656` |
+
+**Time.** 435 agent minutes in total, plus step 0. The longest chain is S-M3-14, 15, 19 and 20: 240 minutes. Reviews, fixes and merges could add 80 to 120
+minutes. So plan for about 5 to 6 hours after the needed slices of the other branch are merged. These are estimates, not measurements.
+
+**First stop.** S-M3-14, then S-M3-15: 135 minutes, or about 3 hours with reviews. They need no GPU. The owner can then replay
+today's setup against the better linear model on real months. That result says if the rest is worth building.
+
+## 4. Specs
+
+| Document | What it fixes |
+|---|---|
+| [ADR-030](../../docs/adr/ADR-030-replay-and-out-of-sample-evidence.md) | Replay is how a model is chosen. It is not gate evidence |
+| [ADR-031](../../docs/adr/ADR-031-payee-intervals-and-cannot-tell.md) | Wider intervals, and the outcome `cannot_tell` |
+| [SPEC-016](../../docs/spec/SPEC-016-replay-and-label-review.md) | Replay and label review: 16 requirements |
+| [SPEC-017](../../docs/spec/SPEC-017-stronger-classify-candidates.md) | The new candidates: 15 requirements |
+| [SPEC-007](../../docs/spec/SPEC-007-scoring-gates-promotion.md) section 1.7 | The comparison: 5 requirements |
+| [SPEC-009](../../docs/spec/SPEC-009-training-backends-and-conformance.md) section 1.4 | The error bound: 3 requirements |
+
+**What changed while writing the specs:**
+
+1. **No learned combiner.** With payees kept in one fold, a payee lookup never finds a match, so a combiner would learn to ignore it. A fixed
+   blend needs no such data.
+2. **The interval uses both methods.** The payee bootstrap alone has zero width when there are no errors.
+3. **The label review hides the model's guess.** Otherwise the count of real errors would be biased.
+4. **No classification head on LoRA yet.** The encoder tests a similar idea at lower cost.
+5. **Lookup first becomes a block,** so a replay can use today's best setup as its reference.
+
+## 5. Experiments on real rows
+
+The owner runs these on the owner's machine. Agents see totals only. All use the replay, never the holdout. Write the rule for "better" first.
+
+| Order | Experiment | Needs | Stop or drop when |
 |---|---|---|---|
-| TR-0 Specs and ADRs | 45 | yes | all |
-| TR-1 Replay and out-of-fold scores | 60 | yes, reads splits | R1 |
-| TR-2 Linear inputs | 45 | no | R2 |
-| TR-3 Accept-rule bound | 30 | yes, changes a decision file | R7 |
-| TR-4 LoRA sweep support | 60 | no | R4 |
-| TR-5 Label review queue | 45 | yes, shows rows to a person | R5 |
-| TR-6 Small encoder | 60 | no | R3 |
-| TR-7 Neighbours and combination | 60 | no | R6 |
-| TR-8 Honest comparison | 60 | yes, changes the scorer | R7 |
+| 1 | Replay lookup first with today's linear model | 14, 15 | never. This is the reference |
+| 2 | Add inputs one at a time | 14, 15 | keep an input only if it wins in at least 4 of 5 months |
+| 3 | Review 50 suspects and 50 random rows | 18 | under 20% of the suspects are wrong |
+| 4 | Encoder, 3 seeds | 19 | no better than frozen embeddings |
+| 5 | LoRA settings from [05-fine-tuning.md](../../docs/research/library/05-fine-tuning.md) | 17 | still behind experiment 4 |
 
-**Time.** The slices add up to 465 agent minutes. With up to four builders at once, the longest path is about 165
-minutes of building. Reviews, fixes and merges could add 80 to 120 minutes. So plan for about 4 to 5 hours. These are
-estimates, not measurements.
+Then blend the best two if both help, and score the single best candidate **once** on the holdout.
 
-**If only part is built:** TR-0, TR-1 and TR-2. They need no GPU and show whether the rest is worth it.
-
-## 3. Slices
-
-Exact requirement text comes in TR-0. Every new option keeps today's behaviour as its default.
-
-### TR-0 Specs and ADRs
-
-- **Owns:** `docs/spec/`, `docs/adr/`, `docs/glossary.md`, `docs/risks.md`, new slice files.
-- **Writes:** an ADR for replay and out-of-fold evidence, an ADR for payee-level intervals and the "cannot tell" verdict,
-  and spec changes to SPEC-001 (the import layers), SPEC-004, SPEC-006, SPEC-007, SPEC-009, SPEC-010 and SPEC-013 (commands).
-  Each cites its source keys.
-- **Done when:** `python -m tools.spec_check` passes and the owner accepts the ADRs.
-
-### TR-1 Replay and out-of-fold scores
-
-- **Owns:** new package `src/subledger/replay/`, `api/features/replay.py`, its line in `api/catalog.py`, `tests/replay/`,
-  one new layer in `pyproject.toml`.
-- **Builds:** rolling monthly windows. Payee-grouped folds. Stored out-of-fold scores per candidate. A report with filed rate,
-  error among filed rows, repeat and new payees, and the spread over seeds.
-- **Must not:** read the holdout or say which rows are in it. A test proves that no holdout reader is reachable.
-- **Done when:** on a synthetic set with a planted drift, the replay shows the drop and a random split does not.
-- **Risk:** some windows are small. Report the counts and refuse a window under a stated minimum.
-- **Sources:** `2103.03098`, `2211.14238`, `1807.07838`, `cawley2010`, `2506.09234`.
-
-### TR-2 Linear inputs
-
-- **Owns:** `src/subledger/backends/local_cpu/{featurizer,train,params,predictor}.py`, their tests.
-- **Builds:** optional character pieces of 3 to 5 letters. Accented letters kept. Money direction, digit count of the
-  integer amount, and weekday, each as a marked token. No float is used for money. The settings are saved in the artifact.
-- **Done when:** an old artifact gives the same predictions as before, and a synthetic set where only the amount decides the
-  label becomes learnable.
-- **How inputs are named:** with training parameters (`--param`), so the task file format and `api/run.py` do not change.
-- **Risk:** an input may not exist at prediction time. The owner confirms each one before it is used.
-- **Sources:** `2404.08664`, `2305.18430`.
-
-### TR-3 Accept-rule bound
-
-- **Owns:** `src/subledger/backends/threshold.py`, its test.
-- **Builds:** in `decision.json`, the upper bound on error among filed rows (exact binomial, 90%), the rule name, and a status
-  of `estimated`. The rule itself does not change. Old decision files still load.
-- **Later, not here:** the strict `bounded` rule with status `certified`, and other confidence scores such as margin. Both need
-  changes in every predictor and parameter model. Decide after the first replay on real rows.
-- **Must not:** call the bound a guarantee. The same dev rows chose the threshold.
-- **Done when:** the allowed errors match the table in [SIMULATION.md](../../docs/research/SIMULATION.md), and the default rule
-  gives the same threshold as today.
-- **Risk:** the bound assumes unrelated rows. The report must say that repeat payees weaken it.
-- **Sources:** `2110.01052`, `2606.15153`, `1705.08500`, `2305.15508`.
-
-### TR-4 LoRA sweep support
-
-- **Owns:** `src/subledger/backends/torch_common/{lora,params,method,worker}.py`, their tests. NVIDIA only. The Mac trainer is
-  separate and stays as it is.
-- **Builds:** dev score after each epoch, with the best epoch kept. An optional schedule. A seed list. An optional
-  classification head. The number of tries is saved.
-- **Done when:** a planted overfit case keeps an early epoch, and default settings give today's result within the recipe tolerance.
-- **Risk:** choosing the epoch on dev makes the dev score too good. Judge the result with TR-1.
-- **Sources:** `2602.04998`, `2602.09492`, `2006.05987`, `2607.03801`.
-
-### TR-5 Label review queue
-
-- **Owns:** `src/subledger/data/label_review.py`, `api/features/label_review.py`, its line in `api/catalog.py`,
-  their tests.
-- **Builds:** a ranked list for a person, in a local file only. Fixes go through the existing `data.correct`. It logs how many
-  flagged rows were real errors, next to a random sample of the same size.
-- **Must not:** change a label by itself, print row text in `--json` or MCP output, or touch the holdout.
-- **Done when:** with 3% planted wrong labels, the top of the list holds more of them than a random list.
-- **Dependency choice:** write the small method in house. `cleanlab` is Apache-2.0 today, but older versions were AGPL.
-- **Sources:** `1911.00068`, `2103.14749`.
-
-### TR-6 Small encoder
-
-- **Owns:** new `src/subledger/backends/torch_common/encoder.py`, `torch_common/params.py` (after TR-4), the method table in
-  `local_cuda/__init__.py`, `registry/models.yaml`, the Classify ladder in `shapes/classify.py`, their tests. NVIDIA only.
-- **Builds:** the `encoder_finetune` rung, with a minimum number of training steps, warm-up, and the best epoch kept.
-- **Needs from the owner:** permission to download one or two encoders. Record licence, size and hash first.
-- **Done when:** it passes the backend conformance suite and one synthetic GPU smoke run within 12 GB.
-- **Risk:** some encoder settings collapsed to about 0.35 to 0.46 accuracy in `2608.18033`. Show every seed, not the best one.
-- **Sources:** `2608.18033`, `2003.04807`, `2006.04884`, `2209.11055`, `2412.13663`.
-
-### TR-7 Neighbours and combination
-
-- **Owns:** new `src/subledger/backends/{neighbours,combine}.py`, and the places that build and serve a joined artifact:
-  `api/{run,models,batch}.py`. Their tests.
-- **Builds:** a nearest-neighbour vote over saved embeddings, a plain average, and a small combiner trained only on
-  out-of-fold scores. The result is one artifact, like `lookup_first` today.
-- **Overlap:** S-M3-01 also changes `api/run.py`. If it is merged first, build these as blocks there instead. Agree on one owner for
-  out-of-fold scores. That branch calls the idea `crossfit`.
-- **Done when:** a test proves the combiner never sees a score from a model trained on the same row.
-- **Sources:** `2506.09234`, `2003.06505`, `1612.01474`.
-
-### TR-8 Honest comparison
-
-- **Owns:** `src/subledger/scoring/{compare,metrics,models,report}.py`, their tests.
-- **Builds:** payee-level intervals for all metrics. The verdict `better`, `worse` or `cannot_tell`. The smallest gain the
-  comparison could have seen.
-- **Risk:** this changes the scorer hash, so earlier runs need a new evaluation before promotion, and each one spends a
-  holdout look. Re-score only the current model and the final candidate. Land it together with the scorer change in S-M3-06.
-- **Review:** by someone who did not write it.
-- **Done when:** on synthetic pairs with no real difference, `better` appears in at most about 5% of trials.
-- **Sources:** `2411.00640`, `2010.06595`, `2606.03656`, `dietterich1998`.
-
-## 4. Experiments on real rows (TR-9)
-
-The owner runs these on the owner's machine. Agents see totals only. Each uses the replay, never the holdout. Run all five,
-combine the best two if both help, then score the single best candidate **once** on the holdout.
-
-| Order | Experiment | Runs | Stop or drop when |
-|---|---|---|---|
-| 1 | Replay today's lookup, linear and embedding models | CPU, plus one embedding pass | never. This is the reference |
-| 2 | Add inputs one at a time to the linear model | about 6, CPU | keep an input only if it gains in at least 4 of 5 windows |
-| 3 | Review the top 50 and 50 random labels | about 1 to 2 owner hours | under 20% of the top 50 are real errors |
-| 4 | Fine-tuned encoder, 3 seeds, two encoders | 6, GPU | no better than frozen embeddings |
-| 5 | LoRA sweep in [05-fine-tuning.md](../../docs/research/library/05-fine-tuning.md) | 12, GPU | still behind experiment 4 |
-
-Write the rule for "better" before the first run.
-
-**What would prove this plan wrong:** if, after experiments 2 to 5, no candidate files more rows than lookup plus the
-linear model at the same error, stop building models. Collect more labelled months instead.
-
-## 5. Working with the other branch
-
-1. Wave 1 does not edit `api/run.py`, which S-M3-01 changes.
-2. TR-8 and S-M3-06 both change the scorer. Land them together.
-3. TR-7 and `crossfit` share one implementation.
-4. Reranker training stays on that branch.
+**What would prove this plan wrong:** if no candidate files more rows than the reference at the same error, stop building models. Collect more
+labelled months instead.
 
 ## 6. Decisions for the owner
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | Start with TR-0, TR-1 and TR-2 only, or everything? | The first three, then decide |
-| 2 | May the model use amount and date? Account too? | Amount and date now. Account after you confirm it is known in time |
-| 3 | May one or two small encoders be downloaded for TR-6? | Yes, after a licence check |
-| 4 | Which goes first, this plan or the match plan? | Wave 1 first. It is small and avoids that branch's files |
+| 0 | Tell the pipelines thread to merge `main` now (step 0)? | Yes. It blocks everything else |
+| 1 | Accept ADR-030 and ADR-031? They also need ADR-026 from the other branch | Yes |
+| 2 | Build S-M3-14 and S-M3-15 first, then decide on the rest? | Yes |
+| 3 | Are amount and date known when a prediction is made? Is the account? | Use amount and date. Leave the account out until confirmed |
+| 4 | May `modernbert-base` be downloaded for S-M3-19? | Yes, after a licence check. Not needed for the first stop |
+
+## 7. Merge notes
+
+1. This branch adds one more conflict to the eight of step 0: the ADR index. Keep both sides. SPEC-007 and SPEC-009 merge cleanly in a trial.
+2. The numbers here start after a gap, so no ID is used twice: ADR-030, SPEC-016, RISK-17, S-M3-14, REQ-007-60 and REQ-009-50.
+3. SPEC-016 and SPEC-017 name SPEC-015, which exists only on the other branch until it is merged.

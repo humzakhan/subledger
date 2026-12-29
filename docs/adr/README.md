@@ -35,6 +35,8 @@ Template: [../templates/adr.md](../templates/adr.md). Process rule:
 | [ADR-023](ADR-023-windows-console-promotion.md) | Promotion on the Windows console | accepted |
 | [ADR-024](ADR-024-t2-isolation-windows-macos.md) | T2 isolation on Windows (WSL) and macOS | accepted |
 | [ADR-025](ADR-025-cuda-toolkit-undeclared-licence.md) | `cuda-toolkit` declares no licence | accepted |
+| [ADR-030](ADR-030-replay-and-out-of-sample-evidence.md) | Replay past months to choose between models | proposed |
+| [ADR-031](ADR-031-payee-intervals-and-cannot-tell.md) | Wider intervals for repeat payees, and a "cannot tell" outcome (amends ADR-019) | proposed |
 
 ADRs 013 to 015 were left open by the planning brief. Each compared the options and
 recommended one. They were accepted on 2026-12-21 (`plans/planning-brief.md` section

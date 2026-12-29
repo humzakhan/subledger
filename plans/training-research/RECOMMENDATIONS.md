@@ -31,7 +31,7 @@ It contradicts none of them.
 
 Gains are **guesses** in points of filed rate at the same error. No source measures our case.
 
-### R1. Replay by month, with payees kept together (TR-1)
+### R1. Replay by month, with payees kept together (S-M3-14)
 
 - **Change:** train up to month *m*, score month *m+1*, repeat. Also give out-of-fold scores where no payee is on both
   sides. Report repeat and new payees separately. Use train and dev rows only.
@@ -40,14 +40,14 @@ Gains are **guesses** in points of filed rate at the same error. No source measu
   category was in the client's history and 0.16% where it was not (`2506.09234`).
 - **Gain:** none directly. It makes every other gain visible.
 
-### R2. More inputs for the linear model (TR-2)
+### R2. More inputs for the linear model (S-M3-15)
 
 - **Change:** character pieces of 3 to 5 letters, accented letters kept, money direction, amount size and weekday.
 - **Why:** macro F rose from 42% to 87% when character pieces joined word pieces on bank text (`2404.08664`). The word-only
   baseline was unusually weak, so expect far less. Amount and date together added about 4 points to one version there.
 - **Gain guess:** 0 to 4 points. **Keep it only if** it gains in at least 4 of 5 replay windows.
 
-### R3. A fine-tuned small encoder (TR-6)
+### R3. A fine-tuned small encoder (S-M3-19)
 
 - **Change:** build the `encoder_finetune` rung. Compare one sentence encoder, last layers unfrozen, with ModernBERT.
 - **Why:** the invoice result above. It is not a clean comparison: the best run also used a business-type prefix, invoices
@@ -56,34 +56,35 @@ Gains are **guesses** in points of filed rate at the same error. No source measu
   may be small.
 - **Gain guess:** 0 to 6 points. **Drop it if** it does not beat the frozen embedding over 3 seeds.
 
-### R4. A fair LoRA sweep (TR-4)
+### R4. A fair LoRA sweep (S-M3-17)
 
-- **Change:** score dev after every epoch and keep the best, add a learning-rate schedule, run several seeds, and allow a
-  classification head.
+- **Change:** score dev after every epoch and keep the best, add a learning-rate schedule, and run several seeds. A
+  classification head waits: the encoder tests a similar idea first.
 - **Why:** learning rate mattered far more than the LoRA variant (`2602.04998`). Sources disagree on batch size: another found
   it can move accuracy by over 10% (`2602.09492`), so sweep both. A head beat letter answers by about 1.5 to 2.5 points on small
   models on one task, and by almost nothing at 4B (`2607.03801`). A second study found no significant difference
   (`2512.12677`). Neither scored full category names, as our code does.
 - **Gain guess:** 0 to 3 points. **Drop it if** the best of 12 runs is still behind the encoder.
 
-### R5. A label review queue (TR-5)
+### R5. A label review queue (S-M3-18)
 
-- **Change:** rank train and dev rows by how strongly out-of-fold scores disagree with the label. A person decides. The
-  holdout is never scanned.
+- **Change:** rank train rows by how strongly out-of-fold scores disagree with the label. Mix them with random rows, so the
+  person's judgement stays independent. The holdout is never scanned.
 - **Why:** `1911.00068` gives the method. With a 3.3% error limit, a few wrong labels can hide a gain.
 - **Gain guess:** 0 to 2 points. **Stop if** fewer than 20% of the first 50 rows are real errors.
 
-### R6. Similar past rows, and combined scores (TR-7)
+### R6. Similar past rows, and combined scores (S-M3-20)
 
-- **Change:** a nearest-neighbour vote over the embeddings, and a small combiner trained on out-of-fold scores.
+- **Change:** a nearest-neighbour vote over the embeddings, and a blend of two models with a fixed weight. A trained combiner waits:
+  scores made without a row's payee would teach it to ignore the payee lookup.
 - **Why:** nearest neighbours scored 65.8 against 62.5 for the live system at Intuit (`2506.09234`). Stacking is proven on
   tables, not on short text (`2003.06505`).
-- **Gain guess:** 0 to 3 points. **Drop it if** a plain average does as well.
+- **Gain guess:** 0 to 3 points. **Drop it if** the blend does no better than its best member.
 
-### R7. Honest limits in every report (TR-3 and TR-8)
+### R7. Honest limits in every report (S-M3-16 and S-M3-21)
 
 - **Change:** `decision.json` records an upper bound on error. `eval compare` says "better", "worse" or "cannot tell", and
-  states the smallest gain it could have seen. Every interval treats the payee as the unit.
+  states the smallest gain it could have seen. Every Classify interval allows for repeat payees.
 - **Why:** repeat groups made honest error bars 1.1 to 3.05 times wider (`2411.00640`). Raw thresholds broke their limit in
   49% to 73% of synthetic trials (`2606.15153`). This also answers open question Q-007-4 in
   [SPEC-007](../../docs/spec/SPEC-007-scoring-gates-promotion.md).
@@ -132,5 +133,5 @@ readers were AI agents, and many sources are preprints. Read the ten most cited 
 | Question | Owner | Due |
 |---|---|---|
 | Is there an unlabelled transaction history, and how large? It decides whether encoder adaptation is worth a slice | project owner | before any slice on unlabelled rows |
-| What margin counts as "not less accurate"? | project owner | before TR-8 |
+| Should "better" allow a small loss of accuracy? The spec says no (SPEC-007 section 1.7) | project owner | before S-M3-21 |
 | Should the strict accept rule become the default once more rows exist? | project owner | after the first replay on real data |

@@ -1,0 +1,172 @@
+# SPEC-016 Replay and label review
+
+- ID: SPEC-016
+- Status: draft
+- Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
+- Milestone: M3
+- Built by: S-M3-14, S-M3-18
+
+A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
+done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
+
+Decision behind this spec: [ADR-030](../adr/ADR-030-replay-and-out-of-sample-evidence.md). It uses the pipeline file of
+SPEC-015 section 1.1 (branch `docs/match-pipelines-plan`).
+
+Sources: `2103.03098`, `2211.14238`, `1807.07838`, `cawley2010`, `2606.11045` (replay), `1911.00068`, `2103.14749` (label
+review). Keys are listed in the [bibliography](../research/BIBLIOGRAPHY.md).
+
+## 1 Contract
+
+Code: `src/subledger/replay/`. It plans windows and folds, and counts results. It trains nothing and opens no project.
+`subledger.api.replay` opens the data, runs the pipeline executor and passes the results in. The import layer of
+`subledger.replay` is directly below `subledger.planner`. It must not import `subledger.scoring`, `subledger.data.holdout` or
+`subledger.storage.protected`.
+
+### 1.1 Rows
+
+A replay uses the train and dev rows that `select_rows` returns for the datasets in the pipeline file. It ignores which of
+the two a row was in, except where section 1.3 says so. It never opens the holdout and never says how many rows it holds.
+
+### 1.2 Mode `months`
+
+A month is a calendar month of the task's `split.time_field`. This mode needs a task with a `time` split. For each test month:
+
+| Part | Rows | Used for |
+|---|---|---|
+| test | the test month | counting only |
+| tune | the `tune_months` calendar months before it (default 2) | what the pipeline uses dev rows for, such as the threshold |
+| train | every earlier row | training |
+
+The test months are the last `windows` months that hold a visible row (default 5, from 2 to 24). A window is **skipped** when a part has
+fewer than `min_rows` rows (default 100, at least 30) or when train has fewer than two labels. A skipped window is listed with
+its reason and row counts. With fewer than two usable windows the replay is refused. The defaults are starting values. They were not measured.
+
+Worked example. Visible rows run from January to September. With `windows` 3 and `tune_months` 2:
+
+| Test | Tune | Train |
+|---|---|---|
+| July | May, June | January to April |
+| August | June, July | January to May |
+| September | July, August | January to June |
+
+### 1.3 Mode `payees`
+
+Each payee is in one of `folds` folds (default 5, from 2 to 10). The fold is `int(sha256(f"{seed}:{key}").hexdigest()[:8], 16) % folds`,
+where `key` is the `payee_key` of the row, or its row ID when that key is empty. With seed 1337 and 5 folds, `blue bottle` is in fold 3,
+`uber` in fold 2 and `delta air` in fold 0.
+
+For each fold, the pipeline trains on the train rows outside the fold. It tunes on the dev rows whose payee is not in the fold. It
+is tested on the train rows of the fold. So every train row gets one prediction from a model that never saw its payee.
+
+This mode is harder than real use, where most payees repeat. A payee lookup files nothing in it. Use `months` to choose a model.
+Use `payees` to see new-payee quality and to feed the label review.
+
+### 1.4 Result
+
+```
+runs/<run_id>/config.json                 purpose "replay", mode, settings, seeds, task, dataset_hash, pipeline file and its hash
+runs/<run_id>/replay/predictions.parquet  row_id, window, seed, rung, predicted_json, confidence, threshold, filed (bool)
+runs/<run_id>/replay/report.json
+```
+
+`rung` is `chain` or a comparator of the pipeline. For each window, seed and rung, the report has integer counts: `n_rows`,
+`n_filed`, `filed_errors` and `n_correct`. It has the same counts for repeat payees (the payee is in that window's train rows) and new payees.
+Each rate is computed from these counts when it is shown. The report also has `n_other_pipelines`: how many different
+pipeline hashes were replayed before on the same task, on any `dataset_hash`. A corrected label changes the hash but not the lesson learned.
+
+Seeds are `seed`, `seed + 1` and so on, for `--seeds N` (default 1, at most 10). Model files are deleted when a window has been counted.
+
+The job store ties each job to a run. So a replay owns exactly one run record, with `purpose` `"replay"`. The record exists to hold its jobs.
+It has no frozen chain, and every operation that scores, promotes or serves a run refuses it. A run config without `purpose` is a normal run.
+
+### 1.5 Compare two replays
+
+Both replays must have the same task, `dataset_hash`, mode, settings and seeds. For each window and seed, the first replay **wins** when it files
+more rows and its accuracy among filed rows is not lower, decided on integers as in REQ-007-47. The result has the counts of both sides,
+the wins of each side, and the number of windows. It gives no probability. Windows share training rows, so they are not independent tests.
+
+### 1.6 Label review
+
+It takes a `payees` replay with one seed, so each train row has one prediction. For each label `c`, `t_c` is the mean confidence of the rows that the chain predicts as `c`. A row is
+a **suspect** when the prediction differs from its label and its confidence is at least `t_c` of the predicted label. Suspects are ranked by
+confidence minus `t_c`, then by row ID. This is a shorter form of confident learning (`1911.00068`): a predictor returns one confidence, not one for each label.
+
+`data review-labels` writes a CSV with the top `n` suspects and `n` random other rows (default 50 each), mixed in the order of
+`sha256(f"{review_id}:{row_id}")`. Columns: `row_id`, the input fields, `current_label`, and an empty `decision`. The file does not say
+which rows are suspects, and it does not show the model's label. This keeps the person's judgement independent.
+
+The person writes `ok` or the right label in `decision`. `data review-apply` sends each different label through `data.correct`.
+It compares `decision` with the label that is stored now, not with the CSV, and skips a row that already has it. It returns counts: for suspects and for random rows, how many were decided and how many were wrong.
+
+```
+data/<task>/label_reviews/<review_id>.csv     the file for the person
+data/<task>/label_reviews/<review_id>.json    which rows are suspects, and the run ID of the replay
+```
+
+### 1.7 Operations
+
+| Operation | CLI | MCP (profile `research`) | Mutating |
+|---|---|---|---|
+| `replay.run` | `replay run --file PATH [--mode months\|payees] [--windows N] [--tune-months N] [--folds N] [--min-rows N] [--seeds N]` | `replay_run` | yes |
+| `replay.show` | `replay show --run ID` | `replay_show` | no |
+| `replay.compare` | `replay compare --run ID --against ID` | `replay_compare` | no |
+| `data.review_labels` | `data review-labels --run ID [--rows N]` | `data_review_labels` | yes |
+| `data.review_apply` | `data review-apply --review ID` | `data_review_apply` | yes |
+
+Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_INVALID`, as in SPEC-015.
+
+## 2 Requirements
+
+- **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
+- **REQ-016-02** `[M3 · S-M3-14]` `replay.run` in mode `payees` MUST put each payee in the fold of section 1.3, and no train or tune row of a fold MUST have a payee of that fold.
+- **REQ-016-03** `[M3 · S-M3-14]` A replay MUST list a skipped window with its reason and counts, and MUST be refused with `E_VALIDATION` before any training when fewer than two windows are usable or when mode `months` is used on a task without a `time` split.
+- **REQ-016-04** `[M3 · S-M3-14]` A replay MUST read train and dev rows only, `subledger.replay` MUST NOT import `subledger.scoring`, `subledger.data.holdout` or `subledger.storage.protected`, and a replay MUST leave the holdout quota unchanged.
+- **REQ-016-05** `[M3 · S-M3-14]` A replay MUST own one run record with `purpose` `"replay"`, and `eval.run`, `eval.compare`, `promote` and `predict.run` MUST refuse it with `E_VALIDATION` before any quota charge.
+- **REQ-016-06** `[M3 · S-M3-14]` The report MUST hold the integer counts of section 1.4 for each window, seed and rung, for all rows, repeat payees and new payees, and the counts MUST equal those recomputed from `predictions.parquet`.
+- **REQ-016-07** `[M3 · S-M3-14]` The same pipeline, data, settings and seed on one machine MUST give the same `predictions.parquet` content when the pipeline's blocks are exact or run on `local-cpu`.
+- **REQ-016-08** `[M3 · S-M3-14]` On synthetic data where the labels of some payees change from one month on, mode `months` MUST show a higher error among filed rows after the change than before it.
+- **REQ-016-09** `[M3 · S-M3-14]` The report MUST state `n_other_pipelines`, counted for the task over every `dataset_hash`, and a repeat of the same pipeline MUST NOT raise it.
+- **REQ-016-10** `[M3 · S-M3-14]` `replay.compare` MUST apply the rule of section 1.5 and MUST refuse two replays that differ in task, `dataset_hash`, mode, settings or seeds.
+- **REQ-016-11** `[M3 · S-M3-14]` The replay operations MUST be available through the CLI and MCP, MUST apply the task's privacy class to every backend before training, and their output MUST hold counts and IDs only.
+- **REQ-016-20** `[M3 · S-M3-18]` `data.review_labels` MUST rank suspects as in section 1.6, MUST accept only a `payees` replay with one seed, and on synthetic data with 3% planted wrong labels its suspects MUST hold a higher share of planted errors than its random rows.
+- **REQ-016-21** `[M3 · S-M3-18]` The review file MUST NOT show which rows are suspects or what the model predicted, and a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return MUST be written with a leading apostrophe.
+- **REQ-016-22** `[M3 · S-M3-18]` `data.review_apply` MUST change a label only through `data.correct`, MUST refuse the whole file before any change when a `decision` is not empty, `ok` or a label of the task, and MUST give the same result when it is run twice.
+- **REQ-016-23** `[M3 · S-M3-18]` `data.review_apply` MUST return the decided and wrong counts for suspects and for random rows, and the output of both review operations MUST hold counts, IDs and the file path only.
+- **REQ-016-24** `[M3 · S-M3-18]` A label review MUST NOT read or name a holdout row, and MUST NOT delete a row.
+
+## 3 Acceptance
+
+- **AC-016-01** `[REQ-016-01]` `tests/replay/test_windows.py::test_req_016_01_months_never_train_on_the_future`
+- **AC-016-02** `[REQ-016-02]` `tests/replay/test_windows.py::test_req_016_02_payees_stay_in_one_fold`
+- **AC-016-03** `[REQ-016-03]` `tests/replay/test_windows.py::test_req_016_03_small_windows_are_skipped_or_refused`
+- **AC-016-04** `[REQ-016-04]` `tests/replay/test_boundary.py::test_req_016_04_no_holdout_access`
+- **AC-016-05** `[REQ-016-05]` `tests/replay/test_boundary.py::test_req_016_05_replay_cannot_be_scored_or_served`
+- **AC-016-06** `[REQ-016-06]` `tests/replay/test_report.py::test_req_016_06_counts_match_predictions`
+- **AC-016-07** `[REQ-016-07]` `tests/replay/test_run.py::test_req_016_07_repeat_is_identical`
+- **AC-016-08** `[REQ-016-08]` `tests/replay/test_run.py::test_req_016_08_planted_change_is_visible`
+- **AC-016-09** `[REQ-016-09]` `tests/replay/test_report.py::test_req_016_09_counts_other_pipelines`
+- **AC-016-10** `[REQ-016-10]` `tests/replay/test_compare.py::test_req_016_10_compare_rule_and_refusals`
+- **AC-016-11** `[REQ-016-11]` `tests/replay/test_surfaces.py::test_req_016_11_cli_mcp_and_privacy`
+- **AC-016-20** `[REQ-016-20]` `tests/data/test_label_review.py::test_req_016_20_suspects_beat_random`
+- **AC-016-21** `[REQ-016-21]` `tests/data/test_label_review.py::test_req_016_21_file_is_blind_and_safe`
+- **AC-016-22** `[REQ-016-22]` `tests/data/test_label_review.py::test_req_016_22_apply_uses_correct`
+- **AC-016-23** `[REQ-016-23]` `tests/data/test_label_review.py::test_req_016_23_outcome_counts`
+- **AC-016-24** `[REQ-016-24]` `tests/data/test_label_review.py::test_req_016_24_visible_rows_only`
+
+## 4 Failure modes
+
+- [RISK-02](../risks.md#risk-02) Holdout leakage. A replay cannot reach the holdout (REQ-016-04).
+- [RISK-17](../risks.md#risk-17) Many tries on the same visible rows. The report counts them (REQ-016-09).
+- [RISK-12](../risks.md#risk-12) Labelling takes too long. A review has a fixed size, and its counts show if it was worth it.
+- A training step fails. The replay stops, keeps `config.json` and an error code, and has no report.
+
+## 5 Out of scope
+
+- Replays of Match pipelines. A case is not one row in one month.
+- Fitting a model on the predictions of another model.
+- Automatic label changes and automatic row removal.
+- Background replays. They can use the driver of S-M3-03 later.
+
+## 6 Open questions
+
+- **Q-016-1** Are 5 windows, 2 tune months and 100 rows good defaults for the owner's data? Owner: coordinator. Due: after the first real replay.
