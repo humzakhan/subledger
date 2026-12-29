@@ -324,6 +324,9 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
         models: list[ModelValue] = []
         for name in names:
             target = run_dir / "artifacts" / name
+            if target.exists():  # another step made it: it must not be replaced or removed
+                msg = "the artifact folder is in use"
+                raise ValueError(msg)
             made.append(target)
             _copy_artifact(old_dir / "artifacts" / name, target)
             verify_manifest(target)
