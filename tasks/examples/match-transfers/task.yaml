@@ -1,0 +1,44 @@
+spec_version: 1
+name: match-transfers
+version: 1
+shape: match
+description: Find the two sides of each transfer between your own accounts.
+shape_config:
+  cardinality: one_to_one
+  amount_field: amount
+  date_field: date
+  text_fields: [description]
+  unit_fields: [amount]          # records with the same absolute amount count as one unit
+input_schema:                    # one record; case_id, record_id and link_id are not properties
+  type: object
+  additionalProperties: false
+  required: [date, account, description, amount]
+  properties:
+    date: {type: string, format: date}
+    account: {type: string, minLength: 1}
+    description: {type: string, minLength: 1}
+    amount: {$ref: "#/$defs/money"}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [links]
+  properties:
+    links: {type: array, items: {type: array, items: {type: string}}}
+context: []
+checks: []
+metric:
+  primary: unit_recall
+  secondary: [unit_precision]
+  scored_fields: [links]
+  ignore_fields: []
+gate:
+  floors: {unit_recall: 0.5, unit_precision: 0.9}
+  baseline_margin: 0.0
+  coverage: 0.5
+  max_accepted_error: 0.05
+  min_holdout_rows: 100          # records, not cases
+  min_units: 20                  # holdout units that hold a true link
+split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
+limits: {max_params: 9000000000, max_latency_ms: 500, max_memory_mb: 2048}
+privacy: {class: local_only}
+teacher: null
