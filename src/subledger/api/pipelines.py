@@ -8,13 +8,13 @@ a run with `--plan-hash` refuses when any of it changed (REQ-015-14).
 """
 
 import json
-import tempfile
-from collections.abc import Mapping
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.features.jobs import run_job
@@ -35,20 +35,23 @@ from subledger.api.run import (
 )
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.registry import load_backend
-from subledger.backends.rows import read_rows
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_text
-from subledger.core.ids import content_id
+from subledger.core.ids import content_id, sha256_bytes
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
 from subledger.core.privacy import PrivacyClass, PrivacyPolicy
 from subledger.core.types import JsonValue
-from subledger.data.materialize import materialize, select_rows
-from subledger.data.models import MaterializedSets, Selection
+from subledger.data.materialize import materialize, select_rows, selected_rows
+from subledger.data.models import Selection
 from subledger.hardware.detect import detect_hardware
-from subledger.hardware.profile import HardwareProfile
 from subledger.pipelines.builtin.rows import SelectConfig
-from subledger.pipelines.checker import Pipeline, check_pipeline, read_document
+from subledger.pipelines.checker import (
+    CheckedStep,
+    Pipeline,
+    check_pipeline,
+    read_document,
+)
 from subledger.pipelines.discovery import PIPELINE_FILE, block_list, block_show
 from subledger.pipelines.executor import (
     PLAN_FILE,
@@ -59,19 +62,20 @@ from subledger.pipelines.executor import (
     step_states,
 )
 from subledger.pipelines.faults import Faults
-from subledger.pipelines.limits import check_destination, check_models, check_quotes, model_of
+from subledger.pipelines.limits import check_destination, check_models, check_quotes, models_of
 from subledger.pipelines.registry import BUILTIN_BLOCKS
 from subledger.pipelines.reports import (
     BlockListResult,
     BlockShowResult,
     PipelineShowResult,
 )
-from subledger.pipelines.reuse import environment
-from subledger.pipelines.types import COMPARATORS, ModelValue, Record, Split
+from subledger.pipelines.reuse import environment, plain
+from subledger.pipelines.types import COMPARATORS, Block, ModelValue, Record, Split
 from subledger.registry.loader import load_registry
 from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import DevMetrics
 from subledger.shapes.enums import Shape
+from subledger.storage.parquet import ColumnKind, parquet_bytes
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 from subledger.taskspec.loader import spec_hash
@@ -95,6 +99,7 @@ _BACKEND: Final = "local-cpu"  # every built-in block of this slice runs here
 _CHAIN: Final = "chain"
 _MAX_FILE_BYTES: Final = 1_048_576
 _NO_RUN: Final = "run_0000000000000000"  # a job that is only quoted belongs to no run
+_OBJECT: Final = TypeAdapter(dict[str, JsonValue])
 
 
 class PipelineRunRequest(PipelineRequest):
@@ -126,6 +131,7 @@ class BlockShowRequest(BaseModel):
 
 class PlannedStep(PipelineStep):
     reused: bool  # a run would copy this step from an earlier run
+    reused_from: str | None  # that run
 
 
 class PipelinePlanResult(PipelineCheckResult):
@@ -152,34 +158,7 @@ class _Ready:
     recipe_id: str
 
 
-def _checked(request: PipelineRequest) -> tuple[Project, Pipeline, TaskSpec]:
-    project = open_project(request.project)
-    try:
-        with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
-            data = handle.read(_MAX_FILE_BYTES + 1)
-    except OSError as err:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file cannot be read.") from err
-    if len(data) > _MAX_FILE_BYTES:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file is larger than 1 MiB.")
-    document = read_document(data)
-    spec = None if document.task is None else load_task(project, document.task)
-    pipeline = check_pipeline(document, None if spec is None else spec.shape, BUILTIN_BLOCKS)
-    assert spec is not None  # noqa: S101 - a file with no task is refused above
-    return project, pipeline, spec
-
-
-def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
-    """`smoke` when any dataset is synthetic. Read from the data now, never from an old run."""
-    for dataset_id in dataset_ids:
-        path = project.paths().dataset_dir(task, dataset_id) / "manifest.json"
-        if json.loads(path.read_text(encoding="utf-8"))["provenance"] != "real":
-            return "smoke"
-    return "real"
-
-
-def _job_for_quote(
-    spec: TaskSpec, method: str, privacy_class: str, selection: Selection
-) -> JobSpec:
+def _job_for_quote(spec: TaskSpec, method: str, privacy_class: str) -> JobSpec:
     return JobSpec(
         schema_version=1,
         run_id=_NO_RUN,
@@ -191,7 +170,7 @@ def _job_for_quote(
         base_model=method,
         method=method,
         params=task_params(spec),
-        dataset_hash=selection.dataset_hash,
+        dataset_hash="",  # a quote is made before any dataset is opened
         train_path="inputs/train.parquet",
         dev_path="inputs/dev.parquet",
         train_sha256="",
@@ -202,36 +181,72 @@ def _job_for_quote(
     )
 
 
+def _privacy_class(project: Project, spec: TaskSpec) -> str:
+    """The class frozen at the carve, else the class of the task file. Opens no data."""
+    try:
+        return bound_controls(project, spec).privacy_class
+    except SubledgerError:  # no carve, or a stricter task file: `_ready` refuses both
+        return spec.privacy.privacy_class.value
+
+
 def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
-    pipeline: Pipeline,
+    project: Project,
     spec: TaskSpec,
-    selection: Selection,
-    privacy_class: str,
     backend: BackendProtocol,
-    hardware: HardwareProfile,
-) -> int:
-    """Rules V9, V10 and V11. Returns the quote of the whole pipeline in micro-USD."""
-    faults = Faults()
+    quotes: dict[str, int],
+    blocks: Mapping[str, Block],
+    steps: Sequence[CheckedStep],
+    faults: Faults,
+) -> None:
+    """Rules V9, V10 and V11. `quotes` gets the quote of each job step in micro-USD."""
+    privacy_class = _privacy_class(project, spec)
     policy = PrivacyPolicy.model_validate({"class": privacy_class, "allow": spec.privacy.allow})
     capabilities = backend.capabilities()
-    jobs = [step for step in pipeline.steps if step.block.descriptor.runs_as == "job"]
-    for step in jobs:
+    jobs = [name for name, block in blocks.items() if block.descriptor.runs_as == "job"]
+    for name in jobs:
         destination = (_BACKEND, capabilities.data_leaves_machine, capabilities.requires_network)
-        check_destination(step, policy, destination, faults)
-    check_models(pipeline.steps, load_registry(), spec.limits, hardware, faults)
-    quotes = {
-        step.name: backend.estimate(
-            _job_for_quote(spec, step.block.descriptor.name, privacy_class, selection)
-        ).quote_micro_usd
-        for step in jobs
-    }
+        check_destination(name, policy, destination, faults)
+    check_models(steps, load_registry(), spec.limits, detect_hardware(), faults)
+    for name in jobs:
+        job = _job_for_quote(spec, blocks[name].descriptor.name, privacy_class)
+        quotes[name] = backend.estimate(job).quote_micro_usd
     check_quotes(quotes, faults)
-    faults.stop()
-    return sum(quotes.values())
+
+
+def _checked(
+    request: PipelineRequest,
+) -> tuple[Project, Pipeline, TaskSpec, BackendProtocol, int]:
+    """The project, the checked file, its task, the backend and the quote in micro-USD."""
+    project = open_project(request.project)
+    try:
+        with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
+            data = handle.read(_MAX_FILE_BYTES + 1)
+    except OSError as err:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file cannot be read.") from err
+    if len(data) > _MAX_FILE_BYTES:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file is larger than 1 MiB.")
+    document = read_document(data)
+    spec = None if document.task is None else load_task(project, document.task)
+    backend = load_backend(_BACKEND, project_root=project.root)
+    quotes: dict[str, int] = {}
+    limits = None if spec is None else partial(_limits, project, spec, backend, quotes)
+    shape = None if spec is None else spec.shape
+    pipeline = check_pipeline(document, shape, BUILTIN_BLOCKS, limits)
+    assert spec is not None  # noqa: S101 - a file with no task is refused above
+    return project, pipeline, spec, backend, sum(quotes.values())
+
+
+def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
+    """`smoke` when any dataset is synthetic. Read from the data now, never from an old run."""
+    for dataset_id in dataset_ids:
+        path = project.paths().dataset_dir(task, dataset_id) / "manifest.json"
+        if json.loads(path.read_text(encoding="utf-8"))["provenance"] != "real":
+            return "smoke"
+    return "real"
 
 
 def _ready(request: PipelineRequest) -> _Ready:
-    project, pipeline, spec = _checked(request)
+    project, pipeline, spec, backend, quote = _checked(request)
     _, recipe = require_recipe(spec.shape)
     dataset_ids = sorted(
         {
@@ -243,16 +258,14 @@ def _ready(request: PipelineRequest) -> _Ready:
     )
     frozen = bound_controls(project, spec, dataset_ids)
     require_datasets(project, spec.name, dataset_ids)
-    backend = load_backend(_BACKEND, project_root=project.root)
     selection = select_rows(project, spec.name, dataset_ids)
     require_dev_rows(selection)
     hardware = detect_hardware()
-    quote = _limits(pipeline, spec, selection, frozen.privacy_class, backend, hardware)
     registry = load_registry()
-    revisions = {
-        step.name: next((e.revision for e in registry.entries if e.id == model), None)
+    known = {entry.id: entry.revision for entry in registry.entries}
+    revisions: dict[str, JsonValue] = {
+        step.name: {model: known.get(model) for model in models_of(step.config, registry)}
         for step in pipeline.steps
-        if (model := model_of(step)) is not None
     }
     params = task_params(spec)
 
@@ -284,27 +297,42 @@ def _ready(request: PipelineRequest) -> _Ready:
     return _Ready(project, pipeline, spec, selection, backend, setup, quote, recipe.recipe_id)
 
 
-def _records(sets: MaterializedSets, label_field: str, labels: list[str]) -> tuple[Record, ...]:
-    parts: tuple[tuple[Split, Path], ...] = (("train", sets.train_path), ("dev", sets.dev_path))
-    return tuple(
-        Record(row.row_id, split, row.inputs, row.label)
-        for split, path in parts
-        for row in read_rows(path, label_field, labels)
+def _records(ready: _Ready) -> tuple[tuple[Record, ...], dict[str, str]]:
+    """The rows of the run by `row_id`, and the hashes of its train and dev files. Writes nothing.
+
+    `check` and `run` both read the rows here. The files are those `materialize` writes: the hash
+    of each is in the plan hash, so a difference would make `--plan-hash` refuse.
+    """
+    selection, setup = ready.selection, ready.setup
+    found = selected_rows(ready.project, selection)
+    columns: dict[str, ColumnKind] = dict.fromkeys(("row_id", "input_json", "label_json"), "string")
+    parts: tuple[tuple[Split, tuple[str, ...]], ...] = (
+        ("train", selection.train_ids),
+        ("dev", selection.dev_ids),
     )
+    records: list[Record] = []
+    hashes: dict[str, str] = {}
+    for split, ids in parts:
+        rows = [dict(found[row_id]) for row_id in ids]
+        hashes[split] = sha256_bytes(parquet_bytes(columns, rows, required=True))
+        for row in rows:
+            try:
+                inputs = _OBJECT.validate_json(row["input_json"])
+                label = _OBJECT.validate_json(row["label_json"]).get(setup.label_field)
+            except ValidationError as err:
+                message = "A row is not a JSON object."
+                raise SubledgerError(ErrorCode.E_VALIDATION, message) from err
+            if not isinstance(label, str) or label not in setup.labels:
+                message = "A row label is not in the label set."
+                raise SubledgerError(ErrorCode.E_VALIDATION, message)
+            records.append(Record(row["row_id"], split, inputs, label))
+    return tuple(records), hashes
 
 
 def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
-    """The steps a run would take now, and the hash of all it depends on. Keeps no file."""
-    with tempfile.TemporaryDirectory(dir=ready.project.root, prefix=".plan-") as scratch:
-        folder = Path(scratch)
-        sets = materialize(ready.project, ready.selection, folder / "inputs")
-        setup = replace(
-            ready.setup,
-            run_dir=folder,
-            rows=_records(sets, ready.setup.label_field, list(ready.setup.labels)),
-        )
-        hashes = {"train": sets.train_sha256, "dev": sets.dev_sha256}
-        steps = plan(ready.pipeline, setup, input_hashes=hashes)
+    """The steps a run would take now, and the hash of all it depends on. Writes no file."""
+    rows, hashes = _records(ready)
+    steps = plan(ready.pipeline, replace(ready.setup, rows=rows), input_hashes=hashes)
     assert ready.setup.environment is not None  # noqa: S101 - `_ready` sets it
     content: dict[str, JsonValue] = {
         "pipeline_hash": ready.pipeline.pipeline_hash,
@@ -313,12 +341,9 @@ def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
         "inputs": dict(hashes),
         "privacy_class": ready.setup.privacy_class,
         "evidence": ready.setup.evidence,
-        "environment": {
-            key: dict(value) if isinstance(value, Mapping) else value  # pyright: ignore[reportUnknownArgumentType] - the fields of Environment
-            for key, value in asdict(ready.setup.environment).items()
-        },
+        "environment": plain(ready.setup.environment),
         "revisions": dict(ready.setup.revisions or {}),
-        "steps": [[step.step, step.uses, step.key, step.reused] for step in steps],
+        "steps": [[s.step, s.uses, s.key, s.reused, s.reused_from] for s in steps],
         "quote_micro_usd": ready.quote_micro_usd,
     }
     return steps, content_id("plan", content)
@@ -334,7 +359,10 @@ def check(request: PipelineRequest) -> OpResult[BaseModel]:
             task=ready.pipeline.task,
             pipeline_hash=ready.pipeline.pipeline_hash,
             n_steps=len(steps),
-            steps=[PlannedStep(step=s.step, uses=s.uses, reused=s.reused) for s in steps],
+            steps=[
+                PlannedStep(step=s.step, uses=s.uses, reused=s.reused, reused_from=s.reused_from)
+                for s in steps
+            ],
             plan_hash=plan_hash,
             privacy_class=ready.setup.privacy_class,
             evidence=ready.setup.evidence,
@@ -402,14 +430,10 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
                 (artifacts / method).rename(artifacts / folder)
             return ModelValue(folder, artifacts / folder)
 
+        rows, _ = _records(ready)
         execute(
             pipeline,
-            replace(
-                ready.setup,
-                run_dir=record.run_dir,
-                rows=_records(sets, ready.setup.label_field, list(ready.setup.labels)),
-                train=train,
-            ),
+            replace(ready.setup, run_dir=record.run_dir, rows=rows, train=train),
             input_hashes={"train": sets.train_sha256, "dev": sets.dev_sha256},
             jobs=jobs,
         )

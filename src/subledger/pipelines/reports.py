@@ -60,6 +60,7 @@ class StepState(BaseModel):
     uses: str
     state: str  # "done", "failed" or "not_run"
     reused: bool
+    reused_from: str | None  # the run the outputs were copied from
     outputs: dict[str, JsonValue]  # port name to file hash
     privacy_class: str | None
     evidence: str | None

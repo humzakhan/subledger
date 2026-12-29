@@ -1,5 +1,6 @@
 """The block contract and the values that flow between steps (SPEC-015 section 1.2)."""
 
+import inspect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from subledger.backends.base import Predictor
 from subledger.backends.threshold import Decision
+from subledger.core.ids import sha256_file
 from subledger.core.types import JsonValue
 from subledger.shapes.enums import Shape
 
@@ -35,6 +37,7 @@ __all__ = [
     "Table",
     "ThresholdValue",
     "expect",
+    "source_hash",
 ]
 
 ROWS: Final = "rows@1"
@@ -179,6 +182,19 @@ class Block:
     descriptor: BlockDescriptor
     run: RunFunction | None = None
     apply: ApplyFunction | None = None
+    code: str = field(init=False)  # `source_hash` as the process loaded the block
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "code", source_hash(self))
+
+
+def source_hash(block: Block) -> str:
+    """The hash, on disk now, of the file that defines the function of the block."""
+    function = block.apply if block.run is None else block.run
+    assert function is not None  # noqa: S101 - a block has `run` or `apply`
+    source = inspect.getsourcefile(function)
+    assert source is not None  # noqa: S101 - a block is written in a file
+    return sha256_file(Path(source))
 
 
 def expect[T](inputs: Mapping[str, object], port: str, kind: type[T]) -> T:

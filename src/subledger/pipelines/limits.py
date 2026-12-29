@@ -4,41 +4,66 @@ Pure checks over values that `api` opens. A hint never suggests changing privacy
 gate or an allow list.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Final, get_args
 
+from pydantic import BaseModel
+
+from subledger.backends.torch_common.lora import needs_four_bit
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.privacy import Destination, DestinationKind, PrivacyPolicy, enforce_privacy
+from subledger.core.types import JsonValue
 from subledger.hardware.fit import fits
 from subledger.hardware.profile import HardwareProfile
 from subledger.pipelines.checker import CheckedStep
 from subledger.pipelines.faults import Faults
 from subledger.registry.loader import Registry
-from subledger.registry.models import ModelEntry, Quant
+from subledger.registry.models import ModelEntry, ModelKind, Quant
 from subledger.taskspec.models import MAX_PARAMS, LimitsSpec
 
-__all__ = ["check_destination", "check_models", "check_quotes", "model_of"]
+__all__ = ["check_destination", "check_models", "check_quotes", "models_of"]
 
-# The config fields by which a block names a registry model.
+# A config field of this name holds a model, even one that the registry does not have.
 _MODEL_FIELDS: Final = ("base_model", "model")
+# These kinds need no weights, so they may list no memory need (SPEC-010 section 1.1).
+_NO_WEIGHTS: Final = (ModelKind.CLASSICAL, ModelKind.RULES)
 
 
-def model_of(step: CheckedStep) -> str | None:
-    """The registry model that the config of the step names, else None."""
-    config = step.config.model_dump(mode="json")
-    named = (config.get(field) for field in _MODEL_FIELDS)
-    return next((value for value in named if isinstance(value, str)), None)
+def _strings(value: object, field: str) -> Iterator[tuple[str, str]]:
+    """Every string of a config, keys included, with the name of the field that holds it."""
+    if isinstance(value, str):
+        yield field, value
+    elif isinstance(value, dict):
+        entries: dict[str, object] = dict(value)  # pyright: ignore[reportUnknownArgumentType] - JSON
+        for key, item in entries.items():
+            yield "", key
+            yield from _strings(item, key)
+    elif isinstance(value, list):
+        items: list[object] = list(value)  # pyright: ignore[reportUnknownArgumentType] - JSON
+        for item in items:
+            yield from _strings(item, field)
+
+
+def models_of(config: BaseModel, registry: Registry) -> tuple[str, ...]:
+    """The models that a step names, in any field of its config."""
+    known = {entry.id for entry in registry.entries}
+    document: dict[str, JsonValue] = config.model_dump(mode="json")
+    named = (
+        value for field, value in _strings(document, "") if value in known or field in _MODEL_FIELDS
+    )
+    return tuple(dict.fromkeys(named))
 
 
 def check_destination(
-    step: CheckedStep,
+    step: str,
     policy: PrivacyPolicy,
     destination: tuple[str, bool, bool],  # backend name, data leaves the machine, needs network
     faults: Faults,
 ) -> None:
     """V9: the backend of the step may receive the privacy class of the task.
 
-    The item keeps the code of a privacy refusal, so that the command exits 8 as `run start` does.
+    The item keeps the code of a privacy refusal, so that a file with no other fault exits 8 as
+    `run start` does.
     """
     name, leaves, network = destination
     try:
@@ -54,7 +79,7 @@ def check_destination(
     except SubledgerError:
         faults.add(
             "V9",
-            ("steps", step.name, "uses"),
+            ("steps", step, "uses"),
             "the backend of this step may not receive the data of this task.",
             expected="a backend that the privacy class of the task allows",
             actual="data would leave this machine",
@@ -64,13 +89,33 @@ def check_destination(
         )
 
 
-def _too_large(entry: ModelEntry, limits: LimitsSpec) -> str | None:
+def _precision(entry: ModelEntry, named: object, hardware: HardwareProfile) -> Quant:
+    """The `memory_mb` key a step loads: its `quant`, else what the training methods load.
+
+    A frozen embedding model runs in float32. Above the QLoRA size a CUDA card loads 4 bits.
+    Else a generative model loads 16 bits and a reranker 32 (SPEC-009 sections 1.4 and 1.6).
+    """
+    given = next((quant for quant in get_args(Quant) if quant == named), None)
+    if given is not None:
+        return given
+    four_bit = entry.kind is not ModelKind.EMBEDDING and needs_four_bit(entry.params_total)
+    if four_bit and hardware.accelerator != "mlx":
+        return "q4"
+    return "fp16" if entry.kind is ModelKind.GENERATIVE else "fp32"
+
+
+def _unusable(
+    entry: ModelEntry, quant: Quant, limits: LimitsSpec, hardware: HardwareProfile
+) -> str | None:
     if entry.params_total is None or entry.params_total > min(MAX_PARAMS, limits.max_params):
         return "above the parameter limit"
-    if limits.max_memory_mb is not None:
-        needed = max(entry.memory_mb.values(), default=None)
-        if needed is None or needed > limits.max_memory_mb:
-            return "above the memory limit"
+    if entry.kind in _NO_WEIGHTS and not entry.memory_mb:
+        return None
+    needed = entry.memory_mb.get(quant)
+    if limits.max_memory_mb is not None and (needed is None or needed > limits.max_memory_mb):
+        return "above the memory limit"
+    if needed is None or not fits(entry, quant, hardware).fits:
+        return "does not fit this machine"
     return None
 
 
@@ -82,35 +127,29 @@ def check_models(
     faults: Faults,
 ) -> None:
     """V10: each model that a step names is verified, within the limits and fits this machine."""
+    entries = {entry.id: entry for entry in registry.entries}
     for step in steps:
-        model_id = model_of(step)
-        if model_id is None:
-            continue
-        entry = next((item for item in registry.entries if item.id == model_id), None)
-        if entry is None or not entry.verified:
-            reason = "unknown model" if entry is None else "unverified model"
-        else:
-            quant = step.config.model_dump(mode="json").get("quant")
-            # With no quantisation named, the largest need the entry lists must fit.
-            listed: list[Quant] = [
-                q for q in get_args(Quant) if q in entry.memory_mb and quant in (None, q)
-            ]
-            reason = _too_large(entry, limits)
-            if reason is None and not (
-                listed and all(fits(entry, q, hardware).fits for q in listed)
-            ):
-                reason = "does not fit this machine"
-        if reason is not None:
-            faults.add(
-                "V10",
-                ("steps", step.name, "config"),
-                "the model of this step cannot be used.",
-                expected="a verified model within the limits of the task that fits this machine",
-                actual=reason,
-                choices=sorted(item.id for item in registry.entries if item.verified),
-                next_tool="block_show",
-                hint="Name another model in the config of the step.",
-            )
+        named = step.config.model_dump(mode="json").get("quant")
+        for model_id in models_of(step.config, registry):
+            entry = entries.get(model_id)
+            if entry is None:
+                reason = "unknown model"
+            elif not entry.verified:
+                reason = "unverified model"
+            else:
+                quant = _precision(entry, named, hardware)
+                reason = _unusable(entry, quant, limits, hardware)
+            if reason is not None:
+                faults.add(
+                    "V10",
+                    ("steps", step.name, "config"),
+                    "a model of this step cannot be used.",
+                    expected="a verified model that is within the limits and fits this machine",
+                    actual=reason,
+                    choices=sorted(item.id for item in registry.entries if item.verified),
+                    next_tool="block_show",
+                    hint="Name another model in the config of the step.",
+                )
 
 
 def check_quotes(quotes_micro_usd: Mapping[str, int], faults: Faults) -> None:

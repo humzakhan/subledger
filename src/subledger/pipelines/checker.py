@@ -4,7 +4,7 @@ Every fault is collected, each with what is needed to repair it (see `faults`).
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from typing import Final
@@ -30,7 +30,14 @@ from subledger.pipelines.types import (
 from subledger.shapes.enums import Shape
 from subledger.taskspec.yamlread import read_yaml
 
-__all__ = ["CheckedStep", "Document", "Pipeline", "check_pipeline", "read_document"]
+__all__ = [
+    "CheckedStep",
+    "Document",
+    "LimitCheck",
+    "Pipeline",
+    "check_pipeline",
+    "read_document",
+]
 
 _STEP_NAME: Final = re.compile(r"[a-z][a-z0-9_]{0,31}")
 _PIPELINE_NAME: Final = re.compile(r"[a-z][a-z0-9_-]{0,62}")
@@ -53,6 +60,11 @@ class CheckedStep:
     block: Block
     config: BaseModel
     inputs: Mapping[str, tuple[str, str]]  # port to (step, output port)
+
+
+# Rules V9 to V11, which need the task and this machine: the block of each step that has a known
+# one, and the steps whose config is valid too.
+type LimitCheck = Callable[[Mapping[str, Block], Sequence[CheckedStep], Faults], None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -560,7 +572,10 @@ def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: Fault
 
 
 def check_pipeline(
-    document: Document, shape: Shape | None, blocks: Mapping[str, Block]
+    document: Document,
+    shape: Shape | None,
+    blocks: Mapping[str, Block],
+    limits: LimitCheck | None = None,
 ) -> Pipeline:
     """Return the checked pipeline, else raise `OpFailure` with one item for each fault.
 
@@ -604,6 +619,13 @@ def check_pipeline(
     if not any(map(_wiring_repeated, document.duplicates)):
         _outputs_used(drafts, others, faults)
     _result(drafts, others, faults)
+    if limits is not None:  # with the faults above, so that one answer lists every fault
+        configured = [
+            CheckedStep(name, draft.block, draft.config, draft.refs)
+            for name, draft in drafts.items()
+            if draft.block is not None and draft.config is not None
+        ]
+        limits({name: node.block for name, node in nodes.items()}, configured, faults)
     faults.stop()
     return _pipeline(name, task, seed, [drafts[step] for step in order])
 

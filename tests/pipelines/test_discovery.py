@@ -1,6 +1,8 @@
 """Discovery, the plan hash and a block that the core does not know. All data is synthetic."""
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -83,6 +85,47 @@ def test_req_015_14_stale_plan_is_refused(locked: Callable[..., LockedProject]) 
     assert run(check()) == (0, None)
     assert runs() == 2
     assert not list(project.root.glob(".plan-*"))
+
+
+def _tree(root: Path) -> dict[str, bytes | None]:
+    """Every folder and file below `root`, with the content of each file."""
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes() if path.is_file() else None
+        for path in sorted(root.rglob("*"))
+    }
+
+
+def test_req_015_14_check_writes_nothing(
+    locked: Callable[..., LockedProject], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SPEC-015 section 1.6 (the plan of REQ-015-14): `pipeline.check` writes no file that holds
+    rows. It plans with the rows in memory and checks earlier files where they are."""
+    project = locked()
+    path = write_pipeline(project.root, document(project.dataset_id))
+    assert project.run("pipeline", "run", "--file", str(path)).code == 0
+    before = _tree(project.root)
+
+    real = pipelines_module.plan
+    during: list[dict[str, bytes | None]] = []
+
+    def watched(*args: Any, **kwargs: Any) -> Any:
+        steps = real(*args, **kwargs)
+        during.append(_tree(project.root))  # a kill here would leave these files
+        return steps
+
+    monkeypatch.setattr(pipelines_module, "plan", watched)
+    result = project.run("pipeline", "check", "--file", str(path))
+    assert result.code == 0, result.stdout
+    planned = result.envelope["data"]["steps"]
+    assert [step["step"] for step in planned if step["reused"]] == [
+        "baselines",
+        "model",
+        "output",
+        "threshold",
+        "chain",
+    ]
+    assert during == [before]
+    assert _tree(project.root) == before
 
 
 def test_req_015_15_new_block_needs_no_core_change(

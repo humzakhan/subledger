@@ -23,7 +23,6 @@ from subledger.pipelines.reuse import (
     Environment,
     KeyParts,
     StepRecord,
-    code_hash,
     digest,
     find_records,
     plain,
@@ -31,6 +30,7 @@ from subledger.pipelines.reuse import (
     restore,
     step_key,
     store,
+    unchanged,
     write_record,
 )
 from subledger.pipelines.types import (
@@ -65,7 +65,7 @@ class RunSetup:
     environment: Environment | None = None
     earlier: tuple[Path, ...] = ()  # run folders of the same task, newest first
     task_params: Mapping[str, bool | int | str] | None = None
-    revisions: Mapping[str, str | None] | None = None  # step to the revision of its base model
+    revisions: Mapping[str, JsonValue] | None = None  # step to the models it names
     privacy_class: str = ""  # of the task now
     evidence: str = ""  # of the data now
 
@@ -76,6 +76,7 @@ class StepPlan:
     uses: str
     key: str | None
     reused: bool
+    reused_from: str | None = None  # the run id
 
 
 def _view(table: Table, use: Use) -> Table:
@@ -133,10 +134,10 @@ def key_parts(  # noqa: PLR0913, PLR0917 - what the key is made of
     return KeyParts(
         block=descriptor.name,
         version=descriptor.version,
-        block_code=code_hash(step.block),
+        block_code=step.block.code,
         backend=environment.backend,
         backend_version=environment.backend_version,
-        backend_code=environment.backend_code,
+        backend_code=environment.code.package,
         config=step.config.model_dump(mode="json"),
         inputs={
             port: {"key": upstream[ref[0]], "port": ref[1], "value": digest(inputs[port])}
@@ -146,7 +147,8 @@ def key_parts(  # noqa: PLR0913, PLR0917 - what the key is made of
         files=dict(input_hashes),
         task_params=dict(setup.task_params or {}),
         base_model_revision=(setup.revisions or {}).get(step.name),
-        libraries=dict(environment.libraries),
+        libraries=dict(environment.code.libraries),
+        python=environment.code.python,
         accelerator=environment.accelerator,
     )
 
@@ -191,11 +193,15 @@ def _run(
 
 
 def _copied(
-    setup: RunSetup, step: CheckedStep, key: str, inputs: Mapping[str, object]
-) -> dict[str, object] | None:
-    """The outputs of an earlier run with this key, copied and checked, else None."""
+    setup: RunSetup,
+    step: CheckedStep,
+    key: str,
+    inputs: Mapping[str, object],
+    run_dir: Path | None,
+) -> tuple[dict[str, object], str] | None:
+    """The checked outputs of an earlier run with this key, and that run's id, else None."""
     for old_dir, record in find_records(setup.earlier, step.name, key):
-        restored = restore(old_dir, record, step.block, setup.run_dir)
+        restored = restore(old_dir, record, step.block, run_dir)
         if restored is None:
             continue
         outputs = {
@@ -203,7 +209,8 @@ def _copied(
             for port, value in restored.outputs.items()
         }
         if all(digest(value) == record.outputs[port].digest for port, value in outputs.items()):
-            return outputs
+            return outputs, old_dir.name
+        restored.discard()
     return None
 
 
@@ -213,7 +220,9 @@ def _walk(
     input_hashes: Mapping[str, str],
     jobs: Mapping[str, list[str]] | None,
 ) -> tuple[list[StepPlan], dict[str, JsonValue]]:
-    """Take each step in order. With `jobs` None nothing is run but the source of rows."""
+    """Take each step in order. With `jobs` None nothing is written, and only the source runs."""
+    blocks = [step.block for step in pipeline.steps]
+    current = setup.environment is not None and unchanged(blocks)
     values: dict[tuple[str, str], object] = {}
     keys: dict[str, str | None] = {}
     fresh: set[str] = set()  # steps that run, so every step after them runs too
@@ -224,22 +233,30 @@ def _walk(
         ready = all(ref in values for ref in step.inputs.values())
         inputs = _inputs(step, values) if ready else {}
         deps = {name for name, _ in step.inputs.values()}
-        key, outputs = None, None
-        if ready and not source and setup.environment is not None and not deps & fresh:
+        key, outputs, reused_from = None, None, None
+        if current and ready and not source and not deps & fresh:
             key = step_key(key_parts(pipeline, setup, step, inputs, keys, input_hashes))
-            outputs = _copied(setup, step, key, inputs)
-        reused = outputs is not None
+            found = _copied(setup, step, key, inputs, None if jobs is None else setup.run_dir)
+            if found is not None:
+                outputs, reused_from = found
         if outputs is None:
             if not source:
                 fresh.add(step.name)
             run = source or jobs is not None
             outputs = _run(pipeline, setup, step, inputs) if run else {}
-            # The key is made again here, because an input may be new in this run.
-            if ready and not source and setup.environment is not None and run:
-                key = step_key(key_parts(pipeline, setup, step, inputs, keys, input_hashes))
+            if run and not source:
+                # A training job loads code from disk, so the disk is read again after the step.
+                current = current and unchanged(blocks)
+                # The key is made again here, because an input may be new in this run.
+                key = (
+                    step_key(key_parts(pipeline, setup, step, inputs, keys, input_hashes))
+                    if current and ready
+                    else None
+                )
         keys[step.name] = key
         values.update({(step.name, port): value for port, value in outputs.items()})
-        taken.append(StepPlan(step.name, _uses(step), key, reused))
+        reused = reused_from is not None
+        taken.append(StepPlan(step.name, _uses(step), key, reused, reused_from))
         if jobs is None:
             continue
         stored = {port: store(setup.run_dir, step.name, port, v) for port, v in outputs.items()}
@@ -250,6 +267,7 @@ def _walk(
                 uses=_uses(step),
                 key=key,
                 reused=reused,
+                reused_from=reused_from,
                 privacy_class=setup.privacy_class,
                 evidence=setup.evidence,
                 outputs=stored,
@@ -261,12 +279,13 @@ def _walk(
             "outputs": {port: output.hash for port, output in stored.items()},
             "job_ids": list(jobs.get(step.name, [])),
             "reused": reused,
+            "reused_from": reused_from,
         }
     return taken, record
 
 
 def plan(pipeline: Pipeline, setup: RunSetup, *, input_hashes: Mapping[str, str]) -> list[StepPlan]:
-    """What a run would do now. `setup.run_dir` is a scratch folder: copies are checked there."""
+    """What a run would do now. Earlier files are checked where they are: nothing is written."""
     return _walk(pipeline, setup, input_hashes, None)[0]
 
 
@@ -285,6 +304,7 @@ def step_states(run_dir: Path, *, failed: bool) -> list[StepState]:
                 uses=item["uses"],
                 state=state,
                 reused=done is not None and done.reused,
+                reused_from=None if done is None else done.reused_from,
                 outputs=outputs,
                 privacy_class=None if done is None else done.privacy_class,
                 evidence=None if done is None else done.evidence,

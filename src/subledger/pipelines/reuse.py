@@ -6,13 +6,17 @@ both again from the current task and data (REQ-015-13).
 
 A path is never read from a record. It follows from the current step, port and type, and the
 names inside a manifest must be plain file names.
+
+The code and library versions in a key are those this process loaded: `LOADED` is read once, as
+this module is imported. When the disk no longer matches it, a later import or a training job
+could run other code, so nothing is reused and no key is stored.
 """
 
-import inspect
 import json
+import platform
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -45,14 +49,17 @@ from subledger.pipelines.types import (
     Split,
     Table,
     ThresholdValue,
+    source_hash,
 )
 
 __all__ = [
+    "LOADED",
+    "Code",
     "Environment",
     "KeyParts",
     "Restored",
     "StepRecord",
-    "code_hash",
+    "code_on_disk",
     "digest",
     "environment",
     "find_records",
@@ -61,6 +68,7 @@ __all__ = [
     "restore",
     "step_key",
     "store",
+    "unchanged",
     "write_record",
 ]
 
@@ -85,13 +93,21 @@ _LIBRARIES: Final = (
 
 
 @dataclass(frozen=True, slots=True)
+class Code:
+    """The package, the libraries and the interpreter."""
+
+    package: str  # every file of the installed package: the backends, blocks and core
+    libraries: Mapping[str, str]
+    python: str
+
+
+@dataclass(frozen=True, slots=True)
 class Environment:
     """What a result depends on besides the step, its inputs and the task."""
 
     backend: str
     backend_version: str
-    backend_code: str
-    libraries: Mapping[str, str]
+    code: Code  # as loaded
     accelerator: str
 
 
@@ -110,8 +126,9 @@ class KeyParts:
     context: JsonValue  # step name, seed, labels, error limit, dataset
     files: JsonValue  # the hashes of the run's train and dev files, which a job reads
     task_params: JsonValue
-    base_model_revision: str | None
+    base_model_revision: JsonValue  # each registry model the step names, with its revision
     libraries: JsonValue
+    python: str
     accelerator: str
 
 
@@ -120,7 +137,7 @@ def step_key(parts: KeyParts) -> str:
 
 
 def _package_hash() -> str:
-    """The hash of every file of the installed package: the backends, blocks and core."""
+    """The hash of every file of the installed package."""
     root = Path(subledger.__file__).resolve().parent
     files = sorted(
         (path.relative_to(root).as_posix(), path)
@@ -137,18 +154,21 @@ def _installed(name: str) -> str:
         return "absent"
 
 
-def environment(backend: str, backend_version: str, accelerator: str) -> Environment:
+def code_on_disk() -> Code:
     libraries = {name: _installed(name) for name in _LIBRARIES}
-    return Environment(backend, backend_version, _package_hash(), libraries, accelerator)
+    return Code(_package_hash(), libraries, platform.python_version())
 
 
-def code_hash(block: Block) -> str:
-    """The hash of the file that defines the function of the block."""
-    function = block.apply if block.run is None else block.run
-    assert function is not None  # noqa: S101 - a block has `run` or `apply`
-    source = inspect.getsourcefile(function)
-    assert source is not None  # noqa: S101 - a block is written in a file
-    return sha256_file(Path(source))
+LOADED: Final = code_on_disk()
+
+
+def unchanged(blocks: Iterable[Block]) -> bool:
+    """True when the disk still holds the code this process loaded, `blocks` included."""
+    return code_on_disk() == LOADED and all(source_hash(block) == block.code for block in blocks)
+
+
+def environment(backend: str, backend_version: str, accelerator: str) -> Environment:
+    return Environment(backend, backend_version, LOADED, accelerator)
 
 
 def plain(value: object) -> JsonValue:  # noqa: PLR0911 - one branch for each kind of value
@@ -195,6 +215,7 @@ class StepRecord(_Model):
     uses: str
     key: str | None  # None: never reused
     reused: bool
+    reused_from: str | None = None  # the run the outputs were copied from
     privacy_class: str
     evidence: str
     outputs: dict[str, _Output]
@@ -271,9 +292,22 @@ def find_records(runs: Sequence[Path], step: str, key: str) -> list[tuple[Path, 
 
 @dataclass(frozen=True, slots=True)
 class Restored:
-    """The outputs of a finished step, now in the new run. Table rows have no recipe yet."""
+    """The outputs of a finished step. Table rows have no recipe yet."""
 
     outputs: Mapping[str, object]
+    made: tuple[Path, ...] = ()  # what the copy wrote in the new run
+
+    def discard(self) -> None:
+        """Remove exactly what the copy wrote, so that the step can run in its place."""
+        _remove(self.made)
+
+
+def _remove(made: Iterable[Path]) -> None:
+    for path in made:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def _folder_name(name: str) -> str:
@@ -311,9 +345,14 @@ def _kind(port_type: str) -> _Kind:
 
 
 def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and where it goes
-    kind: _Kind, port: str, old: _Output, source: tuple[Path, str], run_dir: Path, made: list[Path]
+    kind: _Kind,
+    port: str,
+    old: _Output,
+    source: tuple[Path, str],
+    run_dir: Path | None,
+    made: list[Path],
 ) -> object:
-    """Copy one output and check it. `made` collects what to remove if a check fails."""
+    """Check one output, after a copy into `run_dir` when there is one. `made` collects it."""
     old_dir, step = source
     if kind in ("model", "models", "chain"):
         names = ["chain"] if kind == "chain" else [_folder_name(name) for name in old.names]
@@ -323,27 +362,31 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
         hashes: dict[str, JsonValue] = {}
         models: list[ModelValue] = []
         for name in names:
-            target = run_dir / "artifacts" / name
-            if target.exists():  # another step made it: it must not be replaced or removed
-                msg = "the artifact folder is in use"
-                raise ValueError(msg)
-            made.append(target)
-            _copy_artifact(old_dir / "artifacts" / name, target)
-            verify_manifest(target)
-            hashes[name] = sha256_file(target / MANIFEST_FILE)
-            models.append(ModelValue(name, target))
+            folder = old_dir / "artifacts" / name
+            if run_dir is not None:
+                target = run_dir / "artifacts" / name
+                if target.exists():  # another step made it: it must not be replaced or removed
+                    msg = "the artifact folder is in use"
+                    raise ValueError(msg)
+                made.append(target)
+                _copy_artifact(folder, target)
+                folder = target
+            verify_manifest(folder)
+            hashes[name] = sha256_file(folder / MANIFEST_FILE)
+            models.append(ModelValue(name, folder))
         if (hashes if kind == "models" else hashes[names[0]]) != old.hash:
             msg = "the artifact changed"
             raise ValueError(msg)
         if kind == "chain":
-            return ChainValue(run_dir / "artifacts" / "chain")
+            return ChainValue(models[0].directory)
         return ModelSet(tuple(models)) if kind == "models" else models[0]
     content = (old_dir / "steps" / step / f"{port}.json").read_bytes()
     if sha256_bytes(content) != old.hash:
         msg = "the file changed"
         raise ValueError(msg)
-    made.append(run_dir / "steps" / step / f"{port}.json")
-    _write(run_dir, step, port, content)
+    if run_dir is not None:
+        made.append(run_dir / "steps" / step / f"{port}.json")
+        _write(run_dir, step, port, content)
     if kind == "threshold":
         found = _Threshold.model_validate_json(content)
         return ThresholdValue(found.decision, found.dev_correct)
@@ -351,10 +394,16 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
     return Table(tuple(Record(r.row_id, r.split, r.values, None) for r in rows))
 
 
-def restore(old_dir: Path, record: StepRecord, block: Block, run_dir: Path) -> Restored | None:
-    """Copy the outputs into `run_dir` after their file hashes are checked. None: run the step."""
+def restore(
+    old_dir: Path, record: StepRecord, block: Block, run_dir: Path | None
+) -> Restored | None:
+    """The checked outputs of a finished step, copied into `run_dir`. None: run the step.
+
+    With `run_dir` None the files are checked where they are and nothing is written.
+    """
     made: list[Path] = []
     outputs: dict[str, object] = {}
+    complete = False
     try:
         if set(record.outputs) != set(block.descriptor.outputs):
             return None
@@ -365,11 +414,10 @@ def restore(old_dir: Path, record: StepRecord, block: Block, run_dir: Path) -> R
             source = (old_dir, record.step)
             old = record.outputs[port]
             outputs[port] = _restore_port(kind, port, old, source, run_dir, made)
+        complete = True
     except (OSError, ValueError, SubledgerError):  # ValidationError is a ValueError
-        for path in made:
-            if path.is_dir():
-                shutil.rmtree(path)
-            else:
-                path.unlink(missing_ok=True)
         return None
-    return Restored(outputs)
+    finally:
+        if not complete:
+            _remove(made)
+    return Restored(outputs, tuple(made))

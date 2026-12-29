@@ -381,6 +381,29 @@ def _refused_v6(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatc
     }
     assert "V6 /steps/second/in/train" in _planned(content, relabel)
 
+    # A model is fitted on what its `fit` and `tune` ports received, and on nothing else: one
+    # tuned on dev rows saw no train row, whatever its `apply` port read.
+    descriptor = BUILTIN_BLOCKS["train.tfidf_logreg@1"].descriptor.model_copy(
+        update={
+            "name": "test.dev_fitter",
+            "inputs": {
+                "dev": Port(accepts=[ROWS], use="tune"),
+                "seen": Port(accepts=[ROWS], use="apply"),
+            },
+        }
+    )
+    fitter = Block(descriptor, run=BUILTIN_BLOCKS["train.tfidf_logreg@1"].run)
+    content["steps"]["on_dev"] = {
+        "uses": "test.dev_fitter@1",
+        "in": {"dev": "rows.rows", "seen": "rows.rows"},
+    }
+    content["steps"]["relabel"]["in"]["model"] = "on_dev.model"
+    blocks = {**_BLOCKS, "test.relabel@1": relabel, "test.dev_fitter@1": fitter}
+    with pytest.raises(OpFailure) as refused:
+        check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, blocks)
+    faults = [item.message.partition(": ")[0] for item in refused.value.errors]
+    assert faults == ["V3 /steps/second"]  # the second model is unused; there is no V6
+
 
 def _refused_v7(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatch) -> None:
     apply_port = Port(accepts=[ROWS], use="apply")
@@ -420,41 +443,95 @@ def _refused_v9(locked: Callable[..., LockedProject], patch: pytest.MonkeyPatch)
     patch.setattr(pipelines_module, "load_backend", leaving)
     found = _refusals(project)
     assert ("E_PRIVACY_REFUSED", "V9 /steps/model/uses", "data would leave this machine") in found
+    # Only V9 faults: the privacy code and its exit status.
+    assert {code for code, _, _ in found} == {"E_PRIVACY_REFUSED"}
+    path = write_pipeline(project.root, document(project.dataset_id))
+    assert project.run("pipeline", "check", "--file", str(path)).code == 8
+
+    # With any other fault every item is `E_PIPELINE_INVALID`, and V9 is still listed.
+    content = document(project.dataset_id)
+    content["steps"]["model"]["in"]["train"] = "baselines.models"
+    result = project.run("pipeline", "check", "--file", str(write_pipeline(project.root, content)))
+    mixed = result.envelope["errors"]
+    assert result.code == 4
+    assert {item["code"] for item in mixed} == {"E_PIPELINE_INVALID"}
+    rules = {item["message"].partition(": ")[0] for item in mixed}
+    assert {"V2 /steps/model/in/train", "V9 /steps/model/uses"} <= rules
+
+
+def _limit_faults(
+    config: BaseModel,
+    registry: Registry,
+    limits: LimitsSpec,
+    ram_mb: int = 10**9,
+    accelerator: str = "cpu",
+) -> list[str]:
+    hardware = HardwareProfile(
+        os="linux",
+        arch="x86_64",
+        accelerator=accelerator,
+        ram_mb=ram_mb,
+        ram_known=True,
+        cpu_cores=8,
+        accelerator_ready=accelerator != "cpu",
+        vram_mb=ram_mb if accelerator == "cuda" else None,
+        detected_at="2026-01-01T00:00:00Z",
+    )
+    faults = Faults()
+    check_models([CheckedStep("model", _DEV_ONLY, config, {})], registry, limits, hardware, faults)
+    return [item.actual or "" for item in faults.items]
+
+
+class _Named(BaseModel):
+    base_model: str
+
+
+class _Elsewhere(BaseModel):
+    encoder: str
+    members: list[dict[str, str]]
 
 
 def _refused_v10(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatch) -> None:
     registry = load_registry()
     entry = next(e for e in registry.entries if e.verified and e.memory_mb and e.params_total)
 
-    class Named(BaseModel):
-        base_model: str
+    def reason(model: str, limits: LimitsSpec, ram_mb: int = 10**9) -> list[str]:
+        return _limit_faults(_Named(base_model=model), registry, limits, ram_mb)
 
-    def reason(model: str, limits: LimitsSpec, ram_mb: int) -> str | None:
-        hardware = HardwareProfile(
-            os="linux",
-            arch="x86_64",
-            accelerator="cpu",
-            ram_mb=ram_mb,
-            ram_known=True,
-            cpu_cores=8,
-            accelerator_ready=False,
-            vram_mb=None,
-            detected_at="2026-01-01T00:00:00Z",
-        )
-        step = CheckedStep("model", _DEV_ONLY, Named(base_model=model), {})
-        faults = Faults()
-        check_models([step], registry, limits, hardware, faults)
-        return faults.items[0].actual if faults.items else None
+    assert reason(entry.id, LimitsSpec()) == []
+    assert reason("no-such-model", LimitsSpec()) == ["unknown model"]
+    # The classical models are verified and need no weights.
+    for model in ("classical-tfidf-logreg", "classical-rules"):
+        assert reason(model, LimitsSpec(max_memory_mb=0), 1) == [], model
+    # The memory limit and this machine are judged at the precision the step uses: 4 bits for
+    # the 4B model on a CUDA card, 16 on Apple silicon, 32 for a frozen embedding model.
+    for model, accelerator, needed in (
+        ("qwen3.5-4b", "cuda", 2222),
+        ("qwen3.5-4b", "mlx", 8888),
+        ("qwen3.5-2b", "cuda", 4338),
+        ("qwen3-embedding-0.6b", "cuda", 2273),
+    ):
+        named = _Named(base_model=model)
+        for limit, expected in ((needed, []), (needed - 1, ["above the memory limit"])):
+            limits = LimitsSpec(max_memory_mb=limit)
+            found = _limit_faults(named, registry, limits, accelerator=accelerator)
+            assert found == expected, (model, accelerator, limit)
+    four_bit = _Named(base_model="qwen3.5-4b")
+    assert _limit_faults(four_bit, registry, LimitsSpec(), 2667, "cuda") == []
+    too_small = _limit_faults(four_bit, registry, LimitsSpec(), 2666, "cuda")
+    assert too_small == ["does not fit this machine"]
+    # A model in any field of the config is judged, each one of them.
+    elsewhere = _Elsewhere(encoder="modernbert-base", members=[{"model_id": "glm-ocr-0.9b"}])
+    found = _limit_faults(elsewhere, registry, LimitsSpec())
+    assert found == ["unverified model", "unverified model"]
 
-    assert reason(entry.id, LimitsSpec(), 10**9) is None
-    assert reason("no-such-model", LimitsSpec(), 10**9) == "unknown model"
     unverified = entry.model_copy(update={"verified": False})
     registry = Registry((unverified,))
-    assert reason(entry.id, LimitsSpec(), 10**9) == "unverified model"
+    assert reason(entry.id, LimitsSpec()) == ["unverified model"]
     registry = Registry((entry,))
-    assert reason(entry.id, LimitsSpec(max_params=1), 10**9) == "above the parameter limit"
-    assert reason(entry.id, LimitsSpec(max_memory_mb=0), 10**9) == "above the memory limit"
-    assert reason(entry.id, LimitsSpec(), 1) == "does not fit this machine"
+    assert reason(entry.id, LimitsSpec(max_params=1)) == ["above the parameter limit"]
+    assert reason(entry.id, LimitsSpec(max_memory_mb=0)) == ["above the memory limit"]
+    assert reason(entry.id, LimitsSpec(), 1) == ["does not fit this machine"]
 
 
 def _refused_v11(locked: Callable[..., LockedProject], patch: pytest.MonkeyPatch) -> None:
