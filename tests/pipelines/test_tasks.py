@@ -1,12 +1,23 @@
 """SPEC-015 section 1.10: a chain that uses the model of another task. All data is synthetic."""
 
+import copy
+import json
+import shutil
+import stat
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 
-from subledger.backends.base import ArtifactManifest
+from subledger.backends.base import ArtifactManifest, verify_manifest
+from subledger.backends.conformance import WORKER_GROUP
+from subledger.backends.registry import load_predictor
+from subledger.core.errors import SubledgerError
+from subledger.core.ids import sha256_file
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin.tasks import (
     BLOCKS,
@@ -15,8 +26,33 @@ from subledger.pipelines.builtin.tasks import (
     UpstreamFacts,
     check_v13,
 )
+from subledger.pipelines.chain import load_chain_predictor
 from subledger.pipelines.types import LABELLED_ROWS, TABLE_TYPES, NoConfig
 from subledger.shapes.enums import Shape
+from subledger.storage.project import Project
+from subledger.testing.project import write_csv, write_task
+from tests.cli.conftest import Cli, LockedProject, cli
+from tests.pipelines.test_match_run import MATCH_TASK, example, match_project
+
+__all__ = ["cli"]
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
+_UPSTREAM = "tag-kind"
+_TRANSFER = "Own transfer: $1, yes?"  # a label with odd text
+_SPEND = "card spend"
+_PHRASES = (
+    "transfer to",
+    "transfer from",
+    "xfer to",
+    "xfer from",
+    "funds moved to",
+    "funds received from",
+    "incoming transfer",
+    "online transfer",
+)
+_PLACES = ("fernvault savings", "brindlecrest payroll", "quillmoor operating", "tallowick tax")
+_SHOPS = ("coffee", "taxi", "hotel", "software", "printing", "parking", "catering", "books")
 
 _CUT = date(2025, 3, 1)
 _DATES = (
@@ -41,7 +77,7 @@ class _Model:
 
 def test_req_015_50_label_and_keep_blocks() -> None:
     """REQ-015-50: the two steps between the upstream model and the pairs."""
-    label, keep = BLOCKS
+    label, keep, _from_task = BLOCKS
     assert label.descriptor.outputs == {"rows": LABELLED_ROWS}
     assert LABELLED_ROWS in TABLE_TYPES
     assert keep.descriptor.inputs["rows"].accepts == [LABELLED_ROWS]
@@ -160,3 +196,240 @@ def test_req_015_51_v13_refuses(upstream: _Up, scored: _Down, expected: str) -> 
     if expected == _DATES:
         assert (faults[0].text, faults[0].expected, faults[0].actual) == (_DATES, None, None)
     assert "2025" not in f"{faults} {facts}"  # the first holdout date is never shown
+
+
+@dataclass(frozen=True)
+class _Two:
+    """A Match project that also holds a trained Classify task."""
+
+    project: LockedProject
+    run_id: str  # the upstream run
+
+    @property
+    def served(self) -> Path:
+        run_dir = self.project.root / "runs" / self.run_id
+        config = json.loads((run_dir / "config.json").read_bytes())
+        return run_dir / "artifacts" / str(config.get("serving_rung", "candidate"))
+
+
+def _two_tasks(cli: Cli, tmp_path: Path, privacy_class: str = "public") -> _Two:
+    project = match_project(cli, tmp_path, privacy_class, max_error="0.2")
+    # YAML holds the odd label in quotes. The train and dev rows (the first 168) are dated before
+    # the holdout of the Match task, and the holdout after every Match row (2025).
+    write_task(
+        Project.open(project.root),
+        _UPSTREAM,
+        labels=(f'"{_TRANSFER}"', _SPEND),
+        privacy_class=privacy_class,
+        split="{method: time, train: 60, dev: 10, holdout: 30, time_field: date}",
+    )
+    rows = [
+        {
+            "date": (date(2024 if i < 168 else 2026, 1, 1) + timedelta(days=i % 168)).isoformat(),
+            "description": f"{_PHRASES[i // 2 % 8]} {_PLACES[i // 16 % 4]} #{i}"
+            if i % 2
+            else f"{_SHOPS[i // 2 % 8]} purchase #{i}",
+            "amount": f"{i + 1}.25",
+            "currency": "USD",
+            "category": _TRANSFER if i % 2 else _SPEND,
+        }
+        for i in range(240)
+    ]
+    source = write_csv(tmp_path / "kinds.csv", rows)
+    carve = project.run(
+        "data", "carve", "--task", _UPSTREAM, str(source), "--provenance", "synthetic"
+    )
+    assert carve.code == 0, carve.stdout
+    dataset = carve.envelope["data"]["ds_id"]
+    started = project.run("run", "start", "--task", _UPSTREAM, "--dataset", dataset)
+    assert started.code == 0, started.stdout
+    return _Two(project, started.envelope["data"]["run_id"])
+
+
+def _document(two: _Two, name: str = "pipeline-date-gap.yaml") -> dict[str, Any]:
+    """The example pipeline, with the records that the upstream model calls transfers."""
+    document = example(name, two.project.dataset_id)
+    steps = document["steps"]
+    steps["kind"] = {
+        "uses": "model.from_task@1",
+        "config": {"task": _UPSTREAM, "run": two.run_id},
+    }
+    steps["labelled"] = {
+        "uses": "apply.label_records@1",
+        "in": {"rows": "rows.rows", "model": "kind.model"},
+    }
+    steps["likely"] = {
+        "uses": "rows.keep_labels@1",
+        "config": {"labels": [_TRANSFER]},
+        "in": {"rows": "labelled.rows"},
+    }
+    if "model" in steps:  # the pair model learns on the cases, and serves the filtered ones
+        steps["train_pairs"] = copy.deepcopy(steps["pairs"])  # YAML takes no alias
+        steps["model"]["in"] = {"train": "train_pairs.pairs", "dev": "train_pairs.pairs"}
+    steps["pairs"]["in"] = {"rows": "likely.rows"}
+    return document
+
+
+def _pipeline(two: _Two, command: str, document: Mapping[str, Any]) -> Any:
+    path = two.project.root / "two-task.yaml"
+    path.write_text(yaml.safe_dump(document, sort_keys=False), "utf-8")
+    return two.project.run("pipeline", command, "--file", str(path))
+
+
+def _run(two: _Two, document: Mapping[str, Any]) -> Path:
+    result = _pipeline(two, "run", document)
+    assert result.code == 0, result.stdout
+    return two.project.root / "runs" / result.envelope["data"]["run_id"]
+
+
+def _score(two: _Two, run_dir: Path) -> int:
+    scored = two.project.run("eval", "run", "--task", MATCH_TASK, "--run", run_dir.name)
+    return scored.code
+
+
+_SCORED = (0, 4)  # exit 4 is a failed gate: the run was scored
+
+
+def _case() -> str:
+    """Two records of a transfer, and a purchase with the amount that would also match."""
+    records = [
+        ("out", "transfer to fernvault savings #1", -5000),
+        ("in", "transfer from quillmoor operating #3", 5000),
+        ("shop", "coffee purchase #2", 5000),
+    ]
+    return json.dumps(
+        {
+            "case_id": "one",
+            "records": [
+                {
+                    "record_id": record_id,
+                    "date": "2026-03-02",
+                    "account": "quillmoor operating",
+                    "description": text,
+                    "amount": {"amount_minor": minor, "currency": "USD"},
+                }
+                for record_id, text, minor in records
+            ],
+        }
+    )
+
+
+def _predict(two: _Two, run_dir: Path) -> Any:
+    return two.project.run(
+        "predict", "run", "--task", MATCH_TASK, "--run", run_dir.name, "--input", _case()
+    )
+
+
+def _runs(two: _Two) -> list[str]:
+    return sorted(path.name for path in (two.project.root / "runs").iterdir())
+
+
+def test_req_015_50_two_task_chain_is_scored(cli: Cli, tmp_path: Path) -> None:
+    """REQ-015-50: a Match pipeline runs, is scored and predicts with a Classify model first."""
+    two = _two_tasks(cli, tmp_path)
+    document = _document(two)
+
+    checked = _pipeline(two, "check", document)
+    assert checked.code == 0, checked.stdout
+    codes = [warning["code"] for warning in checked.envelope["warnings"]]
+    assert codes == ["upstream_not_champion"]
+
+    # A hand-made upstream folder that a chain cannot hold is refused before any run exists.
+    manifest_file = two.served / "manifest.json"
+    kept = manifest_file.read_bytes()
+    before = _runs(two)
+    (two.served / "members.json").write_text("{}", "utf-8")
+    refused = _pipeline(two, "run", document)
+    assert refused.error_code == "E_PIPELINE_INVALID", refused.stdout
+    assert "V13" in refused.stdout
+    assert "other run folders" in refused.stdout
+    (two.served / "members.json").unlink()
+    manifest_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    nested = {**json.loads(kept), "predictor": "chain"}
+    manifest_file.write_text(json.dumps(nested), "utf-8")
+    refused = _pipeline(two, "check", document)
+    assert refused.error_code == "E_PIPELINE_INVALID", refused.stdout
+    assert "is itself a chain" in refused.stdout
+    manifest_file.write_bytes(kept)
+    assert _runs(two) == before
+
+    run_dir = _run(two, document)
+    config = json.loads((run_dir / "config.json").read_bytes())
+    assert config["upstream"] == [{"task": _UPSTREAM, "run_id": two.run_id}]
+    assert (config["privacy_class"], config["privacy_allow"]) == ("public", [])
+    assert _score(two, run_dir) in _SCORED
+    report = (run_dir / "report.json").read_text("utf-8")
+    assert json.loads(report)["evidence"] == "smoke"
+
+    predicted = _predict(two, run_dir)
+    assert predicted.code == 0 or predicted.error_code == "E_NEEDS_REVIEW", predicted.stdout
+    item = predicted.envelope["data"]["items"][0]
+    # The purchase has the amount of a match, and the filter took it out.
+    assert sorted(item["links"] + item["review"]) == [["in", "out"]]
+    for text in (predicted.stdout, report, checked.stdout):
+        assert _TRANSFER not in text
+        assert _SPEND not in text
+
+    # The labels of another task are let in for an upstream member only.
+    chain = run_dir / "artifacts" / "chain"
+    manifest = verify_manifest(chain)
+    assert not {_TRANSFER, _SPEND} & set(manifest.labels)
+    assert load_predictor(chain)
+    own = [member.model_copy(update={"upstream": None}) for member in manifest.members]
+    with pytest.raises(SubledgerError):
+        load_chain_predictor(chain, manifest.model_copy(update={"members": own}))
+
+
+def test_req_015_53_training_uses_unfiltered_cases(cli: Cli, tmp_path: Path) -> None:
+    """REQ-015-53: no `fit` port after the upstream model; a model of the cases serves them
+    filtered."""
+    two = _two_tasks(cli, tmp_path)
+    document = _document(two, "pipeline-pair-logreg.yaml")
+    wrong = _document(two, "pipeline-pair-logreg.yaml")
+    wrong["steps"]["model"]["in"] = {"train": "pairs.pairs", "dev": "pairs.pairs"}
+
+    refused = _pipeline(two, "check", wrong)
+    assert refused.error_code == "E_PIPELINE_INVALID", refused.stdout
+    assert "V6 /steps/model/in/train" in refused.stdout
+
+    run_dir = _run(two, document)
+    assert _score(two, run_dir) in _SCORED
+    predicted = _predict(two, run_dir)
+    assert predicted.code == 0 or predicted.error_code == "E_NEEDS_REVIEW", predicted.stdout
+    item = predicted.envelope["data"]["items"][0]
+    assert all("shop" not in link for link in item["links"] + item["review"])
+
+
+def test_req_015_54_member_is_bound(cli: Cli, tmp_path: Path) -> None:
+    """REQ-015-54: the copy names its upstream run and manifest hash, and a changed file in it
+    or in a member of it stops the evaluation."""
+    two = _two_tasks(cli, tmp_path)
+    # Give the upstream artifact a member of its own: a copy of itself, made by hand.
+    served = two.served
+    inner = verify_manifest(served)
+    nested = served / "members" / "inner"
+    nested.mkdir(parents=True)
+    for name in [*(entry.path for entry in inner.files), "manifest.json"]:
+        shutil.copyfile(served / name, nested / name)
+    manifest_file = served / "manifest.json"
+    manifest = json.loads(manifest_file.read_bytes())
+    listed = {"name": "inner", "manifest_sha256": sha256_file(nested / "manifest.json")}
+    manifest_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    manifest_file.write_text(json.dumps({**manifest, "members": [listed]}), "utf-8")
+
+    run_dir = _run(two, _document(two))
+
+    chain = run_dir / "artifacts" / "chain"
+    [member] = verify_manifest(chain).members
+    assert member.upstream is not None
+    assert (member.upstream.task, member.upstream.run_id) == (_UPSTREAM, two.run_id)
+    assert member.manifest_sha256 == sha256_file(manifest_file)
+    copy = chain / "members" / member.name
+    for folder in (copy, copy / "members" / "inner"):
+        target = folder / inner.files[0].path
+        target.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        content = target.read_bytes()
+        target.write_bytes(content + b" ")
+        assert _score(two, run_dir) not in _SCORED
+        target.write_bytes(content)
+    assert _score(two, run_dir) in _SCORED

@@ -10,7 +10,15 @@ from subledger.backends.predictions import DevPrediction, write_dev_predictions
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_bytes, sha256_file
 from subledger.core.types import JsonValue
-from subledger.pipelines.types import LINKS, PAIRS, SCORES, Record, Table
+from subledger.pipelines.types import (
+    LABELLED_ROWS,
+    LINKS,
+    PAIRS,
+    ROWS,
+    SCORES,
+    Record,
+    Table,
+)
 from subledger.storage.parquet import parquet_bytes
 
 __all__ = ["flagged", "write_table"]
@@ -33,8 +41,8 @@ def flagged(table: Table, truth: Mapping[str, str | None]) -> Table:
 
 
 def _match_table(kind: str, records: tuple[Record, ...]) -> bytes:
-    """One row for each pair or score, and for each case of links. Scores are JSON text."""
-    if kind == LINKS:
+    """One row for each pair or score, and for each case. Scores are JSON text."""
+    if kind in (LINKS, ROWS, LABELLED_ROWS):  # a case is kept as JSON
         columns = ("row_id", "output_json")
         rows = [
             {"row_id": r.row_id, "output_json": canonical_json(dict(r.values)).decode()}
@@ -62,7 +70,7 @@ def _match_table(kind: str, records: tuple[Record, ...]) -> bytes:
 
 def write_table(path: Path, kind: str, table: Table) -> str:
     """Write the file of a table output of type `kind`, and return its hash."""
-    if kind in (PAIRS, SCORES, LINKS):
+    if kind in (PAIRS, SCORES, LINKS, ROWS, LABELLED_ROWS):
         content = _match_table(kind, table.records)
         atomic_write_bytes(path, content)
         return sha256_bytes(content)

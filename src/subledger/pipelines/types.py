@@ -8,7 +8,7 @@ from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from subledger.backends.base import Predictor
+from subledger.backends.base import Predictor, UpstreamRun
 from subledger.backends.threshold import Decision
 from subledger.core.ids import sha256_file
 from subledger.core.types import JsonValue
@@ -122,6 +122,7 @@ type ApplyFunction = Callable[
 class ModelValue:
     name: str  # the folder of the artifact under `artifacts/`
     directory: Path
+    upstream: UpstreamRun | None = None  # set for a model of another task
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +211,9 @@ class BlockContext:
     train: TrainJob
     shape: Shape = Shape.CLASSIFY
     unit_fields: tuple[str, ...] = ()  # of a Match task
+    upstream: ModelValue | None = None  # what `model.from_task` gives
+    # Of a run that uses another task: the class, the allow list and the runs it came from.
+    privacy: Mapping[str, JsonValue] | None = None
 
 
 type RunFunction = Callable[[BlockContext, BaseModel, Mapping[str, object]], dict[str, object]]

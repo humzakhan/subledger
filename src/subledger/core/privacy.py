@@ -91,6 +91,9 @@ def stricter_policy(own: PrivacyPolicy, stored: Mapping[str, object]) -> Privacy
     if "privacy_class" not in stored:
         return own
     allow = stored.get("privacy_allow")
+    # A run or chain of two tasks with no list cannot show what both allow.
+    if allow is None and "upstream" in stored and stored["privacy_class"] == "cloud_allowed":
+        return PrivacyPolicy()
     try:
         if allow is None:
             kept = PrivacyClass(str(stored["privacy_class"]))

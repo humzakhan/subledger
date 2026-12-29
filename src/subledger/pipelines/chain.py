@@ -8,7 +8,6 @@ A chain holds built-in blocks and built-in predictors only (REQ-015-06), and the
 that again. The scorer checks every member too (SPEC-007 section 1.2b).
 """
 
-import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
@@ -23,6 +22,7 @@ from subledger.backends.base import (
     ArtifactManifest,
     ArtifactMember,
     Predictor,
+    UpstreamRun,
     verify_manifest,
 )
 from subledger.backends.builtin_predictors import is_builtin_predictor
@@ -40,6 +40,8 @@ from subledger.pipelines.builtin import apply as apply_family
 from subledger.pipelines.builtin import assign as assign_family
 from subledger.pipelines.builtin import pairs as pairs_family
 from subledger.pipelines.builtin import score as score_family
+from subledger.pipelines.builtin import tasks as tasks_family
+from subledger.pipelines.reuse import copy_artifact
 from subledger.pipelines.types import (
     COMPARATORS,
     MATCH_COMPARATORS,
@@ -69,8 +71,17 @@ class _Step(_Model):
     models: dict[str, str]  # port name to member name
 
 
+class _Privacy(_Model):
+    """Of a chain that holds the model of another task (SPEC-015 section 1.10)."""
+
+    privacy_class: str
+    privacy_allow: list[str]
+    upstream: list[UpstreamRun]
+
+
 class _ChainFile(_Model):
     steps: list[_Step]
+    privacy: _Privacy | None = None  # no key in a chain of one task
 
 
 def _refuse(rule: str, path: str, text: str, *, expected: str, actual: str) -> SubledgerError:
@@ -85,7 +96,7 @@ def _refuse(rule: str, path: str, text: str, *, expected: str, actual: str) -> S
 
 
 def _shipped_block(uses: str) -> Block | None:
-    families = (apply_family, pairs_family, score_family, assign_family)
+    families = (apply_family, pairs_family, score_family, assign_family, tasks_family)
     for block in (block for family in families for block in family.BLOCKS):
         if f"{block.descriptor.name}@{block.descriptor.version}" == uses:
             return block
@@ -134,17 +145,17 @@ def freeze_chain(
     out = context.out_dir
     out.mkdir(parents=True)
     members: list[ArtifactMember] = []
-    for name, manifest in manifests.items():
-        source = output.members[name].directory
+    for name in manifests:
+        model = output.members[name]
         target = out / MEMBERS_DIR / name
-        target.mkdir(parents=True)
-        for file_name in [*(entry.path for entry in manifest.files), MANIFEST_FILE]:
-            shutil.copyfile(source / file_name, target / file_name)
-        members.append(
-            ArtifactMember(name=name, manifest_sha256=sha256_file(target / MANIFEST_FILE))
-        )
+        copy_artifact(model.directory, target)  # with the `members/` of the member
+        digest = sha256_file(target / MANIFEST_FILE)
+        members.append(ArtifactMember(name=name, manifest_sha256=digest, upstream=model.upstream))
 
-    atomic_write_bytes(out / CHAIN_FILE, canonical_json(_ChainFile(steps=steps).model_dump()))
+    content = _ChainFile(steps=steps).model_dump(exclude={"privacy"})
+    if any(member.upstream is not None for member in members):
+        content["privacy"] = _Privacy.model_validate(context.privacy).model_dump()
+    atomic_write_bytes(out / CHAIN_FILE, canonical_json(content))
     atomic_write_bytes(out / DECISION_FILE, canonical_json(threshold.decision.model_dump()))
     dev = [record for record in output.records if record.split == "dev"]
     listed = [CHAIN_FILE, DECISION_FILE]
@@ -199,8 +210,10 @@ class ChainPredictor:
         self,
         manifest: ArtifactManifest,
         steps: Sequence[tuple[Block, BaseModel, Mapping[str, Predictor]]],
+        privacy: Mapping[str, JsonValue] | None = None,
     ) -> None:
         self.manifest = manifest
+        self.privacy = privacy  # None for a chain of one task
         self._steps = steps
 
     def predict(self, inputs: Sequence[Mapping[str, JsonValue]]) -> list[dict[str, JsonValue]]:
@@ -246,8 +259,10 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
                 raise _invalid()
             if name not in loaded:
                 member = read_member_manifest(artifact_dir, listed[name])
-                if not _shipped_predictor(member.predictor) or not set(member.labels) <= set(
-                    manifest.labels
+                # The labels of another task stay inside the chain: its steps only filter on them.
+                own = listed[name].upstream is None
+                if not _shipped_predictor(member.predictor) or (
+                    own and not set(member.labels) <= set(manifest.labels)
                 ):
                     raise _invalid()
                 loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
@@ -255,4 +270,5 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
         steps.append((block, config, models))
     if not steps:
         raise _invalid()
-    return ChainPredictor(manifest, steps)
+    privacy = None if chain.privacy is None else chain.privacy.model_dump(mode="json")
+    return ChainPredictor(manifest, steps, privacy)

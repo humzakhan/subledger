@@ -26,6 +26,12 @@ from tests.surfaces.conftest import Serve, trained_project
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _LABELS = ("zqclassone", "zqclasstwo")
+_CLOUD = "cloud_allowed, allow: [fake]"
+# A combined class with no list of what both tasks allow: read it as `local_only`.
+_NO_LIST: dict[str, object] = {
+    "privacy_class": "cloud_allowed",
+    "upstream": [{"task": "tag-kind", "run_id": "run_0123456789abcdef"}],
+}
 
 
 def _store_class(root: Path, run_id: str, **stored: object) -> None:
@@ -72,6 +78,17 @@ def _job_submission(tmp_path: Path, _serve: Serve, _capfd: pytest.CaptureFixture
         _store_class(bench.root, shared, privacy_class="cloud_allowed", privacy_allow=allow)
         assert submit(shared, PrivacyClass.CLOUD_ALLOWED, leaves=True) == expected
 
+    (tmp_path / "cloud").mkdir()
+    project = make_project(tmp_path / "cloud")
+    bench = Bench(project, load_task_file(write_task(project, privacy_class=_CLOUD)))
+    one_task = bench.new_run()
+    _store_class(bench.root, one_task, privacy_class="cloud_allowed")
+    assert submit(one_task, PrivacyClass.CLOUD_ALLOWED, leaves=True) is None
+    two_task = bench.new_run()
+    _store_class(bench.root, two_task, **_NO_LIST)
+    assert submit(two_task, PrivacyClass.CLOUD_ALLOWED, leaves=False) is ErrorCode.E_VALIDATION
+    assert submit(two_task, PrivacyClass.LOCAL_ONLY, leaves=True) is ErrorCode.E_PRIVACY_REFUSED
+
 
 def _cli(root: Path, capfd: pytest.CaptureFixture[str], *args: str) -> str:
     capfd.readouterr()
@@ -80,17 +97,21 @@ def _cli(root: Path, capfd: pytest.CaptureFixture[str], *args: str) -> str:
 
 
 def _eval_run(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
-    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    root, run_id = trained_project(tmp_path, "open", _CLOUD, _LABELS)
     command = ("eval", "run", "--task", TASK, "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
     assert data["report_path"] == f"runs/{run_id}/report.json"
     assert "metrics" not in data
+    _store_class(root, run_id, privacy_class="cloud_allowed")
+    assert '"metrics"' in _cli(root, capfd, *command)
+    _store_class(root, run_id, **_NO_LIST)
+    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
 
 
 def _predict(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
-    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    root, run_id = trained_project(tmp_path, "open", _CLOUD, _LABELS)
     text = json.dumps({"date": "2025-06-01", "description": "zqclassone ash memo"})
     command = ("predict", "run", "--task", TASK, "--run", run_id, "--input", text)
     assert "zqclass" in _cli(root, capfd, *command)
@@ -98,16 +119,24 @@ def _predict(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -
     closed = _cli(root, capfd, *command)
     assert "zqclass" not in closed  # no label leaves the protected output
     assert json.loads(closed)["ok"] is True
+    _store_class(root, run_id, privacy_class="cloud_allowed")
+    assert "zqclass" in _cli(root, capfd, *command)
+    _store_class(root, run_id, **_NO_LIST)
+    assert "zqclass" not in _cli(root, capfd, *command)
 
 
 def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
-    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    root, run_id = trained_project(tmp_path, "open", _CLOUD, _LABELS)
     command = ("eval", "report", "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
     assert data["report_path"] == f"runs/{run_id}/report.json"
     assert "metrics" not in data
+    _store_class(root, run_id, privacy_class="cloud_allowed")
+    assert '"metrics"' in _cli(root, capfd, *command)
+    _store_class(root, run_id, **_NO_LIST)
+    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
 
 
 def _model_promote(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:

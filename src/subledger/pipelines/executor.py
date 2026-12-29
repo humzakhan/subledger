@@ -52,7 +52,7 @@ __all__ = ["PLAN_FILE", "RunSetup", "StepPlan", "execute", "key_parts", "plan", 
 
 PLAN_FILE: Final = "plan.json"
 # The fields of `BlockContext` that hold rows, a place or a function. Rows count as inputs.
-_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train"})
+_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train", "upstream"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +78,10 @@ class RunSetup:
     step_backends: Mapping[str, tuple[str, str]] = field(default_factory=dict[str, tuple[str, str]])
     privacy_class: str = ""  # of the task now
     evidence: str = ""  # of the data now
+    # Of a run that uses another task: the model of each `model.from_task` step, and what the
+    # chain records about where it came from.
+    upstream: Mapping[str, ModelValue] = field(default_factory=dict[str, ModelValue])
+    privacy: Mapping[str, JsonValue] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +136,8 @@ def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockCon
         train=setup.train,
         shape=setup.shape,
         unit_fields=tuple(map(str, unit_fields)) if isinstance(unit_fields, list) else (),
+        upstream=setup.upstream.get(step.name),
+        privacy=setup.privacy,
     )
 
 

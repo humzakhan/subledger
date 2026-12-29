@@ -21,13 +21,22 @@ from subledger.pipelines.types import (
     MODEL,
     ROWS,
     Block,
+    BlockContext,
     BlockDescriptor,
     NoConfig,
     Port,
 )
 from subledger.shapes.enums import Shape
 
-__all__ = ["BLOCKS", "KeepLabelsConfig", "ScoredFacts", "UpstreamFacts", "V13Fault", "check_v13"]
+__all__ = [
+    "BLOCKS",
+    "FromTaskConfig",
+    "KeepLabelsConfig",
+    "ScoredFacts",
+    "UpstreamFacts",
+    "V13Fault",
+    "check_v13",
+]
 
 _BASIS_POINTS: Final = 10_000
 
@@ -37,6 +46,20 @@ class KeepLabelsConfig(BaseModel):
 
     labels: list[str] = Field(min_length=1)
     min_confidence_bp: Annotated[StrictInt, Field(ge=0, le=_BASIS_POINTS)] = 0
+
+
+class FromTaskConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    task: str = Field(min_length=1)
+    run: str = Field(pattern=r"^run_[0-9a-f]{16}$")
+
+
+def _from_task(
+    context: BlockContext, _config: BaseModel, _inputs: Mapping[str, object]
+) -> dict[str, object]:
+    assert context.upstream is not None  # noqa: S101 - `api` opens it for every such step
+    return {"model": context.upstream}
 
 
 class _Predicted(BaseModel):
@@ -127,6 +150,23 @@ BLOCKS: Final = (
         ),
         apply=_keep_labels,
     ),
+    Block(
+        BlockDescriptor(
+            name="model.from_task",
+            version=1,
+            summary="Use the model of a run of another task.",
+            shapes=[Shape.MATCH],
+            inputs={},
+            outputs={"model": MODEL},
+            config_model=FromTaskConfig,
+            phase="source",
+            runs_as="inline",
+            determinism="exact",
+            whole_batch=False,
+            source="builtin",
+        ),
+        run=_from_task,
+    ),
 )
 
 
@@ -144,6 +184,7 @@ class UpstreamFacts:
     # Used for the check only. It is never returned, printed or logged.
     first_holdout_day: date | None = field(repr=False)
     read_fields: Mapping[str, str]  # each field the model reads, with its type
+    artifact_fault: str | None = None  # why a chain cannot hold the served artifact
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +243,14 @@ def check_v13(upstream: UpstreamFacts | None, scored: ScoredFacts) -> tuple[V13F
         faults.append(V13Fault("The upstream run did not succeed."))
     if upstream.replay:
         faults.append(V13Fault("The upstream run is a replay run."))
+    if upstream.artifact_fault is not None:
+        faults.append(
+            V13Fault(
+                f"A chain cannot hold the model of the upstream run: it {upstream.artifact_fault}.",
+                expected="one built-in model that keeps all its files in one folder",
+                actual=upstream.artifact_fault,
+            )
+        )
     frozen = upstream.frozen_spec_hash
     if frozen is not None and not upstream.run_spec_hash == upstream.spec_hash == frozen:
         faults.append(

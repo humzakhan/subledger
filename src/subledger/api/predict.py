@@ -231,7 +231,11 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     )
     n_review = sum(item.needs_review for item in items)
     data: BaseModel
-    if stricter_policy(spec.privacy, record.config).privacy_class is PrivacyClass.LOCAL_ONLY:
+    policy = stricter_policy(spec.privacy, record.config)
+    # A chain of two tasks keeps its own class: the stricter of the two holds.
+    if (kept := getattr(predictor, "privacy", None)) is not None:
+        policy = stricter_policy(policy, kept)
+    if policy.privacy_class is PrivacyClass.LOCAL_ONLY:
         ref = random_id("out")
         rows: list[dict[str, JsonValue]] = [item.model_dump(mode="json") for item in items]
         project.protected().write_outputs(spec.name, ref, rows)
