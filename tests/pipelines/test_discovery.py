@@ -5,10 +5,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from pydantic import BaseModel
 
 from subledger.api import pipelines as pipelines_module
 from subledger.backends.conformance import WORKER_GROUP
+from subledger.core.errors import OpFailure
+from subledger.pipelines.checker import check_pipeline, read_document
 from subledger.pipelines.registry import BUILTIN_BLOCKS
 from subledger.pipelines.types import (
     ROWS,
@@ -21,9 +24,18 @@ from subledger.pipelines.types import (
     expect,
 )
 from subledger.shapes.enums import Shape
-from tests.pipelines.conftest import LockedProject, document, write_pipeline
+from tests.pipelines.conftest import TASK, LockedProject, document, write_pipeline
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
+
+def _name_faults(name: str, step: dict[str, Any], shape: Shape) -> list[str]:
+    """What the checker says about the name of this step, in a file that holds it alone."""
+    content = {"pipeline_version": 1, "name": "example", "task": TASK, "steps": {name: step}}
+    document = read_document(yaml.safe_dump(content).encode())
+    with pytest.raises(OpFailure) as refused:  # one step is never a whole pipeline
+        check_pipeline(document, shape, BUILTIN_BLOCKS)
+    return [e.message for e in refused.value.errors if e.message.startswith(f"V1 /steps/{name}:")]
 
 
 def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProject]) -> None:
@@ -38,8 +50,10 @@ def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProje
     assert "chain.freeze" in listed["file"]["result"]
     for uses, block in BUILTIN_BLOCKS.items():
         shown = project.run("block", "show", uses).envelope["data"]
-        [step] = shown["example"].values()
+        [(name, step)] = shown["example"].items()
         assert step["uses"] == uses
+        assert _name_faults(name, step, block.descriptor.shapes[0]) == [], uses
+        assert not [ref for ref in step.get("in", {}).values() if ref.split(".")[0] == name], uses
         assert set(step.get("in", {})) == set(block.descriptor.inputs) == set(shown["inputs"])
         block.descriptor.config_model.model_validate(step.get("config", {}))
         assert shown["config_schema"] == block.descriptor.config_model.model_json_schema()
