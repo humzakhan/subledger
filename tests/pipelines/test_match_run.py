@@ -120,6 +120,20 @@ def test_req_015_21_match_chain_is_scored(
     assert seen
     assert not [item for item in seen if isinstance(item, dict) and "match" in item]
 
+    # No link in the train period: every training pair is "no", and the failed job says so.
+    (tmp_path / "one_class").mkdir()
+    unlinked = [
+        replace(r, link_id="none") if int(r.case_id.removeprefix("case-")) <= 150 else r
+        for r in generate_records()
+    ]
+    lone = match_project(cli, tmp_path / "one_class", records=unlinked)
+    path = lone.root / "one_class.yaml"
+    document = example("pipeline-pair-logreg.yaml", lone.dataset_id)
+    path.write_text(yaml.safe_dump(document, sort_keys=False), "utf-8")
+    failed = lone.run("pipeline", "run", "--file", str(path))
+    assert failed.code != 0, failed.stdout
+    assert "one_class_train" in failed.stdout, failed.stdout
+
 
 def _case(case_id: str, *amounts: tuple[str, str, int]) -> dict[str, object]:
     return {
