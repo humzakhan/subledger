@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from enum import StrEnum
 from typing import Final, Self
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 __all__ = [
     "DEFAULT_HINTS",
@@ -65,6 +65,8 @@ class ErrorCode(StrEnum):
     E_PROJECT_LOCKED = "E_PROJECT_LOCKED"
     E_PRIVACY_REFUSED = "E_PRIVACY_REFUSED"
     E_PIPELINE_INVALID = "E_PIPELINE_INVALID"
+    E_BLOCK_UNKNOWN = "E_BLOCK_UNKNOWN"
+    E_PLAN_STALE = "E_PLAN_STALE"
 
 
 RETRYABLE_CODES: Final[frozenset[ErrorCode]] = frozenset(
@@ -138,17 +140,33 @@ DEFAULT_HINTS: Final[dict[ErrorCode, str]] = {
     ErrorCode.E_PROJECT_LOCKED: "Another process holds the project lock. Wait and run again.",
     ErrorCode.E_PRIVACY_REFUSED: "Change the privacy class, or choose a local destination.",
     ErrorCode.E_PIPELINE_INVALID: "Fix the pipeline file at each pointer, then run pipeline check.",
+    ErrorCode.E_BLOCK_UNKNOWN: "List the blocks with block list and use one name@version.",
+    ErrorCode.E_PLAN_STALE: "Run pipeline check again and pass the plan_hash it returns.",
 }
 
 
+def _unset(value: object) -> bool:
+    return value is None
+
+
 class ErrorItem(BaseModel):
-    """One error in an envelope."""
+    """One error in an envelope.
+
+    The last five fields say how to repair a refused pipeline file (SPEC-015 section 1.6). They
+    hold pointers, type and rule names and names of blocks, ports and steps: never a value of the
+    file or of a row. A field that is not set is left out of the output.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     code: ErrorCode
     message: str  # one sentence, no stack trace, no row content
     hint: str  # what the caller can do next; never empty
+    path: str | None = Field(default=None, exclude_if=_unset)  # a JSON pointer
+    expected: str | None = Field(default=None, exclude_if=_unset)
+    actual: str | None = Field(default=None, exclude_if=_unset)
+    choices: list[str] | None = Field(default=None, exclude_if=_unset)
+    next_tool: str | None = Field(default=None, exclude_if=_unset)
 
     @field_validator("hint")
     @classmethod
@@ -179,15 +197,40 @@ class WarningItem(BaseModel):
 class SubledgerError(Exception):
     """One error. The hint defaults from `DEFAULT_HINTS`."""
 
-    def __init__(self, code: ErrorCode, message: str, hint: str | None = None) -> None:
+    def __init__(  # noqa: PLR0913 - the fields of one ErrorItem
+        self,
+        code: ErrorCode,
+        message: str,
+        hint: str | None = None,
+        *,
+        path: str | None = None,
+        expected: str | None = None,
+        actual: str | None = None,
+        choices: Sequence[str] | None = None,
+        next_tool: str | None = None,
+    ) -> None:
         super().__init__(message)
+        self.path = path
+        self.expected = expected
+        self.actual = actual
+        self.choices = None if choices is None else list(choices)
+        self.next_tool = next_tool
         self.code = code
         self.message = message
         self.hint = DEFAULT_HINTS[code] if hint is None else hint
 
     def to_item(self) -> ErrorItem:
         """Return this error as an envelope item."""
-        return ErrorItem(code=self.code, message=self.message, hint=self.hint)
+        return ErrorItem(
+            code=self.code,
+            message=self.message,
+            hint=self.hint,
+            path=self.path,
+            expected=self.expected,
+            actual=self.actual,
+            choices=self.choices,
+            next_tool=self.next_tool,
+        )
 
 
 class OpFailure(Exception):  # noqa: N818 - the name is fixed by SPEC-002 section 1.4

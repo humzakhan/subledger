@@ -55,6 +55,8 @@ ERROR_TABLE = {
     "E_PROJECT_LOCKED": (7, True),
     "E_PRIVACY_REFUSED": (8, False),
     "E_PIPELINE_INVALID": (4, False),
+    "E_BLOCK_UNKNOWN": (2, False),
+    "E_PLAN_STALE": (4, False),
 }
 
 
