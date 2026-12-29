@@ -37,8 +37,12 @@ from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin import apply as apply_family
+from subledger.pipelines.builtin import assign as assign_family
+from subledger.pipelines.builtin import pairs as pairs_family
+from subledger.pipelines.builtin import score as score_family
 from subledger.pipelines.types import (
     COMPARATORS,
+    MATCH_COMPARATORS,
     MODEL,
     Block,
     BlockContext,
@@ -47,6 +51,7 @@ from subledger.pipelines.types import (
     Table,
     ThresholdValue,
 )
+from subledger.shapes.enums import Shape
 
 __all__ = ["CHAIN_FILE", "ChainPredictor", "freeze_chain", "load_chain_predictor"]
 
@@ -79,7 +84,8 @@ def _refuse(message: str) -> SubledgerError:
 
 
 def _shipped_block(uses: str) -> Block | None:
-    for block in apply_family.BLOCKS:
+    families = (apply_family, pairs_family, score_family, assign_family)
+    for block in (block for family in families for block in family.BLOCKS):
         if f"{block.descriptor.name}@{block.descriptor.version}" == uses:
             return block
     return None
@@ -105,7 +111,9 @@ def freeze_chain(
             raise _refuse(f"V4 /steps/{item.step}: a chain holds built-in blocks only.")
         config = item.config.model_dump(mode="json")
         steps.append(_Step(step=item.step, uses=uses, config=config, models=dict(item.models)))
-    if not set(COMPARATORS) <= {model.name for model in baselines.models}:
+    match = context.shape is Shape.MATCH
+    required = MATCH_COMPARATORS if match else COMPARATORS
+    if not set(required) <= {model.name for model in baselines.models}:
         raise _refuse(f"V8 {pointer}/in/baselines: a required comparator is missing.")
     manifests = {
         name: verify_manifest(model.directory) for name, model in sorted(output.members.items())
@@ -129,24 +137,27 @@ def freeze_chain(
     atomic_write_bytes(out / CHAIN_FILE, canonical_json(_ChainFile(steps=steps).model_dump()))
     atomic_write_bytes(out / DECISION_FILE, canonical_json(threshold.decision.model_dump()))
     dev = [record for record in output.records if record.split == "dev"]
-    write_dev_predictions(
-        out / DEV_PREDICTIONS_FILE,
-        [
-            DevPrediction(
-                record.row_id,
-                str(record.values["label"]),
-                float(str(record.values["confidence"])),
-            )
-            for record in dev
-        ],
-    )
+    listed = [CHAIN_FILE, DECISION_FILE]
+    if not match:  # the dev predictions file holds labels: links are kept in `steps/`
+        listed.append(DEV_PREDICTIONS_FILE)
+        write_dev_predictions(
+            out / DEV_PREDICTIONS_FILE,
+            [
+                DevPrediction(
+                    record.row_id,
+                    str(record.values["label"]),
+                    float(str(record.values["confidence"])),
+                )
+                for record in dev
+            ],
+        )
     chain = ArtifactManifest(
         format_version=1,
         files=[
             ArtifactFile(
                 path=name, sha256=sha256_file(out / name), bytes=(out / name).stat().st_size
             )
-            for name in sorted((CHAIN_FILE, DECISION_FILE, DEV_PREDICTIONS_FILE))
+            for name in sorted(listed)
         ],
         base_model="chain",
         method="chain",
@@ -167,6 +178,7 @@ def freeze_chain(
         },
         seeds={"seed": context.seed},
         members=members,
+        output_kind="links" if match else "label",
     )
     atomic_write_bytes(out / MANIFEST_FILE, canonical_json(chain.model_dump(mode="json")))
     return ChainValue(out)
@@ -214,7 +226,8 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
         if set(step.models) != {port for port, spec in ports.items() if MODEL in spec.accepts}:
             raise _invalid()
         try:
-            config = block.descriptor.config_model.model_validate(step.config)
+            model = block.bound_model or block.descriptor.config_model
+            config = model.model_validate(step.config)
         except ValidationError as err:
             raise _invalid() from err
         models: dict[str, Predictor] = {}
