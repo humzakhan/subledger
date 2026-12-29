@@ -12,6 +12,7 @@ REQ-007-47 to REQ-007-51.
 
 - `src/subledger/scoring/**`, `tests/scoring/**`
 - `src/subledger/backends/links.py`, `tests/backends/test_links.py`
+- Stage B only: `WARNING_CODES` in `src/subledger/core/errors.py`, for `rule_is_candidate`
 
 ## Reads
 
@@ -39,6 +40,8 @@ L. Budget: 60 agent minutes.
   argument, the version 4 report models, the version 3 reader, `n_prior_evaluations`, and the Classify regression test.
 - **Stage B** joins them in `evaluator.py`: a Match path beside the Classify path, chosen by the task's shape, with the
   comparators of that shape. The coordinator tells you when to merge the plan branch and start it.
+- Stage B also widens `scorer_hash` (REQ-007-29) and adds `match_dev_metrics`. S-M3-07 writes the `no_link` and `exact_rule`
+  artifacts; until then the tests of stage B use small fixture artifacts.
 - Only `scoring/evaluator.py` reads the holdout. Keep the order of its steps: checks, charge, read, score, files.
 - Capture Classify report numbers before you change anything, so the regression test compares against real version 3 output.
 - `scorer_hash` changes. A run scored earlier needs a new evaluation before promotion; that is expected.
