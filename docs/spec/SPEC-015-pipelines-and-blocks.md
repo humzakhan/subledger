@@ -232,8 +232,8 @@ A dropped record stays unlinked, and a true link to it counts as missed. No case
 
 **Rule V13.** It refuses `model.from_task` unless all of these are true. The message is the same for every date fault and has no date or count.
 
-1. The run succeeded, belongs to a Classify task of this project, is not a replay run, and was made from that task's frozen spec.
-2. Each field that the model reads is a record field of the scored task with the same name and type.
+1. The run succeeded, belongs to a Classify task of this project, is not a replay run (`purpose: "replay"` in its config, SPEC-016), and was made from that task's frozen spec.
+2. Each field that the model reads is a record field of the scored task with the same name and the same JSON Schema `type`, `$ref` and `format`.
 3. Both tasks have a locked holdout and use a time split.
 4. Every train and dev record of the scored task has a date before the first holdout date of the upstream task.
    Otherwise the run could write predictions about sealed rows of that task.
@@ -247,11 +247,12 @@ scores pairs made from the filtered ones. Both `pairs` steps have the same confi
 
 **Privacy.** The run takes the strictest class of both tasks, in the order `local_only`, `cloud_allowed`, `public`. Two
 `cloud_allowed` tasks keep the destinations that both allow, and with none in common the class is `local_only`. The class and its allow
-list are stored in the run config and the chain. Job submission, `eval.run`, `predict`, CLI output and MCP output
+list are stored as `privacy_class` and `privacy_allow` in the run config and in `chain.json`. A stored `cloud_allowed` with no list counts as `local_only`. Job submission, `eval.run`, `predict`, CLI output and MCP output
 use the stored class or the task's own class, whichever is stricter. Synthetic rows in either task make the evidence synthetic.
 
 **Binding.** The copied member has `upstream: {task, run_id}` and the exact `manifest_sha256` of that run's artifact. A later
-change of the other task's champion does not change this chain. `pipeline.check` warns `upstream_not_champion`, because promotion will refuse it (REQ-007-54).
+change of the other task's champion does not change this chain. The labels of a member with `upstream` belong to its own task and only
+filter records, so they need not be labels of the chain. Every other member keeps that check. `pipeline.check` warns `upstream_not_champion`, because promotion will refuse it (REQ-007-54).
 
 ### 1.11 Agent session (S-M3-11)
 
@@ -295,6 +296,7 @@ agent finds the path from the tool answers alone. One session is an example, not
 - **REQ-015-50** `[M3 · S-M3-10]` A Match pipeline MUST run, score and predict with the model of a Classify run as its first step.
 - **REQ-015-51** `[M3 · S-M3-10]` `model.from_task@1` MUST be refused by V13 before a run is created, with one message for every date fault.
 - **REQ-015-52** `[M3 · S-M3-10]` The combined privacy class MUST follow section 1.10, and each surface named there MUST apply it.
+- **REQ-015-55** `[M3 · S-M3-10]` MCP `predict` on a Match task MUST return its items, with every value that comes from a row delimited as SPEC-013 says for a label.
 - **REQ-015-53** `[M3 · S-M3-10]` A `fit` port that depends on `model.from_task@1` MUST be refused, and a pair model trained on the unfiltered cases MUST serve the filtered ones.
 - **REQ-015-54** `[M3 · S-M3-10]` The copied member MUST carry `upstream` and the exact manifest hash, and a change to it or to its own members MUST stop evaluation.
 - **REQ-015-60** `[M3 · S-M3-11]` The MCP tools alone MUST be enough to build and score one Classify and one Match pipeline, and to repair a faulty file from its error.
@@ -333,11 +335,12 @@ agent finds the path from the tool answers alone. One session is an example, not
 - **AC-015-42** `[REQ-015-42]` `tests/scoring/test_plugin_predictor.py::test_req_015_42_plugin_is_refused_on_real_rows_uncharged`
 - **AC-015-43** `[REQ-015-43]` `tests/pipelines/test_plugins.py::test_req_015_43_any_package_file_changes_the_key`
 - **AC-015-44** `[REQ-015-44]` `tests/pipelines/test_conformance.py::test_req_015_44_suite_passes_and_fails` (parametrised by check)
-- **AC-015-50** `[REQ-015-50]` `tests/pipelines/test_tasks.py::test_req_015_50_two_task_chain_is_scored`
+- **AC-015-50** `[REQ-015-50]` `tests/pipelines/test_tasks.py::test_req_015_50_two_task_chain_is_scored` and `::test_req_015_50_label_and_keep_blocks`
 - **AC-015-51** `[REQ-015-51]` `tests/pipelines/test_tasks.py::test_req_015_51_v13_refuses` (parametrised by fault)
 - **AC-015-52** `[REQ-015-52]` `tests/core/test_privacy.py::test_req_015_52_classes_combine` and `tests/surfaces/test_combined_privacy.py::test_req_015_52_each_surface_applies_it` (parametrised by surface)
 - **AC-015-53** `[REQ-015-53]` `tests/pipelines/test_tasks.py::test_req_015_53_training_uses_unfiltered_cases`
 - **AC-015-54** `[REQ-015-54]` `tests/pipelines/test_tasks.py::test_req_015_54_member_is_bound`
+- **AC-015-55** `[REQ-015-55]` `tests/surfaces/test_mcp_server.py::test_req_015_55_match_predict_delimits_row_text`
 - **AC-015-60** `[REQ-015-60]` `tests/e2e/test_agent_path.py::test_req_015_60_mcp_tools_are_enough`
 - **AC-015-61** `[REQ-015-61]` `tests/e2e/test_agent_path.py::test_req_015_61_agent_is_refused` (parametrised by attempt)
 
