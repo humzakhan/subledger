@@ -70,5 +70,15 @@ class Faults:
         )
 
     def stop(self) -> None:
-        if self.items:
-            raise OpFailure(self.items)
+        """Refuse when there is any fault.
+
+        A file whose only faults are V9 keeps the privacy code. With any other fault every item
+        is `E_PIPELINE_INVALID` (SPEC-015 section 1.3).
+        """
+        if not self.items:
+            return
+        items = self.items
+        if any(item.code is not ErrorCode.E_PRIVACY_REFUSED for item in items):
+            code = ErrorCode.E_PIPELINE_INVALID
+            items = [item.model_copy(update={"code": code}) for item in items]
+        raise OpFailure(items)

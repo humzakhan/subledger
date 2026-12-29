@@ -23,6 +23,11 @@ class Node:
 type _Fitted = frozenset[Split] | None
 
 _ALL: frozenset[Split] = frozenset({"train", "dev"})
+# The ports a model is fitted on, and the rows each receives.
+_RECEIVED: Mapping[str, frozenset[Split]] = {
+    "fit": frozenset({"train"}),
+    "tune": frozenset({"dev"}),
+}
 
 
 def _join(found: list[_Fitted]) -> _Fitted:
@@ -74,7 +79,13 @@ def check_fitted_rows(
         inputs = [fitted[ref] for ref in node.refs.values() if ref in fitted]
         behind = _join(inputs)
         if descriptor.phase == "fit" and behind is not None:
-            read = [holds[ref] for ref in node.refs.values() if ref in holds]
+            read = [
+                holds[ref] & _RECEIVED[spec.use]
+                for port, ref in node.refs.items()
+                if ref in holds
+                and (spec := descriptor.inputs.get(port)) is not None
+                and spec.use in _RECEIVED
+            ]
             behind = behind.union(*read) if read else None
         for port, kind in descriptor.outputs.items():
             # A source gives rows. A model or another value from a source was fitted elsewhere.
