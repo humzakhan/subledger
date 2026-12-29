@@ -16,7 +16,7 @@ from subledger.backends.local_cpu.baselines import (
 )
 from subledger.backends.local_cpu.featurizer import (
     apply_idf,
-    hashed_vector,
+    hashed_row,
     row_text,
     tokenize,
 )
@@ -102,10 +102,12 @@ class _Tfidf:
 
     def predict_one(self, row: Mapping[str, JsonValue]) -> tuple[str, float]:
         np = importlib.import_module("numpy")
-        counts = hashed_vector(
-            row_text(row, self._data.text_fields),
+        counts = hashed_row(
+            row,
+            self._data.text_fields,
             n_features_log2=self._data.n_features_log2,
             ngram_max=self._data.ngram_max,
+            inputs=self._data.input_settings(),
         )
         vector = apply_idf(counts, self._idf)
         columns = np.array(list(vector), dtype=np.int64)

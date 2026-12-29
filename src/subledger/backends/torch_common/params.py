@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -28,6 +29,8 @@ class Params(BaseModel):
     batch_size: int = Field(default=8, ge=1, le=256)
     c_milli: int = Field(default=10_000, ge=1)  # embedding_head: C = c_milli / 1000
     max_iter: int = Field(default=200, ge=1)  # embedding_head
+    head: Literal["logreg", "neighbours"] = "logreg"  # embedding_head
+    neighbours_k: int = Field(default=5, ge=1, le=50)  # embedding_head, head=neighbours
     epochs: int = Field(default=3, ge=1, le=100)  # lora
     learning_rate_micro: int = Field(default=200, ge=1, le=100_000)  # lora: 200 is 2e-4
     lora_rank: int = Field(default=8, ge=1, le=256)  # lora; alpha is twice the rank

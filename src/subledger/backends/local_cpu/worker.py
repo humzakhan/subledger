@@ -27,6 +27,7 @@ from subledger.backends.local_cpu.baselines import (
     build_majority,
     build_payee_lookup,
 )
+from subledger.backends.local_cpu.featurizer import InputSettings
 from subledger.backends.local_cpu.params import Settings, load_settings
 from subledger.backends.local_cpu.predictor import MODEL_FILES, load_model
 from subledger.backends.local_cpu.train import TfidfParams, fit_tfidf
@@ -132,8 +133,15 @@ def _write_manifest(
 def _fit(spec: JobSpec, settings: Settings, rows: list[TrainRow], out_dir: Path) -> None:
     params = settings.params
     if spec.method == "tfidf_logreg":
+        inputs = InputSettings(
+            params.char_ngram_min,
+            params.char_ngram_max,
+            params.keep_accents,
+            params.money_field,
+            params.date_field,
+        )
         tfidf = TfidfParams(
-            params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter
+            params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter, inputs
         )
         fit_tfidf(rows, settings.text_fields, out_dir, tfidf, spec.seed)
         return

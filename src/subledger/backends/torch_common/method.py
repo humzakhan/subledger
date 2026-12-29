@@ -7,7 +7,7 @@ files, and training uses it for the dev rows too, so dev and later predictions s
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -57,6 +57,10 @@ class ModelConfig(BaseModel):
     batch_size: int
     four_bit: bool = False
     dtype: Dtype = "float32"  # of the base model, or of its 4-bit compute
+    # The `neighbours` head of `embedding_head` only; left out of the file for every other model.
+    head: Literal["neighbours"] | None = None
+    neighbours_k: int | None = None
+    vector_labels: list[str] | None = None  # the label of each stored train vector, in order
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +100,9 @@ def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str
 
 
 def write_config(out_dir: Path, config: ModelConfig) -> None:
-    atomic_write_bytes(out_dir / CONFIG_FILE, canonical_json(config.model_dump(mode="json")))
+    atomic_write_bytes(
+        out_dir / CONFIG_FILE, canonical_json(config.model_dump(mode="json", exclude_none=True))
+    )
 
 
 def read_config(artifact_dir: Path) -> ModelConfig:

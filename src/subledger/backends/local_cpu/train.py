@@ -4,14 +4,14 @@ import importlib
 import math
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
 from subledger.backends.local_cpu.baselines import TrainRow
-from subledger.backends.local_cpu.featurizer import apply_idf, hashed_vector, row_text
+from subledger.backends.local_cpu.featurizer import InputSettings, apply_idf, hashed_row
 from subledger.core import ErrorCode, SubledgerError, atomic_write_bytes, canonical_json
 
 if TYPE_CHECKING:
@@ -42,6 +42,21 @@ class FeaturizerFile(BaseModel):
     ngram_max: int
     text_fields: list[str]
     classes: list[str]  # the fitted class order
+    # SPEC-017 section 1.1. None means off and is not written, so a default file is unchanged.
+    char_ngram_min: int | None = None
+    char_ngram_max: int | None = None
+    keep_accents: int | None = None
+    money_field: str | None = None
+    date_field: str | None = None
+
+    def input_settings(self) -> InputSettings:
+        return InputSettings(
+            self.char_ngram_min or 0,
+            self.char_ngram_max or 0,
+            self.keep_accents or 0,
+            self.money_field,
+            self.date_field,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +65,7 @@ class TfidfParams:
     ngram_max: int = 2
     c_milli: int = 1000
     max_iter: int = 200
+    inputs: InputSettings = field(default_factory=InputSettings)
 
 
 class Probabilistic(Protocol):
@@ -110,10 +126,12 @@ def fit_tfidf(
 
     n_features = 1 << params.n_features_log2
     counts = [
-        hashed_vector(
-            row_text(row, text_fields),
+        hashed_row(
+            row,
+            text_fields,
             n_features_log2=params.n_features_log2,
             ngram_max=params.ngram_max,
+            inputs=params.inputs,
         )
         for row, _ in rows
     ]
@@ -163,6 +181,13 @@ def fit_tfidf(
         ngram_max=params.ngram_max,
         text_fields=list(text_fields),
         classes=classes,
+        char_ngram_min=params.inputs.char_ngram_min or None,
+        char_ngram_max=params.inputs.char_ngram_max if params.inputs.char_ngram_min else None,
+        keep_accents=params.inputs.keep_accents or None,
+        money_field=params.inputs.money_field or None,
+        date_field=params.inputs.date_field or None,
     )
-    atomic_write_bytes(out_dir / FEATURIZER_FILE, canonical_json(featurizer.model_dump()))
+    atomic_write_bytes(
+        out_dir / FEATURIZER_FILE, canonical_json(featurizer.model_dump(exclude_none=True))
+    )
     return TfidfFit(model, idf)
