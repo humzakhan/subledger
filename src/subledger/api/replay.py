@@ -47,6 +47,7 @@ from subledger.replay import (
     settings_hash,
 )
 from subledger.shapes.classify import payee_key
+from subledger.shapes.registry import require_implemented
 from subledger.storage.parquet import ColumnKind, parquet_bytes, read_parquet
 from subledger.storage.project import Project
 from subledger.storage.runs import RunRecord, RunStore
@@ -368,6 +369,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     """`replay.run`: returns `ReplayReport`. A failed entry does not stop the next one."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
+    require_implemented(spec.shape)  # before the candidate file is read (REQ-004-04)
     frozen = bound_controls(project, spec, request.dataset)
     if spec.split.method != "time" or spec.split.time_field is None:
         raise _invalid("A replay needs a task with a time split.")

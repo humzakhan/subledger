@@ -321,4 +321,10 @@ def test_req_004_04_match_task_has_no_replay_improve_or_plan(cli: Cli, tmp_path:
     ):  # fmt: skip
         refused = project.run(*command)
         assert refused.error_code == "E_SHAPE_NOT_IMPLEMENTED", refused.stdout
+    # A replay refuses the task before it reads the candidate file: there is none here.
+    unread = project.run(
+        "replay", "run", "--task", MATCH_TASK, "--dataset", project.dataset_id,
+        "--file", str(tmp_path / "missing.yaml"),
+    )  # fmt: skip
+    assert unread.error_code == "E_SHAPE_NOT_IMPLEMENTED", unread.stdout
     assert [path.name for path in (project.root / "runs").glob("run_*")] == [run_id]
