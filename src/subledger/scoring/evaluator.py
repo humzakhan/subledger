@@ -27,7 +27,7 @@ from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
-from subledger.scoring.chain_checks import check_artifacts, earliest_day
+from subledger.scoring.chain_checks import check_artifacts, earliest_day, one_refusal
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.match_metrics import (
     MatchRung,
@@ -532,7 +532,14 @@ def eval_run(
     )
     refuse_used_up(store, charge)  # no check below may read a row for free (REQ-007-03)
     # Before a loader runs and the charge.
-    _check_chain(project, spec, state, verified, config.dataset_hash)
+    upstreams = _check_chain(project, spec, state, verified, config.dataset_hash)
+    with one_refusal(upstreams):  # a load fault must not differ from a failed upstream check
+        rungs = _load_rungs(verified, load)
+        train_keys = (
+            _train_payee_keys(record.run_dir, shape.payee_field)
+            if isinstance(shape, _Shape)
+            else frozenset[str]()
+        )
     inputs = _Inputs(
         record=record,
         config=config,
@@ -540,18 +547,14 @@ def eval_run(
         frozen=frozen,
         state=state,
         charge=charge,
-        rungs=_load_rungs(verified, load),
+        rungs=rungs,
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
             store_root=store.root,
             carve_state=state.carve_state,
         ),
-        train_keys=(
-            _train_payee_keys(record.run_dir, shape.payee_field)
-            if isinstance(shape, _Shape)
-            else frozenset()
-        ),
+        train_keys=train_keys,
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
     charged = charge_quota(store, charge, now)

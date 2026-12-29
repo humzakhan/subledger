@@ -9,7 +9,8 @@ No message holds a date, a count or an ID, and no cause is kept: a cause can hol
 
 import json
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -24,7 +25,7 @@ from subledger.backends.base import (
 from subledger.backends.builtin_predictors import is_builtin_predictor
 from subledger.backends.registry import read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
-from subledger.core.ids import content_id, sha256_file
+from subledger.core.ids import content_id, sha256_bytes, sha256_file
 from subledger.core.types import JsonValue
 from subledger.data.dataset import make_record
 from subledger.scoring.models import CANDIDATE
@@ -38,7 +39,7 @@ if TYPE_CHECKING:
     from subledger.storage.records import FrozenControls
     from subledger.taskspec.models import TaskSpec
 
-__all__ = ["check_artifacts", "earliest_day"]
+__all__ = ["check_artifacts", "earliest_day", "one_refusal", "verified_digest"]
 
 _FOREIGN: Final = "A real holdout needs predictors that ship with Subledger."
 _ROWS: Final = "A model of this run was not trained on the rows that the run names."
@@ -149,6 +150,32 @@ def _check_upstream(
             raise _refused()
         if max(_record_days(row_input, spec.split.time_field, match=match)) >= before:
             raise _refused()
+
+
+@contextmanager
+def one_refusal(upstreams: Sequence[UpstreamRun]) -> Generator[None]:
+    """Around what runs between `check_artifacts` and the charge. With an upstream member, any
+    fault there gives the refusal of a failed upstream check. A different answer would show that
+    the check passed, and free tries could then find `first_record` (REQ-007-53)."""
+    try:
+        yield
+    except Exception:
+        if not upstreams:
+            raise
+        raise _refused() from None
+
+
+def verified_digest(verified: Sequence[tuple[str, Path, ArtifactManifest]], rung: str) -> str:
+    """The hash of the manifest bytes of `rung`, which must still hold the verified manifest.
+
+    Take it before `predict` runs, so the report and the receipt name what was scored and not
+    what the directory holds afterwards (REQ-007-39).
+    """
+    directory, manifest = next((path, held) for name, path, held in verified if name == rung)
+    content = (directory / MANIFEST_FILE).read_bytes()
+    if ArtifactManifest.model_validate_json(content) != manifest:
+        raise _refused("The artifact changed after it was checked.")
+    return sha256_bytes(content)
 
 
 def check_artifacts(
