@@ -14,12 +14,12 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
-| S-M3-02 | Discovery, errors, reuse | reviewed: 3 major, 6 minor; fixes in progress | `90f8b3b` on its branch | 411 passed, 13 skipped, 2 failed under load; both pass alone |
-| S-M3-03 | Background runs, GPU Classify | stage A in progress; stage B waits for 02 | | |
+| S-M3-02 | Discovery, errors, reuse | merged; review [R-22](../../reviews/R-22-s-m3-02.md) | `d9cb18c` | 430 passed, 15 skipped at `0b707f9`, with slow and e2e; 153 passed, 1 skipped in the changed areas at `b89dd5b` |
+| S-M3-03 | Background runs, GPU Classify | stage A built; stage B in progress | `30b922a` on its branch | 124 passed in the changed areas |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
-| S-M3-13 | Scorer hooks for chains | reviewed: 1 major, 4 minor; fixes in progress | `8ebc3b9` on its branch | 407 passed, 13 skipped after re-runs of parts |
+| S-M3-13 | Scorer hooks for chains | second review: code sound, one test gap; last fixes in progress | `40a58e6` on its branch | 410 passed, 15 skipped, with slow and e2e |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
-| S-M3-10 | Two-task chains | stage A built; stage B waits for 02, 13 | `def564d` on its branch | 155 passed in four test folders |
+| S-M3-10 | Two-task chains | stage A built; stage B waits for 13 | `f7ceef8` on its branch | 162 passed in four test folders |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
 | S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
@@ -47,10 +47,13 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
   agent, and reviewed by another. `eval compare` reads the holdout too, so it must refuse a Match run and apply the checks of S-M3-13.
 - The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in. It is
   finished at `636a458`, with review R-30. One agent merges `main` and then that commit.
+  Both are joined at `75281d6` on a separate branch: 462 passed, 18 skipped. An independent review is running, and S-M3-13 is joined there.
+  The pipeline blocks of SPEC-017 are not built.
   Both branches have a review R-16. The one here is renumbered at that merge.
 
 - S-M3-10 found that MCP `predict` fails on a Match task that is not `local_only`: it expects a label on each item. The fault is on
   this branch since S-M3-07. REQ-015-55 covers it.
+- The example task `match-transfers` now allows 3,072 MB. Its own reranker example needs 2,273 MB, and V10 now refuses less.
 
 ## Open for the owner
 
