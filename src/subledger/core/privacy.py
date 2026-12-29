@@ -1,8 +1,13 @@
 """The privacy check that stops data from leaving the machine (SPEC-002 section 1.7).
 
 The check fails closed: an unknown destination counts as leaving the machine.
+
+Data of two tasks takes the stricter of both policies (SPEC-015 section 1.10). What a run or a
+chain stored never loosens the class of its task, and a stored value that cannot be read counts
+as `local_only`.
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
 from typing import Final, Self
 
@@ -16,7 +21,10 @@ __all__ = [
     "DestinationKind",
     "PrivacyClass",
     "PrivacyPolicy",
+    "combine_policies",
     "enforce_privacy",
+    "is_looser",
+    "stricter_policy",
 ]
 
 # Names of network destinations that core trusts to keep data at home. Empty in M0.
@@ -46,6 +54,52 @@ class PrivacyPolicy(BaseModel):
             msg = "allow must be empty unless the class is cloud_allowed"
             raise ValueError(msg)
         return self
+
+
+_STRICTNESS: Final = {  # the lowest is the strictest
+    PrivacyClass.LOCAL_ONLY: 0,
+    PrivacyClass.CLOUD_ALLOWED: 1,
+    PrivacyClass.PUBLIC: 2,
+}
+
+
+def is_looser(privacy_class: PrivacyClass, than: PrivacyClass) -> bool:
+    """True when `privacy_class` lets data go further than `than` does."""
+    return _STRICTNESS[privacy_class] > _STRICTNESS[than]
+
+
+def combine_policies(first: PrivacyPolicy, second: PrivacyPolicy) -> PrivacyPolicy:
+    """The policy of data that comes from two tasks: the strictest class of both.
+
+    Two `cloud_allowed` policies keep the destinations that both allow, and with none in common
+    the class is `local_only`.
+    """
+    if first.privacy_class is second.privacy_class is PrivacyClass.CLOUD_ALLOWED:
+        shared = sorted(set(first.allow) & set(second.allow))
+        if not shared:
+            return PrivacyPolicy()
+        return PrivacyPolicy.model_validate({"class": PrivacyClass.CLOUD_ALLOWED, "allow": shared})
+    return second if is_looser(first.privacy_class, second.privacy_class) else first
+
+
+def stricter_policy(own: PrivacyPolicy, stored: Mapping[str, object]) -> PrivacyPolicy:
+    """The stricter of the task's own policy and the one in `stored`, a run config or a chain.
+
+    `stored` holds `privacy_class` and, for a combined class, `privacy_allow`. With no class it
+    gives `own`. With no allow list only the classes are compared.
+    """
+    if "privacy_class" not in stored:
+        return own
+    allow = stored.get("privacy_allow")
+    try:
+        if allow is None:
+            kept = PrivacyClass(str(stored["privacy_class"]))
+            # A stricter class with no list names no destination, so it is `local_only`.
+            return PrivacyPolicy() if is_looser(own.privacy_class, kept) else own
+        found = {"class": stored["privacy_class"], "allow": allow}
+        return combine_policies(own, PrivacyPolicy.model_validate(found))
+    except ValueError:  # an unknown class, or a list that does not fit the class
+        return PrivacyPolicy()
 
 
 class DestinationKind(StrEnum):

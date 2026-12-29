@@ -1,4 +1,4 @@
-"""REQ-002-22 and REQ-002-24: the privacy decision table and policy validation."""
+"""REQ-002-22, REQ-002-24 and REQ-015-52: the decision table, validation and combination."""
 
 import itertools
 
@@ -15,6 +15,7 @@ from subledger.core import (
     enforce_privacy,
 )
 from subledger.core import privacy as privacy_module
+from subledger.core.privacy import combine_policies, is_looser, stricter_policy
 
 
 def _dest(leaves: bool | None, network: bool = False, name: str = "backend-a") -> Destination:
@@ -88,3 +89,52 @@ def test_req_002_24_policy_defaults_and_validation() -> None:
     with pytest.raises(ValidationError):
         PrivacyPolicy.model_validate({"class": "local_only", "unknown": 1})
     assert PrivacyPolicy.model_validate({"class": "cloud_allowed", "allow": ["x"]}).allow == ["x"]
+
+
+_PUBLIC = _policy(PrivacyClass.PUBLIC)
+_LOCAL = _policy(PrivacyClass.LOCAL_ONLY)
+
+
+def _cloud(*allow: str) -> PrivacyPolicy:
+    return _policy(PrivacyClass.CLOUD_ALLOWED, list(allow))
+
+
+def test_req_015_52_classes_combine() -> None:
+    """REQ-015-52: data of two tasks takes the stricter of both policies."""
+    cloud = _cloud("a", "b")
+    table = [
+        (_LOCAL, _LOCAL, _LOCAL),
+        (_LOCAL, cloud, _LOCAL),
+        (_LOCAL, _PUBLIC, _LOCAL),
+        (cloud, cloud, cloud),
+        (cloud, _PUBLIC, cloud),
+        (_PUBLIC, _PUBLIC, _PUBLIC),
+        (cloud, _cloud("c", "b"), _cloud("b")),
+        (cloud, _cloud("c"), _LOCAL),  # no destination in common
+    ]
+    for first, second, expected in table:
+        assert combine_policies(first, second) == expected
+        assert combine_policies(second, first) == expected
+    order = [PrivacyClass.LOCAL_ONLY, PrivacyClass.CLOUD_ALLOWED, PrivacyClass.PUBLIC]
+    for (i, one), (j, two) in itertools.product(enumerate(order), repeat=2):
+        assert is_looser(one, than=two) is (i > j)
+
+    # What a run or a chain stored never loosens the class of the task.
+    for own in (_LOCAL, cloud, _PUBLIC):
+        assert stricter_policy(own, {}) == own  # no stored class: as before
+    assert stricter_policy(_PUBLIC, {"privacy_class": "local_only"}) == _LOCAL
+    assert stricter_policy(_LOCAL, {"privacy_class": "public"}) == _LOCAL
+    assert stricter_policy(cloud, {"privacy_class": "public"}) == cloud
+    assert stricter_policy(cloud, {"privacy_class": "cloud_allowed"}) == cloud
+    stored = {"privacy_class": "cloud_allowed", "privacy_allow": ["b"]}
+    assert stricter_policy(_PUBLIC, stored) == _cloud("b")
+    assert stricter_policy(cloud, stored) == _cloud("b")
+    # With no list, a stricter class names no destination. An unreadable value is `local_only`.
+    for broken in (
+        {"privacy_class": "cloud_allowed"},
+        {"privacy_class": "secret"},
+        {"privacy_class": None},
+        {"privacy_class": "public", "privacy_allow": ["a"]},
+        {"privacy_class": "cloud_allowed", "privacy_allow": "a"},
+    ):
+        assert stricter_policy(_PUBLIC, broken) == _LOCAL, broken

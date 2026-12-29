@@ -15,6 +15,7 @@ from subledger.shapes.enums import Shape
 __all__ = [
     "CHAIN",
     "COMPARATORS",
+    "LABELLED_ROWS",
     "LINKS",
     "MATCH_COMPARATORS",
     "MODEL",
@@ -53,8 +54,10 @@ CHAIN: Final = "chain@1"
 PAIRS: Final = "pairs@1"
 SCORES: Final = "scores@1"
 LINKS: Final = "links@1"
+# cases whose records hold the label another model gave them (SPEC-015 section 1.10)
+LABELLED_ROWS: Final = "labelled_rows@1"
 # the types the core can cut by split
-TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS})
+TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS, LABELLED_ROWS})
 # The comparators of a Classify chain. The scorer loads each from `artifacts/<name>`.
 COMPARATORS: Final = ("majority", "keyword_rules", "payee_lookup")
 MATCH_COMPARATORS: Final = ("no_link", "exact_rule")

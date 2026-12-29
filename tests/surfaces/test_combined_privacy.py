@@ -1,0 +1,138 @@
+"""REQ-015-52: each surface takes the stricter of the stored class and the class of the task.
+
+The class of a combined run is written into the config of a finished `public` run here, as a
+chain of two tasks would write it. All data is synthetic.
+"""
+
+import json
+import stat
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from subledger.backends.conformance import WORKER_GROUP
+from subledger.cli.main import main
+from subledger.core import ErrorCode, PrivacyClass, SubledgerError
+from subledger.jobs.models import SubmitRequest
+from subledger.jobs.service import submit_job
+from subledger.taskspec.loader import load_task_file
+from subledger.testing.fake_backend import FakeBackend
+from subledger.testing.project import make_project, write_task
+from tests.cli.conftest import TASK
+from tests.jobs.conftest import Bench, NullRunner
+from tests.surfaces.conftest import Serve, trained_project
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
+_LABELS = ("zqclassone", "zqclasstwo")
+
+
+def _store_class(root: Path, run_id: str, **stored: object) -> None:
+    path = root / "runs" / run_id / "config.json"
+    path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    config = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**config, **stored}), encoding="utf-8")
+
+
+def _job_submission(tmp_path: Path, _serve: Serve, _capfd: pytest.CaptureFixture[str]) -> None:
+    project = make_project(tmp_path)
+    bench = Bench(project, load_task_file(write_task(project, privacy_class="public")))
+
+    def submit(run_id: str, privacy_class: PrivacyClass, *, leaves: bool) -> ErrorCode | None:
+        spec = bench.spec(run_id).model_copy(update={"privacy_class": privacy_class})
+        try:
+            submit_job(
+                project,
+                SubmitRequest(run_id=run_id, job_spec=spec),
+                bench.task,
+                FakeBackend(data_leaves_machine=leaves),
+                NullRunner(),
+                dry_run=True,
+            )
+        except SubledgerError as error:
+            return error.code
+        return None
+
+    plain = bench.new_run()
+    assert submit(plain, PrivacyClass.PUBLIC, leaves=True) is None  # no stored class: as before
+    # A job may be stricter than its task, and then its own class is enforced.
+    assert submit(plain, PrivacyClass.LOCAL_ONLY, leaves=False) is None
+    assert submit(plain, PrivacyClass.LOCAL_ONLY, leaves=True) is ErrorCode.E_PRIVACY_REFUSED
+
+    combined = bench.new_run()
+    _store_class(bench.root, combined, privacy_class="local_only")
+    assert submit(combined, PrivacyClass.PUBLIC, leaves=False) is ErrorCode.E_VALIDATION
+    assert submit(combined, PrivacyClass.LOCAL_ONLY, leaves=False) is None
+    assert submit(combined, PrivacyClass.LOCAL_ONLY, leaves=True) is ErrorCode.E_PRIVACY_REFUSED
+
+    # The destinations that both tasks allow are read from the run, not from the job.
+    for allow, expected in ((["other"], ErrorCode.E_PRIVACY_REFUSED), (["fake"], None)):
+        shared = bench.new_run()
+        _store_class(bench.root, shared, privacy_class="cloud_allowed", privacy_allow=allow)
+        assert submit(shared, PrivacyClass.CLOUD_ALLOWED, leaves=True) == expected
+
+
+def _cli(root: Path, capfd: pytest.CaptureFixture[str], *args: str) -> str:
+    capfd.readouterr()
+    assert main([*args, "--project", str(root), "--json"]) == 0
+    return capfd.readouterr().out
+
+
+def _eval_run(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
+    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    command = ("eval", "run", "--task", TASK, "--run", run_id)
+    assert '"metrics"' in _cli(root, capfd, *command)
+    _store_class(root, run_id, privacy_class="local_only")
+    data = json.loads(_cli(root, capfd, *command))["data"]
+    assert data["report_path"] == f"runs/{run_id}/report.json"
+    assert "metrics" not in data
+
+
+def _predict(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
+    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    text = json.dumps({"date": "2025-06-01", "description": "zqclassone ash memo"})
+    command = ("predict", "run", "--task", TASK, "--run", run_id, "--input", text)
+    assert "zqclass" in _cli(root, capfd, *command)
+    _store_class(root, run_id, privacy_class="local_only")
+    closed = _cli(root, capfd, *command)
+    assert "zqclass" not in closed  # no label leaves the protected output
+    assert json.loads(closed)["ok"] is True
+
+
+def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
+    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    command = ("eval", "report", "--run", run_id)
+    assert '"metrics"' in _cli(root, capfd, *command)
+    _store_class(root, run_id, privacy_class="local_only")
+    data = json.loads(_cli(root, capfd, *command))["data"]
+    assert data["report_path"] == f"runs/{run_id}/report.json"
+    assert "metrics" not in data
+
+
+def _mcp_report(tmp_path: Path, serve: Serve, _capfd: pytest.CaptureFixture[str]) -> None:
+    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+    server = serve("--profile", "research", cwd=root)
+    uri = f"subledger://runs/{run_id}/report"
+    assert "result" in server.request("resources/read", {"uri": uri})
+    _store_class(root, run_id, privacy_class="local_only")
+    refused = server.request("resources/read", {"uri": uri})
+    assert refused["error"]["data"] == {"code": "E_PRIVACY_REFUSED"}
+    server.close()
+
+
+_SURFACES: dict[str, Callable[[Path, Serve, pytest.CaptureFixture[str]], None]] = {
+    "job_submission": _job_submission,
+    "eval_run": _eval_run,
+    "predict": _predict,
+    "cli_output": _cli_output,
+    "mcp_report_resource": _mcp_report,
+}
+
+
+@pytest.mark.parametrize("surface", list(_SURFACES))
+def test_req_015_52_each_surface_applies_it(
+    surface: str, tmp_path: Path, serve: Serve, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """REQ-015-52: job submission, eval run, predict, CLI output and the MCP report resource."""
+    _SURFACES[surface](tmp_path, serve, capfd)
