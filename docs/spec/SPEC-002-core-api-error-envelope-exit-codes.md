@@ -93,10 +93,12 @@ raised in M1.
 | `E_MODEL_UNVERIFIED` | 2 | no | registry entry has `verified: false` |
 | `E_MODEL_TOO_LARGE` | 2 | no | total parameters above 9,000,000,000 |
 | `E_SHAPE_NOT_IMPLEMENTED` | 2 | no | shape exists in the spec but has no M0 recipe |
+| `E_BLOCK_UNKNOWN` | 2 | no | `block show` with a name or version that is not registered (SPEC-015) |
 | `E_JOB_NOT_FINISHED` | 2 | no | artifacts requested before success |
 | `E_CHECK_FAILED` | 3 | no | a deterministic check failed, or `doctor` found a failing check |
 | `E_GATE_FAILED` | 4 | no | one or more gate thresholds not met |
 | `E_PIPELINE_INVALID` | 4 | no | the pipeline file breaks a rule of SPEC-015 section 1.3 |
+| `E_PLAN_STALE` | 4 | no | the plan hash given is not the hash of the plan now (SPEC-015 section 1.6) |
 | `E_GATE_EVIDENCE_NOT_REAL` | 4 | no | gate met on smoke (synthetic) evidence; promotion refused |
 | `E_HOLDOUT_QUOTA` | 4 | no | holdout evaluation quota used up |
 | `E_BUDGET_EXCEEDED` | 5 | no | spend reached the cap |

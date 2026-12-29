@@ -37,6 +37,7 @@ Rules:
 | RISK-13 | Wrong or weak checks giving false confidence | medium | high | SPEC-005 | open |
 | RISK-14 | Backend API drift and vendor lock-in | high | medium | SPEC-009 | open |
 | RISK-15 | Metric gates do not predict production | high | high | SPEC-007 | open |
+| RISK-16 | A changed step and its stored hash are reused together | low | medium | SPEC-015 | accepted |
 
 ---
 
@@ -463,3 +464,27 @@ optimistic or too weak to show the difference.
      recorded in `plans/roadmap.md` (M0), not a quiet change of gate.
 - **Owning SPEC:** SPEC-007. Also SPEC-006, SPEC-004.
 - **Status:** open.
+
+---
+
+<a id="risk-16"></a>
+
+## RISK-16 A changed step and its stored hash are reused together
+
+- **Description:** a finished pipeline step is reused after its files are checked against
+  the hashes in its own `step.json`. A person or program with write access to the run
+  folder can change a file and its stored hash together. The next run then reuses the
+  changed file.
+- **Likelihood:** low. **Impact:** medium (a dev result that its recorded inputs did not
+  produce).
+- **Early-warning signal:** a run with a reused step has a different output hash from a
+  run that computed the same step key.
+- **Mitigation:**
+  1. The scorer hashes the final artifact and all its members, and scores what that
+     artifact predicts. The changed file is judged as it is, on the sealed holdout.
+  2. Promotion compares those hashes with the evaluation, so a later change is refused.
+  3. The run records which steps were reused and from which run.
+- **Accepted because** the hash guards against damage and mistakes, not against someone
+  who can already write to the project. Review R-22 of S-M3-02 raised it.
+- **Owning SPEC:** SPEC-015.
+- **Status:** accepted.

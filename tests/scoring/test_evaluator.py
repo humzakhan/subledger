@@ -9,6 +9,8 @@ from pydantic import JsonValue
 from subledger.backends.threshold import decide
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.scoring.models import RUNGS, Report, ScoringFailure
+from subledger.storage.protected import ProtectedStore
+from subledger.storage.records import HoldoutRow
 from tests.scoring.conftest import DEFAULT_GATE, TASK, Bench, Guess, right, right_first
 
 OUTPUTS = ("metrics.json", "report.json", "report.md")
@@ -40,7 +42,9 @@ def test_req_007_02_requires_locked_holdout(make_bench: Callable[..., Bench]) ->
     assert _wrote_nothing(bench)
 
 
-def test_req_007_03_quota_enforced_and_recorded(make_bench: Callable[..., Bench]) -> None:
+def test_req_007_03_quota_enforced_and_recorded(
+    make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """REQ-007-03: each new evaluation is charged; a replay is not; the quota refuses."""
     bench = make_bench(quota=1)
     report = _report(bench)
@@ -50,7 +54,13 @@ def test_req_007_03_quota_enforced_and_recorded(make_bench: Callable[..., Bench]
     assert len(bench.evaluations()) == 1
 
     (bench.run_dir / "report.json").unlink()  # a lost report is a new evaluation
-    assert _refused(bench).code is ErrorCode.E_HOLDOUT_QUOTA
+
+    def unread(store: ProtectedStore, task: str) -> list[HoldoutRow]:
+        raise AssertionError("the holdout was read before the quota was charged")
+
+    with monkeypatch.context() as patched:  # the charge comes first, so no row is read
+        patched.setattr(ProtectedStore, "holdout_read", unread)
+        assert _refused(bench).code is ErrorCode.E_HOLDOUT_QUOTA
     assert not (bench.run_dir / "report.json").exists()
     assert len(bench.evaluations()) == 1
 

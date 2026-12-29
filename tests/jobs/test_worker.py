@@ -129,8 +129,10 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
 
     class Slow(FakeBackend):
         def submit(self, job):
-            first = heartbeat(record).read_bytes()
-            until(lambda: heartbeat(record).read_bytes() != first)
+            # `heartbeat_time` retries: Windows refuses a read while the beat replaces the file.
+            beating = store.load_job(bench.project, record.job_id)
+            first = store.heartbeat_time(beating)
+            until(lambda: store.heartbeat_time(beating) != first)
             return super().submit(job)
 
     # A hung worker still holds its lock, and the machine's training lock with it: it is ended.
@@ -143,7 +145,7 @@ def test_req_008_22_worker_lost_detected(bench, monkeypatch: pytest.MonkeyPatch)
     until(lambda: is_locked(lock))
     assert state_at(hung, 121) is JobState.FAILED
     holder.wait(timeout=20)
-    assert not is_locked(lock)
+    until(lambda: not is_locked(lock))  # Windows may free a dead process's lock a little late
 
     record = bench.queue()
     done = runner.run_worker(bench.project, record.job_id, Slow(), poll_interval_ms=1)
