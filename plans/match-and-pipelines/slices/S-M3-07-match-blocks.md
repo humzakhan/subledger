@@ -1,7 +1,7 @@
 # S-M3-07 Match rule, feature and reranker blocks
 
 - Milestone: M3
-- Status: waits for its dependencies
+- Status: merged
 - Sensitive: yes (money, labels in training pairs)
 
 ## Builds
