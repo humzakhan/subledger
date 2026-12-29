@@ -2,9 +2,11 @@
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import pyarrow.parquet
 import pytest
 import yaml
 
@@ -13,9 +15,11 @@ from subledger.backends.conformance import WORKER_GROUP
 from subledger.core.types import JsonValue
 from subledger.pipelines import executor as executor_module
 from subledger.pipelines.types import Table
+from subledger.storage.project import Project
 from subledger.testing.project import make_project
 from tests.cli.conftest import Cli, LockedProject, cli
 from tools.synth_match import generate_records, render_csv
+from tools.synth_match.generator import SyntheticRecord
 
 __all__ = ["EXAMPLES", "MATCH_TASK", "cli", "example", "match_project", "run_pipeline"]
 
@@ -25,8 +29,14 @@ MATCH_TASK = "match-transfers"
 EXAMPLES = Path(__file__).parents[2] / "tasks" / "examples" / MATCH_TASK
 
 
-def match_project(
-    cli: Cli, tmp_path: Path, privacy_class: str = "local_only", max_error: str = "0.05"
+def match_project(  # noqa: PLR0913 - one keyword per setting a test varies
+    cli: Cli,
+    tmp_path: Path,
+    privacy_class: str = "local_only",
+    max_error: str = "0.05",
+    *,
+    records: list[SyntheticRecord] | None = None,
+    required: str = "[date, account, description, amount]",
 ) -> LockedProject:
     """A project with the example task and synthetic cases, its holdout carved and locked."""
     root = make_project(tmp_path, name="demo").root
@@ -37,9 +47,11 @@ def match_project(
     text = text.replace("class: local_only", f"class: {privacy_class}")
     assert text.count("max_accepted_error: 0.05") == 1
     text = text.replace("max_accepted_error: 0.05", f"max_accepted_error: {max_error}")
+    assert text.count("required: [date, account, description, amount]") == 1
+    text = text.replace("required: [date, account, description, amount]", f"required: {required}")
     task.write_text(text, "utf-8")
     source = tmp_path / "cases.csv"
-    source.write_bytes(render_csv(generate_records()))
+    source.write_bytes(render_csv(generate_records() if records is None else records))
     carve = cli(
         "data", "carve", "--task", MATCH_TASK, str(source), "--provenance", "synthetic",
         "--project", str(root), "--json",
@@ -154,3 +166,66 @@ def test_req_015_23_predict_returns_links(cli: Cli, tmp_path: Path, privacy_clas
         {"case_id": "clear", "links": [["a", "b"]], "review": [], "needs_review": False},
         {"case_id": "tie", "links": [], "review": [["c", "d"], ["c", "e"]], "needs_review": True},
     ]
+
+
+def _blanked(records: list[SyntheticRecord]) -> list[SyntheticRecord]:
+    """In every other case one record loses its amount or its description, by turns."""
+    found: list[SyntheticRecord] = []
+    for record in records:
+        first = not found or found[-1].case_id != record.case_id
+        kind = int(record.case_id.removeprefix("case-")) % 4
+        if first and kind == 1:
+            found.append(replace(record, amount=""))
+        elif first and kind == 3:
+            found.append(replace(record, description=""))
+        else:
+            found.append(record)
+    return found
+
+
+def _evaluations(root: Path) -> list[str]:
+    db = Project.open(root).protected().connect()
+    try:
+        return [str(row[0]) for row in db.execute("SELECT run_id FROM holdout_evals").fetchall()]
+    finally:
+        db.close()
+
+
+def test_req_015_22_blank_fields_stay_unlinked(cli: Cli, tmp_path: Path) -> None:
+    """REQ-015-22: A record with a missing amount, currency or date MUST stay unlinked and MUST
+    NOT stop the run or its evaluation."""
+    # the newest cases are the holdout, so every split holds blanks
+    records = _blanked(generate_records())
+    project = match_project(
+        cli, tmp_path, "public", max_error="0.2", records=records, required="[account]"
+    )
+    run_dir = run_pipeline(project, "pipeline-pair-logreg.yaml")
+
+    blank = {r.record_id for r in records if not r.amount}
+    for split in ("train", "dev"):
+        rows = pyarrow.parquet.read_table(run_dir / "inputs" / f"{split}.parquet").to_pylist()
+        seen = [rec for row in rows for rec in json.loads(row["input_json"])["records"]]
+        assert any("amount" not in rec for rec in seen)
+        assert any("description" not in rec for rec in seen)
+    pairs = pyarrow.parquet.read_table(run_dir / "steps" / "pairs" / "pairs.parquet").to_pylist()
+    assert pairs
+    assert not blank & {str(row[side]) for row in pairs for side in ("first", "second")}
+
+    scored = project.run("eval", "run", "--task", MATCH_TASK, "--run", run_dir.name)
+    assert scored.code in (0, 4), scored.stdout
+    assert (run_dir / "report.json").is_file()
+    assert _evaluations(project.root) == [run_dir.name]
+
+    case = _case("blanks", ("a", "2026-03-02", -5000), ("b", "2026-03-02", 5000))
+    listed = case["records"]
+    assert isinstance(listed, list)
+    money = {"amount_minor": 5000, "currency": "USD"}
+    listed.append({"record_id": "no_date", "account": "x", "amount": money})
+    listed.append({"record_id": "no_amount", "account": "x", "date": "2026-03-02"})
+    result = project.run(
+        "predict", "run", "--task", MATCH_TASK, "--run", run_dir.name,
+        "--input", json.dumps([case]),
+    )  # fmt: skip
+    assert result.error_code in (None, "E_NEEDS_REVIEW"), result.stdout
+    [item] = result.envelope["data"]["items"]
+    assert item["links"] + item["review"] == [["a", "b"]]

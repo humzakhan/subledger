@@ -102,17 +102,33 @@ def case_records(case: Mapping[str, JsonValue]) -> list[dict[str, JsonValue]]:
     return found
 
 
-def _parse(values: Mapping[str, JsonValue], fields: MatchFields) -> _Record:
-    money = values.get(fields.amount_field)
-    amount = money.get("amount_minor") if isinstance(money, dict) else None
-    currency = money.get("currency") if isinstance(money, dict) else None
-    if type(amount) is not int or not isinstance(currency, str):
+def _blank(value: JsonValue) -> bool:
+    """A missing field. The import leaves an empty cell out of the record."""
+    return value is None or value == ""
+
+
+def _parse(values: Mapping[str, JsonValue], fields: MatchFields) -> _Record | None:
+    """None for a record with no amount, currency or date: it gets no pair (SPEC-015 1.7).
+
+    A value of a wrong type, a float amount among them, is refused.
+    """
+    money, day = values.get(fields.amount_field), values.get(fields.date_field)
+    if money is not None and not isinstance(money, dict):
         raise _invalid("A record needs money as integer minor units and a currency.")
-    day = values.get(fields.date_field)
-    try:
-        parsed = date.fromisoformat(day if isinstance(day, str) else "")
-    except ValueError:
-        raise _invalid("A record needs an ISO date.") from None
+    money = money or {}
+    amount, currency = money.get("amount_minor"), money.get("currency")
+    if not (_blank(amount) or type(amount) is int) or not (
+        _blank(currency) or isinstance(currency, str)
+    ):
+        raise _invalid("A record needs money as integer minor units and a currency.")
+    parsed: date | None = None
+    if not _blank(day):
+        try:
+            parsed = date.fromisoformat(day if isinstance(day, str) else "")
+        except ValueError:
+            raise _invalid("A record needs an ISO date.") from None
+    if type(amount) is not int or not isinstance(currency, str) or not currency or parsed is None:
+        return None
     return _Record(str(values["record_id"]), amount, currency, parsed, values)
 
 
@@ -163,11 +179,12 @@ def candidate_pairs(
 ) -> list[CandidatePair]:
     """Pairs with one currency, equal absolute minor units, opposite signs and a near date.
 
+    A record with no amount, currency or date is in no pair and in no rival or rank count.
     A pair is kept when both records have it among their `max_per_record` nearest, by date gap
     and then record id. The rival and rank features count every candidate, kept or not, and
     equal gaps have equal rank. Sorted by the two ids.
     """
-    parsed = {r.record_id: r for r in (_parse(values, fields) for values in records)}
+    parsed = {r.record_id: r for values in records if (r := _parse(values, fields))}
     partners = _partners(list(parsed.values()), window_days)
     gaps = {key: sorted(found.values()) for key, found in partners.items()}
     nearest = {

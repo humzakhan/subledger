@@ -3,6 +3,8 @@
 import random
 from collections.abc import Mapping, Sequence
 
+import pytest
+
 from subledger.backends.local_cpu.matching import (
     MatchFields,
     ScoredPair,
@@ -11,6 +13,7 @@ from subledger.backends.local_cpu.matching import (
     exact_rule_output,
     record_text,
 )
+from subledger.core.errors import SubledgerError
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin import assign as assign_family
 from subledger.pipelines.builtin import pairs as pairs_family
@@ -126,6 +129,18 @@ def test_req_015_20_order_free_and_abstains() -> None:
     # a cap that cuts between equal partners keeps one by ID and does not link it
     assert _proposed(_linked(cases[:1], max_per_record=1)["tie"]) == [("c-d", 0.0)]
 
+    # a margin of exactly `min_margin_bp` links; one basis point less does not
+    near = [ScoredPair("a", "x", 0.75), ScoredPair("a", "y", 0.5)]
+    assert assign_one_to_one(near, 2500)[("a", "x")] == 0.75
+    assert assign_one_to_one(near, 2501) == {("a", "x"): 0.0, ("a", "y"): 0.0}
+    # a gap of exactly `window_days` is a pair; `exact_rule` has a window of 5 days
+    five = _case("five", _record("a", 2, -1), _record("b", 7, 1))
+    six = _case("six", _record("a", 2, -1), _record("b", 8, 1))
+    assert _ids(_pairs([five, six])) == [[("a", "b")], []]
+    assert _ids(_pairs([five], window_days=4)) == [[]]
+    assert _proposed(exact_rule_output(five, _FIELDS)) == [("a-b", 1.0)]
+    assert _proposed(exact_rule_output(six, _FIELDS)) == []
+
 
 def test_req_015_22_pairs_compare_money_exactly() -> None:
     """REQ-015-22: A pair MUST compare money as integer minor units in one currency, and MUST
@@ -145,6 +160,25 @@ def test_req_015_22_pairs_compare_money_exactly() -> None:
     assert _ids(_pairs(cases)) == [[], []]
     exact = _case("one", _record("a", 2, -big), _record("b", 2, big))
     assert _ids(_pairs([exact])) == [[("a", "b")]]
+
+    # a record with no amount, currency or date gets no pair and is no one's rival
+    out, back, blank = _record("a", 2, -5), _record("b", 2, 5), _record("c", 2, 5)
+    no_money = {k: v for k, v in blank.items() if k != "amount"}
+    no_date = {k: v for k, v in blank.items() if k != "date"}
+    no_currency = {**blank, "amount": {"amount_minor": 5}}
+    for gone in (no_money, no_date, no_currency):
+        case = _case("one", out, back, gone)
+        [found] = candidate_pairs([out, back, gone], _FIELDS, 5, None)
+        assert (found.first, found.second) == ("a", "b")
+        assert (found.features["out_rivals"], found.features["out_rank"]) == (0, 1)
+        assert _proposed(exact_rule_output(case, _FIELDS)) == [("a-b", 1.0)]
+    for wrong in (
+        {**back, "amount": {"amount_minor": 5.0, "currency": "GBP"}},
+        {**back, "amount": "5.00"},
+        {**back, "date": "2 March"},
+    ):
+        with pytest.raises(SubledgerError):
+            candidate_pairs([out, wrong], _FIELDS, 5, None)
 
 
 def test_req_015_24_record_text_is_one_line() -> None:
