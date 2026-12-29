@@ -18,7 +18,7 @@ from typing import Final
 import yaml
 from pydantic import JsonValue
 
-from subledger.core.ids import canonical_json, content_id
+from subledger.core.ids import canonical_json
 from subledger.core.operation import OpResult
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import Report
@@ -27,7 +27,7 @@ from subledger.storage.records import FrozenControls, HoldoutRow
 from subledger.storage.runs import RunStore
 from subledger.taskspec.loader import load_task_file, spec_hash
 from subledger.testing.project import make_project
-from tests.scoring.conftest import write_artifact
+from tests.scoring.conftest import write_artifact, write_inputs
 
 TASK: Final = "match-transfers"
 CASES: Final = 60
@@ -85,6 +85,24 @@ def outputs_for(
     return found
 
 
+def _input_case(
+    number: int, task: str, last_day: str | None
+) -> tuple[dict[str, JsonValue], dict[str, JsonValue]]:
+    """A train or dev case: its records are dated 2025-11-01 and the last one `last_day`."""
+    row = case_row(number)
+    records = row.input["records"]
+    assert isinstance(records, list)
+    for position, record in enumerate(records):
+        assert isinstance(record, dict)
+        record["account"] = task  # keeps the rows of two tasks apart
+        day = "2025-11-01" if position + 1 < len(records) else last_day
+        if day is None:
+            del record["date"]
+        else:
+            record["date"] = day
+    return row.input, row.label
+
+
 @dataclass
 class MatchStub:
     """A predictor with one fixed output for each case."""
@@ -133,15 +151,28 @@ class MatchBench:
             db.close()
 
 
-def build_match_bench(
-    root: Path, serving: str = SERVING, *, min_units: int = 20, early: str | None = None
+def build_match_bench(  # noqa: PLR0913 - a test builder; every option is one fault or setting
+    root: Path,
+    serving: str = SERVING,
+    *,
+    min_units: int = 20,
+    early: str | None = None,
+    project: Project | None = None,
+    task: str = TASK,
+    train_days: Sequence[str | None] = ("2025-11-01",) * 3,
+    dev_days: Sequence[str | None] = ("2025-12-01",),
+    stored_first: bool = True,
 ) -> MatchBench:
-    """`early` dates one record of the first case before the others of that case."""
+    """`early` dates one record of the first holdout case before the others of that case.
+
+    `train_days` and `dev_days` date the last record of each train and dev case. `stored_first`
+    False gives the frozen split of a carve that did not store `first_record`.
+    """
     root.mkdir(parents=True, exist_ok=True)
-    project = make_project(root)
-    task_dir = project.paths().task_dir(TASK)
+    project = project or make_project(root)
+    task_dir = project.paths().task_dir(task)
     task_dir.mkdir(parents=True, exist_ok=True)
-    document = yaml.safe_load(EXAMPLE.read_text("utf-8"))
+    document = yaml.safe_load(EXAMPLE.read_text("utf-8")) | {"name": task}
     document["gate"]["min_units"] = min_units
     (task_dir / "task.yaml").write_text(yaml.safe_dump(document), "utf-8")
     spec = load_task_file(task_dir / "task.yaml")
@@ -151,39 +182,55 @@ def build_match_bench(
         assert isinstance(records, list)
         assert isinstance(records[2], dict)
         records[2]["date"] = early
+    split: dict[str, JsonValue] = {
+        "method": "time",
+        "train": 70,
+        "dev": 15,
+        "holdout": 15,
+        "cutoff": "2026-01-01",
+    }
+    if stored_first:  # what the carve stores (SPEC-006 section 1.4)
+        split["first_record"] = early or "2026-01-01"
     frozen = FrozenControls(
         gate=spec.gate.model_dump(mode="json"),
         metric=spec.metric.model_dump(mode="json"),
-        split={"method": "time", "train": 70, "dev": 15, "holdout": 15, "cutoff": "2026-01-01"},
+        split=split,
         spec_hash=spec_hash(spec),
         scorer_hash="synthetic",
         project_id=project.config.project_id,
-        task=TASK,
+        task=task,
         privacy_class="local_only",
         dataset_id="ds_synthetic0002",
     )
     store = project.protected()
-    store.holdout_append(TASK, rows)
-    store.holdout_lock(TASK, frozen)
+    store.holdout_append(task, rows)
+    store.holdout_lock(task, frozen)
+    cases = {
+        "train": [_input_case(100 + i, task, day) for i, day in enumerate(train_days)],
+        "dev": [_input_case(200 + i, task, day) for i, day in enumerate(dev_days)],
+    }
+    dataset_hash = write_inputs(root / "inputs" / task, cases)
     record = RunStore(project).create(
-        TASK,
+        task,
         {
             "task_version": 1,
             "task_spec_hash": frozen.spec_hash,
             "dataset_ids": ["ds_synthetic0002"],
-            "dataset_hash": content_id("dh", "ds_synthetic0002"),
+            "dataset_hash": dataset_hash,
             "backend": "local-cpu",
             "recipe_id": "recipe_synthetic",
             "serving_rung": serving,
         },
         None,
     )
+    write_inputs(record.run_dir / "inputs", cases)
     bench = MatchBench(project, record.run_id, record.run_dir, rows)
     n_right = {"no_link": 0, "exact_rule": CASES // 2, SERVING: CASES - 3}
     for rung, right in n_right.items():
         directory = record.run_dir / "artifacts" / rung
         # The candidate's lower threshold would accept what the rule sends to review.
-        write_artifact(directory, rung, 0.2 if rung == SERVING else 0.5, [])
+        threshold = 0.2 if rung == SERVING else 0.5
+        write_artifact(directory, rung, threshold, [], dataset_hash=dataset_hash)
         set_output_kind(directory, "links")
         outputs = outputs_for(rows, right, abstains=rung == "exact_rule")
         if rung == "no_link":

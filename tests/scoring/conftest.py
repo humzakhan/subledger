@@ -5,7 +5,6 @@ marked `real` only exercise the evidence stamp. No client data.
 """
 
 import io
-import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -20,6 +19,7 @@ from pydantic import JsonValue
 from subledger.backends.base import ArtifactFile, ArtifactManifest
 from subledger.core.ids import canonical_json, content_id, sha256_file
 from subledger.core.operation import OpResult
+from subledger.data.dataset import make_record
 from subledger.scoring import console
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import RUNGS, Report
@@ -190,6 +190,7 @@ class Bench:
     rows: list[HoldoutRow]
     predictors: dict[str, Stub] = field(default_factory=dict[str, Stub])
     task: str = TASK
+    dataset_hash: str = ""  # of the run's train and dev files
 
     def evaluate(self, day: int = 2) -> OpResult[Report]:
         clock = datetime(2026, 1, day, tzinfo=UTC)
@@ -217,12 +218,14 @@ class Bench:
         self.task_file().write_text(yaml.safe_dump(task_document(gate)), "utf-8")
 
 
-def write_artifact(
+def write_artifact(  # noqa: PLR0913 - a test builder; each option is one manifest field
     directory: Path,
     rung: str,
     threshold: float | None,
     labels: Sequence[str],
     environment: Mapping[str, object] | None = None,
+    *,
+    dataset_hash: str = "synthetic",
 ) -> ArtifactManifest:
     """Write `decision.json` and a manifest that lists its real digest."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -238,9 +241,9 @@ def write_artifact(
             }
         )
     )
-    manifest = ArtifactManifest.model_validate(
-        {**(environment or {}), **_manifest_fields(decision, rung, labels)}
-    )
+    trained_on = {"dataset_hash": dataset_hash, "n_train": 1, "n_dev": 10, "dev_correct": 10}
+    fields = _manifest_fields(decision, rung, labels) | {"trained_on": trained_on}
+    manifest = ArtifactManifest.model_validate({**(environment or {}), **fields})
     (directory / "manifest.json").write_bytes(canonical_json(manifest.model_dump(mode="json")))
     return manifest
 
@@ -261,7 +264,6 @@ def _manifest_fields(decision: Path, rung: str, labels: Sequence[str]) -> dict[s
         "predictor": "local-cpu",
         "label_field": "category",
         "labels": list(labels),
-        "trained_on": {"dataset_hash": "synthetic", "n_train": 1, "n_dev": 10, "dev_correct": 10},
     }
 
 
@@ -296,24 +298,45 @@ DEFAULT_GUESSES: Final[dict[str, Guess]] = {
 }
 
 
-def _write_inputs(directory: Path, setup: Setup) -> str:
-    """Write `train.parquet` and `dev.parquet` and return their `dataset_hash`."""
+def write_inputs(
+    directory: Path,
+    splits: Mapping[str, Sequence[tuple[dict[str, JsonValue], dict[str, JsonValue]]]],
+) -> str:
+    """Write `<split>.parquet` of `(input, label)` rows, each with the row ID that the import gives,
+    and return their `dataset_hash`."""
     directory.mkdir(parents=True, exist_ok=True)
     ids: dict[str, JsonValue] = {}
-    for split, dates in (("train", setup.train_dates), ("dev", setup.dev_dates)):
-        rows = [
+    for split, pairs in splits.items():
+        rows = sorted(
             [
-                f"{split[0]}_{i:05d}",
-                json.dumps({"description": payee_name(i)} | ({} if day is None else {"date": day})),
+                make_record(row, label, split=split, group_by=(), source_row=0).row_id,
+                canonical_json(row).decode("utf-8"),
+                canonical_json(label).decode("utf-8"),
             ]
-            for i, day in enumerate(dates)
-        ]
+            for row, label in pairs
+        )
         ids[split] = [row[0] for row in rows]
         with duckdb.connect() as db:
-            db.execute("CREATE TABLE rows(row_id VARCHAR, input_json VARCHAR)")
-            db.executemany("INSERT INTO rows VALUES (?, ?)", rows)
+            db.execute("CREATE TABLE rows(row_id VARCHAR, input_json VARCHAR, label_json VARCHAR)")
+            db.executemany("INSERT INTO rows VALUES (?, ?, ?)", rows)
             db.execute(f"COPY rows TO '{directory / f'{split}.parquet'}' (FORMAT parquet)")
     return content_id("dh", ids)
+
+
+def _write_inputs(directory: Path, setup: Setup) -> str:
+    """Write the train and dev files of a Classify bench and return their `dataset_hash`."""
+    splits: dict[str, list[tuple[dict[str, JsonValue], dict[str, JsonValue]]]] = {}
+    for split, dates in (("train", setup.train_dates), ("dev", setup.dev_dates)):
+        splits[split] = [
+            (
+                # `account` keeps the rows of two tasks apart, and so their hashes.
+                {"description": payee_name(i), "account": setup.task}
+                | ({} if day is None else {"date": day}),
+                {"category": LABELS[i % 3]},
+            )
+            for i, day in enumerate(dates)
+        ]
+    return write_inputs(directory, splits)
 
 
 def build_bench(root: Path, setup: Setup, project: Project | None = None) -> Bench:
@@ -394,7 +417,9 @@ def build_bench(root: Path, setup: Setup, project: Project | None = None) -> Ben
         },
         None,
     )
-    bench = Bench(project, record.run_id, record.run_dir, rows, task=setup.task)
+    bench = Bench(
+        project, record.run_id, record.run_dir, rows, task=setup.task, dataset_hash=dataset_hash
+    )
     for rung in RUNGS:
         guess = setup.guesses.get(rung, DEFAULT_GUESSES[rung])
         manifest = write_artifact(
@@ -403,6 +428,7 @@ def build_bench(root: Path, setup: Setup, project: Project | None = None) -> Ben
             setup.thresholds.get(rung, 0.5),
             LABELS,
             ENVIRONMENT,
+            dataset_hash=dataset_hash,
         )
         bench.predictors[rung] = Stub(
             manifest,

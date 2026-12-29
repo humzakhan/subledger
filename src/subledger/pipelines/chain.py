@@ -4,8 +4,8 @@ The chain holds the apply steps, the threshold and a copy of each model they nee
 lists each member with the SHA-256 of that member's manifest, so `verify_manifest` sees a change
 in any of them. It runs the same block functions as the executor did on the train and dev rows.
 
-Until the scorer checks every member's predictor, a chain holds built-in blocks and built-in
-predictors only (REQ-015-06). The loader checks that again.
+A chain holds built-in blocks and built-in predictors only (REQ-015-06), and the loader checks
+that again. The scorer checks every member too (SPEC-007 section 1.2b).
 """
 
 import shutil
@@ -31,7 +31,7 @@ from subledger.backends.predictions import (
     DevPrediction,
     write_dev_predictions,
 )
-from subledger.backends.registry import load_predictor
+from subledger.backends.registry import load_predictor, read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file
@@ -196,7 +196,7 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
         chain = _ChainFile.model_validate_json((artifact_dir / CHAIN_FILE).read_bytes())
     except (OSError, ValidationError) as err:
         raise _invalid() from err
-    listed = {member.name for member in manifest.members}
+    listed = {member.name: member for member in manifest.members}
     loaded: dict[str, Predictor] = {}
     steps: list[tuple[Block, BaseModel, Mapping[str, Predictor]]] = []
     for step in chain.steps:
@@ -215,13 +215,12 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
             if name not in listed:
                 raise _invalid()
             if name not in loaded:
-                directory = artifact_dir / MEMBERS_DIR / name
-                member = verify_manifest(directory)
+                member = read_member_manifest(artifact_dir, listed[name])
                 if not _shipped_predictor(member.predictor) or not set(member.labels) <= set(
                     manifest.labels
                 ):
                     raise _invalid()
-                loaded[name] = load_predictor(directory)
+                loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
             models[port] = loaded[name]
         steps.append((block, config, models))
     if not steps:

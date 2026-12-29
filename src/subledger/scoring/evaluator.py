@@ -4,14 +4,14 @@ Order: run and lock checks, privacy binding, frozen spec hash, artifacts, chain 
 charge, holdout read, score, files. Nothing is released before the charge. A Classify and a Match
 run differ only in their artifacts' `output_kind`, their comparators and how the rows are scored.
 
-Two chain checks need one value each from the holdout rows before the charge (SPEC-007 section
-1.2b). `_has_real_row` and `_earliest_day` are those reads; each returns only that value.
+A used-up quota is refused before the chain checks. One of them can need one value from the
+holdout rows before the charge (SPEC-007 section 1.2b): `_has_real_row` returns only that flag.
 """
 
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -27,7 +27,7 @@ from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
-from subledger.scoring.chain_checks import check_artifacts, parse_day, record_days
+from subledger.scoring.chain_checks import check_artifacts, earliest_day
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.match_metrics import (
     MatchRung,
@@ -64,6 +64,7 @@ from subledger.scoring.quota import (
     charge_quota,
     record_report_id,
     recorded_evaluation,
+    refuse_used_up,
 )
 from subledger.scoring.receipt import artifact_dir, record_receipt
 from subledger.scoring.report import (
@@ -186,13 +187,17 @@ def _verify_rungs(
 
 
 def _load_rungs(
-    verified: list[tuple[str, Path, ArtifactManifest]], load: "Callable[[Path], Predictor]"
+    verified: list[tuple[str, Path, ArtifactManifest]], load: "Callable[[Path], Predictor] | None"
 ) -> list[_Rung]:
-    """Read each rung's frozen threshold and predictor. Call it after `_check_chain`."""
+    """Read each rung's frozen threshold and predictor. Call it after `_check_chain`.
+
+    The loader gets the manifest that was checked and refuses any other. `load` stands in for it.
+    """
     rungs: list[_Rung] = []
     for name, directory, manifest in verified:
         threshold = load_decision(directory).threshold
-        rungs.append(_Rung(name, load(directory), threshold, manifest))
+        predictor = load_predictor(directory, manifest) if load is None else load(directory)
+        rungs.append(_Rung(name, predictor, threshold, manifest))
     return rungs
 
 
@@ -203,37 +208,24 @@ def _has_real_row(store: "ProtectedStore", task: str, state: "HoldoutState") -> 
     return any(row.provenance == "real" for row in store.holdout_read(task))
 
 
-def _earliest_day(store: "ProtectedStore", spec: TaskSpec, frozen: "FrozenControls") -> date:
-    """The date of the earliest holdout record (REQ-007-53). Only this date leaves.
-
-    A Classify holdout starts at the cut-off stored at the carve, so no row is read. A case is
-    split by its latest record, so a Match task must read its cases, before the charge.
-    """
-    field, cutoff = spec.split.time_field, frozen.split.get("cutoff")
-    no_split = SubledgerError(ErrorCode.E_VALIDATION, "The holdout has no time split.")
-    if frozen.split.get("method") != "time" or field is None:
-        raise no_split
-    if spec.shape is not Shape.MATCH:
-        if not isinstance(cutoff, dict):
-            raise no_split
-        return parse_day(cutoff["holdout_cut"])
-    rows = store.holdout_read(spec.name)
-    return min(day for row in rows for day in record_days(row.input, field, match=True))
-
-
 def _check_chain(
     project: "Project",
     spec: TaskSpec,
     state: "HoldoutState",
-    frozen: "FrozenControls",
     verified: list[tuple[str, Path, ArtifactManifest]],
+    dataset_hash: str,
 ) -> "list[UpstreamRun]":
+    """Check what the run is to be scored with, against the split that the carve froze."""
+    frozen = state.frozen
+    if frozen is None:
+        raise SubledgerError(ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout is not locked.")
     store = project.protected()
     return check_artifacts(
         project,
         [(directory, manifest) for _, directory, manifest in verified],
+        dataset_hash=dataset_hash,
         has_real_row=lambda: _has_real_row(store, spec.name, state),
-        earliest_day=lambda: _earliest_day(store, spec, frozen),
+        earliest_day=lambda: earliest_day(spec, frozen),
     )
 
 
@@ -243,13 +235,12 @@ def check_promotable_chain(
     """Repeat the chain checks for promotion, and return the upstream runs of the chain."""
     record = RunStore(project).get(run_id)
     state = project.protected().holdout_state(task)
-    if state.frozen is None:
-        raise SubledgerError(ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout is not locked.")
     spec = _task_spec(project, task)
     match = spec.shape is Shape.MATCH
     comparators = MATCH_COMPARATORS if match else COMPARATORS
     verified = _verify_rungs(record.run_dir, (*comparators, serving), "links" if match else "label")
-    return _check_chain(project, spec, state, state.frozen, verified)
+    dataset_hash = _RunConfig.model_validate(record.config).dataset_hash
+    return _check_chain(project, spec, state, verified, dataset_hash)
 
 
 def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
@@ -416,7 +407,8 @@ def _score(
     )
     verdict = replay_gate(gate_inputs, candidate, baselines, scores.n_holdout, scores.n_units)
     smoke = any(row.provenance == "synthetic" for row in rows)
-    split = dict(frozen.split)
+    # `first_record` is for the chain check alone: no result returns it (SPEC-006 section 1.4).
+    split = {key: value for key, value in frozen.split.items() if key != "first_record"}
     for method, kind in EVALUATION_KIND.items():
         if split.get("method") == method:
             split["evaluation_kind"] = kind
@@ -538,7 +530,9 @@ def eval_run(
     verified = _verify_rungs(
         record.run_dir, (*comparators, config.serving_rung), "links" if match else "label"
     )
-    _check_chain(project, spec, state, frozen, verified)  # before a loader runs and the charge
+    refuse_used_up(store, charge)  # no check below may read a row for free (REQ-007-03)
+    # Before a loader runs and the charge.
+    _check_chain(project, spec, state, verified, config.dataset_hash)
     inputs = _Inputs(
         record=record,
         config=config,
@@ -546,7 +540,7 @@ def eval_run(
         frozen=frozen,
         state=state,
         charge=charge,
-        rungs=_load_rungs(verified, load or load_predictor),
+        rungs=_load_rungs(verified, load),
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
