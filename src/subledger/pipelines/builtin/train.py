@@ -1,4 +1,4 @@
-"""The `local-cpu` trainers: the three counting baselines and TF-IDF with logistic regression.
+"""The train blocks: the counting baselines, TF-IDF, the pair models and the torch models.
 
 A trainer submits one job for each model. The job does not read the rows on its ports: it trains
 on the run's train file and measures on its dev file. Those hold exactly the rows of the `fit`
@@ -10,9 +10,9 @@ rows come from train cases only and their dev rows from dev cases only.
 """
 
 from collections.abc import Mapping
-from typing import Final
+from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, computed_field
 
 from subledger.pipelines.builtin.pair_rows import model_row, pairs_of
 from subledger.pipelines.types import (
@@ -36,7 +36,15 @@ from subledger.pipelines.types import (
 )
 from subledger.shapes.enums import Shape
 
-__all__ = ["BLOCKS", "RERANKER_MODEL", "RerankerConfig", "TfidfConfig"]
+__all__ = [
+    "BLOCKS",
+    "RERANKER_MODEL",
+    "EmbeddingHeadConfig",
+    "LoraConfig",
+    "RerankerConfig",
+    "TfidfConfig",
+    "TorchConfig",
+]
 
 RERANKER_MODEL: Final = "qwen3-reranker-0.6b"
 _INSTRUCTION: Final = (
@@ -59,6 +67,46 @@ class TfidfConfig(BaseModel):
     ngram_max: StrictInt | None = Field(default=None, ge=1, le=5)
     c_milli: StrictInt | None = Field(default=None, ge=1)
     max_iter: StrictInt | None = Field(default=None, ge=1)
+
+
+class TorchConfig(BaseModel):
+    """What each torch step names: where it runs and, in a subclass, what it starts from. A setting
+    left out takes the default of the backend. `quant` is what the backend will use, so that rule
+    V10 sizes that precision; a pipeline cannot set it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    backend: Literal["local-cuda", "local-mlx"]
+    max_length: StrictInt | None = Field(default=None, ge=16, le=4096)
+    batch_size: StrictInt | None = Field(default=None, ge=1, le=256)
+
+
+class EmbeddingHeadConfig(TorchConfig):
+    """A logistic regression head on the frozen embeddings of one model (SPEC-009 1.4)."""
+
+    base_model: Literal["qwen3-embedding-0.6b"] = "qwen3-embedding-0.6b"
+    c_milli: StrictInt | None = Field(default=None, ge=1)
+    max_iter: StrictInt | None = Field(default=None, ge=1)
+
+    @computed_field
+    @property
+    def quant(self) -> Literal["fp32"]:
+        return "fp32"
+
+
+class LoraConfig(TorchConfig):
+    """A LoRA adapter on a generative model (REQ-009-34)."""
+
+    base_model: Literal["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"]
+    epochs: StrictInt | None = Field(default=None, ge=1, le=100)
+    learning_rate_micro: StrictInt | None = Field(default=None, ge=1, le=100_000)
+    lora_rank: StrictInt | None = Field(default=None, ge=1, le=256)
+
+    @computed_field
+    @property
+    def quant(self) -> Literal["q4", "fp16"]:
+        four_bit = self.base_model == "qwen3.5-4b" and self.backend == "local-cuda"
+        return "q4" if four_bit else "fp16"  # MLX has no 4-bit training
 
 
 _PAIR_PORTS: Final = {
@@ -145,6 +193,47 @@ def _tfidf(
     return {"model": model}
 
 
+def _torch_model(context: BlockContext, method: str, config: BaseModel) -> dict[str, object]:
+    """The backend and the base model are choices of the job, not params of its method."""
+    settings = config.model_dump(exclude_none=True, exclude={"backend", "base_model", "quant"})
+    params = {key: int(value) for key, value in settings.items()}
+    model = context.train(context.step, method, params, folder=context.step)
+    return {"model": model}
+
+
+def _embedding_head(
+    context: BlockContext, config: BaseModel, _inputs: Mapping[str, object]
+) -> dict[str, object]:
+    return _torch_model(context, "embedding_head", config)
+
+
+def _lora(
+    context: BlockContext, config: BaseModel, _inputs: Mapping[str, object]
+) -> dict[str, object]:
+    return _torch_model(context, "lora", config)
+
+
+def _torch_trainer(name: str, summary: str, config: type[TorchConfig], run: RunFunction) -> Block:
+    """It takes the ports of `train.tfidf_logreg`, so it replaces that block in one step."""
+    return Block(
+        BlockDescriptor(
+            name=name,
+            version=1,
+            summary=summary,
+            shapes=[Shape.CLASSIFY],
+            inputs=_PORTS,
+            outputs={"model": MODEL},
+            config_model=config,
+            phase="fit",
+            runs_as="job",
+            determinism="seeded",
+            whole_batch=False,
+            source="builtin",
+        ),
+        run=run,
+    )
+
+
 def _trainer(
     name: str, summary: str, config: type[BaseModel], run: RunFunction, **kinds: str
 ) -> Block:
@@ -227,5 +316,17 @@ BLOCKS: Final = (
             source="builtin",
         ),
         run=_tfidf,
+    ),
+    _torch_trainer(
+        "train.embedding_head",
+        "A logistic regression head on frozen embeddings, on an NVIDIA GPU or Apple silicon.",
+        EmbeddingHeadConfig,
+        _embedding_head,
+    ),
+    _torch_trainer(
+        "train.lora",
+        "A LoRA adapter on a small generative model, on an NVIDIA GPU or Apple silicon.",
+        LoraConfig,
+        _lora,
     ),
 )
