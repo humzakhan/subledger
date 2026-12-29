@@ -214,9 +214,15 @@ value is a `Block`. Nothing in the core changes.
   version and code hash. The run result has the warning `plugin_blocks`.
 - **Code hash.** It covers every file of the installed package, not only the module of the block. When the files cannot be listed,
   the step has no key and is never reused.
-  The same holds when the block's function lives outside the package, or the package failed to load once in this process. Other
+  The same holds when the block's function lives outside the package, or one entry of the package fails to load. A chain with such a step has no hash to
+  compare, so it still loads after the package changes. It stays `chain-unvetted`, so it is never scored on a real holdout. `predict` still
+  serves it, with no warning about the change. Other
   packages that the plugin uses are not covered: after a change to one of them, raise the plugin's own version.
 - **Limits.** A plugin block runs `inline`. Its descriptor has `data_leaves_machine` (default `false`), and V9 applies to it.
+  A predictor that a plugin adds has no such field, so V9 cannot check whether it sends data away. A synthetic `eval run` does not
+  repeat the V9 check. `predict` does.
+- **Broken packages.** A file of entry points that cannot be read leaves out that package only. But a library that Subledger uses
+  may read the same file when it is imported and stop the program first. Remove such a package.
 - **Serving.** A chain that serves a plugin step has the predictor `chain-unvetted`. That predictor is not on the built-in list, so
   the check of SPEC-007 section 1.2b refuses it on a real holdout before the charge. The predictor `chain` refuses to load a
   chain that holds a plugin step. A plugin that only trains may give a model with a built-in predictor.

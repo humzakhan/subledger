@@ -18,10 +18,10 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-03 | Background runs, GPU Classify | merged; review [R-26](../../reviews/R-26-s-m3-03.md) | `64e0a2a` | 457 passed, 15 skipped, 1 failed at `6582470` (guard list, fixed at `21cdba1`); affected tests again at `daa083d` and `7bb1ecf`. GPU: both real pipeline cases passed |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
 | S-M3-13 | Scorer hooks for chains | merged with the join; reviews [R-23](../../reviews/R-23-s-m3-13.md), [R-25](../../reviews/R-25-join.md) | `eba316e` | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
-| S-M3-04 | Plugin blocks | merged; last three review fixes in progress | `53740fc` | 105 passed at `d36dacd` in five test files; 68 more passed before a longer run was stopped |
+| S-M3-04 | Plugin blocks | merged; review [R-28](../../reviews/R-28-s-m3-04.md) | `53740fc`, then the merge of `d44b818` | 105 passed at `d36dacd` in five test files; 62 passed in the plugin and chain files on the last merge |
 | S-M3-10 | Two-task chains | merged; review [R-27](../../reviews/R-27-s-m3-10.md) | `18f9b25` | 244 passed, 1 skipped in six test folders at `2f19388`; 31 passed in the three changed files at `e6e4935` |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
-| S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
+| S-M3-11 | Agent session, GPU smoke | in progress | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
 
 ## Decisions during the build
@@ -62,3 +62,5 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 ## Open for the owner
 
 - Accept ADR-026, ADR-027 and ADR-028.
+- The affected tests on `18f9b25`: 412 passed, 1 skipped, 1 failed. The failing test expected that a chain can hold the new
+  `chain-unvetted` predictor. The test was wrong and is corrected with the merge of `d44b818`.

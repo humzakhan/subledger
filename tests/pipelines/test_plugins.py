@@ -4,6 +4,7 @@ import importlib
 import json
 import sys
 from collections.abc import Callable, Iterator
+from importlib.metadata import distribution
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final, cast
@@ -863,6 +864,21 @@ def test_req_015_43_a_failed_import_leaves_no_hash(
     assert load_blocks().blocks["fake.soften@1"].code != ""
 
 
+def test_req_015_41_a_damaged_list_of_files_stops_no_other_block(site: Path) -> None:
+    """REQ-015-41: A package whose list of files cannot be read MUST NOT stop any other block,
+    and its own block has no hash."""
+    install_fake(site)
+    record = site / "fake_plugin-1.0.dist-info" / "RECORD"
+    record.write_text("\n" + record.read_text("utf-8"), "utf-8")
+    with pytest.raises(TypeError):
+        _ = distribution("fake_plugin").files  # the fault that this test needs
+
+    blocks = load_blocks().blocks
+
+    assert set(BUILTIN_BLOCKS) <= set(blocks)
+    assert blocks["fake.soften@1"].code == ""
+
+
 def test_req_015_43_a_function_outside_the_package_leaves_no_hash(site: Path) -> None:
     """REQ-015-43: A block whose function is not in its package MUST NOT get a hash from it."""
     write_package(
@@ -900,3 +916,66 @@ def test_req_015_41_a_malformed_file_of_entry_points_stops_nothing(
     served = project.run("predict", "run", "--task", TASK, "--run", run_id, "--input", row)
     assert served.code in (0, 6), served.stdout  # served; the row may need review
     assert served.envelope["data"]["n_items"] == 1
+
+
+_BRITTLE: Final = """
+import sys
+from dataclasses import replace
+from importlib.metadata import distribution
+from pathlib import Path
+
+from pydantic import model_validator
+
+from subledger.testing.fake_block import SOFTEN, SoftenConfig
+
+
+class Brittle(SoftenConfig):
+    @model_validator(mode="before")
+    @classmethod
+    def read(cls, data):
+        flag = Path(__file__).parents[1] / "fault.txt"
+        fault = flag.read_text("utf-8") if flag.exists() else ""
+        if fault == "raises":
+            raise KeyError("birch memo")
+        if fault == "exits":
+            sys.exit("birch memo")
+        return data
+
+
+update = {"name": "bad.block", "config_model": Brittle}
+BLOCK = replace(SOFTEN, descriptor=SOFTEN.descriptor.model_copy(update=update))
+"""
+
+
+def test_req_015_41_a_config_check_that_fails_names_the_block(
+    locked: Callable[..., LockedProject], site: Path
+) -> None:
+    """REQ-015-41: A fault of a plugin's config check MUST be a V1 fault that names the block, in
+    `pipeline check` and when a chain loads."""
+    project = locked()
+    write_package(
+        site,
+        "bad_plugin",
+        entries={"subledger.blocks": {"bad.block@1": "bad_plugin:BLOCK"}},
+        modules={"bad_plugin/__init__.py": _BRITTLE},
+    )
+    content = softened(project.dataset_id)
+    steps = content["steps"]
+    assert isinstance(steps, dict)
+    steps["soft"]["uses"] = "bad.block@1"
+    path = write_pipeline(project.root, content)
+    run_id = _run(project, path)["data"]["run_id"]
+    words = "the config check of the plugin block bad.block@1 failed."
+
+    for fault in ("raises", "exits"):
+        (site / "fault.txt").write_text(fault, "utf-8")
+        checked = project.run("pipeline", "check", "--file", str(path))
+        assert checked.error_code == "E_PIPELINE_INVALID", checked.stdout
+        [error] = checked.envelope["errors"]
+        assert error["message"] == f"V1 /steps/soft/config: {words}"
+        assert "birch" not in checked.stdout + checked.stderr
+        with pytest.raises(SubledgerError) as refused:
+            load_predictor(project.root / "runs" / run_id / "artifacts" / "chain")
+        assert refused.value.code is ErrorCode.E_PIPELINE_INVALID
+        assert words in refused.value.message
+        assert "birch" not in refused.value.message

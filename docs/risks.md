@@ -40,6 +40,7 @@ Rules:
 | RISK-16 | A changed step and its stored hash are reused together | low | medium | SPEC-015 | accepted |
 | RISK-17 | Too many tries on the same visible rows | high | medium | SPEC-016 | open |
 | RISK-18 | Repeated date checks reveal when an upstream holdout starts | low | low | SPEC-015 | accepted |
+| RISK-19 | A changed plugin package goes unnoticed when one of its blocks is broken | low | low | SPEC-015 | accepted |
 
 ---
 
@@ -525,5 +526,27 @@ Many candidates are compared on the same train and dev rows. The best one wins p
 - **Accepted because** the rule must refuse before a run starts. Without it, the run could
   write predictions about sealed rows of the upstream task, which is worse than one date.
   The review of S-M3-10 raised it.
+- **Owning SPEC:** SPEC-015.
+- **Status:** accepted.
+
+<a id="risk-19"></a>
+
+## RISK-19 A changed plugin package goes unnoticed when one of its blocks is broken
+
+- **Description:** a chain keeps the code hash of each plugin package and does not load after
+  that package changes. A package with a block that does not load, or with files that cannot
+  be listed, has no hash. A chain with its other blocks therefore still loads after a change,
+  and `predict` gives answers with no warning.
+- **Likelihood:** low. **Impact:** low (predictions on new input can differ from those that
+  were tested).
+- **Early-warning signal:** the warning `plugin_skipped`, or an empty code hash for a plugin
+  step in the lock file.
+- **Mitigation:**
+  1. Such a step is never reused.
+  2. The chain has the predictor `chain-unvetted`, so it is never scored on a real holdout
+     and cannot become a champion on real evidence.
+  3. The privacy class is checked again on every `predict`.
+- **Accepted because** parts of a broken package can stay in memory, so any hash would be a
+  guess. The owner installs each plugin. Review R-28 of S-M3-04 raised it.
 - **Owning SPEC:** SPEC-015.
 - **Status:** accepted.

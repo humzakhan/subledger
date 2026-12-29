@@ -91,7 +91,7 @@ def _snapshot(dist: Distribution) -> tuple[str, frozenset[Path]]:
             for path in files
         )
         return sha256_bytes(canonical_json(cast("JsonValue", hashes))), files
-    except (OSError, ValueError):
+    except Exception:  # noqa: BLE001 - the list of files in a damaged package raises anything
         return "", frozenset()
 
 
@@ -229,23 +229,51 @@ def _refusal(block: Block, uses: str) -> str | None:
     return next((words for _check, words in block_faults(block)), None)
 
 
-def _load(point: EntryPoint) -> Block:
+def _key(dist: Distribution) -> tuple[str, str]:
+    return str(dist.locate_file("")), str(dist.metadata["Name"])
+
+
+def _import(points: Iterable[EntryPoint]) -> dict[str, tuple[object, Path]]:
+    """What each entry point gives and the file of its module, by entry name, for those that load.
+
+    The hash of a distribution is settled here, after all its entries were tried, and is kept for
+    the process: its blocks must not get one hash first and another later.
+    """
+    found: dict[str, tuple[object, Path]] = {}
+    pending: dict[tuple[str, str], tuple[str, frozenset[Path]]] = {}
+    failed: set[tuple[str, str]] = set()
+    try:
+        for point in points:
+            dist = point.dist
+            assert dist is not None  # noqa: S101 - an entry point that was found has one
+            try:
+                key = _key(dist)
+            except Exception:  # noqa: BLE001, S112 - without a name it is skipped as not loaded
+                continue
+            if key not in _LOADED and key not in pending:
+                pending[key] = _snapshot(dist)  # before the import: what the process loads
+            try:
+                raw = cast("object", point.load())
+                module = __import__(point.module, fromlist=["__file__"]).__file__
+                found[point.name] = raw, Path(str(module)).resolve()
+            except BaseException as err:
+                failed.add(key)
+                if not isinstance(err, Exception | SystemExit):
+                    raise
+    finally:
+        for key, snapshot in pending.items():
+            # Parts of a package that did not load may stay imported: no hash says what runs.
+            _LOADED[key] = ("", frozenset()) if key in failed else snapshot
+    return found
+
+
+def _load(point: EntryPoint, raw: object, module: Path) -> Block:
     dist = point.dist
     assert dist is not None  # noqa: S101 - an entry point that was found has one
-    name, version = str(dist.metadata["Name"]), str(dist.version)
-    key = (str(dist.locate_file("")), name)
-    if key not in _LOADED:  # before the import: these are the files the process loads
-        _LOADED[key] = _snapshot(dist)
-    loaded, files = _LOADED[key]
-    try:
-        raw = cast("object", point.load())
-        module = __import__(point.module, fromlist=["__file__"]).__file__
-    except BaseException:
-        # Parts of the package may stay imported, so what runs later is not what a hash says.
-        _LOADED[key] = ("", frozenset())
-        raise
+    loaded, files = _LOADED[_key(dist)]
     functions = (raw.run, raw.apply, raw.bind) if type(raw) is Block else ()
-    modules = _sources(functions) | {Path(str(module)).resolve()}
+    modules = _sources(functions) | {module}
+    name, version = str(dist.metadata["Name"]), str(dist.version)
     package = _Installed(name, version, dist, modules, loaded if modules <= files else "")
     return _core_block(raw, point.name, package)
 
@@ -259,6 +287,18 @@ def _conflicts(block: Block, registered: Iterable[Block]) -> bool:
     )
 
 
+def _name_refusal(
+    uses: str, count: int, builtin: Mapping[str, Block], reserved: set[str]
+) -> str | None:
+    """Why an entry is not even imported, else None."""
+    match = _ENTRY.fullmatch(uses)
+    if count > 1:
+        return "two packages give this name and version"
+    if uses in builtin or (match is not None and match[1] in reserved):
+        return "it takes a built-in name or prefix"
+    return "the entry name is not name@version" if match is None else None
+
+
 def load_plugins(builtin: Mapping[str, Block]) -> tuple[dict[str, Block], list[Skipped]]:
     """The installed blocks that may be registered, by `name@version`, and those left out."""
     points, unread = installed(GROUP)
@@ -268,20 +308,20 @@ def load_plugins(builtin: Mapping[str, Block]) -> tuple[dict[str, Block], list[S
     skipped: list[Skipped] = []
     if unread:
         skipped.append(Skipped("*", "a package has a file of entry points that cannot be read"))
+    refused = {
+        uses: words
+        for uses, count in counts.items()
+        if (words := _name_refusal(uses, count, builtin, reserved)) is not None
+    }
+    wanted = {point.name: point for point in points if point.name not in refused}
+    imported = _import(wanted[uses] for uses in sorted(wanted))
     for uses in sorted(counts):
-        shown = uses if _SHOWN.fullmatch(uses) else "*"
-        match = _ENTRY.fullmatch(uses)
-        reason = None
-        if counts[uses] > 1:
-            reason = "two packages give this name and version"
-        elif uses in builtin or (match is not None and match[1] in reserved):
-            reason = "it takes a built-in name or prefix"
-        elif match is None:
-            reason = "the entry name is not name@version"
-        else:
-            [point] = [point for point in points if point.name == uses]
+        reason = refused.get(uses)
+        if reason is None and uses not in imported:
+            reason = "it does not load"
+        elif reason is None:
             try:
-                block = _load(point)
+                block = _load(wanted[uses], *imported[uses])
                 reason = _refusal(block, uses)
                 if reason is None and _conflicts(block, blocks.values()):
                     reason = "it declares a type differently from another plugin"
@@ -291,5 +331,5 @@ def load_plugins(builtin: Mapping[str, Block]) -> tuple[dict[str, Block], list[S
                 if reason is None:
                     blocks[uses] = block
         if reason is not None:
-            skipped.append(Skipped(shown, reason))
+            skipped.append(Skipped(uses if _SHOWN.fullmatch(uses) else "*", reason))
     return blocks, skipped

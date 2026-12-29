@@ -243,7 +243,14 @@ def _config(
         )
     try:
         return model.model_validate({k: v for k, v in mapping.items() if k not in foreign})
-    except ValidationError as err:
+    except (Exception, SystemExit) as err:
+        if not isinstance(err, ValidationError):
+            if block.package is None:
+                raise
+            uses = f"{block.descriptor.name}@{block.descriptor.version}"
+            text = f"the config check of the plugin block {uses} failed."
+            faults.add("V1", at, text, expected="a config that the block reads", actual="fault")
+            return None
         properties = model.model_json_schema().get("properties", {})
         for error in err.errors(include_input=False, include_context=False):
             location = error["loc"]

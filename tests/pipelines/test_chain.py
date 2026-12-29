@@ -128,14 +128,14 @@ def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
 
 
 def test_req_015_06_every_shipped_predictor_is_built_in(tmp_path: Path) -> None:
-    """REQ-015-06: every predictor that ships can be a member. `chain` is left out: chains do
-    not nest, and `fake` is for tests."""
+    """REQ-015-06: every predictor that ships can be a member. The two chain predictors
+    are left out: chains do not nest. `fake` is for tests."""
     shipped = sorted(
         point.name
         for point in entry_points(group="subledger.predictors")
         if point.value.startswith("subledger.")
         and not point.value.startswith("subledger.testing.")
-        and point.name != "chain"
+        and point.name not in {"chain", "chain-unvetted"}
     )
     assert {"blend", "lookup-first"} <= set(shipped)
     for name in shipped:
