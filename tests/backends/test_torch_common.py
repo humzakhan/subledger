@@ -7,9 +7,11 @@ All rows and weights are synthetic. The tiny models and the worker helpers are a
 import hashlib
 import importlib
 import json
+import math
 import socket
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -25,9 +27,15 @@ from subledger.backends.local_cuda import METHODS, LocalCudaBackend, probe_cuda
 from subledger.backends.proc import hold_lock, spawn_detached
 from subledger.backends.rows import read_rows
 from subledger.backends.torch_common import backend as torch_backend
+from subledger.backends.torch_common import embedding, lora, reranker
 from subledger.backends.torch_common.device import device_lock_path
 from subledger.backends.torch_common.lora import LORA
-from subledger.backends.torch_common.method import ModelConfig, TrainJob, load_method_predictor
+from subledger.backends.torch_common.method import (
+    ModelConfig,
+    TrainJob,
+    finite_confidence,
+    load_method_predictor,
+)
 from subledger.backends.torch_common.params import load_settings
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, PrivacyClass, SubledgerError, canonical_json, sha256_file
@@ -402,3 +410,54 @@ def test_req_009_34_lora_needs_bf16(tmp_path: Path, monkeypatch: pytest.MonkeyPa
             call()
         assert refused.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
         assert refused.value.hint == caught.value.hint
+
+
+def test_req_009_28_non_finite_score_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-009-28: Every predictor MUST return `confidence` as a float in [0, 1] for every input.
+    A model score that is not a finite number is an error, never a certain answer."""
+    torch = pytest.importorskip("torch")
+    np = pytest.importorskip("numpy")
+    assert finite_confidence(0.25) == 0.25
+    assert finite_confidence(1.0000001) == 1.0
+    rows = [{"description": "synthetic memo"}]
+    config = ModelConfig(
+        base_model="synthetic",
+        revision="synthetic",
+        text_fields=["description"],
+        classes=["a", "b"],
+        max_length=8,
+        batch_size=8,
+    )
+
+    def refused(call) -> None:
+        with pytest.raises(SubledgerError) as caught:
+            call()
+        assert caught.value.code is ErrorCode.E_CHECK_FAILED
+        assert "synthetic memo" not in caught.value.message
+
+    for bad in (math.nan, math.inf, -math.inf):
+        refused(lambda bad=bad: finite_confidence(bad))
+
+    # The three predictors, each with a model that gives the bad number.
+    for bad in (math.nan, math.inf):
+        monkeypatch.setattr(
+            reranker, "_answer_logits", lambda *_, bad=bad: torch.tensor([[0.0, bad]])
+        )
+        refused(lambda: reranker._probabilities(None, None, [([1], 1)], batch_size=8, device="cpu"))
+
+        adapter = lora._AdapterClassifier.__new__(lora._AdapterClassifier)
+        adapter._model, adapter._device, adapter._config = None, "cpu", config
+        adapter._prompt = SimpleNamespace(labels=[[1], [2]], context=lambda _: [0])
+        monkeypatch.setattr(
+            lora, "_log_likelihoods", lambda _, part, __, bad=bad: torch.tensor([bad] * len(part))
+        )
+        refused(lambda adapter=adapter: adapter.classify(rows))
+
+        head = embedding._HeadClassifier.__new__(embedding._HeadClassifier)
+        head._config = config
+        head._coef = np.zeros((2, 2), np.float32)
+        head._intercept = np.array([bad, 0.0], np.float32)
+        head._encoder = SimpleNamespace(
+            embed=lambda texts, **_: np.zeros((len(texts), 2), np.float32)
+        )
+        refused(lambda head=head: head.classify(rows))

@@ -4,6 +4,7 @@ A method trains from a `TrainJob` and writes its files. `load` builds the classi
 files, and training uses it for the dev rows too, so dev and later predictions share one path.
 """
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ __all__ = [
     "Method",
     "ModelConfig",
     "TrainJob",
+    "finite_confidence",
     "load_method_predictor",
     "read_config",
     "row_texts",
@@ -95,6 +97,17 @@ class Method:
 def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str]) -> list[str]:
     """The model input text of each row. It is data: no caller puts it in instruction position."""
     return [row_text(row, text_fields) for row in rows]
+
+
+def finite_confidence(score: float) -> float:
+    """A model's score as a confidence: `score`, or 1.0 when rounding put it just above.
+
+    A score that is not a finite number is an error: `min` would turn NaN into 1.0.
+    """
+    if not math.isfinite(score):
+        message = "The model gave a score that is not a finite number."
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, message)
+    return min(1.0, score)
 
 
 def write_config(out_dir: Path, config: ModelConfig) -> None:

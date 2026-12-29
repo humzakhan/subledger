@@ -20,6 +20,7 @@ from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
     TrainJob,
+    finite_confidence,
     row_texts,
     write_config,
 )
@@ -281,7 +282,9 @@ class _AdapterClassifier:
             row = torch.tensor(scores[start : start + len(labels)], dtype=torch.float64)
             probabilities = row.softmax(0)
             best = int(probabilities.argmax())
-            results.append((self._config.classes[best], min(1.0, float(probabilities[best]))))
+            results.append(
+                (self._config.classes[best], finite_confidence(float(probabilities[best])))
+            )
         return results
 
 

@@ -13,6 +13,7 @@ from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
     TrainJob,
+    finite_confidence,
     row_texts,
     write_config,
 )
@@ -154,7 +155,7 @@ class _HeadClassifier:
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))
         probabilities = exp / exp.sum(axis=1, keepdims=True)
         return [
-            (self._config.classes[int(row.argmax())], min(1.0, float(row.max())))
+            (self._config.classes[int(row.argmax())], finite_confidence(float(row.max())))
             for row in probabilities
         ]
 

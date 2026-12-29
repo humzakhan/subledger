@@ -32,7 +32,13 @@ from subledger.backends.torch_common.lora import (
     require_bf16,
     save_adapter,
 )
-from subledger.backends.torch_common.method import Method, ModelConfig, TrainJob, write_config
+from subledger.backends.torch_common.method import (
+    Method,
+    ModelConfig,
+    TrainJob,
+    finite_confidence,
+    write_config,
+)
 from subledger.backends.torch_common.ml import Dynamic, load_ml
 from subledger.backends.torch_common.weights import Weights
 from subledger.core import ErrorCode, JsonValue, SubledgerError
@@ -147,7 +153,7 @@ def _probabilities(
                 # The arithmetic of the model page, in the dtype of the logits (REQ-009-40).
                 found = answers.log_softmax(dim=1)[:, 1].exp()
             for position, score in zip(part, found.tolist(), strict=True):
-                scores[position] = min(1.0, float(score))
+                scores[position] = finite_confidence(float(score))
     return scores
 
 
