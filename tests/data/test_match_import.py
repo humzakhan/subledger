@@ -46,16 +46,14 @@ def _project(root: Path, *, min_rows: int = 2, min_units: int = 1) -> Project:
     return project
 
 
-def _line(
-    case: str, record: str, link: str, day: str, amount: str = "10.00", note: str = "fictional"
-) -> dict[str, str]:
+def _line(case: str, record: str, link: str, day: str, amount: str = "10.00") -> dict[str, str]:
     return {
         "case_id": case,
         "record_id": record,
         "link_id": link,
         "date": day,
         "account": "quillmoor operating",
-        "description": note,
+        "description": "fictional",
         "amount": amount,
         "currency": "USD",
     }
@@ -152,7 +150,8 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
     mark = "ROWVALUE"
 
     def line(case: str, record: str, link: str, **over: str) -> dict[str, str]:
-        return {**_line(case, record, link, "2026-01-05", "987654.32", mark), **over}
+        base = _line(case, record, link, "2026-01-05", "987654.32")
+        return {**base, "description": mark, **over}
 
     bad = [
         # (lines of the case, the offset of its first fault, reason, field)
