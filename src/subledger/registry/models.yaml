@@ -2,7 +2,7 @@
 #
 # A candidate becomes verified only in a change that fills every field from the model's own page on
 # the day. No size, licence or parameter count is entered from memory. Sources for the verified
-# entries (checked 2026-12-23): the Hugging Face API of each repository (revision, licence tag,
+# entries (checked 2026-12-23; qwen3-reranker-0.6b on 2026-12-28): the Hugging Face API of each repository (revision, licence tag,
 # safetensors parameter total) and, for files, the Git LFS SHA-256 or a hash of the downloaded file.
 models:
   - id: classical-tfidf-logreg
@@ -217,15 +217,27 @@ models:
     family: qwen3
     kind: reranker
     shapes: [classify, match]
-    source: unverified
-    revision: null
-    params_total: null
+    source: "hf:Qwen/Qwen3-Reranker-0.6B"
+    revision: e61197ed45024b0ed8a2d74b80b4d909f1255473
+    file_sha256:
+      "1_LogitScore/config.json": "73e3156450564d8a98b7e47bcf5aace0f29600828b51937da545571e84db3ff3"
+      "README.md": "5bba8c734f6dd3ae48317b4139317e45a7fce48fc55e15670b23a0dd15492ab6"
+      "chat_template.jinja": "6f682162495ec5b39fd9005c01b6aa2a74669379fe967039f1e2cbbe8752369d"
+      "config.json": "d479c427a9ca5295218063d4f9aca4f297ab4ac27487cca7af42c84643d51ef0"
+      "generation_config.json": "81051cd3f6e77013827148d0b8a6ead93f8ac390d5ab805f849199f0af6a08db"
+      "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      "model.safetensors": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b"
+      "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+      "tokenizer_config.json": "253153d0738ceb4c668d2eff957714dd2bea0b56de772a9fdccd96cbf517e6a0"
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    params_total: 595776512
     params_active: null
-    licence: unverified
-    licence_url: null
-    memory_mb: {}
-    verified: false
-    verified_on: null
+    licence: Apache-2.0
+    licence_url: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B/blob/e61197ed45024b0ed8a2d74b80b4d909f1255473/README.md
+    memory_mb: {fp32: 2273, fp16: 1137, q8: 569, q4: 285}
+    verified: true
+    verified_on: "2026-12-28"
+    notes: "The repository has no LICENSE file: the licence is the model card's `license: apache-2.0` (its base model Qwen3-0.6B-Base ships an Apache 2.0 LICENSE). memory_mb is weights only, computed from params_total (32, 16, 8, 4 bits); not measured (Q-010-1)."
 
   - id: qwen3-reranker-4b
     family: qwen3
