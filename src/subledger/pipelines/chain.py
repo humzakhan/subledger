@@ -12,7 +12,6 @@ list, so the scorer refuses it on a real holdout before the charge (SPEC-007 sec
 
 import shutil
 from collections.abc import Callable, Mapping, Sequence
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Final
 
@@ -29,6 +28,7 @@ from subledger.backends.base import (
     verify_manifest,
 )
 from subledger.backends.builtin_predictors import PREDICTOR_GROUP, is_builtin_predictor
+from subledger.backends.installed import installed
 from subledger.backends.predictions import (
     DEV_PREDICTIONS_FILE,
     DevPrediction,
@@ -111,12 +111,18 @@ def _shipped_block(uses: str) -> Block | None:
 
 def _shipped_predictor(name: str) -> bool:
     """True for a built-in predictor that may be a member."""
-    return name not in _CHAINS and is_builtin_predictor(name)
+    if name in _CHAINS:
+        return False
+    try:
+        return is_builtin_predictor(name)
+    except Exception:  # noqa: BLE001 - a package with a malformed file fails that lookup
+        found = [point for point in installed(PREDICTOR_GROUP)[0] if point.name == name]
+        return bool(found) and all(point.value.startswith("subledger.") for point in found)
 
 
 def _installed_predictor(name: str) -> bool:
     """True for any installed predictor that may be a member of an unvetted chain."""
-    return name not in _CHAINS and bool(entry_points(group=PREDICTOR_GROUP, name=name))
+    return name not in _CHAINS and any(p.name == name for p in installed(PREDICTOR_GROUP)[0])
 
 
 def freeze_chain(
@@ -130,7 +136,7 @@ def freeze_chain(
             "V8", pointer, text, expected="output of apply steps", actual="not rebuildable"
         )
     steps: list[_Step] = []
-    # A plugin's threshold or comparators decide what the gate judges by, as a served step does.
+    # A plugin that reaches the threshold or the comparators decides what the gate judges by.
     unvetted = context.plugin_inputs
     for item in output.recipe:
         uses = f"{item.block.descriptor.name}@{item.block.descriptor.version}"
