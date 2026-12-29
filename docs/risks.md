@@ -38,6 +38,7 @@ Rules:
 | RISK-14 | Backend API drift and vendor lock-in | high | medium | SPEC-009 | open |
 | RISK-15 | Metric gates do not predict production | high | high | SPEC-007 | open |
 | RISK-16 | A changed step and its stored hash are reused together | low | medium | SPEC-015 | accepted |
+| RISK-17 | Too many tries on the same visible rows | high | medium | SPEC-016 | open |
 
 ---
 
@@ -488,3 +489,20 @@ optimistic or too weak to show the difference.
   who can already write to the project. Review R-22 of S-M3-02 raised it.
 - **Owning SPEC:** SPEC-015.
 - **Status:** accepted.
+
+<a id="risk-17"></a>
+
+## RISK-17 Too many tries on the same visible rows
+
+Many candidates are compared on the same train and dev rows. The best one wins partly by luck.
+
+- **Likelihood:** high (an agent can try many pipelines cheaply). **Impact:** medium (the holdout still judges the final candidate).
+- **Early-warning signal:** the replay result keeps rising while the holdout result does not. A high `n_other_pipelines`. A
+  winner by a small margin in only some months.
+- **Mitigation:**
+  1. Every replay states how many other pipelines were tried on the same data (REQ-016-09).
+  2. The rule for "better" is written before the first real replay.
+  3. The holdout is scored once, for the final candidate.
+  4. `eval.compare` can answer `cannot_tell` (REQ-007-61).
+- **Owning SPEC:** SPEC-016. Also SPEC-007.
+- **Status:** open.
