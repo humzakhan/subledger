@@ -1,6 +1,7 @@
 """A chain holds built-in blocks and built-in predictors only. All data is synthetic."""
 
 import json
+import shutil
 import sys
 from dataclasses import replace
 from importlib.metadata import entry_points
@@ -41,7 +42,9 @@ def _no_training(step: str, method: str, params: object, *, folder: str) -> Mode
     raise AssertionError((step, method, params, folder))
 
 
-def _freeze(tmp_path: Path, *, block: Block, predictor: str = "local-cpu") -> Path:
+def _freeze(
+    tmp_path: Path, *, block: Block, predictor: str = "local-cpu", joined: bool = False
+) -> Path:
     member = tmp_path / "model"
     write_artifact(member, "majority", 0.5, LABELS)
     model = member / "majority.json"  # a real model, so that the untouched chain loads
@@ -51,6 +54,8 @@ def _freeze(tmp_path: Path, *, block: Block, predictor: str = "local-cpu") -> Pa
     listed = {"path": model.name, "sha256": sha256_file(model), "bytes": model.stat().st_size}
     manifest["files"].append(listed)
     path.write_text(json.dumps({**manifest, "predictor": predictor}), "utf-8")
+    if joined:
+        _name_sibling(member, predictor)
     out = tmp_path / "chain"
     context = BlockContext(
         "chain", 1, "category", tuple(LABELS), "0.1", "dh_x", Table(()), out, _no_training
@@ -63,6 +68,32 @@ def _freeze(tmp_path: Path, *, block: Block, predictor: str = "local-cpu") -> Pa
     baselines = ModelSet(tuple(ModelValue(name, member) for name in COMPARATORS))
     freeze_chain(context, output, _THRESHOLD, baselines)
     return out
+
+
+def _name_sibling(member: Path, predictor: str) -> None:
+    """Make `member` a joined model: `members.json` names a folder beside it."""
+    other = member.parent / "other"
+    shutil.copytree(member, other)
+    digest = sha256_file(other / MANIFEST_FILE)
+    content = json.dumps({"model": {"rung": "other", "manifest_sha256": digest}}).encode()
+    named = member / "members.json"
+    named.write_bytes(content)
+    path = member / MANIFEST_FILE
+    manifest = json.loads(path.read_bytes())
+    listed = {"path": named.name, "sha256": sha256_file(named), "bytes": len(content)}
+    manifest["files"].append(listed)
+    path.write_text(json.dumps({**manifest, "predictor": predictor}), "utf-8")
+
+
+@pytest.mark.parametrize("predictor", ["lookup-first", "blend"])
+def test_req_015_06_a_joined_model_is_refused(tmp_path: Path, predictor: str) -> None:
+    """REQ-015-06: `chain.freeze` refuses a model that answers with folders beside it, which a
+    chain does not copy."""
+    with pytest.raises(SubledgerError) as refused:
+        _freeze(tmp_path, block=apply_family.BLOCKS[0], predictor=predictor, joined=True)
+    assert refused.value.code is ErrorCode.E_PIPELINE_INVALID
+    assert "joined model" in str(refused.value.message)
+    assert not (tmp_path / "chain").exists()
 
 
 def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:

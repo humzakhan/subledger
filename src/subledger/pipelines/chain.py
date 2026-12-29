@@ -23,6 +23,7 @@ from subledger.backends.base import (
     ArtifactManifest,
     ArtifactMember,
     Predictor,
+    sibling_artifacts,
     verify_manifest,
 )
 from subledger.backends.builtin_predictors import is_builtin_predictor
@@ -113,6 +114,11 @@ def freeze_chain(
     }
     if any(not _shipped_predictor(manifest.predictor) for manifest in manifests.values()):
         raise _refuse(f"V4 {pointer}: a chain holds built-in predictors only.")
+    if any(sibling_artifacts(output.members[n].directory, m) for n, m in manifests.items()):
+        raise _refuse(
+            f"V4 {pointer}: a chain cannot hold a joined model (lookup-first or blend), "
+            "which answers with models in folders beside it."
+        )
 
     out = context.out_dir
     out.mkdir(parents=True)

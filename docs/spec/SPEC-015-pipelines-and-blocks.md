@@ -269,7 +269,8 @@ agent finds the path from the tool answers alone. One session is an example, not
 - **REQ-015-03** `[M3 · S-M3-01]` A pipeline that breaks a rule of section 1.3 MUST be refused with the code that section names before a run is created, with one error item for each fault.
 - **REQ-015-04** `[M3 · S-M3-01]` A block MUST receive no label through an `apply` port, only train rows through a `fit` port and only dev rows through a `tune` port.
 - **REQ-015-05** `[M3 · S-M3-01]` `verify_manifest` MUST check every member of an artifact, and a changed, missing or unlisted member MUST make evaluation (before the quota is charged), promotion and champion prediction refuse.
-- **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger. S-M3-04 replaces this with REQ-015-42.
+- **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger,
+  and a joined model (`lookup_first` or `blend`), which names folders that a chain does not copy. S-M3-04 replaces this with REQ-015-42.
 - **REQ-015-07** `[M3 · S-M3-01]` `subledger.pipelines` MUST NOT import `subledger.scoring`, `subledger.data.holdout` or `subledger.storage.protected`, and MUST NOT call `protected()`.
 - **REQ-015-08** `[M3 · S-M3-01]` `pipeline.check` and `pipeline.run` MUST be available through the CLI and MCP, and the output of a `local_only` task MUST hold counts and IDs only.
 
@@ -311,7 +312,7 @@ agent finds the path from the tool answers alone. One session is an example, not
 - **AC-015-03** `[REQ-015-03]` `tests/pipelines/test_checker.py::test_req_015_03_each_rule_refuses` (parametrised by rule) and `::test_req_015_03_all_faults_are_returned`
 - **AC-015-04** `[REQ-015-04]` `tests/pipelines/test_executor.py::test_req_015_04_ports_receive_their_role`
 - **AC-015-05** `[REQ-015-05]` `tests/pipelines/test_tamper.py::test_req_015_05_member_change_stops_evaluation` and `::test_req_015_05_member_change_stops_promotion_and_use`
-- **AC-015-06** `[REQ-015-06]` `tests/pipelines/test_chain.py::test_req_015_06_foreign_predictor_is_refused` and `::test_req_015_06_every_shipped_predictor_is_built_in`
+- **AC-015-06** `[REQ-015-06]` `tests/pipelines/test_chain.py::test_req_015_06_foreign_predictor_is_refused` and `::test_req_015_06_every_shipped_predictor_is_built_in` and `::test_req_015_06_a_joined_model_is_refused`
 - **AC-015-07** `[REQ-015-07]` `tests/pipelines/test_boundary.py::test_req_015_07_no_protected_access`
 - **AC-015-08** `[REQ-015-08]` `tests/pipelines/test_surfaces.py::test_req_015_08_cli_and_mcp`
 
