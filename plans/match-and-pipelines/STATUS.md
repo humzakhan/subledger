@@ -10,7 +10,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | Slice | Work | State | Commit | Evidence |
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
-| S-M3-01 | Pipeline engine, Classify | merged; checks on the merged branch are running | `ed3a260` | 391 passed on its branch |
+| S-M3-01 | Pipeline engine, Classify | merged; review [R-18](../../reviews/R-18-s-m3-01.md) | `ed3a260` | 402 passed, 13 skipped, with slow and e2e |
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | stage A merged ([R-17](../../reviews/R-17-s-m3-06-stage-a.md)); stage B in review | `1140ca7`; stage B `24de96a` on its branch | stage B: 369 passed, 13 skipped |
 | S-M3-08 | Reranker trainer (CUDA) | reviewed: approved, 4 minor; 3 being fixed | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
@@ -32,6 +32,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 
 - After the S-M3-05 merge, `test_req_008_22_worker_lost_detected` failed once while other agents loaded the machine. It passed
   alone and in the full run on `1140ca7`. The cause was not proven.
+- After a merge that adds an entry point, run `uv sync --reinstall-package subledger`. Without it, 12 pipeline tests failed on
+  `ed3a260` because the `chain` predictor was unknown. They passed after the sync.
 - S-M3-08 starts before S-M3-07. It builds the trainer only. Pair building from cases and the reranker blocks move to S-M3-07.
 - S-M3-06 has two stages, so its pure metrics are built while S-M3-01 and S-M3-05 run.
 - S-M3-05 found that a later import could put early records of a sealed holdout case into train. A Match task therefore takes one
