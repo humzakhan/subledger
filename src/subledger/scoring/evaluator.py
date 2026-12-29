@@ -17,17 +17,21 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
+from subledger.backends.base import ArtifactManifest, verify_manifest
 from subledger.backends.links import accept_links
 from subledger.backends.registry import load_predictor
 from subledger.backends.threshold import load_decision
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
-from subledger.core.ids import sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
-from subledger.scoring.chain_checks import check_artifacts, earliest_day
+from subledger.scoring.chain_checks import (
+    check_artifacts,
+    earliest_day,
+    one_refusal,
+    verified_digest,
+)
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.match_metrics import (
     MatchRung,
@@ -191,6 +195,7 @@ class _Inputs:
     state: "HoldoutState"
     charge: Charge
     rungs: list[_Rung]  # the comparators, then the serving rung unless it is one of them
+    served_sha256: str  # of the verified manifest bytes of the serving rung
     tier: Literal["T0", "T1", "T2"]
     train_keys: frozenset[str]  # empty for a Match task
 
@@ -468,7 +473,6 @@ def _score(
         if split.get("method") == method:
             split["evaluation_kind"] = kind
     served = next(rung for rung in inputs.rungs if rung.name == serving)
-    manifest_path = artifact_dir(inputs.record.run_dir, serving) / MANIFEST_FILE
     report = Report.model_validate(
         {
             "report_id": "",
@@ -501,7 +505,7 @@ def _score(
                 "recipe_id": inputs.config.recipe_id,
                 "backend": inputs.config.backend,
                 "method": served.manifest.method,
-                "artifact_manifest_sha256": sha256_file(manifest_path),
+                "artifact_manifest_sha256": inputs.served_sha256,
                 **served.manifest.model_dump(
                     include={"library_versions", "gpu_name", "driver_version", "seeds"}
                 ),
@@ -580,11 +584,21 @@ def classify_shape(ready: Ready) -> _Shape:
     return ready.shape
 
 
-def _verified_rungs(project: "Project", ready: Ready) -> list[tuple[str, Path, ArtifactManifest]]:
+@dataclass(frozen=True, slots=True)
+class _Checked:
+    """A run that passed every check that comes before the charge."""
+
+    verified: list[tuple[str, Path, ArtifactManifest]]
+    served_sha256: str  # of the verified manifest bytes of the serving rung
+    upstreams: "list[UpstreamRun]"
+
+
+def _check_before_charge(project: "Project", ready: Ready) -> _Checked:
     """Every check of a run that comes before the charge, for `eval_run` and `holdout_evidence`.
 
     The artifacts fit the task's shape (REQ-007-49), the quota is not used up and the chain checks
-    of section 1.2b pass. It loads no predictor and charges nothing.
+    of section 1.2b pass. It loads no predictor and charges nothing. What a caller does between
+    this and the charge goes inside `one_refusal(upstreams)`.
     """
     match = isinstance(ready.shape, _MatchShape)
     comparators = MATCH_COMPARATORS if match else COMPARATORS
@@ -593,9 +607,10 @@ def _verified_rungs(project: "Project", ready: Ready) -> list[tuple[str, Path, A
         (*comparators, ready.config.serving_rung),
         "links" if match else "label",
     )
+    served_sha256 = verified_digest(verified, ready.config.serving_rung)
     refuse_used_up(project.protected(), ready.charge)  # no check below may read a row for free
-    _check_chain(project, ready.spec, ready.state, verified, ready.config.dataset_hash)
-    return verified
+    upstreams = _check_chain(project, ready.spec, ready.state, verified, ready.config.dataset_hash)
+    return _Checked(verified, served_sha256, upstreams)
 
 
 def _stored_scores(store: "ProtectedStore", ready: Ready, rows: "list[HoldoutRow]") -> Scored:
@@ -626,8 +641,9 @@ def holdout_evidence(
             "The run has no report from this scorer.",
             "Run `eval run` for it first.",
         )
-    _verified_rungs(project, ready)
-    train_keys = train_payee_keys(ready.record.run_dir, shape.payee_field)
+    checked = _check_before_charge(project, ready)
+    with one_refusal(checked.upstreams):
+        train_keys = train_payee_keys(ready.record.run_dir, shape.payee_field)
     charge_quota(store, charge, utc_now_iso(clock or (lambda: datetime.now(UTC))))
     try:
         rows = sorted(store.holdout_read(charge.task), key=lambda row: row.row_id)
@@ -681,6 +697,15 @@ def eval_run(
         if stored is not None:
             return _outcome(stored)
 
+    checked = _check_before_charge(project, ready)
+    # A load fault must not differ from a failed upstream check.
+    with one_refusal(checked.upstreams):
+        rungs = _load_rungs(checked.verified, load)
+        train_keys = (
+            train_payee_keys(record.run_dir, shape.payee_field)
+            if isinstance(shape, _Shape)
+            else frozenset[str]()
+        )
     inputs = _Inputs(
         record=record,
         config=config,
@@ -688,18 +713,15 @@ def eval_run(
         frozen=ready.frozen,
         state=ready.state,
         charge=charge,
-        rungs=_load_rungs(_verified_rungs(project, ready), load),
+        rungs=rungs,
+        served_sha256=checked.served_sha256,
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
             store_root=store.root,
             carve_state=ready.state.carve_state,
         ),
-        train_keys=(
-            train_payee_keys(record.run_dir, shape.payee_field)
-            if isinstance(shape, _Shape)
-            else frozenset()
-        ),
+        train_keys=train_keys,
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
     charged = charge_quota(store, charge, now)

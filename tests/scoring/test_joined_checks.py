@@ -16,12 +16,19 @@ from typing import Final
 import pytest
 
 from subledger.backends import registry
-from subledger.backends.base import MANIFEST_FILE, MEMBERS_DIR, ArtifactManifest, verify_manifest
+from subledger.backends.base import (
+    MANIFEST_FILE,
+    MEMBERS_DIR,
+    ArtifactManifest,
+    sibling_artifacts,
+    verify_manifest,
+)
 from subledger.backends.blend import load_blend
 from subledger.backends.lookup_first import load_lookup_first
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import canonical_json, sha256_bytes, sha256_file
 from subledger.scoring import chain_checks, evaluator
+from subledger.scoring.chain_checks import verified_digest
 from subledger.scoring.compare import ReferenceAnswer, eval_compare
 from subledger.scoring.quota import Charge, charge_quota
 from subledger.storage.protected import ProtectedStore
@@ -271,8 +278,12 @@ def test_req_007_53_each_sibling_is_the_one_its_parent_lists(
         sha256_file(other / MANIFEST_FILE).encode(),
     )
     assert listed != members
+    checked = verify_manifest(served)
     mismatch = refused_after(renamed, lambda d: (d / "members.json").write_bytes(listed) and None)
     assert mismatch == "artifact_hash_mismatch"
+    with pytest.raises(SubledgerError) as relisted_walk:  # the walk itself takes only that list
+        sibling_artifacts(served, checked)
+    assert relisted_walk.value.message == "artifact_hash_mismatch"
 
     # No real hashes can make a loop, so the walk is given one.
     looped = make_bench()
@@ -290,6 +301,38 @@ def test_req_007_53_each_sibling_is_the_one_its_parent_lists(
     shutil.move(_served(outside), moved)
     _link_directory(_served(outside), moved)
     assert _refusal(outside) == TREE
+
+
+def test_req_007_39_only_the_verified_manifest_is_named(
+    make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-007-39: the hash is that of the verified manifest. A serving manifest swapped after the
+    verification is refused, also by the holdout comparison, which loads no predictor."""
+    bench = make_bench()
+    served = _served(bench)
+    verified = [(SERVING, served, verify_manifest(served))]
+    assert verified_digest(verified, SERVING) == sha256_file(served / MANIFEST_FILE)
+
+    bench.evaluate()
+    real_verify = evaluator.verify_manifest
+
+    def verify_then_swap(directory: Path) -> ArtifactManifest:
+        manifest = real_verify(directory)
+        if directory.name == SERVING:
+            _edit(directory, method="swapped")
+        return manifest
+
+    def compare() -> object:
+        answers = {row.row_id: ReferenceAnswer(None, False) for row in bench.rows}
+        return eval_compare(bench.project, TASK, bench.run_id, "holdout", answers)
+
+    reads = _count_reads(monkeypatch)
+    monkeypatch.setattr(evaluator, "verify_manifest", verify_then_swap)
+    assert _refusal(bench, compare) == CHANGED
+    assert reads == []
+    with pytest.raises(SubledgerError) as refused:
+        verified_digest(verified, SERVING)
+    assert refused.value.message == CHANGED
 
 
 def _link_directory(link: Path, target: Path) -> None:
@@ -339,6 +382,15 @@ def test_req_007_53_a_joined_loader_takes_only_what_was_checked(
         _edit(directory, method="swapped")
         return real_verify(directory)
 
+    # A sibling swapped before the loader reads it: the hash in `members.json` refuses it.
+    first = served.parent / roles[0]
+    kept = (first / MANIFEST_FILE).read_bytes()
+    _edit(first, method="swapped before the load")
+    with pytest.raises(SubledgerError) as early:
+        load(served, checked)
+    assert early.value.message == CHANGED
+    (first / MANIFEST_FILE).write_bytes(kept)
+
     with monkeypatch.context() as patch:
         patch.setattr(registry, "verify_manifest", swap_then_verify)
         with pytest.raises(SubledgerError) as swapped:
@@ -354,7 +406,9 @@ def test_req_007_53_a_joined_loader_takes_only_what_was_checked(
 
 
 @pytest.mark.parametrize("caller", ["eval_run", "holdout_evidence"])
-@pytest.mark.parametrize("fault", ["used_up", "foreign_predictor", "upstream_member"])
+@pytest.mark.parametrize(
+    "fault", ["used_up", "foreign_predictor", "upstream_member", "after_the_check"]
+)
 def test_req_007_03_both_callers_check_before_the_charge(
     tmp_path: Path,
     make_bench: Callable[..., Bench],
@@ -388,6 +442,8 @@ def test_req_007_03_both_callers_check_before_the_charge(
 
     if fault == "upstream_member":
         (upstream.run_dir / "inputs" / "dev.parquet").unlink()
+    elif fault == "after_the_check":  # passes every check, then fails before the charge
+        (bench.run_dir / "inputs" / "train.parquet").unlink()
     else:
         _edit(_served(bench, "majority"), predictor="fake")
     if fault == "used_up":
@@ -405,6 +461,7 @@ def test_req_007_03_both_callers_check_before_the_charge(
     code = ErrorCode.E_HOLDOUT_QUOTA if fault == "used_up" else ErrorCode.E_VALIDATION
     assert refused.value.code is code
     if fault != "used_up":
+        # With an upstream member, a later fault must not show that the upstream check passed.
         assert refused.value.message == (FOREIGN if fault == "foreign_predictor" else UPSTREAM)
     assert bench.evaluations() == before
     assert reads == []

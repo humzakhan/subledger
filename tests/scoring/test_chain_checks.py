@@ -9,6 +9,7 @@ import re
 import shutil
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from importlib.metadata import EntryPoint
 from pathlib import Path
 from typing import Final
@@ -167,6 +168,41 @@ def _deep_chain(tmp_path: Path, make_bench: Callable[..., Bench]) -> Bench:
     _chain(second, first)
     _chain(deep, second)
     return deep
+
+
+def _late_comparator(tmp_path: Path, make_bench: Callable[..., Bench]) -> Bench:
+    """A comparator holds a model of a run with a late row; the served artifact has no member."""
+    bench = make_bench(cutoff=CUTOFF)
+    late = _upstream(tmp_path / "beside", bench.project, train_dates=["2026-02-01"])
+    run = {"task": UP, "run_id": late.run_id}
+    _add_member(_served(bench, "majority"), _served(late), run)
+    return bench
+
+
+def _check_load_faults(tmp_path: Path, make_bench: Callable[..., Bench], message: str) -> None:
+    """With an upstream member, a fault after the check and before the charge reads like a failed
+    check. Without one, the fault keeps its own error."""
+    fault = SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, "no such predictor: synthetic")
+
+    def missing(directory: Path) -> Stub:
+        raise fault
+
+    def crash(directory: Path) -> Stub:
+        raise RuntimeError("synthetic loader fault")
+
+    chained = make_bench(cutoff=CUTOFF)
+    _chain(chained, _upstream(tmp_path / "up", chained.project))
+    for load in (missing, crash):
+        score = partial(eval_run, chained.project, TASK, chained.run_id, load=load)
+        assert _refusal(score, chained.evaluations) == message
+    (chained.run_dir / "inputs" / "train.parquet").write_bytes(b"not a parquet file")
+    assert _refusal(chained.evaluate, chained.evaluations) == message
+
+    plain = make_bench()
+    with pytest.raises(SubledgerError) as kept:
+        eval_run(plain.project, TASK, plain.run_id, load=missing)
+    assert kept.value is fault
+    assert plain.evaluations() == []
 
 
 def _redate(run_dir: Path, old: str, new: str) -> None:
@@ -507,6 +543,7 @@ def test_req_007_53_upstream_dates_are_checked(
     _redate(upstream.run_dir, "2025-11-01", "2025-10-01")
     # The upstream member of an upstream member is checked too.
     deep = _deep_chain(tmp_path, make_bench)
+    beside = _late_comparator(tmp_path, make_bench)
 
     messages = {
         _refusal(bench.evaluate, bench.evaluations)
@@ -520,6 +557,7 @@ def test_req_007_53_upstream_dates_are_checked(
             other_spec,
             redated,
             deep,
+            beside,
         ]
     }
     assert len(messages) == 1
@@ -542,6 +580,7 @@ def test_req_007_53_upstream_dates_are_checked(
     _check_match_upstream(tmp_path / "match_up", message, reads)
     _check_rows(tmp_path / "rows", make_bench)
     _check_load(tmp_path / "load", make_bench, monkeypatch)
+    _check_load_faults(tmp_path / "faults", make_bench, message)
     assert caplog.text == ""
 
 
