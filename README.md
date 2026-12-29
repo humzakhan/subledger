@@ -40,8 +40,8 @@ Real client data stays on your machine and never goes in this repo.
 A coding agent can build, check, run and score a pipeline with the MCP tools alone.
 
 1. You make the project (`subledger project init`), put a task file in `tasks/<task>/task.yaml`, and put the source file
-   inside the project. An agent session opens no file outside it. Carve real data yourself: the agent may carve only
-   synthetic data.
+   inside the project. Carve real data yourself: an agent session refuses data that is declared real. It cannot tell when
+   a real file is declared synthetic, so give the agent no path to real data.
 2. Point your agent at the server. For Claude Code, save this as `subledger.json`:
 
    ```json
@@ -55,12 +55,15 @@ A coding agent can build, check, run and score a pipeline with the MCP tools alo
 3. Give it a goal in plain words, with the task name and the file. No tool lists those. Block names are not needed:
 
    ```
-   claude -p "The task match-transfers has a file of synthetic cases at <file>. Build a pipeline for it, check it,
-   run it and score it. Tell me whether it passed the gate." --mcp-config subledger.json --strict-mcp-config
-   --tools "" --allowedTools mcp__subledger
+   claude -p "<goal>" --mcp-config subledger.json --strict-mcp-config --tools "" --setting-sources "" --allowedTools mcp__subledger
    ```
 
-   `--tools ""` takes away the shell and the file reader, so the agent has the Subledger tools only.
+   An example goal: "The task match-transfers has a file of synthetic cases at `<file>`. Build a pipeline for it, check it, run
+   it and score it. Tell me whether it passed the gate."
+
+   `--tools ""` takes away the shell and the file reader, and `--setting-sources ""` your own settings and hooks. The agent then
+   has the Subledger tools only. These tools take a `project` path, so the agent can also reach another Subledger project on
+   this machine if it knows the path.
 
 The tools give no holdout row and cannot loosen privacy, change a gate or promote
 (`tests/e2e/test_agent_path.py`). One recorded session, with what confused the agent, is in

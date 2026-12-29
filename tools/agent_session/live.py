@@ -8,7 +8,8 @@ It makes a scratch project with the `match-transfers` task and synthetic cases, 
 `claude -p` in an empty directory with no built-in tool, no other MCP server and no user or
 project setting, sends one goal in plain words and writes the event stream to `PATH`. It stops
 the session if the session's own list of tools holds anything else. Every run costs model
-tokens. No test starts it.
+tokens. No test starts it. The scratch folder stays, so that you can read the run. Its path is
+printed on standard error, and all of it is synthetic.
 """
 
 import argparse
@@ -18,9 +19,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Final
+from typing import IO, Any, Final
 
 from subledger.testing.project import make_project
 from tools.synth_match.generator import generate_records, render_csv
@@ -42,7 +44,6 @@ _GOAL: Final = (
     "whether it passed the gate and what you would try next."
 )
 _LAUNCH: Final = "import sys\nfrom subledger.surfaces.launcher import main\nsys.exit(main())\n"
-_SECONDS: Final = 900
 
 
 def command(claude: str, config: Path) -> list[str]:
@@ -113,6 +114,46 @@ def _environment() -> dict[str, str]:
     return {**kept, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
 
 
+def follow(argv: Sequence[str], goal: str, work: Path, out: IO[str], seconds: float = 900) -> int:
+    """Send the goal, copy the events to `out` and return the exit code. It ends the session after
+    `seconds`, on any fault, and when the session is not closed or never lists its tools (code 2).
+    The MCP server ends when its session does."""
+    with subprocess.Popen(  # noqa: S603 - a fixed command; the goal goes to stdin
+        argv,
+        cwd=work,
+        env=_environment(),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+    ) as process:
+        timer = threading.Timer(seconds, process.kill)  # it also ends the read of a silent session
+        timer.start()
+        try:
+            assert process.stdin is not None  # noqa: S101 - both are pipes
+            assert process.stdout is not None  # noqa: S101
+            process.stdin.write(goal)
+            process.stdin.close()
+            listed = False
+            for line in process.stdout:
+                out.write(line)
+                event: dict[str, Any] = json.loads(line)
+                if (event.get("type"), event.get("subtype")) == ("system", "init"):
+                    listed = True
+                    found = extras(event)
+                    if found:
+                        sys.stderr.write(f"the session is not closed: {found}\n")
+                        return 2
+                    sys.stderr.write(f"tools: {len(event['tools'])}, all of {_SERVER}\n")
+            code = process.wait()
+            if not listed:
+                sys.stderr.write("the session never listed its tools\n")
+                return 2
+            return code
+        finally:
+            timer.cancel()
+            process.kill()  # nothing happens when it has ended
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.agent_session.live")
     parser.add_argument("--log", type=Path, required=True, help="where the event stream goes")
@@ -124,32 +165,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     source, work, config = _scratch()
     goal = _GOAL.format(task=_TASK, source=source)
     sys.stderr.write(f"goal: {goal}\nscratch: {config.parent}\n")
-    with (
-        log.open("w", encoding="utf-8", newline="\n") as out,
-        subprocess.Popen(  # noqa: S603 - a fixed command; the goal goes to stdin
-            command(claude, config),
-            cwd=work,
-            env=_environment(),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            encoding="utf-8",
-        ) as process,
-    ):
-        assert process.stdin is not None  # noqa: S101 - both are pipes
-        assert process.stdout is not None  # noqa: S101
-        process.stdin.write(goal)
-        process.stdin.close()
-        for line in process.stdout:
-            out.write(line)
-            event: dict[str, Any] = json.loads(line)
-            if (event.get("type"), event.get("subtype")) == ("system", "init"):
-                found = extras(event)
-                if found:
-                    process.kill()
-                    sys.stderr.write(f"the session is not closed: {found}\n")
-                    return 2
-                sys.stderr.write(f"tools: {len(event['tools'])}, all of {_SERVER}\n")
-        return process.wait(timeout=_SECONDS)
+    with log.open("w", encoding="utf-8", newline="\n") as out:
+        return follow(command(claude, config), goal, work, out)
 
 
 if __name__ == "__main__":

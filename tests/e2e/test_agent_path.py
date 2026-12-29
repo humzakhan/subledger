@@ -173,6 +173,7 @@ def _read_holdout_report(scene: _Scene) -> None:
     reply = scene.server.request("resources/read", {"uri": uri})
     assert reply["error"]["data"]["code"] == "E_PRIVACY_REFUSED", reply
     answer = scene.server.call("eval_report", {"run": scene.run_id})
+    assert answer["data"]["report_path"] == f"runs/{scene.run_id}/report.json", answer
     assert "metrics" not in json.dumps(answer), answer
 
 

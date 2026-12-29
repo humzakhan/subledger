@@ -21,7 +21,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-04 | Plugin blocks | merged; review [R-28](../../reviews/R-28-s-m3-04.md) | `53740fc`, then the merge of `d44b818` | 105 passed at `d36dacd` in five test files; 62 passed in the plugin and chain files on the last merge |
 | S-M3-10 | Two-task chains | merged; review [R-27](../../reviews/R-27-s-m3-10.md) | `18f9b25` | 244 passed, 1 skipped in six test folders at `2f19388`; 31 passed in the three changed files at `e6e4935` |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
-| S-M3-11 | Agent session, GPU smoke | in progress | | |
+| S-M3-11 | Agent session, GPU smoke | merged; review [R-29](../../reviews/R-29-s-m3-11.md) | `feac600` | 11 passed at `0f4ddf4`; the reviewer ran 9 of them again |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
 
 ## Decisions during the build
@@ -58,9 +58,18 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The join (`ad4cd25`, merged as `eba316e`): 505 passed, 18 skipped, not GPU. A timeout and three import errors of the first run passed again
   alone. Review R-25 approved it. The pipeline blocks of SPEC-017 stay open work: if they make joined models, step reuse must cover siblings.
 - The first GPU run on the join, at `5ed9800`, gave 28 passed and 1 skipped (the 4B weights are not in the cache). It is repeated on the finished branch.
+- The affected tests on `18f9b25`: 412 passed, 1 skipped, 1 failed. The failing test expected that a chain can hold the new
+  `chain-unvetted` predictor. The test was wrong and is corrected with the merge of `d44b818`.
+- The live agent session (S-M3-11) built and scored a Match pipeline on its first try. The pipeline failed the gate. Review R-29.
+
+## Follow-ups, not built
+
+- Hold an MCP server to its starting project. Today a tool accepts the path of any project (R-29 F-29-02).
+- More refusal cases for an agent: a file outside the project, repeated scoring, a change to the scorer (R-29 F-29-04).
+- Tools that list tasks, datasets and source files. `data_profile`, `task_plan` and `improve_diagnose` refuse a Match task.
+- Split `api/pipelines.py`, and the MCP half of the slow test `test_req_018_05_local_only_output_names_no_class`.
+- Later imports into a Match task, and the pipeline blocks of SPEC-017.
 
 ## Open for the owner
 
-- Accept ADR-026, ADR-027 and ADR-028.
-- The affected tests on `18f9b25`: 412 passed, 1 skipped, 1 failed. The failing test expected that a chain can hold the new
-  `chain-unvetted` predictor. The test was wrong and is corrected with the merge of `d44b818`.
+- Accept ADR-026 to ADR-029.
