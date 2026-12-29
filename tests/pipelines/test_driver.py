@@ -4,6 +4,7 @@ All data is synthetic."""
 import contextlib
 import json
 import sys
+import traceback
 from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
@@ -275,6 +276,26 @@ def test_req_015_31_the_first_final_state_stays(run: _Run, monkeypatch: pytest.M
 
     assert run.cancel(grace_seconds=1) == (RunState.LOST, False)
     assert run.state() is RunState.LOST
+
+
+def test_req_015_31_a_failure_that_cannot_be_recorded_shows_no_message(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-31: a driver that dies is shown as `lost`. When it dies because the end of a failed
+    run cannot be written, the traceback in `driver.log` MUST NOT hold the message of the step."""
+    run_id = bench.new_run()
+    (bench.root / "runs" / run_id / "driver").mkdir()
+
+    def work() -> None:
+        raise ValueError(_ROW_TEXT)
+
+    def full_disk(*_: object) -> None:
+        raise OSError("no space")
+
+    monkeypatch.setattr(driver, "_end", full_disk)
+    with pytest.raises(OSError, match="no space") as caught:
+        driver.drive(bench.project, run_id, work, lambda: "{}")
+    assert _ROW_TEXT not in "".join(traceback.format_exception(caught.value))
 
 
 @pytest.mark.parametrize("end", [RunState.CANCELLED, RunState.LOST])

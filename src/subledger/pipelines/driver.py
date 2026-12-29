@@ -306,9 +306,11 @@ def drive(
                 check_cancel(run_dir)
                 return _publish(run_dir, measure())
             except Exception as err:  # noqa: BLE001 - every failure ends the run
-                asked = (run_dir / _HOME / _CANCEL_FILE).exists()
-                state = RunState.CANCELLED if asked else RunState.FAILED
-                return _end(run_dir, state, failure_reason(err))[0]
+                reason = failure_reason(err)
+            # Outside the `except`: an error raised in it would print the message of `err` too.
+            asked = (run_dir / _HOME / _CANCEL_FILE).exists()
+            state = RunState.CANCELLED if asked else RunState.FAILED
+            return _end(run_dir, state, reason)[0]
 
 
 def run_state(
