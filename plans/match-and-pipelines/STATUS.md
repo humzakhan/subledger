@@ -11,7 +11,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | building | | |
-| S-M3-05 | Match task and import | building | | |
+| S-M3-05 | Match task and import | built, in review | `d604bc4` on its branch | 321 passed, 1 failed (a ladder list to update) |
 | S-M3-06 | Match scorer | building stage A; stage B waits for 01, 05 | | |
 | S-M3-08 | Reranker trainer (CUDA) | building | | |
 | S-M3-02 | Discovery, errors, reuse | waits for 01 | | |
@@ -32,6 +32,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 
 - S-M3-08 starts before S-M3-07. It builds the trainer only. Pair building from cases and the reranker blocks move to S-M3-07.
 - S-M3-06 has two stages, so its pure metrics are built while S-M3-01 and S-M3-05 run.
+- S-M3-05 found that a later import could put early records of a sealed holdout case into train. A Match task therefore takes one
+  import only. Later imports need record keys in the protected store, which no slice builds yet.
 
 ## Open for the owner
 
