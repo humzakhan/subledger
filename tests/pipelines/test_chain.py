@@ -15,7 +15,7 @@ from subledger.backends.threshold import Decision
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import sha256_file
 from subledger.pipelines.builtin import apply as apply_family
-from subledger.pipelines.chain import CHAIN_FILE, freeze_chain
+from subledger.pipelines.chain import CHAIN_FILE, freeze_chain, load_chain_predictor
 from subledger.pipelines.types import (
     COMPARATORS,
     Block,
@@ -161,6 +161,19 @@ def test_req_015_06_the_loader_refuses_a_foreign_block(
 
     with pytest.raises(SubledgerError) as refused:
         load_predictor(chain)
+    assert refused.value.code is ErrorCode.E_VALIDATION
+
+
+def test_req_015_06_the_loader_refuses_steps_changed_after_the_check(tmp_path: Path) -> None:
+    """The steps are read again after the directory was verified, so they are compared again."""
+    chain = _freeze(tmp_path, block=apply_family.BLOCKS[0])
+    manifest = verify_manifest(chain)
+    load_chain_predictor(chain, manifest)
+    path = chain / CHAIN_FILE
+    path.write_bytes(path.read_bytes() + b" ")  # still a valid chain file
+
+    with pytest.raises(SubledgerError) as refused:
+        load_chain_predictor(chain, manifest)
     assert refused.value.code is ErrorCode.E_VALIDATION
 
 

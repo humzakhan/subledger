@@ -35,7 +35,7 @@ from subledger.backends.predictions import (
 from subledger.backends.registry import load_predictor, read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
-from subledger.core.ids import canonical_json, sha256_file
+from subledger.core.ids import canonical_json, sha256_bytes, sha256_file
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin import apply as apply_family
 from subledger.pipelines.builtin import assign as assign_family
@@ -226,10 +226,14 @@ def _invalid() -> SubledgerError:
 
 def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> ChainPredictor:
     """Build the predictor of a verified chain directory."""
-    if CHAIN_FILE not in {entry.path for entry in manifest.files}:
+    hashes = {entry.path: entry.sha256 for entry in manifest.files}
+    if CHAIN_FILE not in hashes:
         raise _invalid()
     try:
-        chain = _ChainFile.model_validate_json((artifact_dir / CHAIN_FILE).read_bytes())
+        content = (artifact_dir / CHAIN_FILE).read_bytes()
+        if sha256_bytes(content) != hashes[CHAIN_FILE]:  # changed since the directory was verified
+            raise _invalid()
+        chain = _ChainFile.model_validate_json(content)
     except (OSError, ValidationError) as err:
         raise _invalid() from err
     listed = {member.name: member for member in manifest.members}

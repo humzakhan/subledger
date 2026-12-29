@@ -17,7 +17,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-02 | Discovery, errors, reuse | merged; review [R-22](../../reviews/R-22-s-m3-02.md) | `d9cb18c` | 431 passed, 15 skipped at `4a54aba`, with slow and e2e |
 | S-M3-03 | Background runs, GPU Classify | done, waits for the join; review [R-26](../../reviews/R-26-s-m3-03.md) | `7bb1ecf` on its branch | 457 passed, 15 skipped, 1 failed at `6582470` (guard list, fixed at `21cdba1`); affected tests again at `daa083d` and `7bb1ecf`. GPU: both real pipeline cases passed |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
-| S-M3-13 | Scorer hooks for chains | done at `f415b5f`; it merges with the join; review [R-23](../../reviews/R-23-s-m3-13.md) | `f415b5f` on its branch | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
+| S-M3-13 | Scorer hooks for chains | merged with the join; reviews [R-23](../../reviews/R-23-s-m3-13.md), [R-25](../../reviews/R-25-join.md) | `eba316e` | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
 | S-M3-04 | Plugin blocks | built; review and last tests in progress | `9bdc7e6` on its branch | 162 of 215 tests run, no failure |
 | S-M3-10 | Two-task chains | built; review in progress | `2f19388` on its branch | 244 passed, 1 skipped in six test folders |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
@@ -55,6 +55,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The example task `match-transfers` now allows 3,072 MB. Its own reranker example needs 2,273 MB, and V10 now refuses less.
 - The review of the join with `main` and the accuracy loop found that the loop's target check names classes of a `local_only` task.
   `5ed9800` removes them on the join branch. No name may show without the owner's word and an ADR.
+- The join (`ad4cd25`, merged as `eba316e`): 505 passed, 18 skipped, not GPU. A timeout and three import errors of the first run passed again
+  alone. Review R-25 approved it. The pipeline blocks of SPEC-017 stay open work: if they make joined models, step reuse must cover siblings.
 - The first GPU run on the join, at `5ed9800`, gave 28 passed and 1 skipped (the 4B weights are not in the cache). It is repeated on the finished branch.
 
 ## Open for the owner
