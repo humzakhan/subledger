@@ -3,14 +3,18 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pyarrow.parquet
 import pytest
 
+from subledger.api import pipelines as pipelines_module
 from subledger.backends.base import verify_manifest
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.registry import load_predictor
 from subledger.backends.rows import read_rows
+from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.jobs.store import JOB_SPEC_FILE
 from subledger.scoring import console
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import promote
@@ -80,3 +84,43 @@ def test_req_015_02_equals_run_start(locked: Callable[..., LockedProject]) -> No
     rows = read_rows(composed / "inputs" / "dev.parquet", "category", ["alpha", "bravo"])
     inputs = [row.inputs for row in rows]
     assert load_predictor(chain).predict(inputs) == load_predictor(single).predict(inputs)
+
+
+def test_req_015_02_the_step_config_and_the_file_seed_reach_the_jobs(
+    locked: Callable[..., LockedProject],
+) -> None:
+    """REQ-015-02: "the same seed and settings" are those of the pipeline file."""
+    project = locked()
+    content: dict[str, Any] = document(project.dataset_id)
+    content["seed"] = 7
+    content["steps"]["model"]["config"] = {"c_milli": 5, "n_features_log2": 8}
+    result = project.run("pipeline", "run", "--file", str(write_pipeline(project.root, content)))
+    assert result.code == 0, result.stdout
+    run_dir = project.root / "runs" / result.envelope["data"]["run_id"]
+
+    lock = json.loads((run_dir / "pipeline.lock.json").read_bytes())
+    jobs = project.root / ".subledger" / "jobs"
+    [job_id] = lock["steps"]["model"]["job_ids"]
+    spec = json.loads((jobs / job_id / JOB_SPEC_FILE).read_bytes())
+    assert (spec["params"]["c_milli"], spec["params"]["n_features_log2"]) == (5, 8)
+    assert spec["seed"] == 7
+    assert json.loads((run_dir / "config.json").read_bytes())["seed"] == 7
+    assert verify_manifest(run_dir / "artifacts" / "chain").seeds == {"seed": 7}
+
+
+def test_req_015_01_a_failed_run_is_recorded(
+    locked: Callable[..., LockedProject], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-01: a run that fails keeps its folder and says why in `failed.json`."""
+    project = locked()
+
+    def fail(*_: object, **__: object) -> None:
+        raise SubledgerError(ErrorCode.E_JOB_FAILED, "Synthetic failure.")
+
+    monkeypatch.setattr(pipelines_module, "execute", fail)
+    path = write_pipeline(project.root, document(project.dataset_id))
+    result = project.run("pipeline", "run", "--file", str(path))
+
+    assert result.error_code == "E_JOB_FAILED", result.stdout
+    [run_dir] = (project.root / "runs").glob("run_*")
+    assert json.loads((run_dir / "failed.json").read_bytes()) == {"code": "E_JOB_FAILED"}

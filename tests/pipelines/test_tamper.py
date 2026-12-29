@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from subledger.backends.base import MANIFEST_FILE, ArtifactManifest
+from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.core.ids import sha256_file
 from subledger.scoring import console
@@ -69,11 +69,17 @@ def _rewrite_member(run_dir: Path) -> Undo:
     undo_file = _edit_file(run_dir)
     manifest = ArtifactManifest.model_validate_json(saved)
     files = [
-        entry.model_copy(update={"sha256": sha256_file(directory / entry.path)})
+        entry.model_copy(
+            update={
+                "sha256": sha256_file(directory / entry.path),
+                "bytes": (directory / entry.path).stat().st_size,
+            }
+        )
         for entry in manifest.files
     ]
     content = manifest.model_copy(update={"files": files}).model_dump(mode="json")
     (directory / MANIFEST_FILE).write_text(json.dumps(content), "utf-8")
+    verify_manifest(directory)  # the member agrees with itself: only the chain can refuse it
 
     def undo() -> None:
         undo_file()

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from subledger.api import pipelines as pipelines_module
+from subledger.backends.base import BackendProtocol
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.surfaces.mcp_calls import call_tool
 from subledger.surfaces.mcp_manifest import TOOLS
@@ -62,4 +64,25 @@ def test_req_015_08_an_agent_session_reads_project_files_only(
         for command in ("check", "run"):
             refused = project.run("pipeline", command, "--file", str(path))
             assert refused.error_code == "E_VALIDATION", refused.stdout
+    assert not list((project.root / "runs").glob("run_*"))
+
+
+def test_req_015_08_a_backend_that_sends_data_away_is_refused(
+    locked: Callable[..., LockedProject], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `local_only` task is refused by `pipeline run` itself, before any run is created."""
+    project = locked(privacy_class="local_only")
+    path = write_pipeline(project.root, document(project.dataset_id))
+    real = pipelines_module.load_backend
+
+    def leaving(name: str, *, project_root: Path) -> BackendProtocol:
+        backend = real(name, project_root=project_root)
+        capabilities = backend.capabilities().model_copy(update={"data_leaves_machine": True})
+        monkeypatch.setattr(backend, "capabilities", lambda: capabilities)
+        return backend
+
+    monkeypatch.setattr(pipelines_module, "load_backend", leaving)
+    result = project.run("pipeline", "run", "--file", str(path))
+
+    assert result.error_code == "E_PRIVACY_REFUSED", result.stdout
     assert not list((project.root / "runs").glob("run_*"))

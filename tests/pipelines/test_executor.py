@@ -56,6 +56,7 @@ def _block(name: str, ports: dict[str, Use], phase: str, seen: dict[str, object]
         context: BlockContext, _config: BaseModel, inputs: Mapping[str, object]
     ) -> dict[str, object]:
         seen.update({port: expect(inputs, port, Table).records for port in ports})
+        seen[f"context of {context.step}"] = context.rows.records
         return {"out": context.rows}
 
     def apply(
@@ -91,6 +92,12 @@ def test_req_015_04_ports_receive_their_role(tmp_path: Path) -> None:
             {"rows": ("source", "out")},
         ),
         CheckedStep(
+            "peek",
+            _block("test.peek", {"unlabelled": "apply"}, "fit", seen),
+            NoConfig(),
+            {"unlabelled": ("source", "out")},
+        ),
+        CheckedStep(
             "after",
             _block("test.after", {"output": "apply"}, "freeze", seen),
             NoConfig(),
@@ -106,6 +113,11 @@ def test_req_015_04_ports_receive_their_role(tmp_path: Path) -> None:
     assert seen["train"] == _ROWS[:2]
     assert seen["dev"] == _ROWS[2:]
     assert seen["apply"] == [row.values for row in _ROWS]
+    unlabelled = seen["unlabelled"]  # an `apply` port straight on the labelled source rows
+    assert isinstance(unlabelled, tuple)
+    assert [(r.row_id, r.label) for r in unlabelled] == [("r1", None), ("r2", None), ("r3", None)]
+    assert seen["context of source"] == _ROWS  # no other block is handed the rows
+    assert [seen[f"context of {step}"] for step in ("fit", "peek", "after")] == [(), (), ()]
     output = seen["output"]
     assert isinstance(output, tuple)
     assert [(r.row_id, r.label) for r in output] == [("r1", None), ("r2", None), ("r3", None)]

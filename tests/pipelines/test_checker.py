@@ -1,6 +1,7 @@
 """The whole file is checked before anything trains. All data is synthetic."""
 
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from typing import Any
 
 import pytest
@@ -173,3 +174,136 @@ def test_req_015_03_all_faults_are_returned(locked: Callable[..., LockedProject]
         errors = result.envelope["errors"]
         assert sorted(error["message"].partition(" ")[0] for error in errors) == ["V1", "V12", "V2"]
     assert not list((project.root / "runs").glob("run_*"))
+
+
+def _rename(content: dict[str, Any], old: str, new: str) -> None:
+    """Rename a step, and every reference to it."""
+    steps: dict[str, Any] = content["steps"]
+    content["steps"] = {new if name == old else name: step for name, step in steps.items()}
+    for step in content["steps"].values():
+        wiring: dict[str, str] = step.get("in", {})
+        for port, ref in wiring.items():
+            source, _, output = ref.partition(".")
+            if source == old:
+                wiring[port] = f"{new}.{output}"
+
+
+def test_req_015_03_certain_faults_survive_an_unknown_block() -> None:
+    """REQ-015-03: an unknown block hides no V3 or V8 fault that is certain."""
+    content: dict[str, Any] = document()
+    content["steps"]["model"]["uses"] = "train.nothing@1"
+    content["steps"]["spare"] = {
+        "uses": "apply.classifier@1",
+        "in": {"rows": "rows.rows", "model": "model.model"},
+    }
+    del content["steps"]["chain"]["in"]["baselines"]
+    assert sorted(_faults(content)) == [
+        "V1 /steps/model/uses",
+        "V3 /steps/baselines",
+        "V3 /steps/spare",
+        "V8 /steps/chain/in/baselines",
+    ]
+
+
+def test_req_015_03_an_unknown_or_badly_named_chain_is_not_called_missing() -> None:
+    """REQ-015-03: what such a step takes still counts, and it may be the chain."""
+    content: dict[str, Any] = document()
+    content["steps"]["chain"]["uses"] = "chain.nothing@1"
+    assert _faults(content) == ["V1 /steps/chain/uses"]
+    content = document()
+    _rename(content, "chain", "Chain")
+    assert _faults(content) == ["V1 /steps/Chain"]
+
+
+def test_req_015_03_a_threshold_fault_survives_an_unknown_source() -> None:
+    """REQ-015-03: fitted on another step's output, whatever that unknown step gives."""
+    content: dict[str, Any] = document()
+    content["steps"]["other"] = {"uses": "apply.nothing@1", "in": {"model": "model.model"}}
+    content["steps"]["threshold"]["in"]["output"] = "other.predictions"
+    assert sorted(_faults(content)) == [
+        "V1 /steps/other/uses",
+        "V8 /steps/chain/in/threshold",
+    ]
+
+
+def _unreadable_in(content: dict[str, Any]) -> None:
+    content["steps"]["chain"]["in"] = "baselines.models"
+
+
+def _misspelt_in(content: dict[str, Any]) -> None:
+    content["steps"]["chain"]["inn"] = content["steps"]["chain"].pop("in")
+
+
+def _bad_reference(content: dict[str, Any]) -> None:
+    content["steps"]["chain"]["in"]["baselines"] = "baselines"
+
+
+def _unreadable_step(content: dict[str, Any]) -> None:
+    content["steps"]["chain"] = "chain.freeze@1"
+
+
+@pytest.mark.parametrize("edit", [_unreadable_step, _unreadable_in, _misspelt_in, _bad_reference])
+def test_req_015_03_unreadable_wiring_reports_no_unused_output(edit: Edit) -> None:
+    content: dict[str, Any] = document()
+    edit(content)
+    assert not [fault for fault in _faults(content) if fault.startswith("V3")]
+
+
+def test_req_015_03_a_repeated_wiring_key_reports_no_unused_output() -> None:
+    text = yaml.safe_dump(document(), sort_keys=False).replace(
+        "      baselines: baselines.models\n",
+        "      baselines: baselines.models\n      baselines: model.model\n",
+    )
+    with pytest.raises(OpFailure) as refused:
+        check_pipeline(read_document(text.encode()), Shape.CLASSIFY, BUILTIN_BLOCKS)
+    faults = [item.message.partition(": ")[0] for item in refused.value.errors]
+    assert "V1 /steps/chain/in/baselines" in faults
+    assert not [fault for fault in faults if fault.startswith("V3")]
+
+
+@pytest.mark.parametrize("value", ["!!int ''", "!!bool x", "!!float ''", "!!timestamp foo"])
+def test_req_015_03_a_bad_tagged_value_is_refused(value: str) -> None:
+    with pytest.raises(OpFailure) as refused:
+        read_document(f"seed: {value}\n".encode())
+    assert [item.code for item in refused.value.errors] == [ErrorCode.E_PIPELINE_INVALID]
+
+
+def test_req_015_03_a_merge_key_is_refused() -> None:
+    """A merge would hide the second `seed`."""
+    text = "<<: {seed: 1}\nseed: 2\n" + yaml.safe_dump(document())
+    with pytest.raises(OpFailure) as refused:
+        read_document(text.encode())
+    assert refused.value.errors[0].code == ErrorCode.E_PIPELINE_INVALID
+    assert "merge" in refused.value.errors[0].message
+
+
+@pytest.mark.parametrize("name", ["con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"])
+def test_req_015_03_a_device_name_is_refused(name: str) -> None:
+    content: dict[str, Any] = document()
+    _rename(content, "output", name)
+    assert _faults(content) == [f"V1 /steps/{name}"]
+
+
+@pytest.mark.parametrize(
+    "name", ["majority", "keyword_rules", "payee_lookup", "tfidf_logreg", "chain"]
+)
+def test_req_015_03_a_reserved_step_name_is_refused(name: str) -> None:
+    content: dict[str, Any] = document()
+    _rename(content, "chain", "last")
+    _rename(content, "model", name)
+    assert _faults(content) == [f"V1 /steps/{name}"]
+
+
+def test_req_015_03_a_second_source_of_rows_is_refused() -> None:
+    content: dict[str, Any] = document()
+    content["steps"]["more"] = deepcopy(content["steps"]["rows"])
+    content["steps"]["threshold"]["in"]["dev"] = "more.rows"
+    assert _faults(content) == ["V5 /steps/rows"]  # the later of the two in run order
+
+
+def test_req_015_03_the_ngram_setting_has_a_limit() -> None:
+    content: dict[str, Any] = document()
+    content["steps"]["model"]["config"] = {"ngram_max": 6}
+    assert _faults(content) == ["V1 /steps/model/config/ngram_max"]
+    content["steps"]["model"]["config"] = {"ngram_max": 5}
+    check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, _BLOCKS)
