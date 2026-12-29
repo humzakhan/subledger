@@ -14,8 +14,12 @@ refuses any run that has not finished. Nothing here writes the state of a step.
 
 import contextlib
 import json
+import logging
+import os
+import sys
 import threading
 import time
+import warnings
 from collections.abc import Callable, Generator, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
@@ -64,6 +68,7 @@ _LOCK_SECONDS: Final = 30.0
 _POLL_SECONDS: Final = 0.05
 # Longer than the grace a job gets and than the time a silent driver takes to be `lost`.
 _CANCEL_SECONDS: Final = 45.0
+_MAX_BACKGROUND: Final = 4  # active background runs of one project
 
 
 class RunState(StrEnum):
@@ -170,6 +175,59 @@ def _end_process(run_dir: Path) -> None:
         terminate_tree(beat[0], is_running=lambda: is_locked(lock), grace_seconds=0)
 
 
+def _active_background(project: Project) -> int:
+    return sum(
+        _background(record.run_dir)
+        and run_state(project, record.run_id) in (RunState.QUEUED, RunState.RUNNING)
+        for record in RunStore(project).list()
+    )
+
+
+@contextlib.contextmanager
+def background_slot(project: Project) -> Generator[None]:
+    """Hold while you create and start a background run, so that two callers cannot both take
+    the last place."""
+    lock = project.root / "runs" / ".background.lock"
+    lock.parent.mkdir(exist_ok=True)
+    with hold_lock(lock, wait_seconds=_LOCK_SECONDS) as taken:
+        if not taken:
+            raise SubledgerError(ErrorCode.E_PROJECT_LOCKED, "Another run is being started.")
+        if _active_background(project) >= _MAX_BACKGROUND:
+            raise SubledgerError(
+                ErrorCode.E_BACKEND_TRANSIENT,
+                f"{_MAX_BACKGROUND} background runs of this project are active already.",
+                hint="Wait for one to end, or stop one with `pipeline cancel`, then try again.",
+            )
+        yield
+
+
+@contextlib.contextmanager
+def _silenced() -> Generator[None]:
+    """Send what a library prints, warns or logs nowhere: it can quote a row, and `driver.log`
+    is a file. The CLI does the same."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = [os.dup(1), os.dup(2)]
+    disabled = logging.root.manager.disable
+    try:
+        with open(os.devnull, "w", encoding="utf-8") as null:  # noqa: PTH123 - a device
+            os.dup2(null.fileno(), 1)
+            os.dup2(null.fileno(), 2)
+            logging.disable(logging.CRITICAL)
+            with (
+                contextlib.redirect_stdout(null),
+                contextlib.redirect_stderr(null),
+                warnings.catch_warnings(),
+            ):
+                warnings.simplefilter("ignore")
+                yield
+    finally:
+        logging.disable(disabled)
+        for target, descriptor in enumerate(saved, start=1):
+            os.dup2(descriptor, target)
+            os.close(descriptor)
+
+
 def check_cancel(run_dir: Path) -> None:
     """`E_JOB_CANCELLED` once no more work of the run may start."""
     if (run_dir / _HOME / _CANCEL_FILE).exists() or _ended(run_dir) is not None:
@@ -241,7 +299,7 @@ def drive(
     with hold_lock(run_dir / _HOME / _DRIVER_LOCK) as taken:
         if not taken:
             raise SubledgerError(ErrorCode.E_INTERNAL, "Another driver has this run.")
-        with beating(run_dir / _HOME), _stopping_jobs(project, run_id, run_dir):
+        with beating(run_dir / _HOME), _stopping_jobs(project, run_id, run_dir), _silenced():
             try:
                 check_cancel(run_dir)
                 work()

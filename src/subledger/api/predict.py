@@ -212,6 +212,10 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     else:
         record = run_of_task(project, spec.name, request.run)
         rung = str(record.config["serving_rung"])
+        # A pipeline run writes its metrics last: without them its artifacts are not a result.
+        if "pipeline_hash" in record.config and not (record.run_dir / "dev_metrics.json").is_file():
+            message = "This pipeline run did not finish."
+            raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, message)
     inputs = _parse(request, project.root, project.protected().root)
     match = spec.shape is Shape.MATCH
     records = _validate_cases(inputs, spec.input_schema) if match else []

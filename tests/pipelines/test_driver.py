@@ -14,11 +14,14 @@ from pathlib import Path
 import pytest
 
 from subledger.api import pipelines as pipelines_module
+from subledger.api import predict as predict_module
+from subledger.api.predict import PredictRequest
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.proc import hold_lock, is_locked, terminate_tree
 from subledger.backends.registry import load_backend
 from subledger.core import ErrorCode, SubledgerError
+from subledger.core.errors import RETRYABLE_CODES
 from subledger.jobs import store
 from subledger.jobs.models import JobState
 from subledger.jobs.runner import SubprocessRunner
@@ -39,7 +42,7 @@ pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 _ROW_TEXT = "SECRET ROW TEXT"
 # A driver whose work is two stand-in steps, each held until `<project>/<name>.go` exists.
 _DRIVER = """
-import sys, time
+import logging, os, sys, time, warnings
 from pathlib import Path
 from subledger.jobs.service import wait_job
 from subledger.pipelines import driver
@@ -54,6 +57,14 @@ def hold(name):
         time.sleep(0.01)
 
 def work():
+    if (root / "noisy").exists():
+        text = "SECRET ROW TEXT"
+        print(text, flush=True)
+        print(text, file=sys.stderr, flush=True)
+        warnings.warn(text)
+        logging.getLogger("library").error(text)
+        os.write(1, text.encode())  # as native code does
+        os.write(2, text.encode())
     if job_id != "-":
         wait_job(project, job_id, timeout_s=None)
     for name in ("first", "second"):
@@ -204,6 +215,26 @@ def _failed_step_leaves_no_message(run: _Run) -> None:
             assert _ROW_TEXT not in path.read_text("utf-8")
 
 
+def _a_silent_driver_is_ended(run: _Run) -> None:
+    run.go("boot")
+    run.start()
+    run.reached("first")  # alive, and held here for ever
+    lock = run.directory / "driver" / "driver.lock"
+    later = store.now() + timedelta(seconds=90)
+    assert driver.run_state(run.bench.project, run.run_id, now=lambda: later) is RunState.LOST
+    until(lambda: not is_locked(lock), 30)
+
+
+def _library_noise_stays_out_of_the_log(run: _Run) -> None:
+    run.go("boot", "first", "second")
+    run.file("noisy").touch()
+    run.start()
+    lock = run.directory / "driver" / "driver.lock"
+    until(lambda: run.state() is RunState.DONE and not is_locked(lock))
+    assert _ROW_TEXT not in (run.directory / "driver" / "driver.log").read_text("utf-8")
+    (run.directory / "dev_metrics.json").unlink()  # the one case that ends as done
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -214,6 +245,8 @@ def _failed_step_leaves_no_message(run: _Run) -> None:
         _cancel_a_driver_that_does_not_answer,
         _killed_driver_is_lost,
         _failed_step_leaves_no_message,
+        _a_silent_driver_is_ended,
+        _library_noise_stays_out_of_the_log,
     ],
 )
 def test_req_015_31_cancel_and_lost_driver(case: Callable[[_Run], None], run: _Run) -> None:
@@ -242,6 +275,47 @@ def test_req_015_31_the_first_final_state_stays(run: _Run, monkeypatch: pytest.M
 
     assert run.cancel(grace_seconds=1) == (RunState.LOST, False)
     assert run.state() is RunState.LOST
+
+
+@pytest.mark.parametrize("end", [RunState.CANCELLED, RunState.LOST])
+def test_req_015_31_a_run_ended_while_measuring_publishes_nothing(
+    bench: Bench, end: RunState
+) -> None:
+    """REQ-015-31: `pipeline.cancel` MUST stop the run, and a lost driver is shown as `lost`.
+    Both hold when they come while the dev metrics are being made."""
+    run_id = bench.new_run()
+    directory = bench.root / "runs" / run_id
+    (directory / "driver").mkdir()
+
+    def measure() -> str:
+        if end is RunState.LOST:
+            driver._end(directory, end)  # what another reader records
+        else:
+            (directory / "driver" / "cancel").touch()
+        return "{}"
+
+    assert driver.drive(bench.project, run_id, lambda: None, measure) is end
+    assert not (directory / "dev_metrics.json").exists()
+
+
+def test_req_015_31_four_background_runs_at_most(bench: Bench) -> None:
+    """REQ-015-31: a background run is one that can be cancelled. At most four of a project are
+    active: the fifth is refused, and can be tried again."""
+    with driver.attended(bench.root / "runs" / bench.new_run()):  # a foreground run: not counted
+        runs = [bench.root / "runs" / bench.new_run() for _ in range(4)]
+        for directory in runs:
+            with driver.background_slot(bench.project):
+                driver._announce(directory, background=True)
+
+        with pytest.raises(SubledgerError) as caught, driver.background_slot(bench.project):
+            pytest.fail("a fifth run got a place")
+
+        assert caught.value.code is ErrorCode.E_BACKEND_TRANSIENT
+        assert caught.value.code in RETRYABLE_CODES
+        assert "pipeline cancel" in (caught.value.hint or "")
+        driver._end(runs[0], RunState.CANCELLED)
+        with driver.background_slot(bench.project):
+            pass
 
 
 def test_req_015_31_driver_that_cannot_start(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -401,6 +475,8 @@ def test_req_015_30_the_driver_runs_the_shown_plan(
     assert made.show(run_id)[0] == "failed"
     failed = json.loads((made.directory(run_id) / "failed.json").read_bytes())
     assert failed == {"code": "E_PLAN_STALE"}
+    shown = made.made.run("pipeline", "show", "--run", run_id).envelope["data"]
+    assert shown["error_code"] == "E_PLAN_STALE"
     assert not (made.directory(run_id) / "artifacts").exists()
 
 
@@ -423,6 +499,49 @@ def test_req_015_31_pipeline_cancel_stops_a_background_run(made: _Project) -> No
     refused = made.made.run("pipeline", "cancel", "--run", made.run())
     [error] = refused.envelope["errors"]
     assert (error["code"], "--background" in error["hint"]) == ("E_VALIDATION", True)
+
+
+def test_req_015_31_a_run_cancelled_while_measuring_is_not_used(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-31: a cancelled run is never evaluated, and predicts nothing, even with every
+    artifact written."""
+    argv = _driven_here(monkeypatch)
+    real = pipelines_module.rung_metrics
+
+    def cancel_then_measure(spec: TaskSpec, rung: str, artifacts: Path, dev: Path) -> object:
+        (artifacts.parent.parent / "driver" / "cancel").touch()
+        return real(spec, rung, artifacts, dev)
+
+    monkeypatch.setattr(pipelines_module, "rung_metrics", cancel_then_measure)
+    run_id = made.run("--background")
+    pipelines_module.drive_run(argv[0])
+
+    def never(_: Path) -> None:
+        pytest.fail("an artifact was loaded")
+
+    monkeypatch.setattr(predict_module, "load_predictor", never)
+    assert made.show(run_id)[0] == "cancelled"
+    assert (made.directory(run_id) / "artifacts" / "chain").is_dir()
+    assert made.scored(run_id) == "E_JOB_NOT_FINISHED"
+    request = PredictRequest(task=TASK, run=run_id, input="{}", project=made.made.root)
+    with pytest.raises(SubledgerError) as caught:
+        predict_module.run_predict(request)
+    assert caught.value.code is ErrorCode.E_JOB_NOT_FINISHED
+
+
+def test_req_015_31_a_fifth_background_run_is_not_created(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-31: at most four background runs of a project are active at once."""
+    _driven_here(monkeypatch)
+    for _ in range(4):
+        made.run("--background")
+
+    refused = made.made.run("pipeline", "run", "--file", made.pipeline, "--background")
+
+    assert refused.error_code == "E_BACKEND_TRANSIENT"
+    assert len(list((made.made.root / "runs").glob("run_*"))) == 4
 
 
 def test_req_015_31_a_cancel_stops_before_a_copied_step(

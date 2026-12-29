@@ -72,6 +72,7 @@ from subledger.pipelines.discovery import PIPELINE_FILE, block_list, block_show
 from subledger.pipelines.driver import (
     RunState,
     attended,
+    background_slot,
     cancel_run,
     check_cancel,
     drive,
@@ -160,6 +161,7 @@ class PipelineCancelResult(BaseModel):
 
 class PipelineStateResult(PipelineShowResult):
     state: str  # "queued", "running", "done", "failed", "cancelled" or "lost"
+    error_code: str | None = None  # of a failed run: the code only, never a message
 
 
 class _Shown(BaseModel):
@@ -589,6 +591,15 @@ def _record_failure(record: RunRecord, err: Exception) -> None:
     )
 
 
+class _Failure(BaseModel):
+    code: str
+
+
+def _error_code(record: RunRecord) -> str | None:
+    path = record.run_dir / "failed.json"
+    return _Failure.model_validate_json(path.read_bytes()).code if path.is_file() else None
+
+
 def _started(ready: _Ready, record: RunRecord, done: _Done | None) -> OpResult[BaseModel]:
     """The result of `pipeline.run`. With `done` None the run goes on in the background."""
     selection = ready.selection
@@ -673,10 +684,12 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
     steps, plan_hash = _plan(ready) if request.background or request.plan_hash else ([], "")
     if request.plan_hash is not None and plan_hash != request.plan_hash:
         raise _stale()
-    record = _create(ready, backend)
     if request.background:
-        _in_background(ready, record, steps, plan_hash)
+        with background_slot(ready.project):
+            record = _create(ready, backend)
+            _in_background(ready, record, steps, plan_hash)
         return _started(ready, record, None)
+    record = _create(ready, backend)
     with attended(record.run_dir):
         try:
             done = _execute(ready, record, lambda: None)
@@ -725,6 +738,7 @@ def show(request: PipelineShowRequest) -> OpResult[BaseModel]:
             task=record.task,
             pipeline_hash=str(record.config["pipeline_hash"]),
             steps=steps,
+            error_code=_error_code(record) if state is RunState.FAILED else None,
         ),
         run_id=record.run_id,
     )

@@ -43,3 +43,20 @@ def test_req_015_34_text_equals_file(locked: Callable[..., LockedProject]) -> No
 
     ran = _call("pipeline_run", {**base, "text": text, "plan_hash": from_file["plan_hash"]})
     assert ran["errors"] == [], ran
+
+
+def test_req_015_34_a_hostile_text_is_bounded(locked: Callable[..., LockedProject]) -> None:
+    """REQ-015-34: a pipeline sent as text or as a file is refused without unbounded work: the
+    nesting depth and the number of returned faults have limits."""
+    project = locked()
+    base: dict[str, object] = {"project": str(project.root)}
+    deep = "steps: " + "[" * 20_000
+    wide = "schema_version: 1\n" + "".join(f"k{index}: 1\n" for index in range(400))
+    path = project.root / "hostile.yaml"
+
+    for text, faults in ((deep, 1), (wide, 50)):
+        path.write_text(text, "utf-8")
+        for source in ({"text": text}, {"file": str(path)}):
+            errors = _call("pipeline_check", {**base, **source})["errors"]
+            assert len(errors) == faults
+            assert {error["code"] for error in errors} == {"E_PIPELINE_INVALID"}
