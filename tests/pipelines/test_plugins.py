@@ -496,7 +496,7 @@ _WIRED: Final = """
 from dataclasses import replace
 
 from subledger.pipelines.types import Port
-from subledger.testing.fake_block import TRAIN
+from subledger.testing.fake_block import SOFTEN, TRAIN
 
 
 def block(name, inputs, output, kind):
@@ -523,7 +523,17 @@ COMPARATORS = block(
     "models",
     "models@1",
 )
-ROWS = block("bad.rows", {"rows": Port(accepts=["rows@1"], use="tune")}, "rows", "rows@1")
+# an apply step: the core puts the labels back on its rows for the port that reads them
+update = {
+    "name": "bad.rows",
+    "inputs": {"rows": Port(accepts=["rows@1"], use="apply")},
+    "outputs": {"rows": "rows@1"},
+}
+ROWS = replace(
+    SOFTEN,
+    descriptor=SOFTEN.descriptor.model_copy(update=update),
+    apply=lambda config, models, table: [dict(row) for row in table],
+)
 """
 
 # case: (the plugin step, its inputs, the step and port that read it, the chain's predictor)
@@ -877,4 +887,5 @@ def test_req_015_41_a_malformed_file_of_entry_points_stops_nothing(
     run_id = _run(project, path)["data"]["run_id"]
     row = '{"date":"2025-01-01","description":"ash memo"}'
     served = project.run("predict", "run", "--task", TASK, "--run", run_id, "--input", row)
-    assert served.code == 0, served.stdout
+    assert served.code in (0, 6), served.stdout  # served; the row may need review
+    assert served.envelope["data"]["n_items"] == 1
