@@ -4,11 +4,13 @@ import json
 import logging
 import warnings
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
+import subledger
 from subledger.scoring.models import COMPARATORS, Report, ScoringFailure
 from subledger.scoring.report import read_report, render_markdown, report_id_for, scorer_hash
 from subledger.testing.leakscan import scan
@@ -122,6 +124,11 @@ def test_req_007_29_tier_and_scorer_hash_stamped(make_bench: Callable[..., Bench
     assert _report(make_bench(carved=True)).tier == "T1"
     assert report.scorer_hash == scorer_hash()
     assert len(report.scorer_hash) == 64
+    package = Path(subledger.__file__).parent
+    hashed = sorted((package / "scoring").glob("*.py"), key=lambda path: path.name)
+    shared = ("backends/threshold.py", "backends/links.py", "shapes/classify.py", "shapes/match.py")
+    hashed += [package / name for name in shared]
+    assert report.scorer_hash == sha256(b"".join(path.read_bytes() for path in hashed)).hexdigest()
     first = (bench.run_dir / "report.md").read_text("utf-8").splitlines()[0]
     assert report.tier in first
     assert "an agent in the loop is not isolated from the holdout" in first
