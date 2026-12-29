@@ -2,7 +2,7 @@
 
 from contextlib import closing
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from subledger.core.errors import ErrorCode, SubledgerError
 
@@ -16,7 +16,10 @@ __all__ = [
     "charge_quota",
     "record_report_id",
     "recorded_evaluation",
+    "refuse_used_up",
 ]
+
+_USED: Final = "SELECT COUNT(*) FROM holdout_evals WHERE task = ? AND holdout_hash = ?"
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,21 +62,30 @@ def recorded_evaluation(store: "ProtectedStore", charge: Charge) -> Recorded | N
     return None if row is None else Recorded(report_id=str(row[0]), n_prior=int(row[1]))
 
 
+def _used_up() -> SubledgerError:
+    return SubledgerError(ErrorCode.E_HOLDOUT_QUOTA, "The holdout evaluation quota is used up.")
+
+
+def refuse_used_up(store: "ProtectedStore", charge: Charge) -> None:
+    """Refuse a used-up quota by a count alone, so that no later check can read a holdout row
+    without a charge (REQ-007-03). `charge_quota` repeats the test in its own transaction."""
+    quota = store.controls().holdout_eval_quota
+    with closing(store.connect()) as db:
+        used = db.execute(_USED, (charge.task, charge.holdout_hash)).fetchone()[0]
+    if used >= quota:
+        raise _used_up()
+
+
 def charge_quota(store: "ProtectedStore", charge: Charge, ts: str) -> Charged:
     """Check the quota and insert the row in one transaction, before the holdout is read."""
     quota = store.controls().holdout_eval_quota
     with closing(store.connect()) as db:
         db.isolation_level = None
         db.execute("BEGIN IMMEDIATE")
-        used = db.execute(
-            "SELECT COUNT(*) FROM holdout_evals WHERE task = ? AND holdout_hash = ?",
-            (charge.task, charge.holdout_hash),
-        ).fetchone()[0]
+        used = db.execute(_USED, (charge.task, charge.holdout_hash)).fetchone()[0]
         if used >= quota:
             db.execute("ROLLBACK")
-            raise SubledgerError(
-                ErrorCode.E_HOLDOUT_QUOTA, "The holdout evaluation quota is used up."
-            )
+            raise _used_up()
         seq = db.execute(
             "INSERT INTO holdout_evals(task, run_id, ts, spec_hash, holdout_hash, scorer_hash,"
             " report_id) VALUES (?, ?, ?, ?, ?, ?, '')",

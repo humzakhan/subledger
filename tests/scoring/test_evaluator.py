@@ -9,6 +9,7 @@ from pydantic import JsonValue
 from subledger.backends.threshold import decide
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.scoring.models import RUNGS, Report, ScoringFailure
+from subledger.scoring.quota import Charge, charge_quota
 from subledger.storage.protected import ProtectedStore
 from subledger.storage.records import HoldoutRow
 from tests.scoring.conftest import DEFAULT_GATE, TASK, Bench, Guess, right, right_first
@@ -62,6 +63,15 @@ def test_req_007_03_quota_enforced_and_recorded(
         patched.setattr(ProtectedStore, "holdout_read", unread)
         assert _refused(bench).code is ErrorCode.E_HOLDOUT_QUOTA
     assert not (bench.run_dir / "report.json").exists()
+    assert len(bench.evaluations()) == 1
+    # The charge tests the count itself, so a call that races past the early refusal is stopped.
+    store = bench.project.protected()
+    holdout_hash = store.holdout_state(TASK).holdout_hash
+    assert holdout_hash is not None
+    charge = Charge(TASK, bench.run_id, "synthetic", holdout_hash, "synthetic")
+    with pytest.raises(SubledgerError) as spent:
+        charge_quota(store, charge, "2026-01-01T00:00:00Z")
+    assert spent.value.code is ErrorCode.E_HOLDOUT_QUOTA
     assert len(bench.evaluations()) == 1
 
     # A failed gate is charged.

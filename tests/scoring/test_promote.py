@@ -3,12 +3,13 @@
 import shutil
 import sqlite3
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TextIO
 
 import pytest
+from pydantic import JsonValue
 
 from subledger.api.model import ModelChampionRequest, show_champion
 from subledger.core.errors import ErrorCode, SubledgerError
@@ -276,6 +277,28 @@ def test_req_007_35_promote_on_tty_single_process(
         assert text in screen.shown
 
 
+def _check_changed_while_scoring(bench: Bench) -> None:
+    """A manifest changed during `predict` is named by neither the report nor the receipt."""
+    manifest = bench.run_dir / "artifacts" / "tfidf_logreg" / "manifest.json"
+    checked = sha256_file(manifest)
+    stub = bench.predictors["tfidf_logreg"]
+    predict = stub.predict
+
+    def swap_then_predict(inputs: Sequence[Mapping[str, JsonValue]]) -> list[dict[str, JsonValue]]:
+        content = manifest.read_bytes()
+        manifest.write_bytes(content.replace(b"synthetic-tfidf", b"swapped-tfidf"))
+        return predict(inputs)
+
+    stub.predict = swap_then_predict
+    report = bench.evaluate().data
+    assert report is not None
+    assert report.lineage.artifact_manifest_sha256 == checked != sha256_file(manifest)
+    store = bench.project.protected()
+    receipt = store.get_receipt(report_id=report.report_id, run_id=bench.run_id)
+    assert receipt is not None
+    assert receipt.artifact_sha256 == checked
+
+
 def test_req_007_39_receipt_binds_report_artifact_threshold(
     make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -343,6 +366,7 @@ def test_req_007_39_receipt_binds_report_artifact_threshold(
 
     _check_rescoring(_passed(make_bench))
     _check_identical_runs(_passed(make_bench))
+    _check_changed_while_scoring(make_bench(provenance="real", carved=True))
 
 
 def _drop_receipts(bench: Bench) -> None:
