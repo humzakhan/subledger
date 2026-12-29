@@ -89,7 +89,9 @@ def test_req_009_40_lookup_first_artifact(cli: Cli, tmp_path: Path) -> None:
     assert project.run(*predict).error_code == "E_VALIDATION"
 
 
-def test_req_013_46_run_batch(locked: Callable[..., LockedProject], tmp_path: Path) -> None:
+def test_req_013_46_run_batch(
+    locked: Callable[..., LockedProject], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """REQ-013-46: the runs go one after another, a failed one does not stop the next, and a file
     with any bad item starts nothing."""
     project = locked()
@@ -115,6 +117,14 @@ def test_req_013_46_run_batch(locked: Callable[..., LockedProject], tmp_path: Pa
         (project.root / "runs" / second["run_id"] / "config.json").read_text("utf-8")
     )
     assert (config["seed"], config["params"]) == (7, {"c_milli": 500})
+
+    def broken(_request: object) -> None:
+        raise RuntimeError("sentinel row text")
+
+    monkeypatch.setattr("subledger.api.batch.start_run", broken)
+    result = project.run(*command, "--file", str(batch))
+    assert [run["error_code"] for run in result.envelope["data"]["runs"]] == ["E_INTERNAL"] * 2
+    assert "sentinel" not in result.stdout + result.stderr
 
 
 def test_req_013_47_eval_compare(
@@ -153,9 +163,10 @@ def test_req_013_47_eval_compare(
 
     assert compare(whole, "holdout").error_code == "E_VALIDATION"  # no `eval run` yet
     project.run("eval", "run", "--task", TASK, "--run", run_id)
-    held = compare(answers("newest", keep=60), "holdout")
+    held = compare(answers("newest", "True", keep=60), "holdout")
     assert held.code == 0, held.stdout
     assert held.envelope["data"]["evidence"] == "smoke"
+    assert held.envelope["data"]["all_rows"]["reference"]["coverage"]["value"] == 1.0
     assert "sentinel" not in dev.stdout + dev.stderr + held.stdout + held.stderr
 
     monkeypatch.setenv("SUBLEDGER_AGENT", "1")

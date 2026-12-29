@@ -172,6 +172,8 @@ def test_req_003_28_split_by_date(example: Spec, write_task: WriteTask) -> None:
     example["split"] = percents
     dumped = load_task_file(write_task(example)).split.model_dump(mode="json")
     assert not {"dev_from", "holdout_from"} & set(dumped)  # so `spec_hash` is what it was
+    example["split"] = {**percents, "dev_from": None, "holdout_from": None}
+    assert load_task_file(write_task(example)).split.train == 70
 
 
 def test_req_003_20_label_field_required_and_scored(example: Spec, write_task: WriteTask) -> None:
