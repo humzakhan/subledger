@@ -77,6 +77,16 @@ def test_req_004_26_config(tmp_path: Path) -> None:
     assert found("output_schema", {"additionalProperties": True}) == [
         ("/output_schema", "shape_config_invalid")
     ]
+    # A missing, wrong-type or invalid output_schema is one fault, so one issue.
+    for broken, code in (
+        ({}, "missing_key"),
+        ({"output_schema": "links"}, "bad_type"),
+        ({"output_schema": {"type": "wat"}}, "schema_invalid"),
+    ):
+        document = yaml.safe_load(text)
+        del document["output_schema"]
+        path.write_text(yaml.safe_dump({**document, **broken}), encoding="utf-8", newline="\n")
+        assert [(i.path, i.code) for i in validate_task_file(path)] == [("/output_schema", code)]
     assert found("metric", {"scored_fields": ["amount"]}) == [
         ("/metric/scored_fields", "field_not_scored")
     ]

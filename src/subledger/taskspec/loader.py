@@ -390,7 +390,9 @@ def _check(
         group_allowed = raw.get("shape") != Shape.MATCH.value
         issues += _split_issues(raw["split"], raw.get("input_schema"), group_allowed=group_allowed)
     shape_issues, unbuilt = _shape_issues(raw)
-    return spec, issues + shape_issues, unbuilt
+    # A missing or bad output_schema has its issue already: one per fault (REQ-004-26).
+    broken = any(i.path.split("/")[1:2] == ["output_schema"] for i in issues)
+    return spec, issues + _outside(shape_issues, ["/output_schema"] if broken else []), unbuilt
 
 
 def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:
