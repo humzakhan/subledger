@@ -20,6 +20,7 @@ from subledger.backends.base import ArtifactManifest, Predictor
 from subledger.backends.torch_common.backend import TorchBackend
 from subledger.backends.torch_common.device import make_deterministic
 from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
+from subledger.backends.torch_common.encoder import ENCODER_FINETUNE
 from subledger.backends.torch_common.lora import LORA, NEEDS_BF16
 from subledger.backends.torch_common.method import Method, load_method_predictor
 from subledger.backends.torch_common.ml import OFFLINE_ENV
@@ -36,7 +37,11 @@ __all__ = [
 ]
 
 BACKEND_NAME: Final = "local-cuda"
-METHODS: Final[Mapping[str, Method]] = {"embedding_head": EMBEDDING_HEAD, "lora": LORA}
+METHODS: Final[Mapping[str, Method]] = {
+    "embedding_head": EMBEDDING_HEAD,
+    "encoder_finetune": ENCODER_FINETUNE,
+    "lora": LORA,
+}
 _MODULES: Final = (
     "torch",
     "transformers",

@@ -4,6 +4,7 @@ A method trains from a `TrainJob` and writes its files. `load` builds the classi
 files, and training uses it for the dev rows too, so dev and later predictions share one path.
 """
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ __all__ = [
     "Method",
     "ModelConfig",
     "TrainJob",
+    "finite_confidence",
     "load_method_predictor",
     "read_config",
     "row_texts",
@@ -42,6 +44,13 @@ __all__ = [
 
 CONFIG_FILE: Final = "model.json"
 USE_ANOTHER_METHOD: Final = "Use another method on this machine."  # the hint of a refusal
+
+
+def finite_confidence(score: float) -> float:
+    """A confidence that is not finite is a failed check; otherwise cap it at 1.0 (SPEC-017 1.4)."""
+    if not math.isfinite(score):
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The model produced a non-finite score.")
+    return min(1.0, score)
 
 
 class ModelConfig(BaseModel):

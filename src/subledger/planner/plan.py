@@ -24,6 +24,7 @@ from subledger.planner.models import (
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelKind, Quant
 from subledger.shapes.descriptors import RungDescriptor, ShapeDescriptor
+from subledger.shapes.enums import RungKind
 from subledger.shapes.registry import get_descriptor
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import MAX_PARAMS, TaskSpec
@@ -32,6 +33,8 @@ __all__ = ["CLASSIC", "method_of", "plan", "plateaued"]
 
 CLASSIC = "classic"  # the family of the M0 rungs
 _BUILT = ("M0", "M1")
+# M3 rungs that are built: the encoder is, so it is available; the reranker stays not implemented.
+_BUILT_KINDS = (RungKind.ENCODER_FINETUNE,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +85,7 @@ def _check(  # noqa: PLR0911, PLR0913, PLR0917 - one return per reason; the argu
     pinned = family != "auto" and rung.model_ref is not None
     if pinned and _family(descriptor, rung) != family:
         return _Check(blocked="not_available")
-    if rung.min_milestone not in _BUILT:
+    if rung.min_milestone not in _BUILT and rung.kind not in _BUILT_KINDS:
         return _Check(blocked="not_available" if pinned else "not_implemented")
     method = method_of(descriptor, rung)
     offering = [backends[name] for name in sorted(backends) if method in backends[name].methods]

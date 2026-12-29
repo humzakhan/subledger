@@ -73,7 +73,7 @@ def _backend(
 
 _LOCAL = {
     "local-cpu": _backend("local-cpu", _CPU),
-    "local-cuda": _backend("local-cuda", ["embedding_head", "lora"], "cuda"),
+    "local-cuda": _backend("local-cuda", ["embedding_head", "encoder_finetune", "lora"], "cuda"),
 }
 
 
@@ -149,7 +149,9 @@ def test_req_011_02_starts_at_lowest_usable_rung() -> None:
     assert [r.status for r in result.rungs[:5]] == ["later", "later", "later", "next", "later"]
     assert (_at(result, 3).backend, _at(result, 3).est_quote_micro_usd) == ("local-cpu", 0)
     assert all(r.reason for r in result.rungs if r.status == "blocked")
-    assert _at(result, 5).reason == _at(result, 6).reason == "not_implemented"
+    # The encoder rung (order 5) is built in M3, so it is available; the reranker (6) is not.
+    assert (_at(result, 5).status, _at(result, 5).reason) == ("later", "")
+    assert _at(result, 6).reason == "not_implemented"
 
     # A CPU machine cannot run the CUDA backend; a small GPU cannot hold the 4B model.
     cpu = _plan(hardware=_hardware("cpu"))
@@ -223,13 +225,14 @@ def test_req_011_16_pinned_family() -> None:
     assert (_at(lora, 3).status, _at(lora, 3).reason) == ("blocked", "not_available")
     assert _at(lora, 0).status == "later"  # comparators are trained by every run
 
-    for family, order in (("encoder_finetune", 5), ("reranker", 6)):
-        pinned = _plan(family=family)
-        assert pinned.next_order is None
-        assert (_at(pinned, order).status, _at(pinned, order).reason) == (
-            "blocked",
-            "not_available",
-        )
+    # The encoder rung is built in M3, so pinning its family trains it next here.
+    encoder = _plan(family="encoder_finetune")
+    assert encoder.next_order == 5
+    assert _at(encoder, 5).status == "next"
+    # The reranker rung is not built, so pinning its family leaves nothing to train.
+    reranker = _plan(family="reranker")
+    assert reranker.next_order is None
+    assert (_at(reranker, 6).status, _at(reranker, 6).reason) == ("blocked", "not_available")
     missing = _plan(family="embedding_head", hardware=_hardware("cpu"))
     assert missing.next_order is None
     assert (_at(missing, 4).status, _at(missing, 4).reason) == ("blocked", "not_available")

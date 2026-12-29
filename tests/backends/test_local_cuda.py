@@ -93,7 +93,7 @@ def _privacy_readiness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     backend = load_backend("local-cuda", project_root=tmp_path)
     capabilities = backend.capabilities()
     assert (capabilities.data_leaves_machine, capabilities.requires_network) == (False, False)
-    assert set(capabilities.methods) == {"embedding_head", "lora"}
+    assert set(capabilities.methods) == {"embedding_head", "encoder_finetune", "lora"}
     enforce_privacy(
         PrivacyPolicy.model_validate({"class": PrivacyClass.LOCAL_ONLY}),
         Destination(

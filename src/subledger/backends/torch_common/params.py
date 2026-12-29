@@ -34,6 +34,8 @@ class Params(BaseModel):
     epochs: int = Field(default=3, ge=1, le=100)  # lora
     learning_rate_micro: int = Field(default=200, ge=1, le=100_000)  # lora: 200 is 2e-4
     lora_rank: int = Field(default=8, ge=1, le=256)  # lora; alpha is twice the rank
+    min_steps: int = Field(default=500, ge=1, le=20_000)  # encoder_finetune
+    warmup_percent: int = Field(default=10, ge=0, le=50)  # encoder_finetune: rising share of steps
 
 
 @dataclass(frozen=True, slots=True)

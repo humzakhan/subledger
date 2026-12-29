@@ -46,7 +46,7 @@ _SMALL = "qwen3.5-0.8b"
 _LARGE = "qwen3.5-2b"  # the one rung that may be skipped for VRAM
 # (the `--rung` value, the training method), cheapest first.
 _RUNGS = (("embedding_head", "embedding_head"), (_SMALL, "lora"), (_LARGE, "lora"))
-_UNBUILT = ("encoder_finetune", "reranker")
+_UNBUILT = ("reranker",)  # the encoder rung is built in M3; the reranker is not
 _LORA_PARAMS = ("--param", "epochs=1")
 _COMMAND_TIMEOUT_S = 1200  # one `lora` run on this card takes several minutes
 
