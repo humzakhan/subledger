@@ -39,6 +39,7 @@ from subledger.core.types import JsonValue
 from subledger.pipelines.builtin import apply as apply_family
 from subledger.pipelines.types import (
     COMPARATORS,
+    MODEL,
     Block,
     BlockContext,
     ChainValue,
@@ -209,6 +210,13 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
         block = _shipped_block(step.uses)
         if block is None:
             raise _invalid()
+        ports = block.descriptor.inputs
+        if set(step.models) != {port for port, spec in ports.items() if MODEL in spec.accepts}:
+            raise _invalid()
+        try:
+            config = block.descriptor.config_model.model_validate(step.config)
+        except ValidationError as err:
+            raise _invalid() from err
         models: dict[str, Predictor] = {}
         for port, name in step.models.items():
             if name not in listed:
@@ -222,7 +230,7 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
                     raise _invalid()
                 loaded[name] = load_predictor(directory)
             models[port] = loaded[name]
-        steps.append((block, block.descriptor.config_model.model_validate(step.config), models))
+        steps.append((block, config, models))
     if not steps:
         raise _invalid()
     return ChainPredictor(manifest, steps)

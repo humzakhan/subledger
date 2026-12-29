@@ -76,12 +76,24 @@ def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
         assert not (folder / "chain").exists()
 
 
-def test_req_015_06_the_loader_refuses_a_foreign_block(tmp_path: Path) -> None:
-    """A rewritten chain that names another block is not loaded, though its hashes match."""
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (b"apply.classifier@1", b"apply.nothing@1"),
+        (b'"config":{}', b'"config":{"unknown":1}'),
+        (b'"models":{"model":"model"}', b'"models":{}'),
+    ],
+    ids=["block", "config", "ports"],
+)
+def test_req_015_06_the_loader_refuses_a_foreign_block(
+    tmp_path: Path, old: bytes, new: bytes
+) -> None:
+    """A rewritten chain is not loaded, though its hashes match: `E_VALIDATION`."""
     chain = _freeze(tmp_path, block=apply_family.BLOCKS[0])
     verify_manifest(chain)
     content = chain / CHAIN_FILE
-    content.write_bytes(content.read_bytes().replace(b"apply.classifier@1", b"apply.nothing@1"))
+    assert old in content.read_bytes()
+    content.write_bytes(content.read_bytes().replace(old, new))
     path = chain / MANIFEST_FILE
     manifest = json.loads(path.read_bytes())
     for entry in manifest["files"]:

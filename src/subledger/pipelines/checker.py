@@ -21,7 +21,9 @@ from subledger.pipelines.types import (
     COMPARATORS,
     MODEL,
     MODELS,
+    PREDICTIONS,
     TABLE_TYPES,
+    THRESHOLD,
     Block,
     Split,
 )
@@ -300,7 +302,7 @@ def _roles(order: list[str], drafts: Mapping[str, _Draft], faults: _Faults) -> N
 
 
 def _result(drafts: Mapping[str, _Draft], faults: _Faults) -> None:
-    """Rule V8: exactly one chain, with its comparators wired."""
+    """Rule V8: one chain, with its comparators and a threshold fitted on what it freezes."""
     chains = [
         draft
         for draft in drafts.values()
@@ -315,6 +317,53 @@ def _result(drafts: Mapping[str, _Draft], faults: _Faults) -> None:
     if not any(MODELS in spec.accepts and port in chain.wired for port, spec in ports.items()):
         text = "the comparators of the shape are missing."
         faults.add("V8", ("steps", chain.name, "in", "baselines"), text)
+    _threshold_source(chain, drafts, faults)
+
+
+def _refs(draft: _Draft, kind: str) -> set[tuple[str, str]]:
+    """What is wired to the input ports of `draft` that accept `kind`."""
+    assert draft.block is not None  # noqa: S101 - the caller has a block
+    ports = draft.block.descriptor.inputs
+    return {
+        ref for port, ref in draft.refs.items() if port in ports and kind in ports[port].accepts
+    }
+
+
+def _kind(ref: tuple[str, str], drafts: Mapping[str, _Draft]) -> str | None:
+    source = drafts.get(ref[0])
+    if source is None or source.block is None:
+        return None
+    return source.block.descriptor.outputs.get(ref[1])
+
+
+def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
+    """True when a predictions port of `draft` already has a fault of its own (V1 or V2)."""
+    assert draft.block is not None  # noqa: S101 - the caller has a block
+    for port, spec in draft.block.descriptor.inputs.items():
+        if PREDICTIONS not in spec.accepts:
+            continue
+        if port not in draft.wired:
+            if spec.required:
+                return True
+        elif port not in draft.refs or _kind(draft.refs[port], drafts) not in spec.accepts:
+            return True
+    return False
+
+
+def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: _Faults) -> None:
+    """A threshold fitted on other predictions says nothing about the frozen ones."""
+    assert chain.block is not None  # noqa: S101 - the caller has a block
+    frozen = {ref for ref in _refs(chain, PREDICTIONS) if _kind(ref, drafts) == PREDICTIONS}
+    if not frozen:  # an empty or wrong output port is rule V2
+        return
+    for port, ref in chain.refs.items():
+        spec = chain.block.descriptor.inputs.get(port)
+        source = drafts.get(ref[0])
+        if spec is None or THRESHOLD not in spec.accepts or source is None or source.block is None:
+            continue
+        if not _miswired(source, drafts) and not frozen & _refs(source, PREDICTIONS):
+            text = "this threshold was not fitted on the output that the chain freezes."
+            faults.add("V8", ("steps", chain.name, "in", port), text)
 
 
 def check_pipeline(

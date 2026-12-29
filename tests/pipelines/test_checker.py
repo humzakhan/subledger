@@ -90,6 +90,15 @@ def _v8_no_chain(content: dict[str, Any]) -> None:
     }
 
 
+def _v8_threshold(content: dict[str, Any]) -> None:
+    """The threshold is fitted on a second output, and the chain freezes the first."""
+    content["steps"]["other"] = {
+        "uses": "apply.classifier@1",
+        "in": {"rows": "rows.rows", "model": "model.model"},
+    }
+    content["steps"]["threshold"]["in"]["output"] = "other.predictions"
+
+
 def _v12(content: dict[str, Any]) -> None:
     content["gate"] = {"coverage": 0.0}
 
@@ -103,6 +112,7 @@ CASES: list[tuple[Edit, str]] = [
     (_v3_cycle, "V3 /steps"),
     (_v5, "V5 /steps/model/in/train"),
     (_v8_comparators, "V8 /steps/chain/in/baselines"),
+    (_v8_threshold, "V8 /steps/chain/in/threshold"),
     (_v12, "V12 /gate"),
 ]
 

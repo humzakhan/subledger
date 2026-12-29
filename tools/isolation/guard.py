@@ -92,6 +92,8 @@ ALLOWLIST: Final[Mapping[tuple[str, ...], Rule]] = {
     ("task", "new"): _rule("--recipe --name --description", repeatable="--label"),
     ("task", "plan"): _rule("--task --family"),
     ("run", "start"): _rule("--task --rung --backend --seed", repeatable="--dataset --param"),
+    ("pipeline", "check"): _rule("--file"),
+    ("pipeline", "run"): _rule("--file"),
     ("eval", "run"): _rule("--task --run"),
     ("eval", "report"): _rule("--run"),
     ("predict", "run"): _rule("--task --run --input --file"),
