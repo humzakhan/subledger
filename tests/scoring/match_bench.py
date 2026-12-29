@@ -2,9 +2,10 @@
 
 SYNTHETIC: every case, record, amount and artifact is made up. No client data.
 
-Each case has three records: `a` (money out) and `b` (the same money in) are one true link, and
-`c` is another amount with no link. So 60 cases hold 180 records, 120 units and 60 units with a
-true link. Amounts repeat every 30 cases.
+Each case has four records: `a` (money out) and `b` (the same money in) are one true link. `c`
+(money in) and `d` (money out) have another amount and no link: equal `unit_fields` alone make them
+one unit. So 60 cases hold 240 records, 120 units and 60 units with a true link. The linked amounts
+repeat every 30 cases.
 """
 
 import json
@@ -40,7 +41,7 @@ def record_id(case: int, letter: str) -> str:
 
 def case_row(i: int) -> HoldoutRow:
     day = (date(2026, 1, 1) + timedelta(days=i)).isoformat()
-    amounts = {"a": -(1000 + i % 30), "b": 1000 + i % 30, "c": 5000 + i}
+    amounts = {"a": -(1000 + i % 30), "b": 1000 + i % 30, "c": 5000 + i, "d": -5000 - i}
     records: list[JsonValue] = [
         {
             "record_id": record_id(i, letter),
@@ -66,7 +67,8 @@ def outputs_for(
 ) -> list[dict[str, JsonValue]]:
     """The true link, confidence 0.9, for the first `n_right` cases.
 
-    For the others: no link, or with `abstains` the link at confidence 0, which means review.
+    For the others: no link, or with `abstains` the link at confidence 0.3, which the rule's
+    threshold of 0.5 sends to review.
     """
     found: list[dict[str, JsonValue]] = []
     for i, _ in enumerate(rows):
@@ -76,7 +78,7 @@ def outputs_for(
         found.append(
             {
                 "links": [[a, b]] if named else [],
-                "confidences": [0.9 if right else 0.0] if named else [],
+                "confidences": [0.9 if right else 0.3] if named else [],
                 "candidates": [[a, b], [b, c]],
             }
         )
@@ -116,6 +118,12 @@ class MatchBench:
             load=lambda directory: self.predictors[directory.name],
         )
 
+    def predictions(self) -> list[dict[str, JsonValue]]:
+        """The per-case predictions of this run, as written to the protected store."""
+        folder = self.project.protected().root / "holdout" / TASK / "predictions"
+        text = (folder / f"{self.run_id}.jsonl").read_text("utf-8")
+        return [json.loads(line) for line in text.splitlines()]
+
     def evaluations(self) -> list[str]:
         db = self.project.protected().connect()
         try:
@@ -125,12 +133,13 @@ class MatchBench:
             db.close()
 
 
-def build_match_bench(root: Path, serving: str = SERVING) -> MatchBench:
+def build_match_bench(root: Path, serving: str = SERVING, *, min_units: int = 20) -> MatchBench:
     root.mkdir(parents=True, exist_ok=True)
     project = make_project(root)
     task_dir = project.paths().task_dir(TASK)
     task_dir.mkdir(parents=True, exist_ok=True)
     document = yaml.safe_load(EXAMPLE.read_text("utf-8"))
+    document["gate"]["min_units"] = min_units
     (task_dir / "task.yaml").write_text(yaml.safe_dump(document), "utf-8")
     spec = load_task_file(task_dir / "task.yaml")
     rows = [case_row(i) for i in range(CASES)]
@@ -165,7 +174,8 @@ def build_match_bench(root: Path, serving: str = SERVING) -> MatchBench:
     n_right = {"no_link": 0, "exact_rule": CASES // 2, SERVING: CASES - 3}
     for rung, right in n_right.items():
         directory = record.run_dir / "artifacts" / rung
-        write_artifact(directory, rung, 0.5, [])
+        # The candidate's lower threshold would accept what the rule sends to review.
+        write_artifact(directory, rung, 0.2 if rung == SERVING else 0.5, [])
         set_output_kind(directory, "links")
         outputs = outputs_for(rows, right, abstains=rung == "exact_rule")
         if rung == "no_link":
