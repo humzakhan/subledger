@@ -9,13 +9,14 @@ from subledger.core.errors import ErrorCode, ErrorItem, OpFailure, SubledgerErro
 from subledger.core.ids import content_id, sha256_bytes
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
+from subledger.data.cases import row_date, validate_source
 from subledger.data.dataset import (
     DatasetRecord,
     build_manifest,
     quarantine_counts,
     write_dataset_files,
 )
-from subledger.data.importer import read_caller_source, validate_rows
+from subledger.data.importer import read_caller_source
 from subledger.data.lock import project_lock
 from subledger.data.models import ImportRequest, ImportResult
 from subledger.data.split import partition
@@ -41,15 +42,10 @@ def _split_after_carve(
         message = "The task changed since the carve: restore task.yaml."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     method = frozen.split["method"]
-    field = spec.split.time_field
     # The store picks the key from the frozen method: the wrong one would let rows of the
     # holdout into training. `spec_hash` above pins `time_field` and `group_by`.
     rows = [
-        SplitKeys(
-            row_id=r.row_id,
-            group_key=r.group_key,
-            time=str(r.input[field]) if field is not None and field in r.input else None,
-        )
+        SplitKeys(row_id=r.row_id, group_key=r.group_key, time=row_date(spec, r.input))
         for r in records
     ]
     excluded = store.filter_excluded(spec.name, rows)
@@ -90,7 +86,7 @@ def import_rows(
 
 def _import(project: Project, spec: TaskSpec, request: ImportRequest) -> OpResult[ImportResult]:
     content, table = read_caller_source(request.file, project)
-    validated = validate_rows(spec, table, request.mapping)
+    validated = validate_source(spec, table, request.mapping)
     kept = _split_after_carve(project, spec, validated.records)
     n_excluded = len(validated.records) - len(kept)
     reasons = quarantine_counts(validated.quarantine)

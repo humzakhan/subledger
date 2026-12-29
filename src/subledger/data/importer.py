@@ -1,7 +1,7 @@
 """Read a source file and run the per-row pipeline (SPEC-006 section 1.3)."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -27,9 +27,11 @@ from subledger.taskspec.models import TaskSpec
 from subledger.taskspec.schemas import strict_validator
 
 __all__ = [
+    "LineInput",
     "SourceTable",
     "Validated",
     "check_float_money",
+    "input_reader",
     "read_caller_bytes",
     "read_caller_source",
     "read_source",
@@ -237,6 +239,40 @@ def _label_rejections(spec: TaskSpec, items: list[CheckItem]) -> dict[int, Quara
     return rejected
 
 
+@dataclass(frozen=True, slots=True)
+class LineInput:
+    """The input object of one source line. `reason` is None when it is valid, else a
+    quarantine reason and, in `field`, a property name."""
+
+    input: dict[str, JsonValue]
+    reason: str | None = None
+    field: str | None = None
+
+
+def input_reader(
+    spec: TaskSpec, mapping: ImportMapping
+) -> Callable[[dict[str, object]], LineInput]:
+    """Return the function that maps, parses and validates the input of a source line."""
+    properties = properties_of(spec.input_schema)
+    required = spec.input_schema.get("required")
+    required_names = required if isinstance(required, list) else []
+    validator = _validator(spec.input_schema)
+    time_field = spec.split.time_field if spec.split.method == "time" else None
+
+    def read(row: dict[str, object]) -> LineInput:
+        input_obj, unparsable = _inputs(row, mapping, properties, required_names)
+        if unparsable is not None:
+            return LineInput(input_obj, "amount_unparsable", unparsable)
+        failed = _first_failure(validator, input_obj)
+        if failed is None and time_field and not _date_is_valid(input_obj.get(time_field)):
+            failed = time_field
+        if failed is not None:
+            return LineInput(input_obj, "schema_invalid", failed or None)
+        return LineInput(input_obj)
+
+    return read
+
+
 def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
     """Map, parse, validate and identify every row.
 
@@ -247,32 +283,22 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     unmapped = check_mapping(chosen, spec.input_schema, table.columns)
     check_float_money(table, chosen)
-    input_properties = properties_of(spec.input_schema)
     output_properties = properties_of(spec.output_schema)
-    required = spec.input_schema.get("required")
-    required_names = required if isinstance(required, list) else []
-    input_validator = _validator(spec.input_schema)
-    time_field = spec.split.time_field if spec.split.method == "time" else None
+    read = input_reader(spec, chosen)
 
     parsed: list[CheckItem] = []  # the rows that fit `input_schema`
     quarantine: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
-        input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
-        if unparsable is not None:
-            quarantine.append(Quarantined(number, "amount_unparsable", unparsable))
+        line = read(row)
+        if line.reason is not None:
+            quarantine.append(Quarantined(number, line.reason, line.field))
             continue
         label = {
             name: _coerce(row[column], output_properties.get(name, {}))
             for name, column in chosen.labels.items()
             if not _is_empty(row[column])
         }
-        failed = _first_failure(input_validator, input_obj)
-        if failed is None and time_field and not _date_is_valid(input_obj.get(time_field)):
-            failed = time_field
-        if failed is not None:
-            quarantine.append(Quarantined(number, "schema_invalid", failed or None))
-            continue
-        parsed.append(CheckItem(row_ref=str(number), input=input_obj, value=label))
+        parsed.append(CheckItem(row_ref=str(number), input=line.input, value=label))
 
     rejections = _label_rejections(spec, parsed)
     accepted: list[DatasetRecord] = []

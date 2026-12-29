@@ -22,6 +22,7 @@ from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import canonical_json, content_id, random_id
 from subledger.core.types import JsonValue
 from subledger.data.lock import project_lock
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.records import Provenance
 from subledger.taskspec.loader import load_task_file
@@ -189,7 +190,11 @@ def correct(
     path = project.paths().task_dir(task) / "task.yaml"
     if not path.is_file():
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "The task does not exist.")
-    _check_output(load_task_file(path), correct_output)
+    spec = load_task_file(path)
+    if spec.shape is Shape.MATCH:  # no check yet says that the links fit the case
+        message = "data correct is not built for Match."
+        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, message)
+    _check_output(spec, correct_output)
     with project_lock(project):
         source = _visible_source(project, task, row_id)
         if source is None:
