@@ -38,6 +38,7 @@ from subledger.backends.registry import load_predictor, read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file
+from subledger.core.privacy import Destination, DestinationKind, PrivacyPolicy, enforce_privacy
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin import apply as apply_family
 from subledger.pipelines.builtin import assign as assign_family
@@ -236,6 +237,19 @@ class ChainPredictor:
     ) -> None:
         self.manifest = manifest
         self._steps = steps
+
+    def check_privacy(self, policy: PrivacyPolicy) -> None:
+        """V9 again, for the class the task has now: it may be stricter than when the chain was
+        made. It calls no block. Call it before `predict`."""
+        for block, _config, _models in self._steps:
+            if block.package is not None and block.descriptor.data_leaves_machine:
+                destination = Destination(
+                    kind=DestinationKind.BACKEND,
+                    name=block.descriptor.name,
+                    data_leaves_machine=True,
+                    requires_network=True,
+                )
+                enforce_privacy(policy, destination)
 
     def predict(self, inputs: Sequence[Mapping[str, JsonValue]]) -> list[dict[str, JsonValue]]:
         table: Sequence[Mapping[str, JsonValue]] = inputs

@@ -11,14 +11,17 @@ import pytest
 
 from subledger.backends.base import verify_manifest
 from subledger.backends.registry import load_predictor
+from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.privacy import PrivacyPolicy
 from subledger.pipelines import plugins
+from subledger.pipelines.chain import ChainPredictor
 from subledger.pipelines.registry import BUILTIN_BLOCKS, load_blocks
 from subledger.surfaces.mcp_calls import call_tool
 from subledger.surfaces.mcp_manifest import TOOLS
 from subledger.testing.fake_block import install_fake, write_package
 from tests.pipelines.conftest import LockedProject, document, write_pipeline
 
-_PACKAGES: Final = ("fake_plugin", "bad_plugin")
+_PACKAGES: Final = ("fake_plugin", "bad_plugin", "bad_same", "bad_two")
 _ROW_TEXT: Final = (" memo", "birch", "cedar")  # text of the synthetic rows
 
 
@@ -291,3 +294,92 @@ def test_req_015_43_any_package_file_changes_the_key(
     monkeypatch.setattr(plugins, "_LOADED", {})
     keys()
     assert keys()["soft"] == (None, False)
+
+
+_TYPED: Final = """
+from dataclasses import replace
+
+from subledger.testing.fake_block import SOFTEN
+
+_UPDATE = {{
+    "name": "bad.{name}",
+    "outputs": {{"predictions": "bad.notes@1"}},
+    "types": {{"bad.notes@1": {columns}}},
+}}
+BLOCK = replace(SOFTEN, descriptor=SOFTEN.descriptor.model_copy(update=_UPDATE))
+"""
+
+
+def test_req_015_41_a_second_declaration_of_a_type_is_skipped(
+    locked: Callable[..., LockedProject], site: Path
+) -> None:
+    """REQ-015-41: A plugin that declares a type with other columns than a plugin before it MUST
+    NOT be registered, and MUST NOT stop any other block."""
+    project = locked()
+    for package, name, columns in (
+        ("bad_plugin", "one", ["kind", "text"]),
+        ("bad_same", "same", ["text", "kind"]),  # the same columns: no conflict
+        ("bad_two", "two", ["kind", "other"]),
+    ):
+        write_package(
+            site,
+            package,
+            entries={"subledger.blocks": {f"bad.{name}@1": f"{package}:BLOCK"}},
+            modules={f"{package}/__init__.py": _TYPED.format(name=name, columns=columns)},
+        )
+
+    listed = project.run("block", "list")
+    assert listed.code == 0, listed.stdout
+    uses = [line["uses"] for line in listed.envelope["data"]["blocks"]]
+    assert uses == [*BUILTIN_BLOCKS, "bad.one@1", "bad.same@1"]
+    [warning] = listed.envelope["warnings"]
+    assert warning["code"] == "plugin_skipped"
+    assert "bad.two@1" in warning["message"]
+    assert "declares a type differently" in warning["message"]
+
+
+def test_req_015_43_the_chain_refuses_a_changed_package(
+    locked: Callable[..., LockedProject], site: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-43: A chain MUST NOT load with a plugin package other than the one it was made
+    with."""
+    project = locked()
+    install_fake(site)
+    path = write_pipeline(project.root, softened(project.dataset_id))
+    chain = project.root / "runs" / _run(project, path)["data"]["run_id"] / "artifacts" / "chain"
+    load_predictor(chain)
+
+    (site / "fake_plugin" / "data.txt").write_text("changed", "utf-8")
+    for new_process in (False, True):
+        if new_process:
+            monkeypatch.setattr(plugins, "_LOADED", {})
+        with pytest.raises(SubledgerError) as refused:
+            load_predictor(chain)
+        assert refused.value.code is ErrorCode.E_VALIDATION
+
+
+def test_req_015_11_a_served_step_is_held_to_the_class_the_task_has_now(
+    locked: Callable[..., LockedProject], site: Path
+) -> None:
+    """REQ-015-11: V9 MUST apply to a served plugin step when the task's class is stricter than
+    when the chain was made."""
+    project = locked(privacy_class="public")
+    write_package(
+        site,
+        "bad_plugin",
+        entries={"subledger.blocks": {"bad.cloud@1": "bad_plugin:BLOCK"}},
+        modules={"bad_plugin/__init__.py": _LEAVES},
+    )
+    content = softened(project.dataset_id)
+    steps = content["steps"]
+    assert isinstance(steps, dict)
+    steps["soft"]["uses"] = "bad.cloud@1"
+    path = write_pipeline(project.root, content)
+    run_id = _run(project, path)["data"]["run_id"]
+    predictor = load_predictor(project.root / "runs" / run_id / "artifacts" / "chain")
+    assert isinstance(predictor, ChainPredictor)
+
+    predictor.check_privacy(PrivacyPolicy.model_validate({"class": "public"}))
+    with pytest.raises(SubledgerError) as refused:
+        predictor.check_privacy(PrivacyPolicy())  # local_only
+    assert refused.value.code is ErrorCode.E_PRIVACY_REFUSED

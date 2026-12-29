@@ -2,7 +2,8 @@
 
 The entry name is `name@version` and the value is a `Block` (SPEC-015 section 1.9). A plugin that
 does not load, takes a built-in name or prefix, or shares its name with another is not
-registered, and no other block is affected.
+registered. Nor is one that declares a type with other columns than a plugin before it in name
+order. No other block is affected.
 
 The core builds its own `Block` from what the package gave: it sets `source`, and it wraps each
 function, so that no message of a plugin, which may hold row text, reaches a caller.
@@ -13,7 +14,7 @@ hostile code, which needs tier T2 (ADR-017).
 
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from importlib.metadata import Distribution, EntryPoint, entry_points
@@ -205,6 +206,15 @@ def _load(point: EntryPoint) -> Block:
     return _core_block(raw, point.name, package)
 
 
+def _conflicts(block: Block, registered: Iterable[Block]) -> bool:
+    """True when a type of `block` has other columns in a plugin that is already registered."""
+    return any(
+        set(other.descriptor.types.get(kind, columns)) != set(columns)
+        for other in registered
+        for kind, columns in block.descriptor.types.items()
+    )
+
+
 def load_plugins(builtin: Mapping[str, Block]) -> tuple[dict[str, Block], list[Skipped]]:
     """The installed blocks that may be registered, by `name@version`, and those left out."""
     points = entry_points(group=GROUP)
@@ -227,6 +237,8 @@ def load_plugins(builtin: Mapping[str, Block]) -> tuple[dict[str, Block], list[S
             try:
                 block = _load(point)
                 reason = _refusal(block, uses)
+                if reason is None and _conflicts(block, blocks.values()):
+                    reason = "it declares a type differently from another plugin"
             except (Exception, SystemExit):  # noqa: BLE001 - a faulty plugin stops no other
                 reason = "it does not load"
             else:

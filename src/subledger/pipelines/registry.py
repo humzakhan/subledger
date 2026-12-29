@@ -10,7 +10,7 @@ from subledger.backends.base import ArtifactManifest
 from subledger.pipelines.builtin import apply, assign, chain, fit, pairs, rows, score, train
 from subledger.pipelines.chain import ChainPredictor, load_chain
 from subledger.pipelines.plugins import Skipped, load_plugins
-from subledger.pipelines.types import Block
+from subledger.pipelines.types import Block, source_hash
 
 __all__ = ["BUILTIN_BLOCKS", "Registry", "load_blocks", "load_unvetted_chain_predictor"]
 
@@ -38,7 +38,10 @@ def load_blocks(builtin: Mapping[str, Block] = BUILTIN_BLOCKS) -> Registry:
 def _plugin_block(uses: str, code: str | None) -> Block | None:
     """The installed plugin block, if its package is still the one that was frozen."""
     block = load_blocks().blocks.get(uses)
-    if block is None or block.package is None or (code is not None and block.code != code):
+    if block is None or block.package is None:
+        return None
+    # both as this process loaded the package and as it is on disk now
+    if code is not None and (block.code != code or source_hash(block) != code):
         return None
     return block
 
