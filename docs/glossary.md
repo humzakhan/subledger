@@ -16,6 +16,15 @@ one interface (`capabilities`, `estimate`, `submit`, `status`, `logs`, `cancel`,
 `fetch_artifacts`) and declares `data_leaves_machine`. See
 [architecture/training-backends.md](architecture/training-backends.md).
 
+**Block.** A reusable, versioned tool with typed inputs and outputs, for example
+`train.pair_reranker@1`. An installed package can add blocks. See SPEC-015.
+
+**Case.** A closed set of records in which links can occur, for example the records of
+one book for one month. A split never cuts a case.
+
+**Chain.** The part of a pipeline that is needed to answer a new input, frozen as one
+artifact. It holds its models as members, each with a hash.
+
 **Champion.** The promoted model for a task. Promotion needs a passing gate on real
 evidence and a human confirmation (see Promotion).
 
@@ -39,8 +48,13 @@ only when the current rung is saturated (its recent runs stopped gaining on the 
 it stops on a plateau (no dev-metric gain over several rungs). Rungs include rules, embeddings plus a classifier head,
 rerankers, LightGBM and LoRA on generative models.
 
+**Link.** A statement that two or more records of a case belong together. The output of
+the Match shape.
+
 **Model pack.** A distributable bundle of adapter weights, task spec, scores, recipe
 and lineage. It contains no data.
+
+**Pipeline.** A YAML file that wires blocks for one task. One execution of it is a run.
 
 **Planner.** The rule-based choice of rungs from task, data profile and hardware.
 Presets need only the planner.
@@ -61,6 +75,8 @@ rerankers live here), Detect (items to flags with reasons), Transform (facts to 
 that must balance) and Explain (numbers to grounded text). Classify is built first (M0),
 then Extract (M1). The others stay roadmap names until a preset needs them, and the set
 closes at M3. A declared **custom-shape plugin** is the escape hatch (not in M0).
+
+**Step.** One use of a block in a pipeline, with its settings.
 
 **Student.** The small model being trained.
 

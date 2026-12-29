@@ -27,6 +27,8 @@ Take option A.
 2. The chain runs the same block code at prediction time as it ran on the train and dev rows.
 3. Until the scorer checks every member's predictor (S-M3-13), a chain may hold built-in blocks and
    built-in predictors only. `chain.freeze` refuses any other.
+4. The scorer now checks them (S-M3-13), so a chain may also serve plugin blocks and plugin predictors (S-M3-04). It then has the
+   predictor `chain-unvetted`, which the scorer refuses on a real holdout.
 
 ## Consequences
 

@@ -310,6 +310,19 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 | `job status`, `job wait`, `job events`, `job list` | `job.*` | no | `job_status`, `job_wait`, `job_events`, `job_list` |
 | `job cancel` | `job.cancel` | yes | `job_cancel` |
 
+### 1.12 M3 commands and tools (ADR-026, SPEC-015)
+
+| Command | Operation | Mutating | MCP tool |
+|---|---|---|---|
+| `block list` | `block.list` | no | `block_list` |
+| `block show` | `block.show` | no | `block_show` |
+| `pipeline check` | `pipeline.check` | no | `pipeline_check` |
+| `pipeline run` | `pipeline.run` | yes | `pipeline_run` |
+| `pipeline show` | `pipeline.show` | no | `pipeline_show` |
+| `pipeline cancel` | `pipeline.cancel` | yes | `pipeline_cancel` |
+
+All six tools are in the profile `research`. SPEC-015 defines their input and output.
+
 `data correct` and `submit_correction` take a `row_id`. Only a train or dev row ID that the caller can already see is
 applied. Every other ID is queued for a person and not applied. The response is the same in both cases
 (REQ-006-26), so it does not tell whether an ID is in the holdout.
