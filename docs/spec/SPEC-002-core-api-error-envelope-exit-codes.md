@@ -119,7 +119,8 @@ errors, with precedence `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
 `WARNING_CODES` (lowercase snake case): `idempotent_replay`, `already_imported`,
 `unmapped_columns`, `quarantined_rows`, `holdout_locked_overflow`,
 `excluded_rows`, `holdout_class_missing`, `unchecked_field`, `unreconciled_cost`, `already_terminal`,
-`suppressed_classes`, `dry_run`, `smoke_evidence`, `tier_convention`, `random_split`, `budget_overrun`, `rule_is_candidate`.
+`suppressed_classes`, `dry_run`, `smoke_evidence`, `tier_convention`, `random_split`, `budget_overrun`, `rule_is_candidate`,
+`plugin_blocks`, `plugin_skipped`.
 
 ### 1.4 Operations
 
