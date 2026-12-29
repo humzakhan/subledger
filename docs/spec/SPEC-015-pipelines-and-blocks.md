@@ -307,7 +307,7 @@ agent finds the path from the tool answers alone. One session is an example, not
 - **AC-015-03** `[REQ-015-03]` `tests/pipelines/test_checker.py::test_req_015_03_each_rule_refuses` (parametrised by rule) and `::test_req_015_03_all_faults_are_returned`
 - **AC-015-04** `[REQ-015-04]` `tests/pipelines/test_executor.py::test_req_015_04_ports_receive_their_role`
 - **AC-015-05** `[REQ-015-05]` `tests/pipelines/test_tamper.py::test_req_015_05_member_change_stops_evaluation` and `::test_req_015_05_member_change_stops_promotion_and_use`
-- **AC-015-06** `[REQ-015-06]` `tests/pipelines/test_chain.py::test_req_015_06_foreign_predictor_is_refused`
+- **AC-015-06** `[REQ-015-06]` `tests/pipelines/test_chain.py::test_req_015_06_foreign_predictor_is_refused` and `::test_req_015_06_every_shipped_predictor_is_built_in`
 - **AC-015-07** `[REQ-015-07]` `tests/pipelines/test_boundary.py::test_req_015_07_no_protected_access`
 - **AC-015-08** `[REQ-015-08]` `tests/pipelines/test_surfaces.py::test_req_015_08_cli_and_mcp`
 

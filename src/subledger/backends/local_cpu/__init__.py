@@ -44,7 +44,7 @@ from subledger.backends.base import (
 from subledger.backends.local_cpu import jobfiles
 from subledger.backends.local_cpu.params import load_match_params, load_settings
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
-from subledger.backends.threshold import Decision, decide, select_threshold
+from subledger.backends.threshold import write_decision
 from subledger.core import (
     ErrorCode,
     SubledgerError,
@@ -192,7 +192,7 @@ class LocalCpuBackend:
             for entry in files:
                 shutil.copyfile(source / entry.path, dest / entry.path)
         if done.decision is None:
-            _write_decision(job.max_accepted_error, done.dev, dest)
+            write_decision(job.max_accepted_error, done.dev, dest)
         else:
             document = canonical_json(done.decision.model_dump())
             atomic_write_bytes(dest / DECISION_FILE, document)
@@ -255,16 +255,3 @@ class LocalCpuBackend:
             if job is not None:
                 return directory, job
         raise SubledgerError(ErrorCode.E_JOB_NOT_FOUND, "No job has this handle.")
-
-
-def _write_decision(max_accepted_error: str, dev: list[tuple[float, bool]], dest: Path) -> None:
-    threshold = select_threshold(dev, max_accepted_error)
-    accepted = [correct for confidence, correct in dev if decide(confidence, threshold)]
-    decision = Decision(
-        threshold=threshold,
-        max_accepted_error=max_accepted_error,
-        n_dev=len(dev),
-        dev_accepted=len(accepted),
-        dev_errors=accepted.count(False),
-    )
-    atomic_write_bytes(dest / DECISION_FILE, canonical_json(decision.model_dump()))

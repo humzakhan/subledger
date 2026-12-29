@@ -10,14 +10,17 @@ from pydantic import ValidationError
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import canonical_json
+from subledger.scoring.compare import eval_compare
 from subledger.scoring.match_rows import match_dev_metrics
 from subledger.scoring.models import Report, ScoringFailure
 from subledger.scoring.report import report_id_for
+from subledger.storage import ProtectedStore
 from subledger.storage.records import HoldoutRow
 from tests.scoring.conftest import Bench
 from tests.scoring.match_bench import (
     CASES,
     SERVING,
+    TASK,
     MatchBench,
     build_match_bench,
     record_id,
@@ -202,3 +205,35 @@ def test_req_007_51_report_counts(tmp_path: Path, make_bench: Callable[..., Benc
     ):
         with pytest.raises(ValidationError):
             Report.model_validate(broken)
+
+
+def test_req_007_47_match_run_is_not_compared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-007-47: `eval.compare` on a Match run is refused before a holdout row or a stored
+    answer is read, and before an evaluation is charged."""
+    bench = build_match_bench(tmp_path)
+    reads: list[str] = []
+
+    def count(name: str) -> None:
+        real: Callable[..., object] = getattr(ProtectedStore, name)
+
+        def watched(store: ProtectedStore, *args: str) -> object:
+            reads.append(name)
+            return real(store, *args)
+
+        monkeypatch.setattr(ProtectedStore, name, watched)
+
+    count("holdout_read")
+    count("holdout_read_predictions")
+    for charged in (0, 1):  # before `eval run`, and with a report to compare against
+        if charged:
+            bench.evaluate()
+        before = list(reads)
+        for split in ("dev", "holdout"):
+            with pytest.raises(SubledgerError) as refused:
+                eval_compare(bench.project, TASK, bench.run_id, split, {})
+            assert refused.value.code is ErrorCode.E_SHAPE_NOT_IMPLEMENTED
+        assert reads == before
+        assert len(bench.evaluations()) == charged
+    assert reads == ["holdout_read"]  # the one read of `eval run`: the count does see reads

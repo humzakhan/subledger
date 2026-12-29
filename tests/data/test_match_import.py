@@ -339,3 +339,86 @@ def test_req_006_32_usable_partitions(tmp_path: Path) -> None:
         "dev": "ph_1774d7af68e8aa90",
         "train": "ph_3d048d2509a2f028",
     }
+
+
+def test_req_006_34_match_cases_split_by_date(tmp_path: Path) -> None:
+    """REQ-006-34 and REQ-006-31: with `dev_from` and `holdout_from` a case is dated by its
+    latest record, and those dates are the frozen cutoffs."""
+    project = _project(tmp_path / "p")
+    task_file = project.paths().task_dir(TASK) / "task.yaml"
+    text = task_file.read_text("utf-8")
+    percents = "train: 70, dev: 15, holdout: 15"
+    assert text.count(percents) == 1
+    dates = "dev_from: '2026-01-06', holdout_from: '2026-01-09'"
+    task_file.write_text(text.replace(percents, dates), "utf-8", newline="\n")
+    lines = [
+        *_history(),  # one case a day, c01 on 2026-01-01 to c10 on 2026-01-10
+        *_pair("into-dev", "2026-01-05", "2026-01-06"),
+        *_pair("into-holdout", "2026-01-09", "2026-01-08"),
+    ]
+
+    outcome = _carve(project, lines)
+
+    assert outcome.data is not None
+    assert (outcome.data.n_train, outcome.data.n_dev, outcome.data.n_holdout) == (5, 4, 3)
+    visible = _visible(project, outcome.data.ds_id)
+    assert visible == {f"c{n:02d}": "train" for n in range(1, 6)} | dict.fromkeys(
+        ("c06", "c07", "c08", "into-dev"), "dev"
+    )
+    frozen = project.protected().holdout_state(TASK).frozen
+    assert frozen is not None
+    assert frozen.split["cutoff"] == {"dev_cut": "2026-01-06", "holdout_cut": "2026-01-09"}
+
+
+def _jsonl(path: Path, lines: Sequence[dict[str, object]]) -> Path:
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), "utf-8", newline="\n")
+    return path
+
+
+def test_req_006_33_match_json_lines(tmp_path: Path) -> None:
+    """REQ-006-33 and REQ-006-30: a Match task reads JSON Lines as it reads CSV, and never reads
+    an array or an object as text."""
+    project = _project(tmp_path / "p")
+    spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
+    lines = _history(6)
+    csv_rows = validate_source(spec, read_source(write_csv(tmp_path / "a.csv", lines)), None)
+    jsonl_rows = validate_source(spec, read_source(_jsonl(tmp_path / "a.jsonl", lines)), None)
+    assert jsonl_rows.records == csv_rows.records
+    assert jsonl_rows.quarantine == []
+
+    broken: list[dict[str, object]] = [dict(line) for line in lines]
+    broken[0]["record_id"] = ["secret"]  # line 1, case c01
+    broken[2]["link_id"] = {"secret": 1}  # line 3, case c02
+    broken[5]["description"] = ["secret"]  # line 6, case c03: a mapped column
+    found = validate_source(spec, read_source(_jsonl(tmp_path / "b.jsonl", broken)), None)
+    assert [(q.source_row, q.reason_code, q.field) for q in found.quarantine] == [
+        (1, "schema_invalid", "record_id"),
+        (3, "schema_invalid", "link_id"),
+        (6, "schema_invalid", None),
+    ]
+    assert [r.input["case_id"] for r in found.records] == ["c04", "c05", "c06"]
+    assert "secret" not in str(found.quarantine)
+
+    for name, column, value, code in (
+        ("case", "case_id", ["secret"], ErrorCode.E_VALIDATION),
+        ("float", "amount", 10.5, ErrorCode.E_MONEY_FLOAT),
+    ):
+        refused_lines: list[dict[str, object]] = [dict(line) for line in lines]
+        refused_lines[1][column] = value
+        table = read_source(_jsonl(tmp_path / f"{name}.jsonl", refused_lines))
+        with pytest.raises(SubledgerError) as refused:
+            validate_source(spec, table, None)
+        assert refused.value.code is code
+        assert "secret" not in refused.value.message
+        assert "10.5" not in refused.value.message
+
+    carved = carve(
+        project,
+        CarveRequest(
+            task=TASK, file=_jsonl(tmp_path / "c.jsonl", _history()), provenance="synthetic"
+        ),
+        scorer_hash="sc_stub",
+        environ={},
+    ).data
+    assert carved is not None
+    assert carved.n_accepted == 10

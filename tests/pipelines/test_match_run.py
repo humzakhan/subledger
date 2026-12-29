@@ -243,3 +243,34 @@ def test_req_015_22_blank_fields_stay_unlinked(cli: Cli, tmp_path: Path) -> None
     assert result.error_code in (None, "E_NEEDS_REVIEW"), result.stdout
     [item] = result.envelope["data"]["items"]
     assert item["links"] + item["review"] == [["a", "b"]]
+
+
+def test_req_013_46_match_task_batch_is_refused(cli: Cli, tmp_path: Path) -> None:
+    """REQ-013-46: `run batch` refuses a Match task as `run start` does, and makes no run."""
+    project = match_project(cli, tmp_path)
+    where = ("--task", MATCH_TASK, "--dataset", project.dataset_id)
+    batch = tmp_path / "batch.yaml"
+    batch.write_text("runs: [{}, {seed: 7, lookup_first: true}]", "utf-8")
+
+    started = project.run("run", "start", *where)
+    batched = project.run("run", "batch", *where, "--file", str(batch))
+
+    assert started.error_code == batched.error_code == "E_SHAPE_NOT_IMPLEMENTED"
+    runs = batched.envelope["data"]["runs"]
+    assert [(run["state"], run["error_code"], run["run_id"]) for run in runs] == [
+        ("failed", "E_SHAPE_NOT_IMPLEMENTED", None)
+    ] * 2
+    assert not list((project.root / "runs").glob("run_*"))
+
+
+def test_req_007_47_match_task_is_not_compared(cli: Cli, tmp_path: Path) -> None:
+    """REQ-007-47: `eval compare` on a Match task is refused before the file is opened."""
+    project = match_project(cli, tmp_path)
+
+    result = project.run(
+        "eval", "compare", str(tmp_path / "no_such_file.csv"), "--task", MATCH_TASK,
+        "--run", "run_0000000000000000", "--split", "holdout",
+        "--label-column", "old", "--accepted-column", "filed",
+    )  # fmt: skip
+
+    assert result.error_code == "E_SHAPE_NOT_IMPLEMENTED", result.stdout

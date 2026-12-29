@@ -133,6 +133,7 @@ Backends return artifacts as safetensors plus a manifest. For `local-cpu`:
 <dest>/rules.json             (keyword_rules) {"rules": [{"token": str, "label": str, "num": int, "den": int}], "fallback": str}
 <dest>/payee.json             (payee_lookup) {"entries": {payee_key: {"label": str, "num": int, "den": int}}, "fallback": str, "fallback_share_num": int, "fallback_share_den": int}
 <dest>/decision.json          (every rung) {"threshold": float | null, "max_accepted_error": "0.1", "n_dev": int, "dev_accepted": int, "dev_errors": int}   # listed in manifest `files`, so verify_manifest protects it
+<dest>/members.json           (lookup_first, M1) {"lookup": {"rung", "manifest_sha256"}, "model": {"rung", "manifest_sha256"}}; both are sibling directories
 <dest>/dev_predictions.parquet  columns: row_id (str), predicted_json (str), confidence (double, 0 to 1); dev rows only
 ```
 
@@ -312,11 +313,12 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-009-37** `[M1 · S-M1-08]` The `local-mlx` backend MUST train LoRA adapters for qwen3.5-0.8b and qwen3.5-2b with `mlx-lm`, MUST record lineage as REQ-009-36 requires, and MUST load weights as REQ-009-35 requires. An out-of-memory error from Metal or MPS MUST end the job `failed` with reason `insufficient_vram` and remove its partial files; its readiness check MUST NOT import `torch` or `mlx` in the calling process. The worker MUST cap the MLX buffer cache (`mx.set_cache_limit`, default 1 GiB) before it loads weights and MUST record the cap in the artifact manifest, so freed Metal buffers do not grow the process footprint past the job's memory budget.
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 - **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
+- **REQ-009-40** `[M1 · S-M1-11]` `run start --lookup-first` MUST join the run's `payee_lookup` and the model of the chosen rung into one artifact `artifacts/lookup_first` without training: where the lookup's own threshold accepts, its label with confidence 1.0, else the model's label and confidence, with one threshold that `select_threshold` picks on dev for the pair. `members.json` MUST record each member's rung and the SHA-256 of its manifest, and loading MUST refuse with `artifact_hash_mismatch` when either changed. The joined artifact is the serving rung, so `eval run`, the receipt and `predict run` bind it. A baseline rung as the model MUST be refused before a run exists. Trigger: the first measured run where the lookup and a model are right on different rows.
 
-- **REQ-009-40** `[M3 · S-M3-08]` The stock model's score MUST equal the score of the model page's own method on fixed pairs, within an absolute difference of 0.001 in float32 on the same device.
 - **REQ-009-41** `[M3 · S-M3-08]` `pair_reranker` MUST train an adapter that fits a tiny synthetic pair set, MUST write safetensors only, and MUST give the same scores after the artifact is loaded again.
 - **REQ-009-42** `[M3 · S-M3-08]` Text in a query or document MUST NOT change the fixed part of the prompt, whatever it contains or however long it is.
 - **REQ-009-43** `[M3 · S-M3-08]` `pair_reranker` MUST refuse with `E_VALIDATION` a base model that is not a reranker, and params other than those of section 1.6.
+- **REQ-009-44** `[M3 · S-M3-08]` The stock model's score MUST equal the score of the model page's own method on fixed pairs, within an absolute difference of 0.001 in float32 on the same device.
 
 ## 3 Acceptance
 
@@ -356,11 +358,12 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`, `tests/backends/test_local_mlx.py::test_req_009_37_metal_oom_is_insufficient_vram`, `tests/backends/test_local_mlx.py::test_req_009_37_cache_limit_set_before_load`
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 - **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
+- **AC-009-40** `[REQ-009-40]` `tests/cli/test_real_data_loop.py::test_req_009_40_lookup_first_artifact`
 
-- **AC-009-40** `[REQ-009-40]` `tests/backends/test_reranker_gpu.py::test_req_009_40_stock_score_parity`
 - **AC-009-41** `[REQ-009-41]` `tests/backends/test_reranker_gpu.py::test_req_009_41_overfits_and_reloads`
 - **AC-009-42** `[REQ-009-42]` `tests/backends/test_reranker.py::test_req_009_42_text_stays_data`
 - **AC-009-43** `[REQ-009-43]` `tests/backends/test_reranker.py::test_req_009_43_refusals`
+- **AC-009-44** `[REQ-009-44]` `tests/backends/test_reranker_gpu.py::test_req_009_44_stock_score_parity`
 
 ## 4 Failure modes
 

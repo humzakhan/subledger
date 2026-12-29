@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
+from pydantic import TypeAdapter
+
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, content_id, random_id, sha256_bytes, sha256_file
@@ -114,6 +116,9 @@ def _create_tables(con: sqlite3.Connection, ddl: str) -> None:
 def _write_jsonl(path: Path, rows: Sequence[dict[str, JsonValue]]) -> None:
     private_mkdir(path.parent)
     atomic_write_bytes(path, b"".join(canonical_json(row) + b"\n" for row in rows), mode=0o600)
+
+
+_PREDICTION: Final = TypeAdapter(dict[str, JsonValue])
 
 
 def _read_rows(path: Path) -> list[HoldoutRow]:
@@ -357,6 +362,14 @@ class ProtectedStore:
         """Write `holdout/<task>/predictions/<run_id>.jsonl`."""
         directory = self._task_dir("holdout", task) / "predictions"
         _write_jsonl(directory / f"{safe_segment(run_id)}.jsonl", rows)
+
+    def holdout_read_predictions(self, task: str, run_id: str) -> list[dict[str, JsonValue]]:
+        """Return the stored rows. ONLY `subledger.scoring` may call this (SPEC-007)."""
+        directory = self._task_dir("holdout", task) / "predictions"
+        path = directory / f"{safe_segment(run_id)}.jsonl"
+        if not path.is_file():
+            return []
+        return [_PREDICTION.validate_json(line) for line in path.read_bytes().split(b"\n") if line]
 
     def write_outputs(self, task: str, ref: str, rows: Sequence[dict[str, JsonValue]]) -> None:
         """Write `outputs/<task>/<ref>.jsonl`: raw `predict run` items (REQ-013-35)."""

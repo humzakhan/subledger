@@ -1,11 +1,11 @@
-"""The ladder of a task: `task new`, `task plan`, `run start` and `eval report`."""
+"""The ladder of a task: `task new`, `task plan`, `run start`, `run batch` and `eval report`."""
 
 from collections.abc import Sequence
 from typing import Final
 
 from pydantic import BaseModel
 
-from subledger.api import evaluation, run
+from subledger.api import batch, evaluation, run
 from subledger.api.context import open_project
 from subledger.api.features.common import (
     RUN_OPTION,
@@ -13,6 +13,7 @@ from subledger.api.features.common import (
     Feature,
     Operation,
     command,
+    flag,
     operation,
     option,
     tool,
@@ -21,6 +22,7 @@ from subledger.api.models import (
     CommandSpec,
     EvalOutput,
     EvalReportRequest,
+    RunBatchRequest,
     RunStartRequest,
     RunStartResult,
     TaskNewRequest,
@@ -101,6 +103,9 @@ def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation]
         operation("task.new", TaskNewRequest, TaskNewResult, _new_task, mutating=True),
         operation("task.plan", TaskPlanRequest, Plan, run.task_plan),
         operation("run.start", RunStartRequest, RunStartResult, run.start_run, mutating=True),
+        operation(
+            "run.batch", RunBatchRequest, batch.RunBatchResult, batch.run_batch, mutating=True
+        ),
         operation("eval.report", EvalReportRequest, EvalOutput, evaluation.read_eval),
     )
 
@@ -180,6 +185,37 @@ FEATURE = Feature(
                     "Backend parameter as KEY=VALUE (int, str or bool). Repeatable.",
                     repeatable=True,
                 ),
+                flag(
+                    "--lookup-first",
+                    "Serve the payee lookup where it is sure and the rung's model elsewhere.",
+                ),
+            ),
+            mutating=True,
+            errors=(3, 4, 5, 7, 8),
+        ),
+        command(
+            "run batch",
+            "run.batch",
+            "Do several `run start` calls from one YAML or JSON file, one after another. A run "
+            "that fails does not stop the next one; the exit code is then the first failure's. "
+            "Returns the run id and dev result of each.",
+            "run-batch-result",
+            args=(
+                TASK_OPTION,
+                option(
+                    "--dataset",
+                    "str",
+                    "Dataset id (ds_...) to train on. Repeatable.",
+                    required=True,
+                    repeatable=True,
+                ),
+                option(
+                    "--file",
+                    "path",
+                    "`runs:`, a list of 1 to 50 items with rung, backend, seed, params (a map) "
+                    "and lookup_first.",
+                    required=True,
+                ),
             ),
             mutating=True,
             errors=(3, 4, 5, 7, 8),
@@ -218,11 +254,22 @@ FEATURE = Feature(
             "task_run",
             "run.start",
             "run start",
-            "{task, datasets, backend?, seed?, rung?, params?, project?}",
+            "{task, datasets, backend?, seed?, rung?, params?, lookup_first?, project?}",
             "RunStartResult",
             "Train the comparators and one rung of a task on one or more datasets. rung is a "
             "method or model id of task_plan, or auto (default tfidf_logreg). params holds "
-            "KEY=VALUE strings.",
+            "KEY=VALUE strings. lookup_first serves the payee lookup where it is sure and the "
+            "model elsewhere.",
+        ),
+        tool(
+            "task_batch",
+            "run.batch",
+            "run batch",
+            "{task, datasets, file, project?}",
+            "RunBatchResult",
+            "Do several task_run calls from one YAML or JSON file inside the project, one after "
+            "another. Its key runs lists items with rung, backend, seed, params and lookup_first.",
+            milestone="M1",
         ),
         tool(
             "eval_report",

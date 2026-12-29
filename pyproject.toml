@@ -56,6 +56,7 @@ local-mlx = "subledger.backends.local_mlx:LocalMlxBackend"
 [project.entry-points."subledger.predictors"]
 local-cpu = "subledger.backends.local_cpu.predictor:load_local_predictor"
 fake = "subledger.testing.fake_backend:load_fake_predictor"
+lookup-first = "subledger.backends.lookup_first:load_lookup_first"
 local-cuda = "subledger.backends.local_cuda:load_cuda_predictor"
 local-mlx = "subledger.backends.local_mlx:load_mlx_predictor"
 chain = "subledger.pipelines.chain:load_chain_predictor"

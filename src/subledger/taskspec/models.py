@@ -2,7 +2,17 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, StrictInt, StrictStr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    model_serializer,
+)
 
 from subledger.core.privacy import PrivacyPolicy
 from subledger.shapes.enums import Shape
@@ -77,12 +87,21 @@ class SplitSpec(BaseModel):
     model_config = _STRICT
 
     method: Literal["time", "group", "random"] = "time"
-    train: StrictInt
-    dev: StrictInt
-    holdout: StrictInt
+    train: StrictInt = 0  # percents: all three, unless the two dates below are given
+    dev: StrictInt = 0
+    holdout: StrictInt = 0
+    dev_from: StrictStr | None = None  # method time: the first day of dev and of the holdout
+    holdout_from: StrictStr | None = None
     time_field: StrictStr | None = None
     group_by: list[StrictStr] = Field(default_factory=list[str])
     allow_random: StrictBool = False
+
+    @model_serializer(mode="wrap")
+    def _without_unset_dates(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        """A split by percent serialises as it did before dates existed, so its hash is stable."""
+        dumped: dict[str, object] = handler(self)
+        unset = {"dev_from", "holdout_from"} if self.dev_from is None else set[str]()
+        return {name: value for name, value in dumped.items() if name not in unset}
 
 
 class LimitsSpec(BaseModel):

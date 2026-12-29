@@ -61,6 +61,7 @@ _SHIPPED: Final = {
     "local-cpu": "subledger.backends.local_cpu.predictor:load_local_predictor",
     "local-cuda": "subledger.backends.local_cuda:load_cuda_predictor",
     "local-mlx": "subledger.backends.local_mlx:load_mlx_predictor",
+    "lookup-first": "subledger.backends.lookup_first:load_lookup_first",
 }
 
 

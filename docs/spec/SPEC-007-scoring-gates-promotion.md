@@ -157,10 +157,17 @@ class RungRow(BaseModel):         # the candidate or one comparator, scored on t
     automation: Automation
 class Delta(BaseModel):  value: float; lower: float | None; upper: float | None
 class Increment(BaseModel):       # candidate minus the payee_lookup comparator on the same rows (D16)
-    versus: Literal["payee_lookup"]
+    versus: Literal["payee_lookup", "reference"]               # "reference" in a Comparison only
     reviews_saved_per_100: Delta; accepted_errors_per_100: Delta
     interval: Literal["unit_bootstrap"]; sufficient: bool       # False when n_units < gate.min_units; the deltas then carry no interval
     by_novelty: dict[Literal["repeat", "new"], Delta] | None   # repeat = payee key seen in train; present only when each group holds at least gate.min_units units (reviews_saved_per_100 only)
+class ComparedModel(BaseModel):  accuracy: Metric; coverage: Metric; accuracy_when_filed: Metric    # M1, REQ-007-47
+class ComparedRows(BaseModel):   n_rows: int; candidate: ComparedModel; reference: ComparedModel
+class Comparison(BaseModel):      # schema name `comparison`
+    run_id: str; task: str; rung: str; split: Literal["dev", "holdout"]; evidence: Literal["dev", "smoke", "real"]
+    beats_reference: bool; all_rows: ComparedRows
+    by_payee: dict[Literal["repeat", "new"], ComparedRows] | None
+    difference: Increment         # the run minus the other model
 class GateInputs(BaseModel):      # everything the verdict depends on, so replay_gate needs nothing else
     primary: str; floors: dict[str, float]; baseline_margin: float; coverage: float
     max_accepted_error: float; min_holdout_rows: int; min_units: int
@@ -239,6 +246,7 @@ judges the result. The report carries `gate_inputs`, so `replay_gate` recomputes
 | Operation | Request | Response | Mutating | Costly | Errors |
 |---|---|---|---|---|---|
 | `eval.run` | `{task, run}` | `Report` (the CLI returns a `ReportRef` for a `local_only` task, SPEC-013 REQ-013-35) | yes (writes report, charges quota) | no | `E_HOLDOUT_NOT_LOCKED`, `E_HOLDOUT_QUOTA`, `E_RUN_NOT_FOUND`, `E_PRIVACY_REFUSED`, `E_VALIDATION`, `E_GATE_FAILED` (data = report) |
+| `eval.compare` (M1) | `{task, run, file, split: dev or holdout, label_column, accepted_column, mapping_file?}` | `Comparison`, totals only | yes (writes the comparison, charges quota for the holdout) | no | `E_APPROVAL_REQUIRED`, `E_HOLDOUT_QUOTA`, `E_RUN_NOT_FOUND`, `E_VALIDATION`, `E_GATE_FAILED` |
 | `eval.report` | `{run, format: json or md}` | stored report | no | no | `E_RUN_NOT_FOUND` |
 | `model.promote` | `{task, run}` | `Champion` | yes | no | `E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL`, `E_APPROVAL_REQUIRED` |
 | `model.champion` (M1) | `{task}` | `Champion` or none | no | no | none |
@@ -354,9 +362,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-44** `[M1 · S-M1-05]` With `SUBLEDGER_AGENT=1`, `promote` MUST refuse with `E_APPROVAL_REQUIRED` even when a console opens. Row 5 of the M0 precedence table (REQ-007-33) is replaced by the M1 promotion of REQ-007-35.
 - **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first (every binding except the scorer hash), MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
 - **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
+- **REQ-007-47** `[M1 · S-M1-05]` `eval.compare` MUST score a finished run and the answers of another model on every row of one split (`dev` or `holdout`) and return a `Comparison`: exact counts of accuracy, coverage and accuracy among filed rows for both, the same for repeat and new payees when each group has `gate.min_units` payees, and the paired unit-bootstrap difference of REQ-007-38. `beats_reference` MUST be true only when the run files more rows and its accuracy among filed rows is not lower, decided on integers. It is a statement about these rows: the interval, not `beats_reference`, says how sure it is, and it is no gate and never enters a report. It is for a Classify task: for a Match task or run it MUST refuse with `E_SHAPE_NOT_IMPLEMENTED` before a holdout row or a stored answer is read and before an evaluation is charged. Trigger: the first model to replace.
+- **REQ-007-48** `[M1 · S-M1-05]` A comparison on the holdout MUST require the run's recorded report from the current scorer, MUST charge one holdout evaluation before a holdout row is read, MUST use the answers that `eval.run` stored, and MUST refuse with `E_VALIDATION` a file that leaves any row of the split unanswered, without saying which. `Comparison` and `runs/<run_id>/comparison_<split>.json` MUST hold no row, row id or class name. Only `scoring/evaluator.py` MUST call `holdout_read_predictions`, and only `scoring/compare.py` MUST import `holdout_evidence`.
 
-- **REQ-007-47** `[M3 · S-M3-06]` The scorer MUST compute the Match metrics and automation counts of section 1.2a exactly as its worked example shows, with the same result for any order of cases, records and links.
-- **REQ-007-48** `[M3 · S-M3-06]` `accept_links` MUST be the only code that accepts a link, and `select_link_threshold` MUST choose the threshold on dev cases only.
 - **REQ-007-49** `[M3 · S-M3-06]` `eval.run` MUST score a Match run against `no_link` and `exact_rule`, and MUST refuse before the quota charge an artifact whose `output_kind` does not fit the task's shape.
 - **REQ-007-50** `[M3 · S-M3-06]` A Classify report MUST keep the metrics, increment and verdict it had in version 3, and a stored version 3 report MUST still load with a valid `report_id`.
 - **REQ-007-51** `[M3 · S-M3-06]` A report MUST state `n_prior_evaluations`, and a Match report MUST state `n_cases` and `n_distinct_unit_values`. No field may hold a record ID.
@@ -364,6 +372,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-53** `[M3 · S-M3-13]` `eval.run` MUST refuse, before the quota charge, an artifact that fails check 2, 3 or 4 of section 1.2b, and the message MUST be the same for every date fault.
 - **REQ-007-54** `[M3 · S-M3-13]` Promotion MUST refuse a chain unless each upstream member is the current champion of its task.
 - **REQ-007-55** `[M3 · S-M3-13]` A champion promoted from a version 3 report MUST still predict.
+- **REQ-007-56** `[M3 · S-M3-06]` The scorer MUST compute the Match metrics and automation counts of section 1.2a exactly as its worked example shows, with the same result for any order of cases, records and links.
+- **REQ-007-57** `[M3 · S-M3-06]` `accept_links` MUST be the only code that accepts a link, and `select_link_threshold` MUST choose the threshold on dev cases only.
 
 ## 3 Acceptance
 
@@ -403,9 +413,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
 - **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
 - **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
+- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_compare.py::test_req_007_47_beats_reference_rule`, `tests/scoring/test_match_evaluator.py::test_req_007_47_match_run_is_not_compared` and `tests/pipelines/test_match_run.py::test_req_007_47_match_task_is_not_compared`
+- **AC-007-48** `[REQ-007-48]` `tests/scoring/test_compare.py::test_req_007_48_comparison_guards`
 
-- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_match_metrics.py::test_req_007_47_worked_examples` and `::test_req_007_47_order_does_not_matter`
-- **AC-007-48** `[REQ-007-48]` `tests/backends/test_links.py::test_req_007_48_accept_and_threshold`
 - **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`
 - **AC-007-50** `[REQ-007-50]` `tests/scoring/test_report.py::test_req_007_50_version_3_report_loads`
 - **AC-007-51** `[REQ-007-51]` `tests/scoring/test_match_evaluator.py::test_req_007_51_report_counts`
@@ -413,6 +423,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-53** `[REQ-007-53]` `tests/scoring/test_chain_checks.py::test_req_007_53_upstream_dates_are_checked`
 - **AC-007-54** `[REQ-007-54]` `tests/scoring/test_chain_checks.py::test_req_007_54_upstream_must_be_champion`
 - **AC-007-55** `[REQ-007-55]` `tests/scoring/test_chain_checks.py::test_req_007_55_version_3_champion_predicts`
+- **AC-007-56** `[REQ-007-56]` `tests/scoring/test_match_metrics.py::test_req_007_56_worked_examples` and `::test_req_007_56_order_does_not_matter`
+- **AC-007-57** `[REQ-007-57]` `tests/backends/test_links.py::test_req_007_57_accept_and_threshold`
 
 ## 4 Failure modes
 

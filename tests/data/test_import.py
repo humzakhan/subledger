@@ -129,6 +129,38 @@ def test_req_006_01_formats(tmp_path: Path) -> None:
         assert path.is_file()
 
 
+def test_req_006_33_json_lines(tmp_path: Path) -> None:
+    """REQ-006-33: JSON Lines imports as the same rows as CSV; a broken line, a float amount and
+    a nested value are refused without printing a value."""
+    rows = synthetic_rows(40)
+
+    def jsonl(name: str, items: list[dict[str, object]], *, head: str = "") -> Path:
+        path = tmp_path / f"{name}.jsonl"
+        lines = [head, *(json.dumps(item) for item in items)]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
+        return path
+
+    same = _result(_carve(_project(tmp_path, "csv"), write_csv(tmp_path / "rows.csv", rows)))
+    objects = [dict[str, object](row) for row in rows]
+    objects[0]["note"] = {"only": "here"}  # not mapped, and missing from every other line
+    read = _result(_carve(_project(tmp_path, "jsonl"), jsonl("rows", objects)))
+    assert (read.ds_id, read.n_accepted) == (same.ds_id, 40)
+
+    nested = [*objects, {**objects[1], "description": ["alder"]}]
+    outcome = _result(_carve(_project(tmp_path, "nested"), jsonl("nested", nested)))
+    assert (outcome.n_accepted, outcome.quarantine_by_reason) == (40, {"schema_invalid": 1})
+
+    project = _project(tmp_path, "bad")
+    floats = jsonl("float", [{**objects[0], "amount": 1.5}])
+    assert _fails(project, floats).code is ErrorCode.E_MONEY_FLOAT
+    for line in ("[1]", '{"date": 1, "date": 2}', '{"amount": NaN}', '{"SECRET', "7"):
+        error = _fails(project, jsonl("broken", objects, head=line))
+        assert error.code is ErrorCode.E_VALIDATION
+        assert "Line 1 " in error.message
+        assert "SECRET" not in error.message
+    assert _fails(project, jsonl("empty", [])).code is ErrorCode.E_VALIDATION
+
+
 def test_req_006_02_default_mapping_and_missing_columns(tmp_path: Path) -> None:
     """REQ-006-02: same-name columns by default; every missing column is named and nothing is
     written; a column mapped to input and label is mapping_target_leak."""

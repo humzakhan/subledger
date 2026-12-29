@@ -1,5 +1,6 @@
 """REQ-006-10 and 006-24. All data is synthetic."""
 
+import json
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -170,3 +171,41 @@ def test_req_006_12_stable_across_imports(tmp_path: Path, split: str) -> None:
     second = _splits(carved.project, outcome.data.ds_id)
     assert {row_id: second.get(row_id) for row_id in first} == first
     assert _splits(carved.project, carved.ds_id) == first
+
+
+def test_req_006_34_split_by_date(tmp_path: Path) -> None:
+    """REQ-006-34: the task's dates are the cuts, they are frozen, the usable-partition rules
+    still apply and a later import uses them."""
+    shops = ("alder", "birch", "cedar", "dune", "elm")
+    rows = [
+        dated(date(2026, 1, 1), n, label=("meals", "travel")[n % 2], payee=f"{shops[n % 5]} shop")
+        for n in range(60)
+    ]
+    split = "{method: time, dev_from: '2026-02-01', holdout_from: '2026-02-10', time_field: date}"
+    carved = Carved(tmp_path / "p", split=split, rows=rows)
+    frozen = carved.project.protected().holdout_state("classify-expense").frozen
+    assert frozen is not None
+    assert frozen.split["cutoff"] == {"dev_cut": "2026-02-01", "holdout_cut": "2026-02-10"}
+    visible = {
+        json.loads(str(row["input_json"]))["date"]: row["split"] for row in _visible(carved.project)
+    }
+    assert len(visible) == 40  # 31 days of January, then 9 of February
+    assert {day for day, side in visible.items() if side == "dev"} == {
+        f"2026-02-0{day}" for day in range(1, 10)
+    }
+
+    later = [dated(date(2026, 1, 31), n, payee=f"later {n}") for n in range(20)]
+    outcome = import_rows(
+        carved.project,
+        ImportRequest(
+            task="classify-expense",
+            file=carved.csv(later, "later.csv"),
+            provenance="synthetic",
+        ),
+    )
+    assert outcome.data is not None
+    assert (outcome.data.n_train, outcome.data.n_dev) == (1, 9)
+
+    with pytest.raises(SubledgerError) as caught:
+        _carve(tmp_path, "early", rows, split.replace("2026-02-10", "2027-01-01"))
+    assert caught.value.code is ErrorCode.E_HOLDOUT_TOO_SMALL

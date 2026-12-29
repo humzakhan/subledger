@@ -36,6 +36,8 @@ _TABLE = {
     ("task", "new"): ("task.new", True, False),
     ("task", "plan"): ("task.plan", False, False),
     ("eval", "report"): ("eval.report", False, False),
+    ("eval", "compare"): ("eval.compare", True, False),
+    ("run", "batch"): ("run.batch", True, False),
 }
 # SPEC-013 section 1.11: command -> (operation, mutating, MCP tool)
 _M1_TABLE = {
@@ -46,6 +48,8 @@ _M1_TABLE = {
     "data import": ("data.import", True, None),
     "data correct": ("data.correct", True, "submit_correction"),
     "eval report": ("eval.report", False, "eval_report"),
+    "eval compare": ("eval.compare", True, None),
+    "run batch": ("run.batch", True, "task_batch"),
     "model list": ("model.list", False, "model_list"),
     "model fetch": ("model.fetch", True, "model_fetch"),
     "model champion": ("model.champion", False, "model_champion"),

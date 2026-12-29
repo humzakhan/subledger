@@ -23,8 +23,8 @@ def _output(*links: tuple[str, str, float]) -> LinkOutput:
     )
 
 
-def test_req_007_47_worked_examples() -> None:
-    """REQ-007-47: the Match metrics and automation counts of section 1.2a."""
+def test_req_007_56_worked_examples() -> None:
+    """REQ-007-56: the Match metrics and automation counts of section 1.2a."""
     ab, bc = ("A", "B", 0.9), ("B", "C", 0.9)
     # links; then (num, den) of unit precision, unit recall, coverage, false link rate,
     # link precision, link recall; then accepted units, wrong units, units in review.
@@ -92,8 +92,8 @@ def test_req_007_47_worked_examples() -> None:
     assert delta.accepted_errors_per_100.value == 0.0
 
 
-def test_req_007_47_order_does_not_matter() -> None:
-    """REQ-007-47: no order of cases, records, units or links changes a result."""
+def test_req_007_56_order_does_not_matter() -> None:
+    """REQ-007-56: no order of cases, records, units or links changes a result."""
     cases: list[LinkCase] = []
     outputs: list[LinkOutput] = []
     rules: list[LinkOutput] = []

@@ -32,6 +32,7 @@ Extras:
   It never exposes holdout rows, approval, promotion or budget changes.
 
 Try a real export with [docs/exercises/real-export-runbook.md](docs/exercises/real-export-runbook.md).
+Compare with a model you already have: [docs/exercises/replace-a-model-runbook.md](docs/exercises/replace-a-model-runbook.md).
 Real client data stays on your machine and never goes in this repo.
 
 ## Why

@@ -1,20 +1,26 @@
-"""Operations on evaluations: `eval run` and `eval report`."""
+"""Operations on evaluations: `eval run`, `eval report` and `eval compare`."""
+
+import os
 
 from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project, redacted, run_of_task
-from subledger.api.models import EvalReportRequest, EvalRunRequest, ReportRef
+from subledger.api.data import read_mapping
+from subledger.api.models import EvalCompareRequest, EvalReportRequest, EvalRunRequest, ReportRef
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.operation import OpResult
+from subledger.data.importer import SourceTable, read_caller_source, validate_rows
 from subledger.jobs.models import JobState
 from subledger.jobs.service import list_jobs, refresh
+from subledger.scoring.compare import ReferenceAnswer, eval_compare
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import Report, ScoringFailure
 from subledger.scoring.report import load_report
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 
-__all__ = ["read_eval", "run_eval"]
+__all__ = ["compare_eval", "read_eval", "run_eval"]
 
 
 def _require_finished(project: Project, run_id: str) -> None:
@@ -77,3 +83,54 @@ def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
     report = load_report(project, request.run)
     data = _reference(report) if frozen.privacy_class == "local_only" else report
     return OpResult(data=data, run_id=request.run)
+
+
+def _accepted(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = value.lower() if isinstance(value, str) else None
+    if text in ("true", "false"):
+        return text == "true"
+    message = "The accepted column must hold true or false on every row."
+    raise SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def _answer(row: dict[str, object], request: EvalCompareRequest) -> ReferenceAnswer:
+    label = row[request.label_column]
+    accepted = _accepted(row[request.accepted_column])
+    return ReferenceAnswer(None if label in (None, "") else str(label), accepted)
+
+
+def _require_columns(table: SourceTable, request: EvalCompareRequest) -> None:
+    if not {request.label_column, request.accepted_column} <= set(table.columns):
+        message = "The file has no --label-column or no --accepted-column of that name."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def compare_eval(request: EvalCompareRequest) -> OpResult[BaseModel]:
+    """`eval.compare`: returns `Comparison`, totals only, also for `local_only`.
+
+    A person runs it: the file holds the right label of rows that no agent may see.
+    """
+    if "SUBLEDGER_AGENT" in os.environ:
+        message = "A comparison with another model is a step for a person."
+        raise SubledgerError(ErrorCode.E_APPROVAL_REQUIRED, message)
+    project = open_project(request.project)
+    spec = load_task(project, request.task)
+    if spec.shape is Shape.MATCH:  # before the file: a Match run has no label to compare
+        message = "`eval compare` works for a Classify task only."
+        hint = "Read the report of `eval run` for a Match run."
+        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, message, hint)
+    bound_controls(project, spec)
+    run_of_task(project, spec.name, request.run)
+    _require_finished(project, request.run)
+    mapping = read_mapping(request.mapping_file, project)
+    _, table = read_caller_source(request.file, project)
+    _require_columns(table, request)
+    # The import pipeline gives each row the id it got in the carve.
+    answers = {
+        record.row_id: _answer(table.rows[record.source_row - 1], request)
+        for record in validate_rows(spec, table, mapping).records
+    }
+    result = eval_compare(project, spec.name, request.run, request.split, answers)
+    return OpResult(data=result, run_id=request.run)

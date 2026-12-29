@@ -8,7 +8,7 @@ import pytest
 from subledger.api.registry import COMMANDS
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.testing import leakscan
-from tests.cli.conftest import TASK, carve_project
+from tests.cli.conftest import TASK, carve_project, write_csv
 from tests.pipelines.conftest import document, write_pipeline
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
@@ -33,6 +33,13 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
     run_id = project.start()
     write_pipeline(tmp_path, document(project.dataset_id))
     task = ["--task", TASK]
+    rows, answers = tmp_path / "again.csv", tmp_path / "answers.csv"
+    write_csv(rows, ("alpha", "bravo"), holdout_marker=_SENTINEL)
+    lines = rows.read_text("utf-8").splitlines()
+    answered = [f"{lines[0]},old,filed", *(f"{line},{_SENTINEL},true" for line in lines[1:])]
+    answers.write_text("\n".join(answered), encoding="utf-8")
+    batch = tmp_path / "batch.yaml"
+    batch.write_text("runs: [{rung: majority}]", encoding="utf-8")
     calls = {
         ("project", "init"): [str(tmp_path / "second")],
         ("data", "carve"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
@@ -42,12 +49,17 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
             *task, "--row-id", "row_0000000000000000", "--correct-output", '{"category":"meals"}'
         ],
         ("run", "start"): [*task, "--dataset", project.dataset_id],
+        ("run", "batch"): [*task, "--dataset", project.dataset_id, "--file", str(batch)],
         ("task", "new"): [
             "--name", "new-memo", "--description", "d", "--label", "a", "--label", "b"
         ],
         ("task", "plan"): task,
         ("eval", "report"): ["--run", run_id],
         ("eval", "run"): [*task, "--run", run_id],
+        ("eval", "compare"): [
+            *task, str(answers), "--run", run_id, "--split", "holdout",
+            "--label-column", "old", "--accepted-column", "filed",
+        ],
         ("model", "promote"): [*task, "--run", run_id],
         ("model", "champion"): task,
         ("predict", "run"): [
@@ -83,6 +95,8 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
                 if mode and path == ("eval", "run"):
                     assert result.code in (0, 4), result.stdout
                     assert result.envelope["data"] is not None
+                if path in {("eval", "compare"), ("run", "batch")}:
+                    assert result.code == 0, result.stdout + result.stderr
                 if path == ("predict", "run"):
                     assert result.code in (0, 6), result.stdout
     hits = leakscan.scan(

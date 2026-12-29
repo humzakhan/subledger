@@ -61,8 +61,11 @@ class _Fault:
 
 
 def _cell(value: object) -> str | None:
-    """The ID in a cell as it is written. None for an empty or blank cell and for a NaN."""
-    if value is None or (isinstance(value, float) and math.isnan(value)):
+    """The ID in a cell as it is written. None for an empty or blank cell, for a NaN, and for a
+    JSON array or object, which is never read as text."""
+    if value is None or isinstance(value, list | dict):
+        return None
+    if isinstance(value, float) and math.isnan(value):
         return None
     text = str(value)
     return text if text.strip() else None
@@ -214,12 +217,15 @@ def _read_lines(table: SourceTable, read: Callable[[dict[str, object]], LineInpu
     for number, row in enumerate(table.rows, start=1):
         case_id = _cell(row[_CASE])
         if case_id is None or _padded(case_id):
-            message = f"case_id is empty, blank or padded on data row {number}."
+            message = f"case_id is empty, blank, padded or not one value on data row {number}."
             raise SubledgerError(ErrorCode.E_VALIDATION, message)
         record_id = _cell(row[_RECORD])
         if record_id is not None and _padded(record_id):
             record_id = None
-        lines.append(_Line(number, case_id, record_id, _cell(row[_LINK]), read(row)))
+        line = read(row)
+        if isinstance(row[_LINK], list | dict):  # not "unreviewed": the line holds something
+            line = LineInput(line.input, "schema_invalid", _LINK)
+        lines.append(_Line(number, case_id, record_id, _cell(row[_LINK]), line))
     return lines
 
 

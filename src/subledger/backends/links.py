@@ -105,7 +105,7 @@ def parse_link_output(raw: Mapping[str, JsonValue], records: Collection[str]) ->
 
 
 def accept_links(output: LinkOutput, threshold: float | None) -> LinkDecision:
-    """Accept a link when its confidence is above zero and `decide` accepts it (REQ-007-48)."""
+    """Accept a link when its confidence is above zero and `decide` accepts it (REQ-007-57)."""
     accepted: list[Pair] = []
     review: list[Pair] = []
     for (first, second), confidence in zip(output.links, output.confidences, strict=True):
@@ -154,7 +154,7 @@ def touched_units[Unit: Hashable](
 def select_link_threshold(
     cases: Sequence[tuple[LinkCase, LinkOutput]], max_accepted_error: str | Fraction
 ) -> float | None:
-    """Return the lowest distinct dev confidence that meets the limit, else None (REQ-007-48).
+    """Return the lowest distinct dev confidence that meets the limit, else None (REQ-007-57).
 
     The limit applies to `1 - unit_precision`. `cases` are dev cases only. `max_accepted_error`
     is a decimal string such as `"0.1"`, as in `select_threshold`.

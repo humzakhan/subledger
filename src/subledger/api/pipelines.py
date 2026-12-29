@@ -219,7 +219,12 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
             n_dev=sets.n_dev,
             rungs=[
                 RungDev(
-                    rung=m.rung, dev_correct=m.dev_correct, n_dev=m.n_dev, threshold=m.threshold
+                    rung=m.rung,
+                    dev_correct=m.dev_correct,
+                    n_dev=m.n_dev,
+                    threshold=m.threshold,
+                    n_accepted=m.automation.n_accepted,
+                    accepted_errors=m.automation.accepted_errors,
                 )
                 for m in metrics
             ],

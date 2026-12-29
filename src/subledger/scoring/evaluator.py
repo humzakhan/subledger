@@ -6,7 +6,7 @@ in their artifacts' `output_kind`, their comparators and how the rows are scored
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,9 +78,20 @@ from subledger.taskspec.models import GateSpec, TaskSpec
 if TYPE_CHECKING:
     from subledger.backends.base import Predictor
     from subledger.storage.project import Project
+    from subledger.storage.protected import ProtectedStore
     from subledger.storage.records import FrozenControls, HoldoutRow, HoldoutState
 
-__all__ = ["eval_run"]
+__all__ = [
+    "Evidence",
+    "EvidenceRow",
+    "Ready",
+    "classify_shape",
+    "eval_run",
+    "holdout_evidence",
+    "payee_unit",
+    "ready_run",
+    "train_payee_keys",
+]
 
 
 class _RunConfig(BaseModel):
@@ -113,6 +124,46 @@ class _MatchShape(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     unit_fields: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Ready:
+    """A run that may be scored: the lock, the binding and the frozen spec were checked."""
+
+    record: RunRecord
+    config: _RunConfig
+    spec: TaskSpec
+    shape: _Shape | _MatchShape
+    frozen: "FrozenControls"
+    state: "HoldoutState"
+    charge: Charge
+
+    @property
+    def gate(self) -> GateSpec:
+        return GateSpec.model_validate(self.frozen.gate)
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceRow:
+    row_id: str
+    truth: str
+    unit: str
+
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    """The rows of one split with a run's answers. It never leaves `subledger.scoring`."""
+
+    run_id: str
+    task: str
+    split: Literal["dev", "holdout"]
+    kind: Literal["dev", "smoke", "real"]
+    rows: list[EvidenceRow]
+    scored: Scored  # the serving rung, in row order
+    labels: list[str]
+    train_keys: frozenset[str]
+    seed: int
+    min_units: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,18 +209,11 @@ def _task_spec(project: "Project", task: str) -> TaskSpec:
     return load_task_file(path)
 
 
-def _load_rungs(
-    run_dir: Path,
-    names: tuple[str, ...],
-    output_kind: Literal["label", "links"],
-    load: "Callable[[Path], Predictor]",
-) -> list[_Rung]:
-    """Verify each rung's manifest, then read its frozen threshold and predictor.
-
-    This runs before the quota charge, so an artifact that does not fit the task's shape costs
-    nothing (REQ-007-49).
-    """
-    rungs: list[_Rung] = []
+def _verify_rungs(
+    run_dir: Path, names: tuple[str, ...], output_kind: Literal["label", "links"]
+) -> list[tuple[str, Path, ArtifactManifest]]:
+    """Verify each rung's manifest, with its members, and its `output_kind`. It loads nothing."""
+    found: list[tuple[str, Path, ArtifactManifest]] = []
     for name in dict.fromkeys(names):
         directory = artifact_dir(run_dir, name)
         manifest = verify_manifest(directory)
@@ -179,12 +223,22 @@ def _load_rungs(
                 f"The artifact of {name} returns {manifest.output_kind}; "
                 f"this task needs {output_kind}.",
             )
+        found.append((name, directory, manifest))
+    return found
+
+
+def _load_rungs(
+    verified: list[tuple[str, Path, ArtifactManifest]], load: "Callable[[Path], Predictor]"
+) -> list[_Rung]:
+    """Read each verified rung's frozen threshold and predictor."""
+    rungs: list[_Rung] = []
+    for name, directory, manifest in verified:
         threshold = load_decision(directory).threshold
         rungs.append(_Rung(name, load(directory), threshold, manifest))
     return rungs
 
 
-def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
+def train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
     """Return the payee keys seen in train, to split the increment into repeat and new."""
     import duckdb  # noqa: PLC0415 - heavy, loaded only when needed
 
@@ -199,9 +253,14 @@ def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
     return frozenset(key for key in keys if key)
 
 
-def _key(values: dict[str, JsonValue], payee_field: str) -> str:
+def _key(values: Mapping[str, JsonValue], payee_field: str) -> str:
     text = values.get(payee_field)
     return payee_key(text) if isinstance(text, str) else ""
+
+
+def payee_unit(row_id: str, values: Mapping[str, JsonValue], payee_field: str) -> str:
+    """The payee key of a row. An empty key is its own unit; keys hold no ":", so they differ."""
+    return _key(values, payee_field) or f"row:{row_id}"
 
 
 def _predict(
@@ -228,8 +287,7 @@ def _score_classify(
 ) -> _Scores:
     truths = [str(row.label.get(shape.label_field)) for row in rows]
     keys = [_key(row.input, shape.payee_field) for row in rows]
-    # An empty key is its own unit; keys hold no ":" so the two kinds cannot collide.
-    units = [key or f"row:{row.row_id}" for key, row in zip(keys, rows, strict=True)]
+    units = [payee_unit(row.row_id, row.input, shape.payee_field) for row in rows]
     repeat = [key in inputs.train_keys for key in keys]
     n_units = len(set(units))
 
@@ -424,20 +482,8 @@ def _outcome(report: Report) -> OpResult[Report]:
     raise ScoringFailure([error], data=report, run_id=report.run_id, warnings=warnings)
 
 
-def eval_run(
-    project: "Project",
-    task: str,
-    run_id: str,
-    *,
-    clock: Callable[[], datetime] | None = None,
-    load: "Callable[[Path], Predictor] | None" = None,
-) -> OpResult[Report]:
-    """Score a run on the holdout and write `metrics.json`, `report.json` and `report.md`.
-
-    A passed gate returns the report, with its warnings. A failed gate raises `ScoringFailure`
-    with `E_GATE_FAILED`, the report as `data` and the same warnings. Other refusals raise
-    `SubledgerError`.
-    """
+def ready_run(project: "Project", task: str, run_id: str) -> Ready:
+    """Check everything that needs no holdout row and no artifact. It charges nothing."""
     record = RunStore(project).get(run_id)
     store = project.protected()
     state = store.holdout_state(task)
@@ -456,38 +502,142 @@ def eval_run(
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "gate changed since lock")
     if config.task_spec_hash != frozen.spec_hash:
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "run trained under another spec")
-
     charge = Charge(task, run_id, frozen.spec_hash, holdout_hash, scorer_hash())
+    shape_model = _MatchShape if spec.shape is Shape.MATCH else _Shape
+    shape = shape_model.model_validate(spec.shape_config)
+    return Ready(record, config, spec, shape, frozen, state, charge)
+
+
+def classify_shape(ready: Ready) -> _Shape:
+    """The Classify shape of a run.
+
+    `eval.compare` scores one label for each row, so it refuses a Match run (REQ-007-47). Call it
+    before any charge and any holdout read.
+    """
+    if not isinstance(ready.shape, _Shape):
+        raise SubledgerError(
+            ErrorCode.E_SHAPE_NOT_IMPLEMENTED,
+            "`eval compare` works for a Classify task only.",
+            "Read the report of `eval run` for a Match run.",
+        )
+    return ready.shape
+
+
+def _verified_rungs(ready: Ready) -> list[tuple[str, Path, ArtifactManifest]]:
+    """The checks of a run's artifacts that come before the charge.
+
+    `eval_run` and `holdout_evidence` both pass here, so a check of the whole chain belongs here.
+    It loads no predictor and charges nothing, so an artifact that does not fit the task's shape
+    costs no evaluation (REQ-007-49).
+    """
+    match = isinstance(ready.shape, _MatchShape)
+    comparators = MATCH_COMPARATORS if match else COMPARATORS
+    return _verify_rungs(
+        ready.record.run_dir,
+        (*comparators, ready.config.serving_rung),
+        "links" if match else "label",
+    )
+
+
+def _stored_scores(store: "ProtectedStore", ready: Ready, rows: "list[HoldoutRow]") -> Scored:
+    """The serving rung's answers as `eval_run` stored them, in the order of `rows`."""
+    rung = ready.config.serving_rung
+    stored = {
+        str(item["row_id"]): item
+        for item in store.holdout_read_predictions(ready.charge.task, ready.charge.run_id)
+        if item["rung"] == rung
+    }
+    if stored.keys() != {row.row_id for row in rows}:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The stored predictions are not complete.")
+    answers = [stored[row.row_id] for row in rows]
+    labels = [None if answer["label"] is None else str(answer["label"]) for answer in answers]
+    return Scored(rung, None, labels, [answer["accepted"] is True for answer in answers])
+
+
+def holdout_evidence(
+    project: "Project", ready: Ready, *, clock: Callable[[], datetime] | None = None
+) -> Evidence:
+    """Charge one evaluation, then read the holdout and the answers that `eval_run` stored."""
+    shape = classify_shape(ready)
+    store, charge = project.protected(), ready.charge
+    recorded = recorded_evaluation(store, charge)
+    if recorded is None or _stored(project, charge, recorded) is None:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION,
+            "The run has no report from this scorer.",
+            "Run `eval run` for it first.",
+        )
+    _verified_rungs(ready)
+    train_keys = train_payee_keys(ready.record.run_dir, shape.payee_field)
+    charge_quota(store, charge, utc_now_iso(clock or (lambda: datetime.now(UTC))))
+    try:
+        rows = sorted(store.holdout_read(charge.task), key=lambda row: row.row_id)
+        return Evidence(
+            run_id=charge.run_id,
+            task=charge.task,
+            split="holdout",
+            kind="smoke" if any(row.provenance == "synthetic" for row in rows) else "real",
+            rows=[
+                EvidenceRow(
+                    row.row_id,
+                    str(row.label.get(shape.label_field)),
+                    payee_unit(row.row_id, row.input, shape.payee_field),
+                )
+                for row in rows
+            ],
+            scored=_stored_scores(store, ready, rows),
+            labels=shape.labels,
+            train_keys=train_keys,
+            seed=bootstrap_seed(charge.holdout_hash),
+            min_units=ready.gate.min_units,
+        )
+    except SubledgerError:
+        raise
+    except Exception:  # noqa: BLE001 - as in `eval_run`: no row text may leave
+        raise SubledgerError(
+            ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
+        ) from None
+
+
+def eval_run(
+    project: "Project",
+    task: str,
+    run_id: str,
+    *,
+    clock: Callable[[], datetime] | None = None,
+    load: "Callable[[Path], Predictor] | None" = None,
+) -> OpResult[Report]:
+    """Score a run on the holdout and write `metrics.json`, `report.json` and `report.md`.
+
+    A passed gate returns the report, with its warnings. A failed gate raises `ScoringFailure`
+    with `E_GATE_FAILED`, the report as `data` and the same warnings. Other refusals raise
+    `SubledgerError`.
+    """
+    ready = ready_run(project, task, run_id)
+    record, config, shape, charge = ready.record, ready.config, ready.shape, ready.charge
+    store = project.protected()
     recorded = recorded_evaluation(store, charge)
     if recorded is not None:
         stored = _stored(project, charge, recorded)
         if stored is not None:
             return _outcome(stored)
 
-    match = spec.shape is Shape.MATCH
-    shape = (_MatchShape if match else _Shape).model_validate(spec.shape_config)
-    comparators = MATCH_COMPARATORS if match else COMPARATORS
     inputs = _Inputs(
         record=record,
         config=config,
         shape=shape,
-        frozen=frozen,
-        state=state,
+        frozen=ready.frozen,
+        state=ready.state,
         charge=charge,
-        rungs=_load_rungs(
-            record.run_dir,
-            (*comparators, config.serving_rung),
-            "links" if match else "label",
-            load or load_predictor,
-        ),
+        rungs=_load_rungs(_verified_rungs(ready), load or load_predictor),
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
             store_root=store.root,
-            carve_state=state.carve_state,
+            carve_state=ready.state.carve_state,
         ),
         train_keys=(
-            _train_payee_keys(record.run_dir, shape.payee_field)
+            train_payee_keys(record.run_dir, shape.payee_field)
             if isinstance(shape, _Shape)
             else frozenset()
         ),

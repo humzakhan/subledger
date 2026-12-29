@@ -3,6 +3,7 @@
 import json
 import sys
 from dataclasses import replace
+from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
@@ -82,6 +83,23 @@ def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
             _freeze(folder, block=block, predictor=predictor)
         assert refused.value.code is ErrorCode.E_PIPELINE_INVALID
         assert not (folder / "chain").exists()
+
+
+def test_req_015_06_every_shipped_predictor_is_built_in(tmp_path: Path) -> None:
+    """REQ-015-06: every predictor that ships can be a member. `chain` is left out: chains do
+    not nest, and `fake` is for tests."""
+    shipped = sorted(
+        point.name
+        for point in entry_points(group="subledger.predictors")
+        if point.value.startswith("subledger.")
+        and not point.value.startswith("subledger.testing.")
+        and point.name != "chain"
+    )
+    assert "lookup-first" in shipped
+    for name in shipped:
+        folder = tmp_path / name
+        folder.mkdir()
+        assert _freeze(folder, block=apply_family.BLOCKS[0], predictor=name).is_dir()
 
 
 @pytest.mark.parametrize(
