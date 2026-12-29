@@ -13,7 +13,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-01 | Pipeline engine, Classify | merged; review [R-18](../../reviews/R-18-s-m3-01.md) | `ed3a260` | 402 passed, 13 skipped, with slow and e2e |
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
-| S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md); checks on the merged branch are running | `40c1145` | GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
+| S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | building | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | building | | |
