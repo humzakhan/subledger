@@ -12,8 +12,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | built, in review | `48c196e` on its branch | 340 passed, 1 failed (guard allowlist) |
 | S-M3-05 | Match task and import | built, in review | `d604bc4` on its branch | 321 passed, 1 failed (a ladder list to update) |
-| S-M3-06 | Match scorer | stage A built, in review; stage B waits for 01, 05 | `57269a1` on its branch | 321 passed |
-| S-M3-08 | Reranker trainer (CUDA) | building | | |
+| S-M3-06 | Match scorer | stage A reviewed, fixes in progress; stage B waits for 01, 05 | `57269a1` on its branch | 321 passed |
+| S-M3-08 | Reranker trainer (CUDA) | built, in review | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
 | S-M3-02 | Discovery, errors, reuse | waits for 01 | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | waits for 02, 06 | | |

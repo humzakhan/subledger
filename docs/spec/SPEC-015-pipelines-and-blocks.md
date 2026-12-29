@@ -154,7 +154,8 @@ The core adds the match flag to pairs, from the case's own links, for `fit` and 
 | `fit.threshold@1` | `links@1`, dev `rows@1` → `threshold@1` | Uses `select_link_threshold` |
 
 Pair features are integers: the date gap in days, the sign of the gap, the number of rival pairs of each record, the rank of
-this pair among them, and shared words of the text fields in thousandths.
+this pair among them, and shared words of the text fields in thousandths. The text of a record is one line of `name: value` parts in a fixed field order,
+with every line break and run of spaces in a value turned into one space, so a value cannot imitate the reranker's prompt lines.
 
 **Assignment.** It works in rounds on the pairs that are left. A pair is chosen when it has the highest score of both its
 records. Its margin is its score less the highest rival score of either record, or its score when there is no rival. With a

@@ -77,7 +77,7 @@ Verified (code in this repository, no download):
 
 Unverified candidates (names from the planning brief; each has `verified: false`, `params_total: null`, `licence: unverified`, `revision: null`, `source: unverified`):
 `glm-ocr-0.9b`, `paddleocr-vl`, `lightonocr-2-1b`, `qwen3-embedding-0.6b`, `modernbert-base`,
-`gte-reranker-modernbert-base`, `qwen3-reranker-0.6b`, `qwen3-reranker-4b`,
+`gte-reranker-modernbert-base`, `qwen3-reranker-0.6b` (verified in M3, REQ-010-18), `qwen3-reranker-4b`,
 `qwen3.5-0.8b`, `qwen3.5-2b`, `qwen3.5-4b`, `classical-lightgbm`.
 The `shapes` of each follow the ladder table in SPEC-004 section 1.2.
 
@@ -143,7 +143,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-010-16** `[M1 · S-M1-03]` On Windows, `detect_hardware` MUST report an NVIDIA GPU and its memory from `nvidia-smi` and total RAM from the Win32 memory call, and `accelerator = "cpu"` when `nvidia-smi` is absent (this replaces the M5 rule of section 1.3).
 - **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
 
-- **REQ-010-18** `[M3 · S-M3-08]` `qwen3-reranker-0.6b` MUST be verified in the packaged registry from its model page and its licence file, with its pinned revision, file hashes and total parameter count.
+- **REQ-010-18** `[M3 · S-M3-08]` `qwen3-reranker-0.6b` MUST be verified in the packaged registry from its model page and its licence statement (the page has no separate licence file), with its pinned revision, file hashes and total parameter count.
 
 ## 3 Acceptance
 

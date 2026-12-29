@@ -263,9 +263,10 @@ registry entry of kind `reranker` from the Qwen3-Reranker family. It uses the jo
   `pair_score(output)` in `subledger.backends.pairs` is the only code that makes this conversion.
 
 The prompt is the one on the model page, token for token. The query and the document are data: a special token written in
-them stays plain text, and each is cut to fit `max_length`. The fixed parts are never cut. The score is the softmax of the
+them stays plain text, and each is cut to `max_length` tokens on its own. The fixed parts are never cut. The score is the softmax of the
 `yes` and `no` logits at the last position. Training is LoRA with binary cross-entropy on the `yes` logit minus the `no`
-logit. Loading, adapters, VRAM limits, lineage and offline rules are those of the `lora` method (REQ-009-34 to REQ-009-36).
+logit. Training runs in bfloat16 and scoring in float32, because the page's own method changes by more than the tolerance
+between batch shapes in bfloat16. A model that needs 4-bit has no parity guarantee. A job has no `payee_field`. Loading, adapters, VRAM limits, lineage and offline rules are those of the `lora` method (REQ-009-34 to REQ-009-36).
 
 ## 2 Requirements
 
@@ -312,7 +313,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 - **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
 
-- **REQ-009-40** `[M3 · S-M3-08]` The stock model's score MUST equal the score of the model page's own method on fixed pairs, within an absolute difference of 0.001 in the same dtype on the same device.
+- **REQ-009-40** `[M3 · S-M3-08]` The stock model's score MUST equal the score of the model page's own method on fixed pairs, within an absolute difference of 0.001 in float32 on the same device.
 - **REQ-009-41** `[M3 · S-M3-08]` `pair_reranker` MUST train an adapter that fits a tiny synthetic pair set, MUST write safetensors only, and MUST give the same scores after the artifact is loaded again.
 - **REQ-009-42** `[M3 · S-M3-08]` Text in a query or document MUST NOT change the fixed part of the prompt, whatever it contains or however long it is.
 - **REQ-009-43** `[M3 · S-M3-08]` `pair_reranker` MUST refuse with `E_VALIDATION` a base model that is not a reranker, and params other than those of section 1.6.
