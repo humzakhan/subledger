@@ -270,6 +270,22 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
     return load_chain(artifact_dir, manifest, plugins=None)
 
 
+def _step_config(block: Block, step: _Step, index: int) -> BaseModel:
+    try:
+        model = block.bound_model or block.descriptor.config_model
+        return model.model_validate(step.config)
+    except (Exception, SystemExit) as err:
+        if isinstance(err, ValidationError) or block.package is None:
+            raise _invalid() from err
+        raise _refuse(
+            "V1",
+            f"/steps/{index}/config",
+            f"the config check of the plugin block {step.uses} failed.",
+            expected="a config that the block reads",
+            actual="fault",
+        ) from None  # its message may hold row text
+
+
 def load_chain(
     artifact_dir: Path, manifest: ArtifactManifest, *, plugins: PluginLookup | None
 ) -> ChainPredictor:
@@ -285,7 +301,7 @@ def load_chain(
     listed = {member.name: member for member in manifest.members}
     loaded: dict[str, Predictor] = {}
     steps: list[tuple[Block, BaseModel, Mapping[str, Predictor]]] = []
-    for step in chain.steps:
+    for index, step in enumerate(chain.steps):
         block = _shipped_block(step.uses)
         if block is None and plugins is not None:
             block = plugins(step.uses, step.code)
@@ -294,11 +310,7 @@ def load_chain(
         ports = block.descriptor.inputs
         if set(step.models) != {port for port, spec in ports.items() if MODEL in spec.accepts}:
             raise _invalid()
-        try:
-            model = block.bound_model or block.descriptor.config_model
-            config = model.model_validate(step.config)
-        except ValidationError as err:
-            raise _invalid() from err
+        config = _step_config(block, step, index)
         models: dict[str, Predictor] = {}
         for port, name in step.models.items():
             if name not in listed:
