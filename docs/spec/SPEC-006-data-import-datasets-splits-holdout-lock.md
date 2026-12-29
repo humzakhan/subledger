@@ -109,7 +109,10 @@ properties of `input_schema`, which describes one record. The mapping covers the
   the reasons of section 1.3, `unreviewed`, `record_id_repeated` and `link_invalid` (a link that does not join exactly
   two records of one case). A `link_id` or a `record_id` used in two cases rejects every case that uses it, so one record
   cannot be in two splits. `none` is lower case; another spelling of it, such as `None`, is `link_invalid`.
-- A line with an empty `case_id` refuses the whole file with `E_VALIDATION`, because the case it belongs to is incomplete.
+- An ID is never trimmed. A line whose `case_id` is empty, blank or has a space at either end refuses the whole file with
+  `E_VALIDATION`, because the case it belongs to is incomplete. A `record_id` like that is `schema_invalid`, a blank `link_id` or a
+  Parquet NaN is `unreviewed`, and a `link_id` with a space at either end is `link_invalid`.
+- A mapping that uses `case_id`, `record_id` or `link_id` as the source of a record property is refused (`mapping_target_leak`).
 - With a time split the date of a case is its latest `time_field` value.
 - A Match task takes one import, the carve. A later import is refused with `E_VALIDATION`: a new case could hold early
   records of a sealed holdout case, and the protected store has no record keys. New labels need a new task and carve.
