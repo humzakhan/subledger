@@ -76,6 +76,7 @@ class _Summary(BaseModel):
     quarantine_by_reason: dict[str, int]
     n_missing_labels: int
     unmapped: list[str]
+    first_record: str | None = None  # a Match time split only (SPEC-006 section 1.4)
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +187,24 @@ def _prepare(
     return _Prepared(ds_id, provenance, records, validated, cutoff, n_missing, mapping)
 
 
+def _first_record(spec: TaskSpec, holdout: list[DatasetRecord]) -> str | None:
+    """The date of the earliest record in any holdout case of a Match task with a time split.
+
+    The scorer compares upstream rows with it and reads no row for that. No result returns it.
+    """
+    field = spec.split.time_field
+    if spec.shape is not Shape.MATCH or spec.split.method != "time" or field is None:
+        return None
+    cases = [case.input["records"] for case in holdout]
+    return min(
+        str(record[field])
+        for records in cases
+        if isinstance(records, list)
+        for record in records
+        if isinstance(record, dict)
+    )
+
+
 def _refuse_agent(environ: Mapping[str, str], provenance: str) -> None:
     if "SUBLEDGER_AGENT" in environ and provenance == "real":
         raise SubledgerError(
@@ -207,23 +226,27 @@ def _summary(spec: TaskSpec, prepared: _Prepared) -> _Summary:
         quarantine_by_reason=quarantine_counts(prepared.validated.quarantine),
         n_missing_labels=prepared.n_missing_labels,
         unmapped=prepared.validated.unmapped,
+        first_record=_first_record(spec, prepared.of("holdout")),
     )
 
 
 def _frozen(project: Project, spec: TaskSpec, plan: _Plan, scorer: str) -> FrozenControls:
     split = spec.split
+    frozen_split: dict[str, JsonValue] = {
+        "method": split.method,
+        "train": split.train,
+        "dev": split.dev,
+        "holdout": split.holdout,
+        "cutoff": plan.summary.cutoff,
+        "group_by": list(split.group_by),
+        "evaluation_kind": EVALUATION_KIND[split.method],
+    }
+    if plan.summary.first_record is not None:  # a Classify split keeps the keys it had
+        frozen_split["first_record"] = plan.summary.first_record
     return FrozenControls(
         gate=spec.gate.model_dump(mode="json"),
         metric=spec.metric.model_dump(mode="json"),
-        split={
-            "method": split.method,
-            "train": split.train,
-            "dev": split.dev,
-            "holdout": split.holdout,
-            "cutoff": plan.summary.cutoff,
-            "group_by": list(split.group_by),
-            "evaluation_kind": EVALUATION_KIND[split.method],
-        },
+        split=frozen_split,
         spec_hash=spec_hash(spec),
         scorer_hash=scorer,
         project_id=project.config.project_id,
