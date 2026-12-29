@@ -14,8 +14,15 @@ from subledger.storage.project import Project
 from subledger.testing.fake_block import PREDICTOR, install_fake
 from subledger.testing.project import make_project
 from tests.cli.conftest import TASK, Cli, LockedProject, write_csv, write_task
-from tests.pipelines.conftest import cli, document, write_pipeline
-from tests.pipelines.test_plugins import site, softened
+from tests.pipelines.conftest import cli, write_pipeline
+from tests.pipelines.test_plugins import (
+    PREDICTOR_FAILED,
+    _call,
+    install_faulty_predictor,
+    site,
+    softened,
+    trained_by_plugin,
+)
 
 __all__ = ["cli", "site"]
 
@@ -35,15 +42,6 @@ def _carved(cli: Cli, root: Path, provenance: str) -> LockedProject:
     return LockedProject(made, result.envelope["data"]["ds_id"], cli, result)
 
 
-def _trained_by_plugin(dataset_id: str) -> dict[str, object]:
-    """Built-in served steps only; the model they use has the plugin's own predictor."""
-    content = document(dataset_id)
-    steps = content["steps"]
-    assert isinstance(steps, dict)
-    steps["model"] = {"uses": "fake.constant@1", "in": {"train": "rows.rows"}}
-    return content
-
-
 def _evaluations(project: LockedProject) -> int:
     db = Project.open(project.root).protected().connect()
     try:
@@ -54,7 +52,7 @@ def _evaluations(project: LockedProject) -> int:
 
 
 @pytest.mark.parametrize(
-    "pipeline", [softened, _trained_by_plugin], ids=["served_step", "model_predictor"]
+    "pipeline", [softened, trained_by_plugin], ids=["served_step", "model_predictor"]
 )
 def test_req_015_42_plugin_is_refused_on_real_rows_uncharged(
     pipeline: Callable[[str], dict[str, object]], tmp_path: Path, cli: Cli, site: Path
@@ -74,7 +72,7 @@ def test_req_015_42_plugin_is_refused_on_real_rows_uncharged(
         run_dir = project.root / "runs" / run_id
         chain = verify_manifest(run_dir / "artifacts" / "chain")
         assert chain.predictor == "chain-unvetted"
-        if pipeline is _trained_by_plugin:
+        if pipeline is trained_by_plugin:
             member = verify_manifest(run_dir / "artifacts" / "chain" / MEMBERS_DIR / "model")
             assert member.predictor == PREDICTOR
 
@@ -87,3 +85,25 @@ def test_req_015_42_plugin_is_refused_on_real_rows_uncharged(
         else:
             assert scored.code in (0, 4), scored.stdout  # scored; the gate may fail
             assert _evaluations(project) == 1
+
+
+@pytest.mark.parametrize("fault", ["load_known", "predict_known"])
+def test_req_013_35_a_faulty_predictor_says_nothing_in_an_evaluation(
+    fault: str, tmp_path: Path, cli: Cli, site: Path
+) -> None:
+    """REQ-013-35: No error of a predictor that a plugin supplies may reach the output of an
+    evaluation, over CLI or MCP."""
+    install_faulty_predictor(site)
+    project = _carved(cli, tmp_path, "synthetic")
+    path = write_pipeline(project.root, trained_by_plugin(project.dataset_id))
+    ran = project.run("pipeline", "run", "--file", str(path))
+    assert ran.code == 0, ran.stdout
+    run_id = ran.envelope["data"]["run_id"]
+    (site / "fault.txt").write_text(fault, "utf-8")
+
+    scored = project.run("eval", "run", "--task", TASK, "--run", run_id)
+    assert scored.code != 0, scored.stdout
+    _, line = _call("eval_run", {"task": TASK, "run": run_id, "project": str(project.root)})
+    said = scored.stdout + scored.stderr + line
+    assert PREDICTOR_FAILED in scored.stdout, said
+    assert not [word for word in (" memo", "birch", "cedar") if word in said], said
