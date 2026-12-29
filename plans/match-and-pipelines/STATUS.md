@@ -10,10 +10,10 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | Slice | Work | State | Commit | Evidence |
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
-| S-M3-01 | Pipeline engine, Classify | building | | |
-| S-M3-05 | Match task and import | building | | |
-| S-M3-06 | Match scorer | building stage A; stage B waits for 01, 05 | | |
-| S-M3-08 | Reranker trainer (CUDA) | building | | |
+| S-M3-01 | Pipeline engine, Classify | reviewed: 3 major, 7 minor; fixes in progress | `48c196e` on its branch | 340 passed, 1 failed (guard allowlist) |
+| S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
+| S-M3-06 | Match scorer | stage A merged; review [R-17](../../reviews/R-17-s-m3-06-stage-a.md); stage B waits for 01 | `1140ca7` | 337 passed, 13 skipped, with slow and e2e |
+| S-M3-08 | Reranker trainer (CUDA) | reviewed: approved, 4 minor; 3 being fixed | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
 | S-M3-02 | Discovery, errors, reuse | waits for 01 | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | waits for 02, 06 | | |
@@ -30,8 +30,15 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - Baseline before any code: 316 passed, 13 skipped on native Windows (`-m "not gpu and not slow and not e2e"`).
 - Nothing is pushed or merged to `main` without the owner's word.
 
+- After the S-M3-05 merge, `test_req_008_22_worker_lost_detected` failed once while other agents loaded the machine. It passed
+  alone and in the full run on `1140ca7`. The cause was not proven.
 - S-M3-08 starts before S-M3-07. It builds the trainer only. Pair building from cases and the reranker blocks move to S-M3-07.
 - S-M3-06 has two stages, so its pure metrics are built while S-M3-01 and S-M3-05 run.
+- S-M3-05 found that a later import could put early records of a sealed holdout case into train. A Match task therefore takes one
+  import only. Later imports need record keys in the protected store, which no slice builds yet.
+- `scorer_hash` now also covers the accept rule and the unit rules, so a change to either needs a new evaluation before promotion.
+- The isolation guard now lets the agent user run `pipeline check` and `pipeline run`. Both open the file through the same
+  checked reader as `predict run --file`.
 
 ## Open for the owner
 

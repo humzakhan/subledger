@@ -197,14 +197,17 @@ def test_req_010_07_ladder_refs_exist(tmp_path: Path) -> None:
     assert check_ladders(registry) == []
     assert check_ladders(_load(tmp_path, _fields())) == [
         "classical-tfidf-logreg",
+        "gte-reranker-modernbert-base",
         "modernbert-base",
         "qwen3-embedding-0.6b",
         "qwen3-reranker-0.6b",
+        "qwen3-reranker-4b",
         "qwen3.5-0.8b",
         "qwen3.5-2b",
         "qwen3.5-4b",
     ]
-    # The model_ref values of the SPEC-004 section 1.2 table. Only Classify has a built ladder.
+    # The model_ref values of the SPEC-004 section 1.2 table. Classify has a built ladder, and
+    # Match declares its rungs (section 1.4a).
     table = {
         "glm-ocr-0.9b",
         "paddleocr-vl",

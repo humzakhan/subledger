@@ -19,6 +19,7 @@ from subledger.data.importer import read_caller_source, validate_rows
 from subledger.data.lock import project_lock
 from subledger.data.models import ImportRequest, ImportResult
 from subledger.data.split import partition
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.records import SplitKeys
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -83,6 +84,10 @@ def import_rows(
     if not path.is_file():
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "The task does not exist.")
     spec = load_task_file(path)
+    if spec.shape is Shape.MATCH:
+        # A new case could hold early records of a sealed holdout case (REQ-006-31).
+        message = "A Match task takes one import, the carve. New labels need a new task and carve."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
     with project_lock(project):
         project.protected().check_binding(spec.name, privacy_class=spec.privacy.privacy_class.value)
         return _import(project, spec, request)

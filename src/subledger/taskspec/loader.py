@@ -11,7 +11,8 @@ from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import content_id
 from subledger.core.privacy import PrivacyClass, PrivacyPolicy
 from subledger.shapes.enums import Shape
-from subledger.shapes.registry import require_implemented
+from subledger.shapes.match import LINKS_FIELD, schema_issues
+from subledger.shapes.registry import get_descriptor
 from subledger.taskspec.models import (
     MAX_PARAMS,
     GateSpec,
@@ -250,7 +251,7 @@ def _gate_issues(gate: GateSpec, primary: str | None, allowed: list[str]) -> lis
 
 
 def _metric_issues(
-    metric: MetricSpec, label_field: JsonValue, allowed: list[str]
+    metric: MetricSpec, label_field: JsonValue, allowed: list[str], shape_title: str
 ) -> list[TaskSpecIssue]:
     named = [("/metric/primary", metric.primary)] + [
         (f"/metric/secondary/{index}", name) for index, name in enumerate(metric.secondary)
@@ -266,12 +267,14 @@ def _metric_issues(
         )
     if metric.ignore_fields:
         issues.append(
-            _issue("/metric/ignore_fields", "field_not_scored", "Classify ignores no field.")
+            _issue("/metric/ignore_fields", "field_not_scored", f"{shape_title} ignores no field.")
         )
     return issues
 
 
-def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIssue]:
+def _split_issues(
+    value: JsonValue, input_schema: JsonValue, *, group_allowed: bool
+) -> list[TaskSpecIssue]:
     split, bad = _partial(SplitSpec, value, {"train": 1, "dev": 1, "holdout": 1})
     properties = _mapping(_mapping(input_schema).get("properties"))
     issues: list[TaskSpecIssue] = []
@@ -289,7 +292,10 @@ def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIss
                     "Method time needs a date property of input_schema.",
                 )
             )
-    if split.method == "group":
+    if not group_allowed and (split.method == "group" or split.group_by):
+        # SPEC-006 section 1.3a: Match has no group split in this version.
+        issues.append(_issue("/split/group_by", "bad_split", "Match does not take group_by."))
+    elif split.method == "group":
         if not split.group_by or any(name not in properties for name in split.group_by):
             issues.append(
                 _issue(
@@ -313,13 +319,20 @@ def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIss
     return _outside(issues, [f"/split/{name}" for name in bad])
 
 
+def _match_issues(
+    input_schema: dict[str, JsonValue], output_schema: dict[str, JsonValue]
+) -> list[TaskSpecIssue]:
+    """The rules of a Match task on its two schemas (SPEC-004 section 1.4a)."""
+    return [_issue(i.path, i.code, i.message) for i in schema_issues(input_schema, output_schema)]
+
+
 def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bool]:
-    """Return the shape-dependent issues, and True when the shape has no M0 code."""
+    """Return the shape-dependent issues, and True when the shape has no code."""
     name = raw.get("shape")
     if name not in [shape.value for shape in Shape]:
         return [], False  # a missing or unknown name is a structure issue
     try:
-        descriptor = require_implemented(Shape(name))
+        descriptor = get_descriptor(Shape(name))
     except SubledgerError as err:
         return [_issue("/shape", "shape_config_invalid", err.message)], True
 
@@ -333,13 +346,16 @@ def _shape_issues(raw: Mapping[str, JsonValue]) -> tuple[list[TaskSpecIssue], bo
         metric, keys = _partial(MetricSpec, raw["metric"], {"primary": "", "scored_fields": []})
         primary = None if "primary" in keys else metric.primary
         bad += [f"/metric/{name}" for name in keys]
+    input_schema = _mapping(raw.get("input_schema"))
+    output_schema = _mapping(raw.get("output_schema"))
+    if descriptor.shape is Shape.MATCH:
+        issues += _match_issues(input_schema, output_schema)
     if isinstance(config, dict):
-        found = descriptor.validate_config(
-            config, _mapping(raw.get("input_schema")), _mapping(raw.get("output_schema"))
-        )
+        found = descriptor.validate_config(config, input_schema, output_schema)
         issues += [_issue(f"/shape_config{i.path}", i.code, i.message) for i in found]
         if metric is not None:
-            issues += _metric_issues(metric, config.get("label_field"), allowed)
+            scored = LINKS_FIELD if descriptor.shape is Shape.MATCH else config.get("label_field")
+            issues += _metric_issues(metric, scored, allowed, descriptor.title)
     if "gate" in raw:
         stand_in: dict[str, JsonValue] = {
             "floors": {},
@@ -371,9 +387,12 @@ def _check(
         )
     issues += _teacher_issues(raw)
     if "split" in raw:
-        issues += _split_issues(raw["split"], raw.get("input_schema"))
+        group_allowed = raw.get("shape") != Shape.MATCH.value
+        issues += _split_issues(raw["split"], raw.get("input_schema"), group_allowed=group_allowed)
     shape_issues, unbuilt = _shape_issues(raw)
-    return spec, issues + shape_issues, unbuilt
+    # A missing or bad output_schema has its issue already: one per fault (REQ-004-26).
+    broken = any(i.path.split("/")[1:2] == ["output_schema"] for i in issues)
+    return spec, issues + _outside(shape_issues, ["/output_schema"] if broken else []), unbuilt
 
 
 def _load(path: Path) -> tuple[TaskSpec | None, list[TaskSpecIssue], bool]:

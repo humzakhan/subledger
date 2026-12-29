@@ -25,7 +25,18 @@ __all__ = [
     "write_report",
 ]
 
-_OUTSIDE_BODY: Final = {"report_id", "run_id", "generated_at"}
+_OUTSIDE_BODY: Final = {"report_id", "run_id", "generated_at", "n_prior_evaluations"}
+# Version 4 body fields. A version 3 body never had them, so its id must not cover them.
+_NEW_BODY_FIELDS: Final = {"n_cases", "n_distinct_unit_values"}
+_CLASSIFY_COLUMNS: Final = ("accuracy", "macro_f1", "accuracy_at_coverage")
+_MATCH_COLUMNS: Final = (
+    "unit_precision",
+    "unit_recall",
+    "link_precision",
+    "link_recall",
+    "candidate_recall",
+    "false_link_rate",
+)
 _TIERS: Final = {"T0": "convention", "T1": "sealed", "T2": "isolated"}
 _SMOKE_LINE: Final = (
     "**SMOKE TEST ONLY.** Synthetic holdout. This score is not evidence of real-world performance."
@@ -42,7 +53,8 @@ def scorer_hash() -> str:
 
 def report_id_for(report: Report) -> str:
     """Return the content id of the body: no `run_id`, no time, no path (REQ-007-15)."""
-    return content_id("rep", report.model_dump(mode="json", exclude=_OUTSIDE_BODY))
+    exclude = _OUTSIDE_BODY | _NEW_BODY_FIELDS if report.scorer_version == "3" else _OUTSIDE_BODY
+    return content_id("rep", report.model_dump(mode="json", exclude=exclude))
 
 
 def report_warnings(report: Report) -> list[WarningItem]:
@@ -65,24 +77,25 @@ def _cell(metric: Metric) -> str:
     return f"{metric.value:.3f} {_bounds(metric.lower, metric.upper)}"
 
 
-def _table(rows: list[RungRow]) -> list[str]:
-    names = ["accuracy", "macro_f1", "accuracy_at_coverage"]
+def _table(rows: list[RungRow], names: tuple[str, ...]) -> list[str]:
     lines = [
         "| rung | " + " | ".join([*names, "achieved_coverage"]) + " |",
         "|---" * (len(names) + 2) + "|",
     ]
     for row in rows:
-        cells = [_cell(row.metrics[name]) for name in names]
+        # `candidate_recall` is absent for a rung that lists no candidates.
+        cells = [_cell(row.metrics[name]) if name in row.metrics else "-" for name in names]
         cells.append(_cell(row.automation.achieved_coverage))
         lines.append(f"| {row.rung} | " + " | ".join(cells) + " |")
     return lines
 
 
 def _increment_block(report: Report) -> list[str]:
-    lines = ["## Incremental automation over payee_lookup", ""]
     increment = report.increment
+    lines = [f"## Incremental automation over {increment.versus}", ""]
     if not increment.sufficient:
-        lines += ["evidence_insufficient: too few payees for an interval.", ""]
+        units = "units" if report.sampling_unit == "match_unit" else "payees"
+        lines += [f"evidence_insufficient: too few {units} for an interval.", ""]
     deltas = [
         ("reviews saved per 100", increment.reviews_saved_per_100),
         ("accepted errors per 100", increment.accepted_errors_per_100),
@@ -108,15 +121,24 @@ def render_markdown(report: Report) -> str:
         )
     if report.gate.reasons:
         lines.append("")
-    lines += _table([report.candidate, *report.baselines])
+    match = report.sampling_unit == "match_unit"
+    columns = _MATCH_COLUMNS if match else _CLASSIFY_COLUMNS
+    lines += _table([report.candidate, *report.baselines], columns)
     lines += ["", *_increment_block(report), "", "## Lineage", ""]
     lines += [f"- {name}: {value}" for name, value in report.lineage.model_dump().items()]
     lines += [
         f"- split: {report.split.get('method')} ({report.split.get('evaluation_kind')})",
-        f"- holdout: {report.n_holdout} rows, {report.n_units} payees, {report.holdout_hash}",
+        f"- holdout: {report.n_cases} cases, {report.n_holdout} records, "
+        f"{report.n_units} units with a true link, {report.holdout_hash}"
+        if match
+        else f"- holdout: {report.n_holdout} rows, {report.n_units} payees, {report.holdout_hash}",
         f"- report_id: {report.report_id}",
         f"- scorer_hash: {report.scorer_hash}",
     ]
+    if match:
+        lines.append(f"- distinct unit values: {report.n_distinct_unit_values}")
+    if report.n_prior_evaluations is not None:
+        lines.append(f"- prior evaluations on this holdout: {report.n_prior_evaluations}")
     return "\n".join(lines) + "\n"
 
 

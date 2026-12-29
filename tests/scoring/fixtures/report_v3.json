@@ -1,0 +1,316 @@
+{
+  "report_id": "rep_5e6630c835b8a6fa",
+  "run_id": "run_e338d5ed4acba728",
+  "generated_at": "2026-01-02T00:00:00.000Z",
+  "task": "classify-expense",
+  "scorer_version": "3",
+  "tier": "T0",
+  "scorer_hash": "6676746c4775d598472e503e1febe0eb4fd4e5ddd8f8d1fafcbd9527996c4708",
+  "evidence": "smoke",
+  "evidence_note": "synthetic holdout; smoke test only",
+  "split": {
+    "cutoff": "2026-01-01",
+    "dev": 15,
+    "holdout": 15,
+    "method": "time",
+    "train": 70,
+    "evaluation_kind": "future_transactions"
+  },
+  "n_holdout": 120,
+  "holdout_hash": "hh_4745ad02cfd95b23",
+  "sampling_unit": "payee_key",
+  "n_units": 40,
+  "candidate": {
+    "rung": "tfidf_logreg",
+    "metrics": {
+      "accuracy": {
+        "num": 108,
+        "den": 120,
+        "value": 0.9,
+        "lower": 0.8333182582648718,
+        "upper": 0.9418664082208283,
+        "interval": "wilson"
+      },
+      "macro_f1": {
+        "num": 9,
+        "den": 10,
+        "value": 0.9,
+        "lower": 0.8499536894103118,
+        "upper": 0.9499841722063944,
+        "interval": "unit_bootstrap"
+      },
+      "accuracy_at_coverage": {
+        "num": 108,
+        "den": 120,
+        "value": 0.9,
+        "lower": 0.8333182582648718,
+        "upper": 0.9418664082208283,
+        "interval": "wilson"
+      }
+    },
+    "automation": {
+      "threshold": 0.5,
+      "n": 120,
+      "n_accepted": 120,
+      "n_review": 0,
+      "accepted_errors": 12,
+      "achieved_coverage": {
+        "num": 120,
+        "den": 120,
+        "value": 1.0,
+        "lower": 0.9689808331071251,
+        "upper": 1.0,
+        "interval": "wilson"
+      },
+      "accepted_error_rate": {
+        "num": 12,
+        "den": 120,
+        "value": 0.1,
+        "lower": 0.058133591779171614,
+        "upper": 0.16668174173512812,
+        "interval": "wilson"
+      },
+      "reviews_saved_per_100": 100.0,
+      "accepted_errors_per_100": 10.0,
+      "reviews_per_100": 0.0
+    }
+  },
+  "baselines": [
+    {
+      "rung": "majority",
+      "metrics": {
+        "accuracy": {
+          "num": 40,
+          "den": 120,
+          "value": 0.3333333333333333,
+          "lower": 0.2553174044533517,
+          "upper": 0.4216889845109397,
+          "interval": "wilson"
+        },
+        "macro_f1": {
+          "num": 255907,
+          "den": 767880,
+          "value": 0.333264312132104,
+          "lower": 0.32244365285666915,
+          "upper": 0.333264312132104,
+          "interval": "unit_bootstrap"
+        },
+        "accuracy_at_coverage": {
+          "num": 40,
+          "den": 120,
+          "value": 0.3333333333333333,
+          "lower": 0.2553174044533517,
+          "upper": 0.4216889845109397,
+          "interval": "wilson"
+        }
+      },
+      "automation": {
+        "threshold": 0.5,
+        "n": 120,
+        "n_accepted": 120,
+        "n_review": 0,
+        "accepted_errors": 80,
+        "achieved_coverage": {
+          "num": 120,
+          "den": 120,
+          "value": 1.0,
+          "lower": 0.9689808331071251,
+          "upper": 1.0,
+          "interval": "wilson"
+        },
+        "accepted_error_rate": {
+          "num": 80,
+          "den": 120,
+          "value": 0.6666666666666666,
+          "lower": 0.5783110154890602,
+          "upper": 0.7446825955466482,
+          "interval": "wilson"
+        },
+        "reviews_saved_per_100": 100.0,
+        "accepted_errors_per_100": 66.66666666666667,
+        "reviews_per_100": 0.0
+      }
+    },
+    {
+      "rung": "keyword_rules",
+      "metrics": {
+        "accuracy": {
+          "num": 60,
+          "den": 120,
+          "value": 0.5,
+          "lower": 0.411938704738014,
+          "upper": 0.588061295261986,
+          "interval": "wilson"
+        },
+        "macro_f1": {
+          "num": 1,
+          "den": 2,
+          "value": 0.5,
+          "lower": 0.444979427124545,
+          "upper": 0.5494505494505495,
+          "interval": "unit_bootstrap"
+        },
+        "accuracy_at_coverage": {
+          "num": 60,
+          "den": 120,
+          "value": 0.5,
+          "lower": 0.411938704738014,
+          "upper": 0.588061295261986,
+          "interval": "wilson"
+        }
+      },
+      "automation": {
+        "threshold": 0.5,
+        "n": 120,
+        "n_accepted": 120,
+        "n_review": 0,
+        "accepted_errors": 60,
+        "achieved_coverage": {
+          "num": 120,
+          "den": 120,
+          "value": 1.0,
+          "lower": 0.9689808331071251,
+          "upper": 1.0,
+          "interval": "wilson"
+        },
+        "accepted_error_rate": {
+          "num": 60,
+          "den": 120,
+          "value": 0.5,
+          "lower": 0.411938704738014,
+          "upper": 0.588061295261986,
+          "interval": "wilson"
+        },
+        "reviews_saved_per_100": 100.0,
+        "accepted_errors_per_100": 50.0,
+        "reviews_per_100": 0.0
+      }
+    },
+    {
+      "rung": "payee_lookup",
+      "metrics": {
+        "accuracy": {
+          "num": 70,
+          "den": 120,
+          "value": 0.5833333333333334,
+          "lower": 0.4938803262975904,
+          "upper": 0.6676164792202639,
+          "interval": "wilson"
+        },
+        "macro_f1": {
+          "num": 149299,
+          "den": 255960,
+          "value": 0.583290357868417,
+          "lower": 0.5378455131879789,
+          "upper": 0.6248842235257795,
+          "interval": "unit_bootstrap"
+        },
+        "accuracy_at_coverage": {
+          "num": 70,
+          "den": 120,
+          "value": 0.5833333333333334,
+          "lower": 0.4938803262975904,
+          "upper": 0.6676164792202639,
+          "interval": "wilson"
+        }
+      },
+      "automation": {
+        "threshold": 0.5,
+        "n": 120,
+        "n_accepted": 120,
+        "n_review": 0,
+        "accepted_errors": 50,
+        "achieved_coverage": {
+          "num": 120,
+          "den": 120,
+          "value": 1.0,
+          "lower": 0.9689808331071251,
+          "upper": 1.0,
+          "interval": "wilson"
+        },
+        "accepted_error_rate": {
+          "num": 50,
+          "den": 120,
+          "value": 0.4166666666666667,
+          "lower": 0.33238352077973604,
+          "upper": 0.5061196737024096,
+          "interval": "wilson"
+        },
+        "reviews_saved_per_100": 100.0,
+        "accepted_errors_per_100": 41.666666666666664,
+        "reviews_per_100": 0.0
+      }
+    }
+  ],
+  "increment": {
+    "versus": "payee_lookup",
+    "reviews_saved_per_100": {
+      "value": 0.0,
+      "lower": 0.0,
+      "upper": 0.0
+    },
+    "accepted_errors_per_100": {
+      "value": -31.666666666666668,
+      "lower": -33.333333333333336,
+      "upper": -29.166666666666668
+    },
+    "interval": "unit_bootstrap",
+    "sufficient": true,
+    "by_novelty": {
+      "repeat": {
+        "value": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      },
+      "new": {
+        "value": 0.0,
+        "lower": 0.0,
+        "upper": 0.0
+      }
+    }
+  },
+  "n_unscored_classes": 0,
+  "gate_inputs": {
+    "primary": "macro_f1",
+    "floors": {
+      "accuracy_at_coverage": 0.5,
+      "macro_f1": 0.5
+    },
+    "baseline_margin": 0.0,
+    "coverage": 0.5,
+    "max_accepted_error": 0.1,
+    "min_holdout_rows": 100,
+    "min_units": 20,
+    "candidate": "tfidf_logreg",
+    "comparators": [
+      "majority",
+      "keyword_rules",
+      "payee_lookup"
+    ]
+  },
+  "gate": {
+    "passed": true,
+    "reasons": []
+  },
+  "promotable": false,
+  "teacher_margin": null,
+  "lineage": {
+    "task": "classify-expense",
+    "task_version": 1,
+    "task_spec_hash": "ts_5c2f7de24fc0d2ea",
+    "dataset_hash": "dh_46629ccb93cf8550",
+    "recipe_id": "recipe_synthetic",
+    "backend": "local-cpu",
+    "method": "tfidf_logreg",
+    "artifact_manifest_sha256": "8e96b7448926ea739cd8c216c4d635407cf058282d40b193783cd14cfc2f99e0",
+    "library_versions": {
+      "scikit-learn": "0.0-synthetic"
+    },
+    "gpu_name": "synthetic-gpu",
+    "driver_version": "000.00",
+    "seeds": {
+      "split": 7,
+      "train": 11
+    }
+  }
+}

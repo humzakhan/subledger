@@ -4,11 +4,13 @@ import json
 import logging
 import warnings
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from subledger.scoring.models import COMPARATORS, Report, ScoringFailure
-from subledger.scoring.report import scorer_hash
+from subledger.scoring.report import read_report, render_markdown, report_id_for, scorer_hash
 from subledger.testing.leakscan import scan
 from tests.scoring.conftest import ENVIRONMENT, LABELS, Bench, payee_name, right, right_first
 
@@ -197,3 +199,43 @@ def test_req_007_17_lineage_complete(make_bench: Callable[..., Bench]) -> None:
     assert lineage.library_versions == ENVIRONMENT["library_versions"]
     assert (lineage.gpu_name, lineage.driver_version) == ("synthetic-gpu", "000.00")
     assert lineage.seeds == ENVIRONMENT["seeds"]
+
+
+# SYNTHETIC: `report.json` of the default bench, written by scorer version 3 before this change.
+REPORT_V3 = Path(__file__).parent / "fixtures" / "report_v3.json"
+
+
+def test_req_007_50_version_3_report_loads(
+    make_bench: Callable[..., Bench], tmp_path: Path
+) -> None:
+    """REQ-007-50: a version 3 report still loads, and Classify numbers have not changed."""
+    (tmp_path / "report.json").write_bytes(REPORT_V3.read_bytes())
+    old, _ = read_report(tmp_path)
+    assert old.scorer_version == "3"
+    assert report_id_for(old) == old.report_id
+    assert (old.n_cases, old.n_distinct_unit_values, old.n_prior_evaluations) == (None,) * 3
+    assert "## Incremental automation over payee_lookup" in render_markdown(old)
+    assert report_id_for(old.model_copy(update={"n_units": old.n_units + 1})) != old.report_id
+    # The id of a version 3 report does not cover the new fields, so it must not hold them.
+    for name in ("n_cases", "n_distinct_unit_values", "n_prior_evaluations"):
+        with pytest.raises(ValidationError):
+            Report.model_validate(old.model_dump() | {name: 1})
+
+    new = _report(make_bench())
+    kept = {
+        "candidate",
+        "baselines",
+        "increment",
+        "gate_inputs",
+        "gate",
+        "n_holdout",
+        "holdout_hash",
+        "sampling_unit",
+        "n_units",
+        "n_unscored_classes",
+        "evidence",
+        "promotable",
+        "split",
+    }
+    assert new.scorer_version == "4"
+    assert new.model_dump(include=kept) == old.model_dump(include=kept)

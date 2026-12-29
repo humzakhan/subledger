@@ -96,6 +96,7 @@ raised in M1.
 | `E_JOB_NOT_FINISHED` | 2 | no | artifacts requested before success |
 | `E_CHECK_FAILED` | 3 | no | a deterministic check failed, or `doctor` found a failing check |
 | `E_GATE_FAILED` | 4 | no | one or more gate thresholds not met |
+| `E_PIPELINE_INVALID` | 4 | no | the pipeline file breaks a rule of SPEC-015 section 1.3 |
 | `E_GATE_EVIDENCE_NOT_REAL` | 4 | no | gate met on smoke (synthetic) evidence; promotion refused |
 | `E_HOLDOUT_QUOTA` | 4 | no | holdout evaluation quota used up |
 | `E_BUDGET_EXCEEDED` | 5 | no | spend reached the cap |
@@ -116,7 +117,7 @@ errors, with precedence `8 > 5 > 4 > 3 > 6 > 7 > 2 > 1`.
 `WARNING_CODES` (lowercase snake case): `idempotent_replay`, `already_imported`,
 `unmapped_columns`, `quarantined_rows`, `holdout_locked_overflow`,
 `excluded_rows`, `holdout_class_missing`, `unchecked_field`, `unreconciled_cost`, `already_terminal`,
-`suppressed_classes`, `dry_run`, `smoke_evidence`, `tier_convention`, `random_split`, `budget_overrun`.
+`suppressed_classes`, `dry_run`, `smoke_evidence`, `tier_convention`, `random_split`, `budget_overrun`, `rule_is_candidate`.
 
 ### 1.4 Operations
 

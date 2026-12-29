@@ -25,6 +25,8 @@ __all__ = [
     "count_unscored_classes",
     "dev_metrics",
     "increment",
+    "paired_delta",
+    "proportion",
     "score_rung",
     "wilson",
     "with_macro_intervals",
@@ -73,7 +75,8 @@ def wilson(num: int, den: int) -> tuple[float, float]:
     return lower, upper
 
 
-def _proportion(num: int, den: int) -> Metric:
+def proportion(num: int, den: int) -> Metric:
+    """Return `num/den` with its Wilson interval."""
     lower, upper = wilson(num, den)
     value = float(Fraction(num, den)) if den else 0.0
     return Metric(num=num, den=den, value=value, lower=lower, upper=upper, interval="wilson")
@@ -124,7 +127,7 @@ def score_rung(truths: Sequence[str], scored: Scored, labels: Sequence[str]) -> 
     return RungRow(
         rung=scored.rung,
         metrics={
-            "accuracy": _proportion(sum(correct), n),
+            "accuracy": proportion(sum(correct), n),
             "macro_f1": Metric(
                 num=macro.numerator,
                 den=macro.denominator,
@@ -133,7 +136,7 @@ def score_rung(truths: Sequence[str], scored: Scored, labels: Sequence[str]) -> 
                 upper=None,
                 interval="unit_bootstrap",
             ),
-            "accuracy_at_coverage": _proportion(n_accepted - errors, n_accepted),
+            "accuracy_at_coverage": proportion(n_accepted - errors, n_accepted),
         },
         automation=Automation(
             threshold=scored.threshold,
@@ -141,8 +144,8 @@ def score_rung(truths: Sequence[str], scored: Scored, labels: Sequence[str]) -> 
             n_accepted=n_accepted,
             n_review=n - n_accepted,
             accepted_errors=errors,
-            achieved_coverage=_proportion(n_accepted, n),
-            accepted_error_rate=_proportion(errors, n_accepted),
+            achieved_coverage=proportion(n_accepted, n),
+            accepted_error_rate=proportion(errors, n_accepted),
             reviews_saved_per_100=float(per_100 * n_accepted),
             accepted_errors_per_100=float(per_100 * errors),
             reviews_per_100=float(per_100 * (n - n_accepted)),
@@ -204,10 +207,12 @@ def with_macro_intervals(  # noqa: PLR0913, PLR0917 - the rows, their data and t
     return result
 
 
-def _delta(vectors: Sequence[tuple[int, int]], units: Sequence[str], seed: int | None) -> Delta:
+def paired_delta(
+    vectors: Sequence[tuple[int, int]], units: Sequence[str], seed: int | None
+) -> Delta:
     """Return `100 * sum(difference) / rows` with a paired interval. `vectors` hold `(1, diff)`."""
     value = float(Fraction(100 * sum(diff for _, diff in vectors), len(vectors) or 1))
-    if seed is None:
+    if seed is None or not vectors:
         return Delta(value=value, lower=None, upper=None)
     samples = [
         float(Fraction(100 * diff, rows)) for rows, diff in _resample_units(vectors, units, seed)
@@ -249,14 +254,14 @@ def increment(  # noqa: PLR0913 - the two rungs, the rows they share and the boo
     by_novelty = None
     if sufficient and enough:
         by_novelty = {
-            name: _delta([saved[i] for i in rows], [units[i] for i in rows], seed)
+            name: paired_delta([saved[i] for i in rows], [units[i] for i in rows], seed)
             for name, rows in groups.items()
         }
     return Increment.model_validate(
         {
             "versus": "payee_lookup",
-            "reviews_saved_per_100": _delta(saved, units, used),
-            "accepted_errors_per_100": _delta(errors, units, used),
+            "reviews_saved_per_100": paired_delta(saved, units, used),
+            "accepted_errors_per_100": paired_delta(errors, units, used),
             "interval": "unit_bootstrap",
             "sufficient": sufficient,
             "by_novelty": by_novelty,

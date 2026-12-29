@@ -39,7 +39,13 @@ from subledger.scoring.models import (
     Report,
     ScoringFailure,
 )
-from subledger.scoring.quota import Charge, charge_quota, record_report_id, recorded_report_id
+from subledger.scoring.quota import (
+    Charge,
+    Recorded,
+    charge_quota,
+    record_report_id,
+    recorded_evaluation,
+)
 from subledger.scoring.receipt import artifact_dir, record_receipt
 from subledger.scoring.report import (
     load_report,
@@ -166,7 +172,7 @@ def _predict(
 
 
 def _score(
-    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str
+    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str, n_prior: int
 ) -> tuple[Report, list[dict[str, JsonValue]]]:
     """Return the report and the per-row predictions, which stay in the protected store."""
     shape, frozen = inputs.shape, inputs.frozen
@@ -228,6 +234,7 @@ def _score(
             "holdout_hash": inputs.charge.holdout_hash,
             "sampling_unit": "payee_key",
             "n_units": n_units,
+            "n_prior_evaluations": n_prior,
             "candidate": candidate,
             "baselines": baselines,
             "increment": increment(
@@ -273,14 +280,18 @@ def _score(
     return report, per_row
 
 
-def _stored(project: "Project", charge: Charge, report_id: str) -> Report | None:
-    """Return the stored report only if it is still the one that was charged."""
+def _stored(project: "Project", charge: Charge, recorded: Recorded) -> Report | None:
+    """Return the stored report only if it is still the one that was charged.
+
+    `n_prior_evaluations` is outside the report id, so it is compared with the quota rows.
+    """
     try:
         report = load_report(project, charge.run_id)
     except SubledgerError:
         return None
-    same = report.report_id == report_id == report_id_for(report)
-    return report if same and report.run_id == charge.run_id else None
+    same = report.report_id == recorded.report_id == report_id_for(report)
+    counted = report.n_prior_evaluations == recorded.n_prior
+    return report if same and counted and report.run_id == charge.run_id else None
 
 
 def _outcome(report: Report) -> OpResult[Report]:
@@ -330,7 +341,7 @@ def eval_run(
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "run trained under another spec")
 
     charge = Charge(task, run_id, frozen.spec_hash, holdout_hash, scorer_hash())
-    recorded = recorded_report_id(store, charge)
+    recorded = recorded_evaluation(store, charge)
     if recorded is not None:
         stored = _stored(project, charge, recorded)
         if stored is not None:
@@ -354,10 +365,10 @@ def eval_run(
         train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
-    seq = charge_quota(store, charge, now)
+    charged = charge_quota(store, charge, now)
     try:
         rows = sorted(store.holdout_read(task), key=lambda row: row.row_id)
-        report, per_row = _score(inputs, rows, now)
+        report, per_row = _score(inputs, rows, now, charged.n_prior)
     except SubledgerError:
         raise  # a typed error has a message with no row text
     except Exception:  # noqa: BLE001 - an error after the read must not carry row text out
@@ -365,7 +376,7 @@ def eval_run(
         raise SubledgerError(
             ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
         ) from None
-    record_report_id(store, seq, report.report_id)
+    record_report_id(store, charged.seq, report.report_id)
     store.holdout_write_predictions(task, run_id, per_row)
     record_receipt(project, report, write_report(record.run_dir, report))
     return _outcome(report)
