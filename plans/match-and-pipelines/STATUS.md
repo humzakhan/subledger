@@ -4,12 +4,12 @@
 runs it and scores it, through the CLI or MCP. It works for classifiers, matchers and trained rerankers. No pipeline
 can read the holdout, call the scorer, loosen privacy or promote a model.
 
-Started 2026-12-29. Branch: `docs/match-pipelines-plan`. The coordinator updates this file at every merge.
+Started 2026-12-28. Branch: `docs/match-pipelines-plan`. The coordinator updates this file at every merge.
 Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another agent has reviewed it and it is merged here.
 
 | Slice | Work | State | Commit | Evidence |
 | --- | --- | --- | --- | --- |
-| S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | first commit | `spec_check` passes |
+| S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | building | | |
 | S-M3-05 | Match task and import | building | | |
 | S-M3-06 | Match scorer | next | | |
@@ -26,7 +26,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 
 ## Decisions during the build
 
-- 2026-12-29: the owner authorised the build, as many Claude agents as needed, and conventional commits in this repo.
+- 2026-12-28: the owner authorised the build, as many Claude agents as needed, and conventional commits in this repo.
+- Baseline before any code: 316 passed, 13 skipped on native Windows (`-m "not gpu and not slow and not e2e"`).
 - Nothing is pushed or merged to `main` without the owner's word.
 
 ## Open for the owner

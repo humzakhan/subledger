@@ -1,7 +1,7 @@
 # ADR-027 Match: cases, links and units
 
-- Status: proposed (the owner asked for the build on 2026-12-29; acceptance is pending)
-- Date: 2026-12-29
+- Status: proposed (the owner asked for the build on 2026-12-28; acceptance is pending)
+- Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-02, OUT-03
 - Related: ADR-004, ADR-005, ADR-019, SPEC-003, SPEC-004, SPEC-006, `plans/match-and-pipelines/PLAN.md`

@@ -32,7 +32,7 @@ L. Budget: 60 agent minutes.
 
 ## Rules for this build
 
-- The owner authorised this build on 2026-12-29. ADR-026 to ADR-028 are proposed; build against them as written.
+- The owner authorised this build on 2026-12-28. ADR-026 to ADR-028 are proposed; build against them as written.
 - You work in your own worktree and branch. Edit only the paths under "Owns". Commit there in small Conventional Commits,
   scope = the slice ID, author = the configured git user, no AI attribution or co-author line. Never push, stash or rebase.
 - Run `uv sync --locked --extra train --extra mcp` once, then `uv run --no-sync`. Install or download nothing else.

@@ -1,7 +1,7 @@
 # ADR-026 Typed blocks and static pipelines, built in house
 
-- Status: proposed (the owner asked for the build on 2026-12-29; acceptance is pending)
-- Date: 2026-12-29
+- Status: proposed (the owner asked for the build on 2026-12-28; acceptance is pending)
+- Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-01, OUT-02
 - Related: ADR-005, ADR-006, ADR-015, ADR-021, SPEC-015, `plans/match-and-pipelines/PLAN.md`

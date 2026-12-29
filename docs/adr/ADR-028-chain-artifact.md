@@ -1,7 +1,7 @@
 # ADR-028 A frozen chain is one artifact
 
-- Status: proposed (the owner asked for the build on 2026-12-29; acceptance is pending)
-- Date: 2026-12-29
+- Status: proposed (the owner asked for the build on 2026-12-28; acceptance is pending)
+- Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-03, OUT-04
 - Related: ADR-006, ADR-017, SPEC-009, SPEC-015
