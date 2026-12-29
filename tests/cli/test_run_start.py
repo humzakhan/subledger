@@ -97,6 +97,8 @@ def test_req_013_14_step_order_and_codes(locked, monkeypatch: pytest.MonkeyPatch
         result = project.run("run", "start", *good)
         assert result.error_code == "E_SHAPE_NOT_IMPLEMENTED", result.stdout
         assert _tree(project.root) == before
+        planned = project.run("task", "plan", "--task", TASK)  # the same refusal
+        assert planned.error_code == "E_SHAPE_NOT_IMPLEMENTED", planned.stdout
 
     calls: list[str] = []
     for owner, name in _STEPS:

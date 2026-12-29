@@ -45,14 +45,25 @@ from subledger.planner import (
 from subledger.registry.loader import load_registry
 from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import DevMetrics
-from subledger.shapes.descriptors import ShapeDescriptor
+from subledger.shapes.descriptors import RecipeDescriptor, ShapeDescriptor
+from subledger.shapes.enums import Shape
 from subledger.shapes.registry import require_implemented
 from subledger.storage.project import Project
 from subledger.storage.runs import RunRecord, RunStore
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import TaskSpec
 
-__all__ = ["start_run", "task_plan"]
+__all__ = [
+    "build_job",
+    "enforce_backend",
+    "failure_code",
+    "require_datasets",
+    "require_dev_rows",
+    "require_recipe",
+    "start_run",
+    "task_params",
+    "task_plan",
+]
 
 _DATASET_ID = re.compile(r"ds_[0-9a-f]{16}")
 _INT = re.compile(r"-?[0-9]+")
@@ -82,7 +93,7 @@ def _params(pairs: list[str]) -> dict[str, bool | int | str]:
     return params
 
 
-def _task_params(spec: TaskSpec) -> dict[str, bool | int | str]:
+def task_params(spec: TaskSpec) -> dict[str, bool | int | str]:
     config = spec.shape_config
     text_fields = config["text_fields"]
     fields = text_fields if isinstance(text_fields, list) else [text_fields]
@@ -93,6 +104,32 @@ def _task_params(spec: TaskSpec) -> dict[str, bool | int | str]:
         "payee_field": str(config["payee_field"]),
         "max_accepted_error": str(spec.gate.max_accepted_error),  # a metric, not money
     }
+
+
+def require_recipe(shape: Shape) -> tuple[ShapeDescriptor, RecipeDescriptor]:
+    """The descriptor and recipe of a shape, else `E_SHAPE_NOT_IMPLEMENTED`."""
+    descriptor = require_implemented(shape)
+    if descriptor.recipe is None:
+        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, "This shape has no recipe.")
+    return descriptor, descriptor.recipe
+
+
+def require_datasets(project: Project, task: str, dataset_ids: Sequence[str]) -> None:
+    """`E_DATASET_NOT_FOUND` unless every id names a dataset of the task."""
+    for dataset_id in dataset_ids:
+        if (
+            _DATASET_ID.fullmatch(dataset_id) is None
+            or not (project.paths().dataset_dir(task, dataset_id) / "manifest.json").is_file()
+        ):
+            message = "A --dataset id does not exist for this task."
+            raise SubledgerError(ErrorCode.E_DATASET_NOT_FOUND, message)
+
+
+def require_dev_rows(selection: Selection) -> None:
+    if not selection.dev_ids:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION, "No dev row in the datasets, so no rung can be measured."
+        )
 
 
 def _backends(project: Project, methods: set[str]) -> dict[str, BackendProtocol]:
@@ -193,7 +230,7 @@ def task_plan(request: TaskPlanRequest) -> OpResult[BaseModel]:
     """`task.plan`: the ladder of a carved task and the rung to train next. Trains nothing."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
-    descriptor = require_implemented(spec.shape)
+    descriptor, _ = require_recipe(spec.shape)
     bound_controls(project, spec)
     folder = project.paths().dataset_dir(spec.name, "any").parent
     dataset_ids = sorted(path.parent.name for path in folder.glob("*/manifest.json"))
@@ -210,17 +247,9 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         raise SubledgerError(ErrorCode.E_VALIDATION, "Give at least one --dataset.")
     project = open_project(request.project)
     spec = load_task(project, request.task)  # 1
-    descriptor = require_implemented(spec.shape)  # 2
-    if descriptor.recipe is None:
-        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, "This shape has no recipe.")
+    descriptor, recipe = require_recipe(spec.shape)  # 2
     frozen = bound_controls(project, spec, request.dataset)  # 3 and 4
-    for dataset_id in request.dataset:  # 5
-        if (
-            _DATASET_ID.fullmatch(dataset_id) is None
-            or not (project.paths().dataset_dir(spec.name, dataset_id) / "manifest.json").is_file()
-        ):
-            message = "A --dataset id does not exist for this task."
-            raise SubledgerError(ErrorCode.E_DATASET_NOT_FOUND, message)
+    require_datasets(project, spec.name, request.dataset)  # 5
     policy = PrivacyPolicy.model_validate(
         {"class": frozen.privacy_class, "allow": spec.privacy.allow}
     )
@@ -228,7 +257,7 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     explicit: dict[str, BackendProtocol] = {}
     if request.backend is not None:
         backend = load_backend(request.backend, project_root=project.root)  # 6
-        _enforce(policy, request.backend, backend)  # 7: the frozen class
+        enforce_backend(policy, request.backend, backend)  # 7: the frozen class
         explicit = {request.backend: backend}
     asked = [
         rung
@@ -256,12 +285,9 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         require_weights(item.rung.model_ref, known[name])
         trained.append((method, item, name))
     for _method, _item, name in trained:
-        _enforce(policy, name, backends[name])  # 7
+        enforce_backend(policy, name, backends[name])  # 7
     selection = select_rows(project, spec.name, request.dataset)  # 8
-    if not selection.dev_ids:
-        raise SubledgerError(
-            ErrorCode.E_VALIDATION, "No dev row in the datasets, so no rung can be measured."
-        )
+    require_dev_rows(selection)
     method, _, backend_name = trained[-1]
     config: dict[str, JsonValue] = {  # 9
         "task": spec.name,
@@ -277,13 +303,13 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         "privacy_class": frozen.privacy_class,
         "params": dict(params),
         "seed": request.seed,
-        "recipe_id": descriptor.recipe.recipe_id,
+        "recipe_id": recipe.recipe_id,
     }
     record = RunStore(project).create(spec.name, config, None)  # 10: the only run id
     try:
         sets = materialize(project, selection, record.run_dir / "inputs")  # 11
         jobs = [  # 12: `--param` goes to the backend it was written for
-            _job(
+            build_job(
                 project,
                 record,
                 spec,
@@ -299,7 +325,9 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
         ]
         results, job_id = _train(project, record, spec, backends, jobs, sets)  # 13
     except Exception as err:
-        atomic_write_text(record.run_dir / "failed.json", json.dumps({"code": _code(err)}) + "\n")
+        atomic_write_text(
+            record.run_dir / "failed.json", json.dumps({"code": failure_code(err)}) + "\n"
+        )
         raise
     return OpResult[BaseModel](
         data=RunStartResult(
@@ -317,13 +345,13 @@ def start_run(request: RunStartRequest) -> OpResult[BaseModel]:
     )
 
 
-def _code(err: Exception) -> str:
+def failure_code(err: Exception) -> str:
     if isinstance(err, OpFailure):
         return err.errors[0].code
     return err.code.value if isinstance(err, SubledgerError) else ErrorCode.E_INTERNAL.value
 
 
-def _enforce(policy: PrivacyPolicy, name: str, backend: BackendProtocol) -> None:
+def enforce_backend(policy: PrivacyPolicy, name: str, backend: BackendProtocol) -> None:
     capabilities = backend.capabilities()
     enforce_privacy(
         policy,
@@ -336,7 +364,7 @@ def _enforce(policy: PrivacyPolicy, name: str, backend: BackendProtocol) -> None
     )
 
 
-def _job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
+def build_job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
     project: Project,
     record: RunRecord,
     spec: TaskSpec,
@@ -362,7 +390,7 @@ def _job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
         backend=backend,
         base_model=base_model,
         method=method,
-        params={**params, **_task_params(spec)},
+        params={**params, **task_params(spec)},
         dataset_hash=selection.dataset_hash,
         train_path=relative(sets.train_path),
         dev_path=relative(sets.dev_path),

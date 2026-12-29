@@ -12,6 +12,7 @@ from subledger.api.features import (
     hardware,
     jobs,
     meta,
+    pipelines,
     planning,
     presets,
     project,
@@ -31,6 +32,7 @@ FEATURES: Final = (
     jobs.FEATURE,
     hardware.FEATURE,
     presets.FEATURE,
+    pipelines.FEATURE,
     meta.FEATURE,
 )
 

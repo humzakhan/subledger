@@ -9,6 +9,7 @@ from subledger.api.registry import COMMANDS
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.testing import leakscan
 from tests.cli.conftest import TASK, carve_project
+from tests.pipelines.conftest import document, write_pipeline
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
@@ -30,6 +31,7 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
     project = locked(holdout_marker=_SENTINEL)
     _, human_carve = carve_project(cli, tmp_path, (), name="human", holdout_marker=_SENTINEL)
     run_id = project.start()
+    write_pipeline(tmp_path, document(project.dataset_id))
     task = ["--task", TASK]
     calls = {
         ("project", "init"): [str(tmp_path / "second")],
@@ -60,6 +62,8 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("job", "cancel"): ["job_0000000000000000"],
         ("job", "list"): [],
         ("preset", "list"): [],
+        ("pipeline", "check"): ["--file", str(tmp_path / "pipeline.yaml")],
+        ("pipeline", "run"): ["--file", str(tmp_path / "pipeline.yaml")],
         ("commands",): [],
         ("schema",): ["report"],
         ("doctor",): [],
