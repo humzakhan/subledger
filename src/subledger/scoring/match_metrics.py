@@ -13,6 +13,7 @@ from subledger.backends.links import (
     LinkOutput,
     Pair,
     accept_links,
+    check_case_ids,
     pair,
     touched_units,
     unit_lookup,
@@ -58,8 +59,7 @@ class _Tally:
 
 
 def _tally(cases: Sequence[LinkCase], rung: MatchRung) -> _Tally:
-    if len({case.case_id for case in cases}) != len(cases):
-        raise SubledgerError(ErrorCode.E_INTERNAL, "Two cases have the same id.")
+    check_case_ids(cases)
     if len(rung.outputs) != len(cases):
         raise SubledgerError(ErrorCode.E_INTERNAL, "A predictor returned the wrong case count.")
     listed = bool(cases) and all(output.candidates is not None for output in rung.outputs)

@@ -9,7 +9,14 @@ from subledger.core.errors import ErrorCode, SubledgerError
 if TYPE_CHECKING:
     from subledger.storage.protected import ProtectedStore
 
-__all__ = ["Charge", "Charged", "charge_quota", "record_report_id", "recorded_report_id"]
+__all__ = [
+    "Charge",
+    "Charged",
+    "Recorded",
+    "charge_quota",
+    "record_report_id",
+    "recorded_evaluation",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,15 +38,25 @@ class Charged:
     n_prior: int
 
 
-def recorded_report_id(store: "ProtectedStore", charge: Charge) -> str | None:
+@dataclass(frozen=True, slots=True)
+class Recorded:
+    """The latest scored quota row of a charge, and how many rows came before it."""
+
+    report_id: str
+    n_prior: int
+
+
+def recorded_evaluation(store: "ProtectedStore", charge: Charge) -> Recorded | None:
     with closing(store.connect()) as db:
         row = db.execute(
-            "SELECT report_id FROM holdout_evals WHERE task = ? AND run_id = ? AND spec_hash = ?"
+            "SELECT report_id, (SELECT COUNT(*) FROM holdout_evals AS p WHERE p.task = e.task"
+            " AND p.holdout_hash = e.holdout_hash AND p.seq < e.seq)"
+            " FROM holdout_evals AS e WHERE task = ? AND run_id = ? AND spec_hash = ?"
             " AND holdout_hash = ? AND scorer_hash = ? AND report_id != ''"
             " ORDER BY seq DESC LIMIT 1",
             (charge.task, charge.run_id, charge.spec_hash, charge.holdout_hash, charge.scorer_hash),
         ).fetchone()
-    return None if row is None else str(row[0])
+    return None if row is None else Recorded(report_id=str(row[0]), n_prior=int(row[1]))
 
 
 def charge_quota(store: "ProtectedStore", charge: Charge, ts: str) -> Charged:

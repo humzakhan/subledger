@@ -1,5 +1,6 @@
 """The Match accept rule and threshold (SPEC-007 section 1.2a). All data is synthetic."""
 
+import pytest
 from pydantic import JsonValue
 
 from subledger.backends.links import (
@@ -72,3 +73,11 @@ def test_req_007_48_accept_and_threshold() -> None:
     wrong = LinkOutput(links=(("rec_c", "rec_d"),), confidences=(0.9,))
     assert select_link_threshold([(case, wrong)], "0.4") is None
     assert select_link_threshold([], "0.4") is None
+
+    # Overlapping units and a repeated case id are refused, as the scorer refuses them.
+    overlap = LinkCase("other", truth=[], units=[["rec_a", "rec_b"], ["rec_b", "rec_c"]])
+    empty = LinkOutput(links=(), confidences=())
+    for broken in ([(overlap, empty)], [(case, scored), (case, scored)]):
+        with pytest.raises(SubledgerError) as caught:
+            select_link_threshold(broken, "0.4")
+        assert caught.value.code is ErrorCode.E_INTERNAL

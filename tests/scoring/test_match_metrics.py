@@ -62,6 +62,27 @@ def test_req_007_47_worked_examples() -> None:
     amounts = {"case": {"A": 100, "B": 100, "C": 100, "D": 40}}
     assert count_distinct_unit_values([CASE], amounts) == 1
 
+    # One unit with two true links is recalled only when both are accepted.
+    two = LinkCase("two", truth=[("A", "B"), ("C", "D")], units=[["A", "B", "C", "D"]])
+    for links, recall in (([ab], (0, 1)), ([ab, ("C", "D", 0.9)], (1, 1))):
+        metrics = score_match_rung([two], MatchRung("candidate", 0.8, [_output(*links)])).metrics
+        assert (metrics["unit_recall"].num, metrics["unit_recall"].den) == recall
+        assert (metrics["link_recall"].num, metrics["link_recall"].den) == (len(links), 2)
+
+    # `candidate_recall` is absent when any one case lacks `candidates`.
+    mixed = MatchRung("candidate", 0.8, [listed, _output()])
+    assert "candidate_recall" not in score_match_rung([CASE, two], mixed).metrics
+
+    # A wrong accepted link in one unit of two, against a rule that proposes nothing.
+    wrong = MatchRung("candidate", 0.8, [_output(bc)])
+    nothing = MatchRung("exact_rule", 0.8, [_output()])
+    delta = match_increment([CASE], wrong, nothing, seed=1, min_units=1)
+    assert delta.accepted_errors_per_100.value == 50.0
+    assert delta.reviews_saved_per_100.value == 0.0
+    # Two units, but only one holds a true link: not sufficient for two.
+    short = match_increment([CASE], wrong, nothing, seed=1, min_units=2)
+    assert (short.sufficient, short.accepted_errors_per_100.lower) == (False, None)
+
     # Both units go to review, where the rule saved both.
     in_review = MatchRung("candidate", 0.8, [_output(ab, ("C", "D", 0.5))])
     rule = MatchRung("exact_rule", 0.8, [_output()])

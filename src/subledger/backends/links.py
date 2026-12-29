@@ -28,6 +28,7 @@ __all__ = [
     "LinkOutput",
     "Pair",
     "accept_links",
+    "check_case_ids",
     "pair",
     "parse_link_output",
     "select_link_threshold",
@@ -82,6 +83,12 @@ class LinkCase:
 class LinkDecision:
     accepted: tuple[Pair, ...]  # sorted
     review: tuple[Pair, ...]  # sorted
+
+
+def check_case_ids(cases: Sequence[LinkCase]) -> None:
+    """`E_INTERNAL` when two cases share an id: their units would be counted as one."""
+    if len({case.case_id for case in cases}) != len(cases):
+        raise SubledgerError(ErrorCode.E_INTERNAL, "Two cases have the same id.")
 
 
 def parse_link_output(raw: Mapping[str, JsonValue], records: Collection[str]) -> LinkOutput:
@@ -153,6 +160,7 @@ def select_link_threshold(
     is a decimal string such as `"0.1"`, as in `select_threshold`.
     """
     limit = Fraction(max_accepted_error)
+    check_case_ids([case for case, _ in cases])
     truths: list[set[Pair]] = []
     lookups: list[dict[str, tuple[str, str]]] = []
     ranked: list[tuple[float, int, Pair]] = []
