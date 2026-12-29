@@ -74,8 +74,15 @@ class _ChainFile(_Model):
     steps: list[_Step]
 
 
-def _refuse(message: str) -> SubledgerError:
-    return SubledgerError(ErrorCode.E_PIPELINE_INVALID, message)
+def _refuse(rule: str, path: str, text: str, *, expected: str, actual: str) -> SubledgerError:
+    return SubledgerError(
+        ErrorCode.E_PIPELINE_INVALID,
+        f"{rule} {path}: {text}",
+        path=path,
+        expected=expected,
+        actual=actual,
+        next_tool="pipeline_check",
+    )
 
 
 def _shipped_block(uses: str) -> Block | None:
@@ -97,21 +104,31 @@ def freeze_chain(
     """Write `context.out_dir` as one artifact. `E_PIPELINE_INVALID` for a foreign part."""
     pointer = f"/steps/{context.step}"
     if not output.recipe:
-        raise _refuse(f"V8 {pointer}: this output cannot be built again for a new input.")
+        text = "this output cannot be built again for a new input."
+        raise _refuse(
+            "V8", pointer, text, expected="output of apply steps", actual="not rebuildable"
+        )
     steps: list[_Step] = []
     for item in output.recipe:
         uses = f"{item.block.descriptor.name}@{item.block.descriptor.version}"
         if _shipped_block(uses) is not item.block:
-            raise _refuse(f"V4 /steps/{item.step}: a chain holds built-in blocks only.")
+            text = "a chain holds built-in blocks only."
+            path = f"/steps/{item.step}"
+            raise _refuse("V4", path, text, expected="built-in block", actual="other block")
         config = item.config.model_dump(mode="json")
         steps.append(_Step(step=item.step, uses=uses, config=config, models=dict(item.models)))
     if not set(COMPARATORS) <= {model.name for model in baselines.models}:
-        raise _refuse(f"V8 {pointer}/in/baselines: a required comparator is missing.")
+        text = "a required comparator is missing."
+        path = f"{pointer}/in/baselines"
+        expected = " and ".join(COMPARATORS)
+        raise _refuse("V8", path, text, expected=expected, actual="comparator missing")
     manifests = {
         name: verify_manifest(model.directory) for name, model in sorted(output.members.items())
     }
     if any(not _shipped_predictor(manifest.predictor) for manifest in manifests.values()):
-        raise _refuse(f"V4 {pointer}: a chain holds built-in predictors only.")
+        text = "a chain holds built-in predictors only."
+        expected = "built-in predictor"
+        raise _refuse("V4", pointer, text, expected=expected, actual="other predictor")
 
     out = context.out_dir
     out.mkdir(parents=True)

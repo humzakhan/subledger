@@ -1,17 +1,22 @@
-"""`pipeline check` and `pipeline run` (SPEC-015 sections 1.3 to 1.5).
+"""`pipeline check`, `run` and `show`, and `block list` and `show` (SPEC-015 1.3 to 1.6).
 
 This module opens the file and the data, submits the jobs and measures the dev rows.
-`subledger.pipelines` checks the file and runs its steps: it gets no project.
+`subledger.pipelines` checks the file, plans it and runs its steps: it gets no project.
+
+`check` and `run` make the same plan. The plan hash covers everything a run would depend on, so
+a run with `--plan-hash` refuses when any of it changed (REQ-015-14).
 """
 
 import json
+import tempfile
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Final
 
 from pydantic import BaseModel
 
-from subledger.api.context import bound_controls, load_task, open_project
+from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.features.jobs import run_job
 from subledger.api.models import (
     PipelineCheckResult,
@@ -22,40 +27,129 @@ from subledger.api.models import (
 )
 from subledger.api.run import (
     build_job,
-    enforce_backend,
     failure_code,
     require_datasets,
     require_dev_rows,
     require_recipe,
     task_params,
 )
+from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.registry import load_backend
 from subledger.backends.rows import read_rows
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_text
+from subledger.core.ids import content_id
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
-from subledger.core.privacy import PrivacyPolicy
+from subledger.core.privacy import PrivacyClass, PrivacyPolicy
 from subledger.core.types import JsonValue
 from subledger.data.materialize import materialize, select_rows
-from subledger.data.models import MaterializedSets
+from subledger.data.models import MaterializedSets, Selection
+from subledger.hardware.detect import detect_hardware
+from subledger.hardware.profile import HardwareProfile
 from subledger.pipelines.builtin.rows import SelectConfig
 from subledger.pipelines.checker import Pipeline, check_pipeline, read_document
-from subledger.pipelines.executor import RunSetup, execute
+from subledger.pipelines.discovery import PIPELINE_FILE, block_list, block_show
+from subledger.pipelines.executor import (
+    PLAN_FILE,
+    RunSetup,
+    StepPlan,
+    execute,
+    plan,
+    step_states,
+)
+from subledger.pipelines.faults import Faults
+from subledger.pipelines.limits import check_destination, check_models, check_quotes, model_of
 from subledger.pipelines.registry import BUILTIN_BLOCKS
+from subledger.pipelines.reports import (
+    BlockListResult,
+    BlockShowResult,
+    PipelineShowResult,
+)
+from subledger.pipelines.reuse import environment
 from subledger.pipelines.types import COMPARATORS, ModelValue, Record, Split
+from subledger.registry.loader import load_registry
 from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import DevMetrics
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import TaskSpec
 
-__all__ = ["check", "run"]
+__all__ = [
+    "BlockListRequest",
+    "BlockShowRequest",
+    "PipelinePlanResult",
+    "PipelineRunRequest",
+    "PipelineShowRequest",
+    "PlannedStep",
+    "check",
+    "list_blocks",
+    "run",
+    "show",
+    "show_block",
+]
 
 _BACKEND: Final = "local-cpu"  # every built-in block of this slice runs here
 _CHAIN: Final = "chain"
 _MAX_FILE_BYTES: Final = 1_048_576
+_NO_RUN: Final = "run_0000000000000000"  # a job that is only quoted belongs to no run
+
+
+class PipelineRunRequest(PipelineRequest):
+    plan_hash: str | None = None
+
+
+class PipelineShowRequest(BaseModel):
+    model_config = PipelineRequest.model_config
+
+    project: Path | None = None
+    run: str
+
+
+class BlockListRequest(BaseModel):
+    model_config = PipelineRequest.model_config
+
+    project: Path | None = None
+    shape: str | None = None
+    accepts: str | None = None
+    gives: str | None = None
+
+
+class BlockShowRequest(BaseModel):
+    model_config = PipelineRequest.model_config
+
+    project: Path | None = None
+    name: str  # "name@version"
+
+
+class PlannedStep(PipelineStep):
+    reused: bool  # a run would copy this step from an earlier run
+
+
+class PipelinePlanResult(PipelineCheckResult):
+    """What a run of the file would do now."""
+
+    steps: list[PlannedStep]  # pyright: ignore[reportIncompatibleVariableOverride] - a narrower row
+    plan_hash: str
+    privacy_class: str
+    evidence: str
+    quote_micro_usd: int
+
+
+@dataclass(frozen=True, slots=True)
+class _Ready:
+    """A checked file with the data opened and the limits checked. Nothing is written yet."""
+
+    project: Project
+    pipeline: Pipeline
+    spec: TaskSpec
+    selection: Selection
+    backend: BackendProtocol
+    setup: RunSetup  # with no run folder, rows or trainer yet
+    quote_micro_usd: int
+    recipe_id: str
 
 
 def _checked(request: PipelineRequest) -> tuple[Project, Pipeline, TaskSpec]:
@@ -74,38 +168,69 @@ def _checked(request: PipelineRequest) -> tuple[Project, Pipeline, TaskSpec]:
     return project, pipeline, spec
 
 
-def check(request: PipelineRequest) -> OpResult[BaseModel]:
-    """`pipeline.check`: every fault of the file, or its steps in run order. Writes nothing."""
-    _, pipeline, _ = _checked(request)
-    steps = [
-        PipelineStep(
-            step=step.name,
-            uses=f"{step.block.descriptor.name}@{step.block.descriptor.version}",
-        )
-        for step in pipeline.steps
-    ]
-    return OpResult[BaseModel](
-        data=PipelineCheckResult(
-            name=pipeline.name,
-            task=pipeline.task,
-            pipeline_hash=pipeline.pipeline_hash,
-            n_steps=len(steps),
-            steps=steps,
-        )
+def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
+    """`smoke` when any dataset is synthetic. Read from the data now, never from an old run."""
+    for dataset_id in dataset_ids:
+        path = project.paths().dataset_dir(task, dataset_id) / "manifest.json"
+        if json.loads(path.read_text(encoding="utf-8"))["provenance"] != "real":
+            return "smoke"
+    return "real"
+
+
+def _job_for_quote(
+    spec: TaskSpec, method: str, privacy_class: str, selection: Selection
+) -> JobSpec:
+    return JobSpec(
+        schema_version=1,
+        run_id=_NO_RUN,
+        task=spec.name,
+        task_version=spec.version,
+        task_spec_hash=spec_hash(spec),
+        privacy_class=PrivacyClass(privacy_class),
+        backend=_BACKEND,
+        base_model=method,
+        method=method,
+        params=task_params(spec),
+        dataset_hash=selection.dataset_hash,
+        train_path="inputs/train.parquet",
+        dev_path="inputs/dev.parquet",
+        train_sha256="",
+        dev_sha256="",
+        output_dir="artifacts/quote",
+        seed=0,
+        budget_cap_micro_usd=0,
     )
 
 
-def _records(sets: MaterializedSets, label_field: str, labels: list[str]) -> tuple[Record, ...]:
-    parts: tuple[tuple[Split, Path], ...] = (("train", sets.train_path), ("dev", sets.dev_path))
-    return tuple(
-        Record(row.row_id, split, row.inputs, row.label)
-        for split, path in parts
-        for row in read_rows(path, label_field, labels)
-    )
+def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
+    pipeline: Pipeline,
+    spec: TaskSpec,
+    selection: Selection,
+    privacy_class: str,
+    backend: BackendProtocol,
+    hardware: HardwareProfile,
+) -> int:
+    """Rules V9, V10 and V11. Returns the quote of the whole pipeline in micro-USD."""
+    faults = Faults()
+    policy = PrivacyPolicy.model_validate({"class": privacy_class, "allow": spec.privacy.allow})
+    capabilities = backend.capabilities()
+    jobs = [step for step in pipeline.steps if step.block.descriptor.runs_as == "job"]
+    for step in jobs:
+        destination = (_BACKEND, capabilities.data_leaves_machine, capabilities.requires_network)
+        check_destination(step, policy, destination, faults)
+    check_models(pipeline.steps, load_registry(), spec.limits, hardware, faults)
+    quotes = {
+        step.name: backend.estimate(
+            _job_for_quote(spec, step.block.descriptor.name, privacy_class, selection)
+        ).quote_micro_usd
+        for step in jobs
+    }
+    check_quotes(quotes, faults)
+    faults.stop()
+    return sum(quotes.values())
 
 
-def run(request: PipelineRequest) -> OpResult[BaseModel]:
-    """`pipeline.run`: check again, then run the steps as one new run, in the foreground."""
+def _ready(request: PipelineRequest) -> _Ready:
     project, pipeline, spec = _checked(request)
     _, recipe = require_recipe(spec.shape)
     dataset_ids = sorted(
@@ -118,13 +243,121 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
     )
     frozen = bound_controls(project, spec, dataset_ids)
     require_datasets(project, spec.name, dataset_ids)
-    policy = PrivacyPolicy.model_validate(
-        {"class": frozen.privacy_class, "allow": spec.privacy.allow}
-    )
     backend = load_backend(_BACKEND, project_root=project.root)
-    enforce_backend(policy, _BACKEND, backend)
     selection = select_rows(project, spec.name, dataset_ids)
     require_dev_rows(selection)
+    hardware = detect_hardware()
+    quote = _limits(pipeline, spec, selection, frozen.privacy_class, backend, hardware)
+    registry = load_registry()
+    revisions = {
+        step.name: next((e.revision for e in registry.entries if e.id == model), None)
+        for step in pipeline.steps
+        if (model := model_of(step)) is not None
+    }
+    params = task_params(spec)
+
+    def no_training(
+        step: str, method: str, params: Mapping[str, int], *, folder: str
+    ) -> ModelValue:
+        raise AssertionError  # a plan runs no step but the source of rows
+
+    records = RunStore(project).list(spec.name)
+    setup = RunSetup(
+        run_dir=project.root,
+        rows=(),
+        label_field=str(params["label_field"]),
+        labels=tuple(str(label) for label in json.loads(str(params["labels_json"]))),
+        max_accepted_error=str(params["max_accepted_error"]),
+        dataset_hash=selection.dataset_hash,
+        train=no_training,
+        environment=environment(
+            _BACKEND,
+            backend.capabilities().version,
+            f"{hardware.os}/{hardware.arch}/{hardware.accelerator}",
+        ),
+        earlier=tuple(record.run_dir for record in reversed(records)),
+        task_params=params,
+        revisions=revisions,
+        privacy_class=frozen.privacy_class,
+        evidence=_evidence(project, spec.name, selection.dataset_ids),
+    )
+    return _Ready(project, pipeline, spec, selection, backend, setup, quote, recipe.recipe_id)
+
+
+def _records(sets: MaterializedSets, label_field: str, labels: list[str]) -> tuple[Record, ...]:
+    parts: tuple[tuple[Split, Path], ...] = (("train", sets.train_path), ("dev", sets.dev_path))
+    return tuple(
+        Record(row.row_id, split, row.inputs, row.label)
+        for split, path in parts
+        for row in read_rows(path, label_field, labels)
+    )
+
+
+def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
+    """The steps a run would take now, and the hash of all it depends on. Keeps no file."""
+    with tempfile.TemporaryDirectory(dir=ready.project.root, prefix=".plan-") as scratch:
+        folder = Path(scratch)
+        sets = materialize(ready.project, ready.selection, folder / "inputs")
+        setup = replace(
+            ready.setup,
+            run_dir=folder,
+            rows=_records(sets, ready.setup.label_field, list(ready.setup.labels)),
+        )
+        hashes = {"train": sets.train_sha256, "dev": sets.dev_sha256}
+        steps = plan(ready.pipeline, setup, input_hashes=hashes)
+    assert ready.setup.environment is not None  # noqa: S101 - `_ready` sets it
+    content: dict[str, JsonValue] = {
+        "pipeline_hash": ready.pipeline.pipeline_hash,
+        "task_spec_hash": spec_hash(ready.spec),
+        "dataset_hash": ready.selection.dataset_hash,
+        "inputs": dict(hashes),
+        "privacy_class": ready.setup.privacy_class,
+        "evidence": ready.setup.evidence,
+        "environment": {
+            key: dict(value) if isinstance(value, Mapping) else value  # pyright: ignore[reportUnknownArgumentType] - the fields of Environment
+            for key, value in asdict(ready.setup.environment).items()
+        },
+        "revisions": dict(ready.setup.revisions or {}),
+        "steps": [[step.step, step.uses, step.key, step.reused] for step in steps],
+        "quote_micro_usd": ready.quote_micro_usd,
+    }
+    return steps, content_id("plan", content)
+
+
+def check(request: PipelineRequest) -> OpResult[BaseModel]:
+    """`pipeline.check`: every fault of the file, or the plan of a run. Writes no run."""
+    ready = _ready(request)
+    steps, plan_hash = _plan(ready)
+    return OpResult[BaseModel](
+        data=PipelinePlanResult(
+            name=ready.pipeline.name,
+            task=ready.pipeline.task,
+            pipeline_hash=ready.pipeline.pipeline_hash,
+            n_steps=len(steps),
+            steps=[PlannedStep(step=s.step, uses=s.uses, reused=s.reused) for s in steps],
+            plan_hash=plan_hash,
+            privacy_class=ready.setup.privacy_class,
+            evidence=ready.setup.evidence,
+            quote_micro_usd=ready.quote_micro_usd,
+        )
+    )
+
+
+def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
+    """`pipeline.run`: check again, then run the steps as one new run, in the foreground."""
+    ready = _ready(request)
+    if request.plan_hash is not None and _plan(ready)[1] != request.plan_hash:
+        raise SubledgerError(
+            ErrorCode.E_PLAN_STALE,
+            "The plan changed since this plan hash was made.",
+            next_tool="pipeline_check",
+        )
+    project, pipeline, spec, selection = (
+        ready.project,
+        ready.pipeline,
+        ready.spec,
+        ready.selection,
+    )
     config: dict[str, JsonValue] = {
         "task": spec.name,
         "task_version": spec.version,
@@ -136,10 +369,10 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
         "serving_rung": _CHAIN,
         "candidate": _CHAIN,
         "base_model": _CHAIN,
-        "privacy_class": frozen.privacy_class,
+        "privacy_class": ready.setup.privacy_class,
         "params": {},
         "seed": pipeline.seed,
-        "recipe_id": recipe.recipe_id,
+        "recipe_id": ready.recipe_id,
         "pipeline_hash": pipeline.pipeline_hash,
     }
     record = RunStore(project).create(spec.name, config, None)
@@ -148,9 +381,6 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
     job_ids: list[str] = []
     try:
         sets = materialize(project, selection, record.run_dir / "inputs")
-        params = task_params(spec)
-        label_field = str(params["label_field"])
-        labels = [str(label) for label in json.loads(str(params["labels_json"]))]
 
         def train(step: str, method: str, params: Mapping[str, int], *, folder: str) -> ModelValue:
             job = build_job(
@@ -165,7 +395,7 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
                 params=dict(params),
                 seed=pipeline.seed,
             )
-            job_id = run_job(project, job, spec, backend)
+            job_id = run_job(project, job, spec, ready.backend)
             jobs.setdefault(step, []).append(job_id)
             job_ids.append(job_id)
             if folder != method:  # the job runner always fetches into `artifacts/<method>`
@@ -174,13 +404,10 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
 
         execute(
             pipeline,
-            RunSetup(
+            replace(
+                ready.setup,
                 run_dir=record.run_dir,
-                rows=_records(sets, label_field, labels),
-                label_field=label_field,
-                labels=tuple(labels),
-                max_accepted_error=str(params["max_accepted_error"]),
-                dataset_hash=selection.dataset_hash,
+                rows=_records(sets, ready.setup.label_field, list(ready.setup.labels)),
                 train=train,
             ),
             input_hashes={"train": sets.train_sha256, "dev": sets.dev_sha256},
@@ -215,3 +442,61 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
         run_id=record.run_id,
         job_id=job_ids[-1] if job_ids else None,
     )
+
+
+def show(request: PipelineShowRequest) -> OpResult[BaseModel]:
+    """`pipeline.show`: the state, reuse and output hashes of each step of a run."""
+    project = open_project(request.project)
+    found = RunStore(project).get(request.run)
+    record = run_of_task(project, found.task, request.run)
+    planned = record.run_dir / "steps" / PLAN_FILE
+    if not planned.is_file():
+        raise SubledgerError(ErrorCode.E_VALIDATION, "This run was not made from a pipeline.")
+    failed = (record.run_dir / "failed.json").is_file()
+    steps = step_states(record.run_dir, failed=failed)
+    return OpResult[BaseModel](
+        data=PipelineShowResult(
+            run_id=record.run_id,
+            task=record.task,
+            pipeline_hash=str(record.config["pipeline_hash"]),
+            steps=steps,
+        ),
+        run_id=record.run_id,
+    )
+
+
+def list_blocks(request: BlockListRequest) -> OpResult[BaseModel]:
+    """`block.list`: one line for each block, and how to write the file."""
+    if request.shape is not None and request.shape not in {shape.value for shape in Shape}:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION,
+            "No shape has that name.",
+            path="/shape",
+            expected="shape",
+            actual="unknown shape",
+            choices=[shape.value for shape in Shape],
+        )
+    lines = block_list(
+        BUILTIN_BLOCKS,
+        shape=None if request.shape is None else Shape(request.shape),
+        accepts=request.accepts,
+        gives=request.gives,
+    )
+    return OpResult[BaseModel](data=BlockListResult(blocks=lines, file=PIPELINE_FILE))
+
+
+def show_block(request: BlockShowRequest) -> OpResult[BaseModel]:
+    """`block.show`: the descriptor, the config schema and one valid example step."""
+    block = BUILTIN_BLOCKS.get(request.name)
+    if block is None:
+        raise SubledgerError(
+            ErrorCode.E_BLOCK_UNKNOWN,
+            "No block has this name and version.",
+            path="/name",
+            expected="name@version of a block",
+            actual="unknown block",
+            choices=list(BUILTIN_BLOCKS),
+            next_tool="block_list",
+        )
+    shown: BlockShowResult = block_show(block)
+    return OpResult[BaseModel](data=shown)

@@ -1,0 +1,130 @@
+"""Discovery, the plan hash and a block that the core does not know. All data is synthetic."""
+
+from collections.abc import Callable, Mapping
+
+import pytest
+from pydantic import BaseModel
+
+from subledger.api import pipelines as pipelines_module
+from subledger.backends.conformance import WORKER_GROUP
+from subledger.pipelines.registry import BUILTIN_BLOCKS
+from subledger.pipelines.types import (
+    ROWS,
+    Block,
+    BlockContext,
+    BlockDescriptor,
+    NoConfig,
+    Port,
+    Table,
+    expect,
+)
+from subledger.shapes.enums import Shape
+from tests.pipelines.conftest import LockedProject, document, write_pipeline
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
+
+
+def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProject]) -> None:
+    """REQ-015-09: `block.list` and `block.show` MUST return enough to write the file of section
+    1.1 without another document, and the example step of every built-in block MUST pass its own
+    config check."""
+    project = locked()
+    listed = project.run("block", "list").envelope["data"]
+    assert [line["uses"] for line in listed["blocks"]] == list(BUILTIN_BLOCKS)
+    assert set(listed["file"]["example"]) == {"pipeline_version", "name", "task", "seed", "steps"}
+    assert "<step>.<output port>" in listed["file"]["steps"]
+    assert "chain.freeze" in listed["file"]["result"]
+    for uses, block in BUILTIN_BLOCKS.items():
+        shown = project.run("block", "show", uses).envelope["data"]
+        [step] = shown["example"].values()
+        assert step["uses"] == uses
+        assert set(step.get("in", {})) == set(block.descriptor.inputs) == set(shown["inputs"])
+        block.descriptor.config_model.model_validate(step.get("config", {}))
+        assert shown["config_schema"] == block.descriptor.config_model.model_json_schema()
+    only = project.run("block", "list", "--gives", "model@1").envelope["data"]["blocks"]
+    assert [line["uses"] for line in only] == ["train.tfidf_logreg@1"]
+    taking = project.run("block", "list", "--accepts", "threshold@1", "--shape", "classify")
+    assert [line["uses"] for line in taking.envelope["data"]["blocks"]] == ["chain.freeze@1"]
+    unknown = project.run("block", "show", "train.nothing@1")
+    assert (unknown.code, unknown.error_code) == (2, "E_BLOCK_UNKNOWN")
+    assert "chain.freeze@1" in unknown.envelope["errors"][0]["choices"]
+
+
+def test_req_015_14_stale_plan_is_refused(locked: Callable[..., LockedProject]) -> None:
+    """REQ-015-14: `pipeline.run` MUST return `E_PLAN_STALE` and create no run when the plan hash
+    given is not current."""
+    project = locked()
+    content = document(project.dataset_id)
+    path = write_pipeline(project.root, content)
+
+    def check() -> str:
+        result = project.run("pipeline", "check", "--file", str(path))
+        assert result.code == 0, result.stdout
+        return result.envelope["data"]["plan_hash"]
+
+    def run(plan_hash: str) -> tuple[int, str | None]:
+        result = project.run("pipeline", "run", "--file", str(path), "--plan-hash", plan_hash)
+        return result.code, result.error_code
+
+    def runs() -> int:
+        return len(list((project.root / "runs").glob("*/config.json")))
+
+    first = check()
+    assert check() == first
+    assert runs() == 0
+    write_pipeline(project.root, {**content, "seed": 7})
+    assert run(first) == (4, "E_PLAN_STALE")
+    assert runs() == 0
+    write_pipeline(project.root, content)
+    assert run(first) == (0, None)
+    # The steps of that run are now reused, so the same file has another plan.
+    assert run(first) == (4, "E_PLAN_STALE")
+    assert runs() == 1
+    assert run(check()) == (0, None)
+    assert runs() == 2
+    assert not list(project.root.glob(".plan-*"))
+
+
+def test_req_015_15_new_block_needs_no_core_change(
+    locked: Callable[..., LockedProject], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-15: A block registered by a test MUST run between two built-in steps with no
+    change to the core."""
+    got: list[int] = []
+
+    def keep(
+        _context: BlockContext, _config: BaseModel, inputs: Mapping[str, object]
+    ) -> dict[str, object]:
+        table = expect(inputs, "rows", Table)
+        got.append(len(table.records))
+        return {"rows": table}
+
+    block = Block(
+        BlockDescriptor(
+            name="test.keep",
+            version=1,
+            summary="Synthetic: passes its rows on.",
+            shapes=[Shape.CLASSIFY],
+            inputs={"rows": Port(accepts=[ROWS], use="tune")},
+            outputs={"rows": ROWS},
+            config_model=NoConfig,
+            phase="fit",
+            runs_as="inline",
+            determinism="exact",
+            whole_batch=False,
+            source="plugin",
+        ),
+        run=keep,
+    )
+    blocks = {**BUILTIN_BLOCKS, "test.keep@1": block}
+    monkeypatch.setattr(pipelines_module, "BUILTIN_BLOCKS", blocks)
+    project = locked()
+    content = document(project.dataset_id)
+    steps = content["steps"]
+    assert isinstance(steps, dict)
+    steps["kept"] = {"uses": "test.keep@1", "in": {"rows": "rows.rows"}}
+    steps["threshold"]["in"]["dev"] = "kept.rows"
+    path = write_pipeline(project.root, content)
+    result = project.run("pipeline", "run", "--file", str(path))
+    assert result.code == 0, result.stdout
+    assert got == [result.envelope["data"]["n_dev"]]

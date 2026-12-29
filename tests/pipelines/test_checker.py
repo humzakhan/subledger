@@ -2,17 +2,27 @@
 
 from collections.abc import Callable, Mapping
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from pydantic import BaseModel
 
+from subledger.api import pipelines as pipelines_module
+from subledger.backends.base import BackendProtocol, CostEstimate
+from subledger.backends.local_cpu import LocalCpuBackend
 from subledger.core.errors import ErrorCode, OpFailure
+from subledger.hardware.profile import HardwareProfile
 from subledger.pipelines.builtin import apply as apply_family
-from subledger.pipelines.checker import check_pipeline, read_document
+from subledger.pipelines.checker import CheckedStep, check_pipeline, read_document
+from subledger.pipelines.faults import Faults
+from subledger.pipelines.limits import check_models
 from subledger.pipelines.registry import BUILTIN_BLOCKS
-from subledger.pipelines.types import ROWS, Block, BlockDescriptor, NoConfig, Port
+from subledger.pipelines.types import MODEL, ROWS, Block, BlockDescriptor, NoConfig, Port
+from subledger.registry.loader import Registry, load_registry
 from subledger.shapes.enums import Shape
+from subledger.taskspec.models import LimitsSpec
 from tests.pipelines.conftest import LockedProject, document, write_pipeline
 
 Edit = Callable[[dict[str, Any]], None]
@@ -307,3 +317,164 @@ def test_req_015_03_the_ngram_setting_has_a_limit() -> None:
     assert _faults(content) == ["V1 /steps/model/config/ngram_max"]
     content["steps"]["model"]["config"] = {"ngram_max": 5}
     check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, _BLOCKS)
+
+
+def test_req_015_10_errors_say_how_to_repair() -> None:
+    """REQ-015-10: Every `E_PIPELINE_INVALID` item MUST have `path`, `expected`, `actual` and a
+    hint, and MUST hold no row text."""
+    edits: list[Edit] = [
+        value for name, value in globals().items() if name.startswith("_v") and callable(value)
+    ]
+    assert len(edits) > 5
+    for edit in edits:
+        content = document()
+        edit(content)
+        with pytest.raises(OpFailure) as refused:
+            check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, _BLOCKS)
+        for item in refused.value.errors:
+            assert item.path is not None, item.message
+            assert item.path.startswith("/")
+            assert all((item.expected, item.actual, item.hint, item.next_tool)), item.message
+            assert "synthetic-secret-value" not in item.model_dump_json()
+    content = document()
+    content["steps"]["model"]["in"]["train"] = "baselines.models"
+    with pytest.raises(OpFailure) as refused:
+        check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, _BLOCKS)
+    [wrong] = [item for item in refused.value.errors if item.path == "/steps/model/in/train"]
+    assert (wrong.expected, wrong.actual) == (ROWS, "models@1")
+    assert wrong.choices == ["rows.rows"]
+
+
+def _extra(name: str, ports: dict[str, Any], output: str, *, whole_batch: bool = False) -> Block:
+    descriptor = _DEV_ONLY.descriptor.model_copy(
+        update={
+            "name": name,
+            "inputs": ports,
+            "outputs": {"rows" if output == ROWS else "predictions": output},
+            "whole_batch": whole_batch,
+        }
+    )
+    return Block(descriptor, apply=_DEV_ONLY.apply)
+
+
+def _planned(content: dict[str, Any], block: Block) -> list[str]:
+    blocks = {**_BLOCKS, f"{block.descriptor.name}@1": block}
+    with pytest.raises(OpFailure) as refused:
+        check_pipeline(read_document(yaml.safe_dump(content).encode()), Shape.CLASSIFY, blocks)
+    return [item.message.partition(": ")[0] for item in refused.value.errors]
+
+
+def _refused_v6(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatch) -> None:
+    relabel = _extra(
+        "test.relabel",
+        {"rows": Port(accepts=[ROWS], use="apply"), "model": Port(accepts=[MODEL], use="apply")},
+        ROWS,
+    )
+    content = document()
+    content["steps"]["relabel"] = {
+        "uses": "test.relabel@1",
+        "in": {"rows": "rows.rows", "model": "model.model"},
+    }
+    content["steps"]["second"] = {
+        "uses": "train.tfidf_logreg@1",
+        "in": {"train": "relabel.rows", "dev": "rows.rows"},
+    }
+    assert "V6 /steps/second/in/train" in _planned(content, relabel)
+
+
+def _refused_v7(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatch) -> None:
+    apply_port = Port(accepts=[ROWS], use="apply")
+    for ports, whole_batch, expected in (
+        ({"rows": apply_port, "seen": Port(accepts=[ROWS], use="tune")}, False, "in/seen"),
+        ({"rows": apply_port}, True, "uses"),
+    ):
+        block = _extra("test.served", ports, ROWS, whole_batch=whole_batch)
+        content = document()
+        content["steps"]["served"] = {
+            "uses": "test.served@1",
+            "in": dict.fromkeys(ports, "rows.rows"),
+        }
+        content["steps"]["output"]["in"]["rows"] = "served.rows"
+        assert _planned(content, block) == [f"V7 /steps/served/{expected}"]
+
+
+def _refusals(project: LockedProject) -> list[tuple[str, str, str]]:
+    path = write_pipeline(project.root, document(project.dataset_id))
+    result = project.run("pipeline", "check", "--file", str(path))
+    return [
+        (item["code"], item["message"].partition(": ")[0], item["actual"])
+        for item in result.envelope["errors"]
+    ]
+
+
+def _refused_v9(locked: Callable[..., LockedProject], patch: pytest.MonkeyPatch) -> None:
+    project = locked()
+    real = pipelines_module.load_backend
+
+    def leaving(name: str, *, project_root: Path) -> BackendProtocol:
+        backend = real(name, project_root=project_root)
+        capabilities = backend.capabilities().model_copy(update={"data_leaves_machine": True})
+        patch.setattr(backend, "capabilities", lambda: capabilities)
+        return backend
+
+    patch.setattr(pipelines_module, "load_backend", leaving)
+    found = _refusals(project)
+    assert ("E_PRIVACY_REFUSED", "V9 /steps/model/uses", "data would leave this machine") in found
+
+
+def _refused_v10(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPatch) -> None:
+    registry = load_registry()
+    entry = next(e for e in registry.entries if e.verified and e.memory_mb and e.params_total)
+
+    class Named(BaseModel):
+        base_model: str
+
+    def reason(model: str, limits: LimitsSpec, ram_mb: int) -> str | None:
+        hardware = HardwareProfile(
+            os="linux",
+            arch="x86_64",
+            accelerator="cpu",
+            ram_mb=ram_mb,
+            ram_known=True,
+            cpu_cores=8,
+            accelerator_ready=False,
+            vram_mb=None,
+            detected_at="2026-01-01T00:00:00Z",
+        )
+        step = CheckedStep("model", _DEV_ONLY, Named(base_model=model), {})
+        faults = Faults()
+        check_models([step], registry, limits, hardware, faults)
+        return faults.items[0].actual if faults.items else None
+
+    assert reason(entry.id, LimitsSpec(), 10**9) is None
+    assert reason("no-such-model", LimitsSpec(), 10**9) == "unknown model"
+    unverified = entry.model_copy(update={"verified": False})
+    registry = Registry((unverified,))
+    assert reason(entry.id, LimitsSpec(), 10**9) == "unverified model"
+    registry = Registry((entry,))
+    assert reason(entry.id, LimitsSpec(max_params=1), 10**9) == "above the parameter limit"
+    assert reason(entry.id, LimitsSpec(max_memory_mb=0), 10**9) == "above the memory limit"
+    assert reason(entry.id, LimitsSpec(), 1) == "does not fit this machine"
+
+
+def _refused_v11(locked: Callable[..., LockedProject], patch: pytest.MonkeyPatch) -> None:
+    project = locked()
+    quote = CostEstimate(quote_micro_usd=1, confidence="exact", basis="synthetic")
+    patch.setattr(LocalCpuBackend, "estimate", lambda _self, _job: quote)
+    assert ("E_PIPELINE_INVALID", "V11 /steps/model/uses", "a quote above zero") in _refusals(
+        project
+    )
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [_refused_v6, _refused_v7, _refused_v9, _refused_v10, _refused_v11],
+    ids=["V6", "V7", "V9", "V10", "V11"],
+)
+def test_req_015_11_planning_rules_refuse(
+    rule: Callable[[Callable[..., LockedProject], pytest.MonkeyPatch], None],
+    locked: Callable[..., LockedProject],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """REQ-015-11: The checker MUST apply V6, V7, V9, V10 and V11."""
+    rule(locked, monkeypatch)
