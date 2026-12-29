@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from subledger.backends.base import Predictor
 from subledger.backends.threshold import Decision
@@ -15,6 +15,7 @@ from subledger.core.types import JsonValue
 from subledger.shapes.enums import Shape
 
 __all__ = [
+    "BUILTIN_TYPES",
     "CHAIN",
     "COMPARATORS",
     "LINKS",
@@ -35,6 +36,7 @@ __all__ = [
     "ModelSet",
     "ModelValue",
     "NoConfig",
+    "Package",
     "PairRow",
     "PairRows",
     "Port",
@@ -43,6 +45,7 @@ __all__ = [
     "Table",
     "ThresholdValue",
     "expect",
+    "is_table",
     "source_hash",
 ]
 
@@ -58,6 +61,7 @@ SCORES: Final = "scores@1"
 LINKS: Final = "links@1"
 # the types the core can cut by split
 TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS})
+BUILTIN_TYPES: Final = TABLE_TYPES | {MODEL, MODELS, THRESHOLD, CHAIN}
 # The comparators of a Classify chain. The scorer loads each from `artifacts/<name>`.
 COMPARATORS: Final = ("majority", "keyword_rules", "payee_lookup")
 MATCH_COMPARATORS: Final = ("no_link", "exact_rule")
@@ -95,6 +99,9 @@ class BlockDescriptor(BaseModel):
     determinism: Literal["exact", "seeded"]
     whole_batch: bool
     source: Literal["builtin", "plugin"]
+    data_leaves_machine: bool = False  # of a plugin block: rule V9 applies to it
+    # The types a plugin declares, each with its columns.
+    types: dict[str, list[str]] = Field(default_factory=dict[str, list[str]])
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +214,26 @@ class BlockContext:
     train: TrainJob
     shape: Shape = Shape.CLASSIFY
     unit_fields: tuple[str, ...] = ()  # of a Match task
+    plugin_inputs: bool = False  # a plugin block made one of the inputs of this step
+
+
+class Package(Protocol):
+    """The installed package of a plugin block."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def version(self) -> str: ...
+
+    @property
+    def loaded(self) -> str:
+        """The hash of every file of the package as loaded; "" when they cannot be listed."""
+        ...
+
+    def current(self) -> str:
+        """The same hash of the files on disk now."""
+        ...
 
 
 type RunFunction = Callable[[BlockContext, BaseModel, Mapping[str, object]], dict[str, object]]
@@ -224,14 +251,25 @@ class Block:
     bind: Callable[[BaseModel, Mapping[str, JsonValue]], BaseModel] | None = None
     bound_model: type[BaseModel] | None = None
     loads: tuple[str, ...] = ()  # registry models the block loads without naming them in config
-    code: str = field(init=False)  # `source_hash` as the process loaded the block
+    package: Package | None = None  # set by the core for a plugin block, and for no other
+    # `source_hash` as the process loaded the block. "": the step has no key and is never reused.
+    code: str = field(init=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "code", source_hash(self))
+        code = source_hash(self) if self.package is None else self.package.loaded
+        object.__setattr__(self, "code", code)
+
+
+def is_table(kind: str) -> bool:
+    """True for a type that holds rows: every built-in table, and every type a plugin declares."""
+    return kind not in (MODEL, MODELS, THRESHOLD, CHAIN)
 
 
 def source_hash(block: Block) -> str:
-    """The hash, on disk now, of the file that defines the function of the block."""
+    """The hash, on disk now, of the code of the block: the file that defines its function, or
+    every file of the package of a plugin."""
+    if block.package is not None:
+        return block.package.current()
     function = block.apply if block.run is None else block.run
     assert function is not None  # noqa: S101 - a block has `run` or `apply`
     source = inspect.getsourcefile(function)
