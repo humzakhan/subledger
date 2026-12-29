@@ -176,6 +176,23 @@ def test_req_007_52_foreign_predictor_is_refused_uncharged(
     assert promoted.project.protected().champion(TASK) is None
 
 
+def _check_match_bound(tmp_path: Path, message: str) -> None:
+    """A Match holdout is bounded by its earliest record, not by the date of that case."""
+    for name, day, allowed in (("late", "2025-12-25", False), ("early", "2025-12-19", True)):
+        match = build_match_bench(tmp_path / name, early="2025-12-20")
+        upstream = _upstream(tmp_path / f"up_{name}", match.project, train_dates=[day])
+        _add_member(
+            match.run_dir / "artifacts" / MATCH_SERVING,
+            _served(upstream),
+            {"task": UP, "run_id": upstream.run_id},
+        )
+        if allowed:
+            match.evaluate()
+            assert len(match.evaluations()) == 1
+        else:
+            assert _refusal(match.evaluate, match.evaluations) == message
+
+
 def test_req_007_53_upstream_dates_are_checked(
     tmp_path: Path,
     make_bench: Callable[..., Bench],
@@ -216,7 +233,11 @@ def test_req_007_53_upstream_dates_are_checked(
     shutil.copyfile(
         upstream.run_dir / "inputs" / "dev.parquet", upstream.run_dir / "inputs" / "train.parquet"
     )  # the files no longer list the rows of the run
-    wrong_task, upstream, _ = pair()
+    # The named task is not the run's own: only that comparison can see it, because this run's
+    # config carries the named task's spec hash.
+    own = passing.project.protected().holdout_state(TASK).frozen
+    assert own is not None
+    wrong_task, upstream, _ = pair(trained_spec_hash=own.spec_hash)
     shutil.rmtree(_served(wrong_task) / MEMBERS_DIR)
     _add_member(_served(wrong_task), _served(upstream), {"task": TASK, "run_id": upstream.run_id})
     edited, upstream, _ = pair()
@@ -250,20 +271,7 @@ def test_req_007_53_upstream_dates_are_checked(
     (upstream.run_dir / "inputs" / "dev.parquet").unlink()
     assert _promotion_refusal(changed) == message
 
-    # A Match holdout is bounded by its earliest record, not by the date of that case.
-    for name, day, allowed in (("late", "2025-12-25", False), ("early", "2025-12-19", True)):
-        match = build_match_bench(tmp_path / name, early="2025-12-20")
-        upstream = _upstream(tmp_path / f"up_{name}", match.project, train_dates=[day])
-        _add_member(
-            match.run_dir / "artifacts" / MATCH_SERVING,
-            _served(upstream),
-            {"task": UP, "run_id": upstream.run_id},
-        )
-        if allowed:
-            match.evaluate()
-            assert len(match.evaluations()) == 1
-        else:
-            assert _refusal(match.evaluate, match.evaluations) == message
+    _check_match_bound(tmp_path, message)
 
 
 def test_req_007_54_upstream_must_be_champion(

@@ -103,7 +103,8 @@ def _check_upstream(
     frozen = state.frozen
     # The frozen spec hash pins `time_field` and the shape to what the run's rows were split by.
     if (
-        not state.locked
+        record.task != run.task
+        or not state.locked
         or frozen is None
         or frozen.split.get("method") != "time"
         or spec.split.time_field is None
