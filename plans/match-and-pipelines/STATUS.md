@@ -19,7 +19,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
 | S-M3-13 | Scorer hooks for chains | reviewed: 1 major, 4 minor; fixes in progress | `8ebc3b9` on its branch | 407 passed, 13 skipped after re-runs of parts |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
-| S-M3-10 | Two-task chains | stage A in progress; stage B waits for 02, 13 | | |
+| S-M3-10 | Two-task chains | stage A built; stage B waits for 02, 13 | `def564d` on its branch | 155 passed in four test folders |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
 | S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
@@ -48,6 +48,9 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in. It is
   finished at `636a458`, with review R-30. One agent merges `main` and then that commit.
   Both branches have a review R-16. The one here is renumbered at that merge.
+
+- S-M3-10 found that MCP `predict` fails on a Match task that is not `local_only`: it expects a label on each item. The fault is on
+  this branch since S-M3-07. REQ-015-55 covers it.
 
 ## Open for the owner
 
