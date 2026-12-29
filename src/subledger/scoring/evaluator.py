@@ -1,7 +1,8 @@
 """`eval.run`: the only module that reads the locked holdout (SPEC-007 section 1.1).
 
 Order: run and lock checks, privacy binding, frozen spec hash, artifacts, quota charge, holdout
-read, score, files. Nothing is released before the charge.
+read, score, files. Nothing is released before the charge. A Classify and a Match run differ only
+in their artifacts' `output_kind`, their comparators and how the rows are scored.
 """
 
 import json
@@ -14,6 +15,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
+from subledger.backends.links import accept_links
 from subledger.backends.registry import load_predictor
 from subledger.backends.threshold import load_decision
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
@@ -23,6 +25,15 @@ from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
 from subledger.scoring.gate import replay_gate
+from subledger.scoring.match_metrics import (
+    MatchRung,
+    count_distinct_unit_values,
+    count_records,
+    count_true_link_units,
+    match_increment,
+    score_match_rung,
+)
+from subledger.scoring.match_rows import CaseRow, build_match_cases, predict_links
 from subledger.scoring.metrics import (
     Scored,
     bootstrap_seed,
@@ -34,9 +45,13 @@ from subledger.scoring.metrics import (
 from subledger.scoring.models import (
     CANDIDATE,
     COMPARATORS,
+    MATCH_COMPARATORS,
+    MATCH_RULE,
     SCORER_VERSION,
     GateInputs,
+    Increment,
     Report,
+    RungRow,
     ScoringFailure,
 )
 from subledger.scoring.quota import (
@@ -55,6 +70,7 @@ from subledger.scoring.report import (
     write_report,
 )
 from subledger.shapes.classify import payee_key
+from subledger.shapes.enums import Shape
 from subledger.storage.runs import RunRecord, RunStore
 from subledger.taskspec.loader import load_task_file, spec_hash
 from subledger.taskspec.models import GateSpec, TaskSpec
@@ -91,6 +107,14 @@ class _Shape(BaseModel):
     payee_field: str
 
 
+class _MatchShape(BaseModel):
+    """The `shape_config` keys of a Match task that the scorer reads."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    unit_fields: list[str]
+
+
 @dataclass(frozen=True, slots=True)
 class _Rung:
     name: str
@@ -105,13 +129,26 @@ class _Inputs:
 
     record: RunRecord
     config: _RunConfig
-    shape: _Shape
+    shape: _Shape | _MatchShape
     frozen: "FrozenControls"
     state: "HoldoutState"
     charge: Charge
     rungs: list[_Rung]  # the comparators, then the serving rung unless it is one of them
     tier: Literal["T0", "T1", "T2"]
-    train_keys: frozenset[str]
+    train_keys: frozenset[str]  # empty for a Match task
+
+
+@dataclass(frozen=True, slots=True)
+class _Scores:
+    """The parts of a report that depend on the task's shape."""
+
+    table: list[RungRow]  # one row for each rung
+    comparators: tuple[str, ...]
+    n_holdout: int
+    n_units: int
+    increment: Increment
+    fields: dict[str, object]  # the other report fields of the shape
+    per_row: list[dict[str, JsonValue]]
 
 
 def _task_spec(project: "Project", task: str) -> TaskSpec:
@@ -121,12 +158,27 @@ def _task_spec(project: "Project", task: str) -> TaskSpec:
     return load_task_file(path)
 
 
-def _load_rungs(run_dir: Path, serving: str, load: "Callable[[Path], Predictor]") -> list[_Rung]:
-    """Verify each rung's manifest, then read its frozen threshold and predictor."""
+def _load_rungs(
+    run_dir: Path,
+    names: tuple[str, ...],
+    output_kind: Literal["label", "links"],
+    load: "Callable[[Path], Predictor]",
+) -> list[_Rung]:
+    """Verify each rung's manifest, then read its frozen threshold and predictor.
+
+    This runs before the quota charge, so an artifact that does not fit the task's shape costs
+    nothing (REQ-007-49).
+    """
     rungs: list[_Rung] = []
-    for name in dict.fromkeys([*COMPARATORS, serving]):
+    for name in dict.fromkeys(names):
         directory = artifact_dir(run_dir, name)
         manifest = verify_manifest(directory)
+        if manifest.output_kind != output_kind:
+            raise SubledgerError(
+                ErrorCode.E_VALIDATION,
+                f"The artifact of {name} returns {manifest.output_kind}; "
+                f"this task needs {output_kind}.",
+            )
         threshold = load_decision(directory).threshold
         rungs.append(_Rung(name, load(directory), threshold, manifest))
     return rungs
@@ -171,19 +223,15 @@ def _predict(
     return labels, confidences
 
 
-def _score(
-    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str, n_prior: int
-) -> tuple[Report, list[dict[str, JsonValue]]]:
-    """Return the report and the per-row predictions, which stay in the protected store."""
-    shape, frozen = inputs.shape, inputs.frozen
-    gate = GateSpec.model_validate(frozen.gate)
+def _score_classify(
+    inputs: _Inputs, shape: _Shape, rows: "list[HoldoutRow]", min_units: int, seed: int
+) -> _Scores:
     truths = [str(row.label.get(shape.label_field)) for row in rows]
     keys = [_key(row.input, shape.payee_field) for row in rows]
     # An empty key is its own unit; keys hold no ":" so the two kinds cannot collide.
     units = [key or f"row:{row.row_id}" for key, row in zip(keys, rows, strict=True)]
     repeat = [key in inputs.train_keys for key in keys]
     n_units = len(set(units))
-    seed = bootstrap_seed(inputs.charge.holdout_hash)
 
     scored: dict[str, Scored] = {}
     for rung in inputs.rungs:
@@ -192,12 +240,100 @@ def _score(
     names = [rung.name for rung in inputs.rungs]
     serving = inputs.config.serving_rung
     table = [score_rung(truths, scored[name], shape.labels) for name in names]
-    if n_units >= gate.min_units:
+    if n_units >= min_units:
         predictions = [scored[name].predicted for name in names]
         table = with_macro_intervals(table, truths, predictions, shape.labels, units, seed)
-    by_rung = {row.rung: row for row in table}
+    return _Scores(
+        table=table,
+        comparators=COMPARATORS,
+        n_holdout=len(rows),
+        n_units=n_units,
+        increment=increment(
+            truths,
+            scored[serving],
+            scored["payee_lookup"],
+            units,
+            repeat,
+            seed=seed,
+            min_units=min_units,
+        ),
+        fields={
+            "sampling_unit": "payee_key",
+            "n_unscored_classes": count_unscored_classes(truths, shape.labels),
+        },
+        per_row=[
+            {
+                "row_id": row.row_id,
+                "rung": name,
+                "label": scored[name].predicted[i],
+                "accepted": scored[name].accepted[i],
+            }
+            for name in names
+            for i, row in enumerate(rows)
+        ],
+    )
+
+
+def _score_match(
+    inputs: _Inputs, shape: _MatchShape, rows: "list[HoldoutRow]", min_units: int, seed: int
+) -> _Scores:
+    built = build_match_cases(
+        [CaseRow(row.row_id, row.input, row.label) for row in rows], shape.unit_fields
+    )
+    cases = built.cases
+    rungs = {
+        rung.name: MatchRung(rung.name, rung.threshold, predict_links(rung.predictor, built))
+        for rung in inputs.rungs
+    }
+    per_row: list[dict[str, JsonValue]] = []
+    for name, rung in rungs.items():
+        for row, output in zip(rows, rung.outputs, strict=True):
+            decision = accept_links(output, rung.threshold)
+            per_row.append(
+                {
+                    "row_id": row.row_id,
+                    "rung": name,
+                    "accepted": [list(link) for link in decision.accepted],
+                    "review": [list(link) for link in decision.review],
+                }
+            )
+    return _Scores(
+        table=[score_match_rung(cases, rung) for rung in rungs.values()],
+        comparators=MATCH_COMPARATORS,
+        n_holdout=count_records(cases),
+        n_units=count_true_link_units(cases),
+        increment=match_increment(
+            cases,
+            rungs[inputs.config.serving_rung],
+            rungs[MATCH_RULE],
+            seed=seed,
+            min_units=min_units,
+        ),
+        fields={
+            "sampling_unit": "match_unit",
+            "n_unscored_classes": 0,
+            "n_cases": len(cases),
+            "n_distinct_unit_values": count_distinct_unit_values(cases, built.unit_values),
+        },
+        per_row=per_row,
+    )
+
+
+def _score(
+    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str, n_prior: int
+) -> tuple[Report, list[dict[str, JsonValue]]]:
+    """Return the report and the per-row predictions, which stay in the protected store."""
+    shape, frozen = inputs.shape, inputs.frozen
+    gate = GateSpec.model_validate(frozen.gate)
+    seed = bootstrap_seed(inputs.charge.holdout_hash)
+    if isinstance(shape, _MatchShape):
+        scores = _score_match(inputs, shape, rows, gate.min_units, seed)
+    else:
+        scores = _score_classify(inputs, shape, rows, gate.min_units, seed)
+    serving = inputs.config.serving_rung
+    by_rung = {row.rung: row for row in scores.table}
     candidate = by_rung[serving]
-    baselines = [by_rung[name] for name in COMPARATORS]
+    baselines = [by_rung[name] for name in scores.comparators]
 
     gate_inputs = GateInputs(
         primary=str(frozen.metric["primary"]),
@@ -208,9 +344,9 @@ def _score(
         min_holdout_rows=gate.min_holdout_rows,
         min_units=gate.min_units,
         candidate=serving,
-        comparators=list(COMPARATORS),
+        comparators=list(scores.comparators),
     )
-    verdict = replay_gate(gate_inputs, candidate, baselines, len(rows), n_units)
+    verdict = replay_gate(gate_inputs, candidate, baselines, scores.n_holdout, scores.n_units)
     smoke = any(row.provenance == "synthetic" for row in rows)
     split = dict(frozen.split)
     for method, kind in EVALUATION_KIND.items():
@@ -230,23 +366,14 @@ def _score(
             "evidence": "smoke" if smoke else "real",
             "evidence_note": "synthetic holdout; smoke test only" if smoke else "real holdout",
             "split": split,
-            "n_holdout": len(rows),
+            "n_holdout": scores.n_holdout,
             "holdout_hash": inputs.charge.holdout_hash,
-            "sampling_unit": "payee_key",
-            "n_units": n_units,
+            "n_units": scores.n_units,
+            **scores.fields,
             "n_prior_evaluations": n_prior,
             "candidate": candidate,
             "baselines": baselines,
-            "increment": increment(
-                truths,
-                scored[serving],
-                scored["payee_lookup"],
-                units,
-                repeat,
-                seed=seed,
-                min_units=gate.min_units,
-            ),
-            "n_unscored_classes": count_unscored_classes(truths, shape.labels),
+            "increment": scores.increment,
             "gate_inputs": gate_inputs,
             "gate": verdict,
             "promotable": verdict.passed and not smoke,
@@ -267,17 +394,7 @@ def _score(
         }
     )
     report = report.model_copy(update={"report_id": report_id_for(report)})
-    per_row: list[dict[str, JsonValue]] = [
-        {
-            "row_id": row.row_id,
-            "rung": name,
-            "label": scored[name].predicted[i],
-            "accepted": scored[name].accepted[i],
-        }
-        for name in names
-        for i, row in enumerate(rows)
-    ]
-    return report, per_row
+    return report, scores.per_row
 
 
 def _stored(project: "Project", charge: Charge, recorded: Recorded) -> Report | None:
@@ -347,7 +464,9 @@ def eval_run(
         if stored is not None:
             return _outcome(stored)
 
-    shape = _Shape.model_validate(spec.shape_config)
+    match = spec.shape is Shape.MATCH
+    shape = (_MatchShape if match else _Shape).model_validate(spec.shape_config)
+    comparators = MATCH_COMPARATORS if match else COMPARATORS
     inputs = _Inputs(
         record=record,
         config=config,
@@ -355,14 +474,23 @@ def eval_run(
         frozen=frozen,
         state=state,
         charge=charge,
-        rungs=_load_rungs(record.run_dir, config.serving_rung, load or load_predictor),
+        rungs=_load_rungs(
+            record.run_dir,
+            (*comparators, config.serving_rung),
+            "links" if match else "label",
+            load or load_predictor,
+        ),
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
             store_root=store.root,
             carve_state=state.carve_state,
         ),
-        train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
+        train_keys=(
+            _train_payee_keys(record.run_dir, shape.payee_field)
+            if isinstance(shape, _Shape)
+            else frozenset()
+        ),
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
     charged = charge_quota(store, charge, now)

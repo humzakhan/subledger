@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.fsio import atomic_write_bytes, atomic_write_text
 from subledger.core.ids import canonical_json, content_id, sha256_bytes
-from subledger.scoring.models import Metric, Report, RungRow
+from subledger.scoring.models import MATCH_RULE, Metric, Report, RungRow
 from subledger.storage.runs import RunStore
 
 if TYPE_CHECKING:
@@ -28,6 +28,13 @@ __all__ = [
 _OUTSIDE_BODY: Final = {"report_id", "run_id", "generated_at", "n_prior_evaluations"}
 # Version 4 body fields. A version 3 body never had them, so its id must not cover them.
 _NEW_BODY_FIELDS: Final = {"n_cases", "n_distinct_unit_values"}
+# Beside `scoring/*.py`, the files of the package that decide a score (REQ-007-29).
+_SHARED_SCORING_FILES: Final = (
+    "backends/threshold.py",
+    "backends/links.py",
+    "shapes/classify.py",
+    "shapes/match.py",
+)
 _CLASSIFY_COLUMNS: Final = ("accuracy", "macro_f1", "accuracy_at_coverage")
 _MATCH_COLUMNS: Final = (
     "unit_precision",
@@ -44,9 +51,15 @@ _SMOKE_LINE: Final = (
 
 
 def scorer_hash() -> str:
-    """Return the SHA-256 over the bytes of the scoring `*.py` files in name order."""
+    """Return the SHA-256 over the bytes of the scoring code (REQ-007-29).
+
+    The scoring `*.py` files in name order, then the shared rules they score with.
+    """
+    scoring = Path(__file__).parent
+    package = scoring.parent
+    shared = [package / name for name in _SHARED_SCORING_FILES]
     digest = sha256()
-    for path in sorted(Path(__file__).parent.glob("*.py"), key=lambda p: p.name):
+    for path in [*sorted(scoring.glob("*.py"), key=lambda p: p.name), *shared]:
         digest.update(path.read_bytes())
     return digest.hexdigest()
 
@@ -66,6 +79,10 @@ def report_warnings(report: Report) -> list[WarningItem]:
         )
     if report.split.get("method") == "random":
         warnings.append(WarningItem(code="random_split", message="The holdout is a random split."))
+    if report.sampling_unit == "match_unit" and report.gate_inputs.candidate == MATCH_RULE:
+        warnings.append(
+            WarningItem(code="rule_is_candidate", message="Only no_link is left to beat.")
+        )
     return warnings
 
 
