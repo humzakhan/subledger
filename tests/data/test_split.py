@@ -17,7 +17,9 @@ from subledger.data import (
     time_cutoffs,
 )
 from subledger.data.later_import import import_rows
+from subledger.scoring.chain_checks import earliest_day
 from subledger.storage import Project
+from subledger.taskspec.loader import load_task_file
 from subledger.taskspec.models import SplitSpec
 from subledger.testing.leakscan import scan
 from subledger.testing.project import (
@@ -186,6 +188,11 @@ def test_req_006_34_split_by_date(tmp_path: Path) -> None:
     frozen = carved.project.protected().holdout_state("classify-expense").frozen
     assert frozen is not None
     assert frozen.split["cutoff"] == {"dev_cut": "2026-02-01", "holdout_cut": "2026-02-10"}
+    assert (
+        "first_record" not in frozen.split
+    )  # a Classify row has one date: the cutoff (REQ-007-53)
+    spec = load_task_file(carved.project.paths().task_dir("classify-expense") / "task.yaml")
+    assert earliest_day(spec, frozen) == date(2026, 2, 10)
     visible = {
         json.loads(str(row["input_json"]))["date"]: row["split"] for row in _visible(carved.project)
     }

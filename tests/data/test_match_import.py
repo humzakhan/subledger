@@ -18,6 +18,7 @@ from subledger.data.corrections import correct
 from subledger.data.importer import read_source
 from subledger.data.later_import import import_rows
 from subledger.data.profile import profile_dataset, profile_source
+from subledger.scoring.chain_checks import earliest_day
 from subledger.storage import Project
 from subledger.storage.parquet import read_parquet
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -381,6 +382,10 @@ def test_req_006_34_match_cases_split_by_date(tmp_path: Path) -> None:
     frozen = project.protected().holdout_state(TASK).frozen
     assert frozen is not None
     assert frozen.split["cutoff"] == {"dev_cut": "2026-01-06", "holdout_cut": "2026-01-09"}
+    # The case `into-holdout` has a record dated before `holdout_from` (REQ-007-53).
+    assert frozen.split["first_record"] == "2026-01-08"
+    spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
+    assert earliest_day(spec, frozen) == date(2026, 1, 8)
 
 
 def _jsonl(path: Path, lines: Sequence[dict[str, object]]) -> Path:
