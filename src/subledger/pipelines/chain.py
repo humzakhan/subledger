@@ -10,7 +10,6 @@ predictors only (REQ-015-06). The loader checks that again.
 
 import shutil
 from collections.abc import Mapping, Sequence
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Final
 
@@ -31,7 +30,7 @@ from subledger.backends.predictions import (
     DevPrediction,
     write_dev_predictions,
 )
-from subledger.backends.registry import load_predictor
+from subledger.backends.registry import is_builtin_predictor, load_predictor
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file
@@ -51,12 +50,6 @@ from subledger.pipelines.types import (
 __all__ = ["CHAIN_FILE", "ChainPredictor", "freeze_chain", "load_chain_predictor"]
 
 CHAIN_FILE: Final = "chain.json"
-# The predictor names that ship with Subledger, each with the loader its entry point must name.
-_SHIPPED: Final = {
-    "local-cpu": "subledger.backends.local_cpu.predictor:load_local_predictor",
-    "local-cuda": "subledger.backends.local_cuda:load_cuda_predictor",
-    "local-mlx": "subledger.backends.local_mlx:load_mlx_predictor",
-}
 
 
 class _Model(BaseModel):
@@ -86,9 +79,8 @@ def _shipped_block(uses: str) -> Block | None:
 
 
 def _shipped_predictor(name: str) -> bool:
-    """True when `name` is ours and no installed package has put another loader behind it."""
-    found = entry_points(group="subledger.predictors", name=name)
-    return bool(found) and all(point.value == _SHIPPED.get(name) for point in found)
+    """True for a built-in predictor that may be a member: a chain holds no chain."""
+    return name != "chain" and is_builtin_predictor(name)
 
 
 def freeze_chain(

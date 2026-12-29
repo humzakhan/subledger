@@ -14,10 +14,23 @@ from typing import Final
 from subledger.backends.base import ArtifactManifest, BackendProtocol, Predictor, verify_manifest
 from subledger.core import ErrorCode, SubledgerError
 
-__all__ = ["list_backends", "load_backend", "load_predictor", "register_backend"]
+__all__ = [
+    "is_builtin_predictor",
+    "list_backends",
+    "load_backend",
+    "load_predictor",
+    "register_backend",
+]
 
 _BACKEND_GROUP: Final = "subledger.backends"
 _PREDICTOR_GROUP: Final = "subledger.predictors"
+# The predictor names that ship with Subledger, each with the loader its entry point must name.
+_BUILTIN_PREDICTORS: Final = {
+    "chain": "subledger.pipelines.chain:load_chain_predictor",
+    "local-cpu": "subledger.backends.local_cpu.predictor:load_local_predictor",
+    "local-cuda": "subledger.backends.local_cuda:load_cuda_predictor",
+    "local-mlx": "subledger.backends.local_mlx:load_mlx_predictor",
+}
 
 # Backends added at run time, on top of the installed entry points. Tests that add to it restore it.
 _BACKENDS: dict[str, Callable[[Path], BackendProtocol]] = {}
@@ -65,6 +78,13 @@ def load_backend(name: str, *, project_root: Path) -> BackendProtocol:
         with _installed("backend"):
             factory = point.load()
     return factory(project_root)
+
+
+def is_builtin_predictor(name: str) -> bool:
+    """True when `name` is ours and no installed package has put another loader behind it."""
+    found = entry_points(group=_PREDICTOR_GROUP, name=name)
+    expected = _BUILTIN_PREDICTORS.get(name)
+    return bool(found) and all(point.value == expected for point in found)
 
 
 def load_predictor(artifact_dir: Path) -> Predictor:
