@@ -1,6 +1,6 @@
 # ADR-029 Build pipelines and Match before the rest of M3
 
-- Status: proposed (the owner asked for the build on 2026-12-28; acceptance is pending)
+- Status: accepted (by the owner, 2026-12-29)
 - Date: 2026-12-29
 - Deciders: project owner
 - Serves: OUT-02, OUT-03

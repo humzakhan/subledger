@@ -1,6 +1,6 @@
 # ADR-031 Wider intervals for repeat payees, and a "cannot tell" outcome
 
-- Status: proposed
+- Status: accepted (by the owner, 2026-12-29)
 - Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-03

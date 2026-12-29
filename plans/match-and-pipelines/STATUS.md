@@ -76,4 +76,4 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 
 ## Open for the owner
 
-- Accept ADR-026 to ADR-029.
+- Nothing. The owner accepted ADR-026 to ADR-031 on 2026-12-29.

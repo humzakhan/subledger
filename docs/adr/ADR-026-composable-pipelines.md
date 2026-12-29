@@ -1,6 +1,6 @@
 # ADR-026 Typed blocks and static pipelines, built in house
 
-- Status: proposed (the owner asked for the build on 2026-12-28; acceptance is pending)
+- Status: accepted (by the owner, 2026-12-29)
 - Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-01, OUT-02

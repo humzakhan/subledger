@@ -214,6 +214,9 @@ the difference and the estimate error.
 memory per quantisation, shapes served, and the adapters and champions built on
 them.
 
+**Replay.** Training a pipeline on past months and scoring it on the next one, several times, on train and dev rows only.
+It guides a choice. It is not gate evidence, and it cannot be evaluated or promoted. See SPEC-016.
+
 **Requirement (`REQ-nnn-nn`).** One testable line in a SPEC.
 
 **Reservation.** Money held in the ledger before a job is submitted: the vendor
@@ -245,6 +248,8 @@ broken docs-as-spec rules.
 **Surface.** A way to call the core: the CLI, the MCP server, the local API (used by
 the desktop app) and the Python library. A surface has no logic.
 
+**Suspect (label review).** A row whose label may be wrong, because a model that never saw its payee confidently predicts another label.
+
 **Time-based split.** A split in which the holdout is the latest period of the data. The default for transaction data. A grouped split keeps near-duplicates and vendor groups on one side. A random split needs an explicit flag.
 
 **Train split.** The split used to train the student.
@@ -253,3 +258,5 @@ the desktop app) and the Python library. A surface has no logic.
 
 **Untrusted document.** Any document text. It is data, never instructions
 (prompt injection is a design input).
+
+**Window (replay).** One test month of a replay, with the train and tune rows before it.

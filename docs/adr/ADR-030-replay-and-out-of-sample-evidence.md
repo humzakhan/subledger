@@ -1,6 +1,6 @@
 # ADR-030 Replay past months to choose between models
 
-- Status: proposed
+- Status: accepted (by the owner, 2026-12-29)
 - Date: 2026-12-28
 - Deciders: project owner
 - Serves: OUT-03, OUT-04

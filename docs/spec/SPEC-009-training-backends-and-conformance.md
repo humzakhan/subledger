@@ -189,6 +189,20 @@ Baselines (`baselines.py`, no sklearn, integer counting):
 
 **Decision threshold** (`backends/threshold.py`, no sklearn). `select_threshold(dev, max_accepted_error)` takes the dev rows as `(confidence, correct)` pairs and returns `float | None`: sort the distinct confidences ascending; for each `c`, accepted = rows with `confidence >= c`; return the first (lowest) `c` for which `accepted > 0` and `errors/accepted <= max_accepted_error` (compared as `Fraction`); return `None` when there is no such `c` or no dev row. `decide(confidence, threshold)` returns `threshold is not None and confidence >= threshold`. Both are written to `decision.json` at `fetch_artifacts` and are the only decision code that `predict run` and `eval run` use.
 
+**Error bound on dev (M3).** `Decision` gains three optional fields, `None` in a file written before M3: `error_upper` (float), `error_confidence`
+(`"0.90"`) and `error_status` (`"estimated"`). `error_upper` is the exact binomial (Clopper-Pearson) one-sided 90% upper bound on the error
+among filed rows: the `p` for which `P(Bin(dev_accepted, p) <= dev_errors) = 0.10`. It is 1.0 when every filed row is wrong, and `None` when
+no row is filed. The bound does not change the threshold. It is an estimate, not a guarantee, for two reasons: the same dev rows chose the
+threshold, and rows of one payee are related (`2110.01052`, `2606.15153`, `1705.08500`).
+
+| Filed | Errors | `error_upper` |
+|---|---|---|
+| 70 | 0 | 0.032359 |
+| 10 | 0 | 0.205672 |
+| 300 | 5 | 0.030696 |
+| 300 | 6 | 0.034842 |
+| 1,000 | 25 | 0.032585 |
+
 Dev metrics for each rung are computed by `scoring.metrics` (SPEC-007) from `dev_predictions.parquet` and never read the holdout. The run operation in `subledger.api` (S-M0-10) calls `scoring.metrics`; `subledger.backends` writes `dev_predictions.parquet` and never imports `subledger.scoring` (SPEC-001 section 1.2 layers).
 
 In M0 `LocalCpuBackend.submit` trained in the calling process. From M1 it starts the detached worker
@@ -314,6 +328,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 - **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
 - **REQ-009-40** `[M1 · S-M1-11]` `run start --lookup-first` MUST join the run's `payee_lookup` and the model of the chosen rung into one artifact `artifacts/lookup_first` without training: where the lookup's own threshold accepts, its label with confidence 1.0, else the model's label and confidence, with one threshold that `select_threshold` picks on dev for the pair. `members.json` MUST record each member's rung and the SHA-256 of its manifest, and loading MUST refuse with `artifact_hash_mismatch` when either changed. The joined artifact is the serving rung, so `eval run`, the receipt and `predict run` bind it. A baseline rung as the model MUST be refused before a run exists. Trigger: the first measured run where the lookup and a model are right on different rows.
+- **REQ-009-50** `[M3 · S-M3-16]` `decision.json` MUST hold the error bound of section 1.4, equal to the table there within 1e-6, and `select_threshold` MUST return the same threshold as before.
+- **REQ-009-51** `[M3 · S-M3-16]` A `decision.json` without the new fields MUST load, and its artifact MUST pass `verify_manifest` and predict as before.
+- **REQ-009-52** `[M3 · S-M3-16]` `run start` and `pipeline run` MUST return the bound of each rung with the word `estimated`, and no output MUST call it a guarantee.
 
 - **REQ-009-41** `[M3 · S-M3-08]` `pair_reranker` MUST train an adapter that fits a tiny synthetic pair set, MUST write safetensors only, and MUST give the same scores after the artifact is loaded again.
 - **REQ-009-42** `[M3 · S-M3-08]` Text in a query or document MUST NOT change the fixed part of the prompt, whatever it contains or however long it is.
@@ -359,6 +376,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 - **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
 - **AC-009-40** `[REQ-009-40]` `tests/cli/test_real_data_loop.py::test_req_009_40_lookup_first_artifact`
+- **AC-009-50** `[REQ-009-50]` `tests/backends/test_error_bound.py::test_req_009_50_bound_matches_table`
+- **AC-009-51** `[REQ-009-51]` `tests/backends/test_error_bound.py::test_req_009_51_old_decision_loads`
+- **AC-009-52** `[REQ-009-52]` `tests/cli/test_error_bound_output.py::test_req_009_52_bound_is_labelled_estimated`
 
 - **AC-009-41** `[REQ-009-41]` `tests/backends/test_reranker_gpu.py::test_req_009_41_overfits_and_reloads`
 - **AC-009-42** `[REQ-009-42]` `tests/backends/test_reranker.py::test_req_009_42_text_stays_data`

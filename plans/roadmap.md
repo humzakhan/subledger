@@ -228,7 +228,7 @@ The brief's milestone table says "four more presets" while its section 10 lists 
 roadmap uses the section 10 list. The count is corrected here, and the brief's table is
 superseded on this point.
 
-[ADR-029](../docs/adr/ADR-029-split-m3.md) (proposed) splits this milestone. Part one is pipelines, plugin blocks, the Match shape
+[ADR-029](../docs/adr/ADR-029-split-m3.md) splits this milestone. Part one is pipelines, plugin blocks, the Match shape
 and rerankers. Part two is the presets, Detect and the first cloud backend. M3 closes when both are done.
 
 **Exit criteria.**

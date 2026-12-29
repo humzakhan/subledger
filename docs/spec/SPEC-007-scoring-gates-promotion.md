@@ -47,7 +47,7 @@ Classify, with `n` holdout rows, `scored_fields` from the task, and `labels` fro
 - **Decision rule and frozen threshold (R-03 F-03-04).** Each rung has one `decision_threshold`, chosen on **dev** rows only by `select_threshold` (SPEC-009 REQ-009-31) and stored in that rung's `decision.json`, which the artifact manifest lists, so the manifest hash protects it. `decide(confidence, threshold)` accepts a row iff `threshold is not None and confidence >= threshold`; a rejected row is routed to review. `predict run` and `eval run` both call this one function with the same stored threshold. Ties are inclusive by construction and no label-derived value is used to order anything. An empty dev set or no threshold meeting `gate.max_accepted_error` gives `threshold = None`, so every row goes to review.
 - At the frozen threshold, on `n` holdout rows: `n_accepted`, `n_review = n - n_accepted`, `accepted_errors` (accepted rows whose projected label is wrong), `achieved_coverage = n_accepted/n`, `accepted_error_rate = accepted_errors/n_accepted`, and `accuracy_at_coverage = (n_accepted - accepted_errors)/n_accepted` (the accuracy among accepted rows; a review row is not an error). Per 100 transactions: `reviews_saved_per_100 = 100*n_accepted/n`, `accepted_errors_per_100 = 100*accepted_errors/n`, `reviews_per_100 = 100*n_review/n`. With `n_accepted == 0` the metric has `den = 0`, value 0.0 and interval [0.0, 1.0], and the gate fails `no_automation`. The old ranking curve (top fraction by confidence) is a diagnostic and is not built in M0.
 - **Sampling unit.** The independent unit is the `payee_key` of `shape_config.payee_field` (SPEC-004); a row with an empty key is its own unit. The report states `sampling_unit: "payee_key"` and `n_units`.
-- Intervals, 95% two-sided: **Wilson** (`z = 1.959964`) for `accuracy`, `accuracy_at_coverage`, `achieved_coverage` and `accepted_error_rate`. Wilson treats rows as independent, so it is a row-level interval and the unit count below guards it. A **unit bootstrap** percentile interval for `macro_f1` and for every increment over the lookup: 1,000 resamples of units (with replacement) from `random.Random(int(sha256(holdout_hash)[:8], 16))`, so the interval is reproducible. When `n_units < gate.min_units` the unit-bootstrap interval is not computed (`lower`, `upper` are `None`) and the gate fails `evidence_insufficient`.
+- Intervals, 95% two-sided: **Wilson** (`z = 1.959964`) for `accuracy`, `accuracy_at_coverage`, `achieved_coverage` and `accepted_error_rate`. Wilson treats rows as independent, so it is a row-level interval and the unit count below guards it. Section 1.7 replaces this rule when S-M3-21 is built. A **unit bootstrap** percentile interval for `macro_f1` and for every increment over the lookup: 1,000 resamples of units (with replacement) from `random.Random(int(sha256(holdout_hash)[:8], 16))`, so the interval is reproducible. When `n_units < gate.min_units` the unit-bootstrap interval is not computed (`lower`, `upper` are `None`) and the gate fails `evidence_insufficient`.
 
 Worked vector (3 classes, 10 rows). True labels: `a a a a b b b c c c`.
 Predicted: `a a a b b b c c c c`. Confusion: a: tp 3, fn 1, fp 0; b: tp 2, fn 1, fp 1;
@@ -149,7 +149,7 @@ Promotion repeats checks 1 to 3 and also refuses unless each upstream member is 
 ```python
 class Metric(BaseModel):          # one value with its exact counts and interval
     num: int; den: int; value: float; lower: float | None; upper: float | None   # None only for a unit bootstrap with too few units
-    interval: Literal["wilson", "unit_bootstrap"]
+    interval: Literal["wilson", "unit_bootstrap"]  # section 1.7 adds "widest" (S-M3-21)
 class Automation(BaseModel):      # one rung at its frozen dev threshold
     threshold: float | None
     n: int; n_accepted: int; n_review: int; accepted_errors: int
@@ -315,6 +315,31 @@ CREATE TABLE receipts(report_id TEXT NOT NULL, task TEXT NOT NULL, run_id TEXT N
 
 `threshold` holds the canonical JSON of the decision threshold, or NULL when there is none.
 
+### 1.7 Wider intervals and the comparison outcome (M3, ADR-031)
+
+**Intervals.** For the Classify proportions of section 1.2 (`accuracy`, `accuracy_at_coverage`, `achieved_coverage`,
+`accepted_error_rate`), `lower` is the lower of the Wilson bound and the unit-bootstrap bound, and `upper` is the higher. `interval` is
+`"widest"`. A resample with an empty denominator is left out. With `m` samples left,
+sorted, the bounds are the samples at positions `floor(0.025 * m)` and `ceil(0.975 * m) - 1`, counted from 0. With `m` 0, Wilson is used alone. When `n_units < gate.min_units`, `lower` and `upper` are `None` and the gate
+fails `evidence_insufficient`, as today. On dev, `eval.compare` uses the same rule. Match metrics do not change.
+
+Why both: Wilson is too narrow when payees repeat (`2411.00640`, `2606.03656`). The bootstrap has zero width when there are no errors.
+
+**Outcome.** `Comparison` gains `outcome: Literal["better", "worse", "cannot_tell"]` and `smallest_gain_per_100: float | None`.
+
+- `better`: `beats_reference` is true, and the lower bound of the difference in reviews saved per 100 rows is above zero.
+- `worse`: the reference would be `better` if the two sides were swapped. Compute it by running the `better` rule on the swapped sides, not
+  from the upper bound. The two bounds are not exact mirror images.
+- `cannot_tell`: every other case, and always when there are too few units.
+
+`better` shows more filed rows. It does not prove fewer errors: the interval of the error difference is reported beside it.
+
+On dev the outcome favours the run, because dev chose its threshold. So `eval.compare` on dev returns the warning `dev_outcome_optimistic`.
+
+`smallest_gain_per_100` is 2.80 times the standard deviation of the bootstrap samples of the difference in reviews saved. For a real gain of this
+size, the interval would lie above zero in about 80% of comparisons like this one (1.96 + 0.84 = 2.80; `2010.06595`). `better` is rarer, because
+it also needs accuracy among filed rows that is not lower.
+
 ## 2 Requirements
 
 - **REQ-007-01** `[M0 · S-M0-07]` Files under `src/subledger/` other than `scoring/evaluator.py` MUST NOT contain a call to `holdout_read`.
@@ -368,6 +393,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
 - **REQ-007-47** `[M1 · S-M1-05]` `eval.compare` MUST score a finished run and the answers of another model on every row of one split (`dev` or `holdout`) and return a `Comparison`: exact counts of accuracy, coverage and accuracy among filed rows for both, the same for repeat and new payees when each group has `gate.min_units` payees, and the paired unit-bootstrap difference of REQ-007-38. `beats_reference` MUST be true only when the run files more rows and its accuracy among filed rows is not lower, decided on integers. It is a statement about these rows: the interval, not `beats_reference`, says how sure it is, and it is no gate and never enters a report. It is for a Classify task: for a Match task or run it MUST refuse with `E_SHAPE_NOT_IMPLEMENTED` before a holdout row or a stored answer is read and before an evaluation is charged. Trigger: the first model to replace.
 - **REQ-007-48** `[M1 · S-M1-05]` A comparison on the holdout MUST require the run's recorded report from the current scorer, MUST charge one holdout evaluation before a holdout row is read, MUST use the answers that `eval.run` stored, and MUST refuse with `E_VALIDATION` a file that leaves any row of the split unanswered, without saying which. `Comparison` and `runs/<run_id>/comparison_<split>.json` MUST hold no row, row id or class name. Only `scoring/evaluator.py` MUST call `holdout_read_predictions`, and only `scoring/compare.py` MUST import `holdout_evidence`.
+- **REQ-007-60** `[M3 · S-M3-21]` Each Classify proportion MUST have the interval of section 1.7, so it is never narrower than the Wilson interval, and the gate MUST use it.
+- **REQ-007-61** `[M3 · S-M3-21]` `eval.compare` MUST return `outcome` by the rule of section 1.7, swapping the two sides MUST swap `better` and `worse`, and a comparison on dev MUST carry the warning of section 1.7.
+- **REQ-007-62** `[M3 · S-M3-21]` On 1,000 seeded synthetic comparisons with repeat payees and no real difference, `better` MUST occur in at most 5% of them.
+- **REQ-007-63** `[M3 · S-M3-21]` `eval.compare` MUST return `smallest_gain_per_100` as in section 1.7, and `None` when there are too few units.
+- **REQ-007-64** `[M3 · S-M3-21]` The report version MUST go up by one, a report of an earlier version MUST still load with a valid `report_id`, and a champion promoted from one MUST still predict. For the new version this replaces the interval part of REQ-007-50.
 
 - **REQ-007-49** `[M3 · S-M3-06]` `eval.run` MUST score a Match run against `no_link` and `exact_rule`, and MUST refuse before the quota charge an artifact whose `output_kind` does not fit the task's shape.
 - **REQ-007-50** `[M3 · S-M3-06]` A Classify report MUST keep the metrics, increment and verdict it had in version 3, and a stored version 3 report MUST still load with a valid `report_id`.
@@ -419,6 +449,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
 - **AC-007-47** `[REQ-007-47]` `tests/scoring/test_compare.py::test_req_007_47_beats_reference_rule`, `tests/scoring/test_match_evaluator.py::test_req_007_47_match_run_is_not_compared` and `tests/pipelines/test_match_run.py::test_req_007_47_match_task_is_not_compared` and `tests/scoring/test_compare.py::test_req_007_47_a_changed_artifact_is_refused_uncharged`
 - **AC-007-48** `[REQ-007-48]` `tests/scoring/test_compare.py::test_req_007_48_comparison_guards`
+- **AC-007-60** `[REQ-007-60]` `tests/scoring/test_intervals.py::test_req_007_60_widest_interval_and_gate`
+- **AC-007-61** `[REQ-007-61]` `tests/scoring/test_compare.py::test_req_007_61_outcome_rule_is_symmetric`
+- **AC-007-62** `[REQ-007-62]` `tests/scoring/test_compare.py::test_req_007_62_no_difference_is_rarely_better`
+- **AC-007-63** `[REQ-007-63]` `tests/scoring/test_compare.py::test_req_007_63_smallest_gain`
+- **AC-007-64** `[REQ-007-64]` `tests/scoring/test_report.py::test_req_007_64_earlier_reports_load`
 
 - **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`
 - **AC-007-50** `[REQ-007-50]` `tests/scoring/test_report.py::test_req_007_50_version_3_report_loads`
@@ -453,5 +488,5 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **Q-007-1** How is a holdout "explicitly designated" when real data does not exist yet? M1 proposal: the single human step (ADR-017) plus a written reason stored in the holdout state. Owner: coordinator. Due: M1 planning.
 - **Q-007-2** The default `holdout_eval_quota = 20` and `min_cell_size = 10` are placeholders. Set them from the first real task. Owner: coordinator. Due: M1. The values live in the protected `controls` table (REQ-001-32).
 - **Q-007-3** Should `eval.run` on smoke evidence exit non-zero instead of exit 0 with a `smoke_evidence` warning? Resolved (2026-12-22, coordinator decision): keep exit 0 with the `smoke_evidence` warning; exit 4 is reserved for the gate result. Owner: coordinator. Due: before S-M0-07 starts (done).
-- **Q-007-4** Wilson intervals treat rows as independent; a recurring payee makes that optimistic. M0 guards with `min_units` and unit-bootstrap for `macro_f1` and the increments. Should M1 move every interval to the unit bootstrap? Owner: coordinator. Due: after the first real report.
+- **Q-007-4** Wilson intervals treat rows as independent; a recurring payee makes that optimistic. M0 guards with `min_units` and unit-bootstrap for `macro_f1` and the increments. Should M1 move every interval to the unit bootstrap? Owner: coordinator. Due: after the first real report. Answer: use the wider of the two (ADR-031, REQ-007-60). Resolved.
 - **Q-007-5** Should `eval.run` warn or refuse when `scorer_hash()` differs from the frozen `scorer_hash` (R-09 F-09-10)? M0 answer: neither; the report stamps the current hash and the frozen one stays in the store. M1 answer: promotion refuses a receipt whose scorer hash differs (REQ-007-39); serving the champion does not compare it (REQ-007-45). Resolved.
