@@ -4,7 +4,7 @@ A case is accepted or quarantined whole. No message and no quarantine line holds
 """
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from subledger.core.errors import ErrorCode, SubledgerError
@@ -123,16 +123,18 @@ def _mapping_of(
     return chosen, [column for column in unmapped if column not in (_CASE, _RECORD)]
 
 
-def _shared_links(lines: Sequence[_Line]) -> frozenset[str]:
-    """The `link_id` values that two or more cases use."""
+def _shared(uses: Iterable[tuple[str | None, str]]) -> frozenset[str]:
+    """The values that two or more cases use. `uses` holds (value, case_id) pairs."""
     cases: dict[str, set[str]] = {}
-    for line in lines:
-        if line.link_id is not None and line.link_id != _NO_MATCH:
-            cases.setdefault(line.link_id, set()).add(line.case_id)
-    return frozenset(link for link, found in cases.items() if len(found) > 1)
+    for value, case_id in uses:
+        if value is not None:
+            cases.setdefault(value, set()).add(case_id)
+    return frozenset(value for value, found in cases.items() if len(found) > 1)
 
 
-def _faults(lines: Sequence[_Line], shared: frozenset[str]) -> list[_Fault]:
+def _faults(
+    lines: Sequence[_Line], shared_records: frozenset[str], shared_links: frozenset[str]
+) -> list[_Fault]:
     """Every fault of one case. `lines` are in source order."""
     found: list[_Fault] = []
     sizes = Counter(line.link_id for line in lines)
@@ -145,11 +147,13 @@ def _faults(lines: Sequence[_Line], shared: frozenset[str]) -> list[_Fault]:
         if line.link_id is None:
             found.append(_Fault(line.number, 2, "unreviewed", _LINK))
         if line.record_id is not None:
-            if line.record_id in seen:
+            if line.record_id in seen or line.record_id in shared_records:
                 found.append(_Fault(line.number, 3, "record_id_repeated", _RECORD))
             seen.add(line.record_id)
         if line.link_id not in (None, _NO_MATCH) and (
-            sizes[line.link_id] != _PAIR or line.link_id in shared
+            line.link_id.strip().lower() == _NO_MATCH  # `none` misspelt, not a link
+            or sizes[line.link_id] != _PAIR
+            or line.link_id in shared_links
         ):
             found.append(_Fault(line.number, 4, "link_invalid", _LINK))
     return found
@@ -174,34 +178,33 @@ def _case_row(spec: TaskSpec, case_id: str, lines: Sequence[_Line]) -> DatasetRe
     )
 
 
-def _read_lines(
-    table: SourceTable, read: Callable[[dict[str, object]], LineInput]
-) -> tuple[list[_Line], list[Quarantined]]:
-    """The lines that name a case. A line with no `case_id` is quarantined alone."""
+def _read_lines(table: SourceTable, read: Callable[[dict[str, object]], LineInput]) -> list[_Line]:
+    """The lines of the file. An empty `case_id` refuses the file: a case would be incomplete."""
     lines: list[_Line] = []
-    homeless: list[Quarantined] = []
     for number, row in enumerate(table.rows, start=1):
         case_id = _cell(row[_CASE])
         if case_id is None:
-            homeless.append(Quarantined(number, "schema_invalid", _CASE))
-            continue
-        line = _Line(number, case_id, _cell(row[_RECORD]), _cell(row[_LINK]), read(row))
-        lines.append(line)
-    return lines, homeless
+            message = f"case_id is empty on data row {number}."
+            raise SubledgerError(ErrorCode.E_VALIDATION, message)
+        lines.append(_Line(number, case_id, _cell(row[_RECORD]), _cell(row[_LINK]), read(row)))
+    return lines
 
 
 def validate_cases(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
     """Group the lines into cases and validate each case as a whole (REQ-006-29, 006-30)."""
     chosen, unmapped = _mapping_of(spec, table, mapping)
     check_float_money(table, chosen)
-    lines, quarantine = _read_lines(table, input_reader(spec, chosen))
+    lines = _read_lines(table, input_reader(spec, chosen))
     cases: dict[str, list[_Line]] = {}
     for line in lines:
         cases.setdefault(line.case_id, []).append(line)
-    shared = _shared_links(lines)
+    shared_records = _shared((line.record_id, line.case_id) for line in lines)
+    links = ((line.link_id, line.case_id) for line in lines if line.link_id != _NO_MATCH)
+    shared_links = _shared(links)
     records: list[DatasetRecord] = []
+    quarantine: list[Quarantined] = []
     for case_id, members in sorted(cases.items()):
-        faults = _faults(members, shared)
+        faults = _faults(members, shared_records, shared_links)
         if not faults:
             try:
                 records.append(_case_row(spec, case_id, members))

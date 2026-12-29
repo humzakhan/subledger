@@ -9,17 +9,17 @@ from subledger.core.errors import ErrorCode, ErrorItem, OpFailure, SubledgerErro
 from subledger.core.ids import content_id, sha256_bytes
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
-from subledger.data.cases import row_date, validate_source
 from subledger.data.dataset import (
     DatasetRecord,
     build_manifest,
     quarantine_counts,
     write_dataset_files,
 )
-from subledger.data.importer import read_caller_source
+from subledger.data.importer import read_caller_source, validate_rows
 from subledger.data.lock import project_lock
 from subledger.data.models import ImportRequest, ImportResult
 from subledger.data.split import partition
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.records import SplitKeys
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -42,10 +42,15 @@ def _split_after_carve(
         message = "The task changed since the carve: restore task.yaml."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     method = frozen.split["method"]
+    field = spec.split.time_field
     # The store picks the key from the frozen method: the wrong one would let rows of the
     # holdout into training. `spec_hash` above pins `time_field` and `group_by`.
     rows = [
-        SplitKeys(row_id=r.row_id, group_key=r.group_key, time=row_date(spec, r.input))
+        SplitKeys(
+            row_id=r.row_id,
+            group_key=r.group_key,
+            time=str(r.input[field]) if field is not None and field in r.input else None,
+        )
         for r in records
     ]
     excluded = store.filter_excluded(spec.name, rows)
@@ -79,6 +84,10 @@ def import_rows(
     if not path.is_file():
         raise SubledgerError(ErrorCode.E_TASK_NOT_FOUND, "The task does not exist.")
     spec = load_task_file(path)
+    if spec.shape is Shape.MATCH:
+        # A new case could hold early records of a sealed holdout case (REQ-006-31).
+        message = "A Match task takes one import, the carve. New labels need a new task and carve."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
     with project_lock(project):
         project.protected().check_binding(spec.name, privacy_class=spec.privacy.privacy_class.value)
         return _import(project, spec, request)
@@ -86,7 +95,7 @@ def import_rows(
 
 def _import(project: Project, spec: TaskSpec, request: ImportRequest) -> OpResult[ImportResult]:
     content, table = read_caller_source(request.file, project)
-    validated = validate_source(spec, table, request.mapping)
+    validated = validate_rows(spec, table, request.mapping)
     kept = _split_after_carve(project, spec, validated.records)
     n_excluded = len(validated.records) - len(kept)
     reasons = quarantine_counts(validated.quarantine)

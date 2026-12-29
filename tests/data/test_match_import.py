@@ -12,8 +12,10 @@ import pytest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data import CarveRequest, ImportMapping, ImportRequest, carve
 from subledger.data.cases import validate_source
+from subledger.data.corrections import correct
 from subledger.data.importer import read_source
 from subledger.data.later_import import import_rows
+from subledger.data.profile import profile_dataset, profile_source
 from subledger.storage import Project
 from subledger.storage.parquet import read_parquet
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -98,7 +100,7 @@ def test_req_006_29_rows_are_cases(tmp_path: Path) -> None:
     spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
     lines = [
         _line("k1", "r3", "none", "2026-01-03", "4.00"),
-        _line("k2", "r1", "none", "2026-01-04"),
+        _line("k2", "s1", "none", "2026-01-04"),
         _line("k1", "r2", "L2", "2026-01-02", "7.00"),
         _line("k1", "r4", "L1", "2026-01-02", "-9.00"),
         _line("k1", "r1", "L2", "2026-01-01", "-7.00"),
@@ -164,8 +166,20 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
         ([line("d", "d1", "none", date=mark)], 0, "schema_invalid", "date"),
         ([line("m", "m1", "none", amount=mark)], 0, "amount_unparsable", "amount"),
         ([line("n", "", "none")], 0, "schema_invalid", "record_id"),
-        ([line("", "z1", "none")], 0, "schema_invalid", "case_id"),
+        # One `record_id` in two cases rejects both.
+        ([line("e", "e1", "none")], 0, "record_id_repeated", "record_id"),
+        ([line("f", "f1", "none"), line("f", "e1", "none")], 1, "record_id_repeated", "record_id"),
+        # Another spelling of `none` is not the word, and not a link either.
+        ([line("g", "g1", "None"), line("g", "g2", "None")], 0, "link_invalid", "link_id"),
+        ([line("h", "h1", " NONE ")], 0, "link_invalid", "link_id"),
     ]
+    # A line with no `case_id` refuses the whole file: its case would be incomplete.
+    with pytest.raises(SubledgerError) as refused:
+        _carve(project, [*_history(), line("", "z1", "none")])
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert mark not in refused.value.message
+    assert "987654" not in refused.value.message
+
     lines = _history()
     expected: list[tuple[int, str, str]] = []
     for members, offset, reason, field in bad:
@@ -175,7 +189,7 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
     outcome = _carve(project, lines)
     result = outcome.data
     assert result is not None
-    assert (result.n_source_rows, result.n_accepted, result.n_quarantined) == (len(lines), 10, 10)
+    assert (result.n_source_rows, result.n_accepted, result.n_quarantined) == (len(lines), 10, 13)
     assert set(_visible(project, result.ds_id)) <= {f"c{n:02d}" for n in range(1, 11)}
     folder = project.paths().dataset_dir(TASK, result.ds_id)
     table = read_parquet((folder / "quarantine.parquet").read_bytes())
@@ -189,26 +203,43 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
 
 def test_req_006_31_latest_record_dates_the_case(tmp_path: Path) -> None:
     """A case MUST be in exactly one split, and with a time split its latest record MUST decide
-    the split in the carve and in a later import."""
+    the split. A `record_id` in two cases MUST reject those cases, and an import after the carve
+    MUST be refused."""
     project = _project(tmp_path)
     # The oldest record of all is in the case that ends last: its latest record puts it last.
-    result = _carve(project, [*_history(), *_pair("late", "2025-12-01", "2026-02-01")]).data
+    # Two more cases share a record, which would put it in two splits.
+    shared = [
+        _line("old", "same", "none", "2025-11-01"),
+        _line("new", "same", "none", "2026-03-01"),
+    ]
+    lines = [*_history(), *_pair("late", "2025-12-01", "2026-02-01"), *shared]
+    result = _carve(project, lines).data
     assert result is not None
     assert (result.n_train, result.n_dev, result.n_holdout) == (9, 1, 1)
+    assert result.quarantine_by_reason == {"record_id_repeated": 2}
     splits = _visible(project, result.ds_id)
     assert splits == {**{f"c{n:02d}": "train" for n in range(1, 10)}, "c10": "dev"}
 
-    later = [
-        *_pair("new-holdout", "2025-11-01", "2026-02-01", "11.00"),
-        *_pair("new-dev", "2025-11-01", "2026-01-10", "12.00"),
-        *_pair("new-train", "2025-11-01", "2026-01-09", "13.00"),
-    ]
-    source = write_csv(tmp_path / "later.csv", later)
+    # A new case could hold early records of the sealed case, so no later file is taken.
+    datasets = project.paths().dataset_dir(TASK, result.ds_id).parent
+    before = sorted(datasets.iterdir())
+    source = write_csv(tmp_path / "later.csv", _pair("new-case", "2025-11-01", "2026-01-09"))
     request = ImportRequest(task=TASK, file=source, provenance="synthetic")
-    added = import_rows(project, request, environ={}).data
-    assert added is not None
-    assert (added.n_excluded, added.n_train, added.n_dev) == (1, 1, 1)
-    assert _visible(project, added.ds_id) == {"new-dev": "dev", "new-train": "train"}
+    with pytest.raises(SubledgerError) as refused:
+        import_rows(project, request, environ={})
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert sorted(datasets.iterdir()) == before
+
+    # Neither a correction nor a profile is built for Match.
+    spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
+    for call in (
+        lambda: correct(project, TASK, "row_0", {"links": []}),
+        lambda: profile_dataset(project, TASK, result.ds_id),
+        lambda: profile_source(project, spec, source),
+    ):
+        with pytest.raises(SubledgerError) as unbuilt:
+            call()
+        assert unbuilt.value.code is ErrorCode.E_SHAPE_NOT_IMPLEMENTED
 
 
 def test_req_006_32_usable_partitions(tmp_path: Path) -> None:
