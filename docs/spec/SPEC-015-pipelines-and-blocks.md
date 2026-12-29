@@ -239,8 +239,9 @@ A dropped record stays unlinked, and a true link to it counts as missed. No case
 4. Every train and dev record of the scored task has a date before the first holdout date of the upstream task.
    Otherwise the run could write predictions about sealed rows of that task.
 
-SPEC-007 section 1.2b checks the other direction, upstream rows against this holdout. In practice both tasks
-use one cut-off date that falls between cases.
+SPEC-007 section 1.2b checks the other direction, upstream rows against this holdout. `pipeline.check` does not name that fault,
+because a free check with a chosen date could then find the first holdout date. So a run can train and still be refused at
+`eval.run`, before the charge. In practice both tasks use one cut-off date that falls between cases.
 
 **Training after an upstream model.** V6 counts the rows of the upstream run as rows it cannot name, so a `fit` port may not
 receive output that depends on `model.from_task@1`. A pair model trains on pairs made from the unfiltered cases, and
@@ -251,7 +252,9 @@ scores pairs made from the filtered ones. Both `pairs` steps have the same confi
 list are stored as `privacy_class` and `privacy_allow` in the run config and in `chain.json`. In a run that uses
 another task's run, a stored `cloud_allowed` with no list counts as `local_only`. An ordinary run stores no list, has one
 task only, and takes the list from that task. Job submission, `eval.run`, `predict`, CLI output and MCP output
-use the stored class or the task's own class, whichever is stricter. Synthetic rows in either task make the evidence synthetic.
+use the stored class or the task's own class, whichever is stricter. Synthetic rows in either task make
+the evidence of the pipeline run synthetic. The evidence of a report comes from the scored holdout rows only, as for every other
+run (REQ-007-14). Promotion still needs an upstream champion, and a champion needs real evidence of its own.
 
 **Binding.** The copied member has `upstream: {task, run_id}` and the exact `manifest_sha256` of that run's artifact. A later
 change of the other task's champion does not change this chain. The labels of a member with `upstream` belong to its own task and only
