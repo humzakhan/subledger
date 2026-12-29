@@ -52,7 +52,8 @@ __all__ = ["PLAN_FILE", "RunSetup", "StepPlan", "execute", "key_parts", "plan", 
 
 PLAN_FILE: Final = "plan.json"
 # The fields of `BlockContext` that hold rows, a place or a function. Rows count as inputs.
-_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train"})
+# `plugin_inputs` follows from the keys of the inputs.
+_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train", "plugin_inputs"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +133,11 @@ def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockCon
         train=setup.train,
         shape=setup.shape,
         unit_fields=tuple(map(str, unit_fields)) if isinstance(unit_fields, list) else (),
+        plugin_inputs=any(
+            other.block.package is not None
+            for other in pipeline.steps
+            if other.name in {name for name, _ in step.inputs.values()}
+        ),
     )
 
 
@@ -279,7 +285,8 @@ def _walk(
         inputs = _inputs(step, values, truth) if ready else {}
         deps = {name for name, _ in step.inputs.values()}
         key, outputs, reused_from = None, None, None
-        if current and ready and not source and not deps & fresh:
+        keyed = bool(step.block.code)  # False: a plugin whose files cannot be listed
+        if current and keyed and ready and not source and not deps & fresh:
             key = step_key(key_parts(pipeline, setup, step, inputs, keys, input_hashes))
             found = _copied(setup, step, key, inputs, None if jobs is None else setup.run_dir)
             if found is not None:
@@ -295,7 +302,7 @@ def _walk(
                 # The key is made again here, because an input may be new in this run.
                 key = (
                     step_key(key_parts(pipeline, setup, step, inputs, keys, input_hashes))
-                    if current and ready
+                    if current and keyed and ready
                     else None
                 )
         keys[step.name] = key
@@ -329,8 +336,22 @@ def _walk(
             "job_ids": list(jobs.get(step.name, [])),
             "reused": reused,
             "reused_from": reused_from,
+            **_plugin(step),
         }
     return taken, record
+
+
+def _plugin(step: CheckedStep) -> dict[str, JsonValue]:
+    """What the lock file says of a plugin step. Nothing for a built-in step."""
+    package = step.block.package
+    if package is None:
+        return {}
+    found: dict[str, JsonValue] = {
+        "package": package.name,
+        "version": package.version,
+        "code_hash": step.block.code or None,
+    }
+    return {"plugin": found}
 
 
 def plan(pipeline: Pipeline, setup: RunSetup, *, input_hashes: Mapping[str, str]) -> list[StepPlan]:

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from subledger.pipelines.faults import Faults
-from subledger.pipelines.types import CHAIN, TABLE_TYPES, Block, Split
+from subledger.pipelines.types import CHAIN, Block, Split, is_table
 from subledger.shapes.enums import Shape
 
 __all__ = ["Node", "check_fitted_rows", "check_served_steps"]
@@ -89,7 +89,7 @@ def check_fitted_rows(
             behind = behind.union(*read) if read else None
         for port, kind in descriptor.outputs.items():
             # A source gives rows. A model or another value from a source was fitted elsewhere.
-            unknown = descriptor.phase == "source" and kind not in TABLE_TYPES
+            unknown = descriptor.phase == "source" and not is_table(kind)
             fitted[name, port] = None if unknown else behind
 
 
@@ -145,4 +145,4 @@ def check_served_steps(nodes: Mapping[str, Node], shape: Shape, faults: Faults) 
 def _is_served(node: Node, port: str) -> bool:
     """True when the port takes a table: that is the path a new input follows."""
     spec = node.block.descriptor.inputs.get(port)
-    return spec is not None and any(kind in TABLE_TYPES for kind in spec.accepts)
+    return spec is not None and any(map(is_table, spec.accepts))

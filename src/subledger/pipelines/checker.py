@@ -24,10 +24,10 @@ from subledger.pipelines.types import (
     MODEL,
     MODELS,
     PREDICTIONS,
-    TABLE_TYPES,
     THRESHOLD,
     Block,
     Split,
+    is_table,
 )
 from subledger.shapes.enums import Shape
 from subledger.taskspec.yamlread import read_yaml
@@ -449,7 +449,7 @@ def _roles(
                     "V5", ("steps", name), text, expected="one source", actual="second source"
                 )
         for port, kind in descriptor.outputs.items():
-            if kind in TABLE_TYPES:
+            if is_table(kind):
                 holds[name, port] = frozenset(seen) if tables else wanted["apply"]
     return holds
 

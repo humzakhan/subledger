@@ -42,6 +42,8 @@ from subledger.pipelines.types import (
     CHAIN,
     MODEL,
     MODELS,
+    ROWS,
+    TABLE_TYPES,
     THRESHOLD,
     Block,
     ChainValue,
@@ -272,10 +274,15 @@ def store(run_dir: Path, step: str, port: str, kind: str, value: object) -> _Out
                 for r in value.records
             ]
             hashed = _write(run_dir, step, f"{port}.json", canonical_json(rows))
-        if value.recipe:  # a table of an apply step also has a Parquet view
+        # A table of an apply step also has a Parquet view, if its type is one with columns here.
+        if value.recipe and kind in TABLE_TYPES and _viewed(kind, value.recipe[-1].block):
             view = run_dir / "steps" / step / f"{port}.parquet"
             rows_hash, hashed = str(hashed), write_table(view, kind, value)
     return _Output(hash=hashed, rows=rows_hash, digest=digest(value), names=names)
+
+
+def _viewed(kind: str, block: Block) -> bool:
+    return block.package is None or kind != ROWS  # a plugin's rows have any columns
 
 
 def _write(run_dir: Path, step: str, name: str, content: bytes) -> str:

@@ -1,4 +1,4 @@
-"""A chain holds built-in blocks and built-in predictors only. All data is synthetic."""
+"""What a chain may hold, and under which predictor. All data is synthetic."""
 
 import json
 import sys
@@ -65,7 +65,9 @@ def _freeze(tmp_path: Path, *, block: Block, predictor: str = "local-cpu") -> Pa
 
 
 def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
-    """REQ-015-06: `chain.freeze` refuses a block or a predictor that did not ship."""
+    """REQ-015-06, as REQ-015-42 replaces it: `chain.freeze` refuses a block that the core did
+    not register and a predictor that is not installed. Another installed predictor freezes only
+    as `chain-unvetted`."""
     builtin = apply_family.BLOCKS[0]
     foreign = replace(
         builtin,
@@ -73,8 +75,8 @@ def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
     )
     for name, block, predictor in (
         ("block", foreign, "local-cpu"),
-        ("predictor", builtin, "fake"),  # installed, and not ours
         ("unknown", builtin, "nothing"),
+        ("nested", builtin, "chain"),
     ):
         folder = tmp_path / name
         folder.mkdir()
@@ -82,6 +84,15 @@ def test_req_015_06_foreign_predictor_is_refused(tmp_path: Path) -> None:
             _freeze(folder, block=block, predictor=predictor)
         assert refused.value.code is ErrorCode.E_PIPELINE_INVALID
         assert not (folder / "chain").exists()
+
+    for name, predictor, expected in (
+        ("ours", "local-cpu", "chain"),
+        ("theirs", "fake", "chain-unvetted"),  # installed, and not ours
+    ):
+        folder = tmp_path / name
+        folder.mkdir()
+        chain = _freeze(folder, block=builtin, predictor=predictor)
+        assert verify_manifest(chain).predictor == expected
 
 
 @pytest.mark.parametrize(

@@ -4,16 +4,19 @@ The chain holds the apply steps, the threshold and a copy of each model they nee
 lists each member with the SHA-256 of that member's manifest, so `verify_manifest` sees a change
 in any of them. It runs the same block functions as the executor did on the train and dev rows.
 
-A chain holds built-in blocks and built-in predictors only (REQ-015-06), and the loader checks
-that again. The scorer checks every member too (SPEC-007 section 1.2b).
+A chain with the predictor `chain` holds built-in blocks and built-in predictors only, and its
+loader checks that again. A chain that serves a plugin step, or holds a model with another
+predictor, gets the predictor `chain-unvetted` (REQ-015-42). That name is not on the built-in
+list, so the scorer refuses it on a real holdout before the charge (SPEC-007 section 1.2b).
 """
 
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from subledger.backends.base import (
     DECISION_FILE,
@@ -25,7 +28,7 @@ from subledger.backends.base import (
     Predictor,
     verify_manifest,
 )
-from subledger.backends.builtin_predictors import is_builtin_predictor
+from subledger.backends.builtin_predictors import PREDICTOR_GROUP, is_builtin_predictor
 from subledger.backends.predictions import (
     DEV_PREDICTIONS_FILE,
     DevPrediction,
@@ -53,9 +56,20 @@ from subledger.pipelines.types import (
 )
 from subledger.shapes.enums import Shape
 
-__all__ = ["CHAIN_FILE", "ChainPredictor", "freeze_chain", "load_chain_predictor"]
+__all__ = [
+    "CHAIN_FILE",
+    "ChainPredictor",
+    "PluginLookup",
+    "freeze_chain",
+    "load_chain",
+    "load_chain_predictor",
+]
 
 CHAIN_FILE: Final = "chain.json"
+_UNVETTED: Final = "chain-unvetted"
+_CHAINS: Final = ("chain", _UNVETTED)  # a chain holds no chain
+
+type PluginLookup = Callable[[str, str | None], Block | None]
 
 
 class _Model(BaseModel):
@@ -67,6 +81,8 @@ class _Step(_Model):
     uses: str  # "name@version"
     config: dict[str, JsonValue]
     models: dict[str, str]  # port name to member name
+    # Of a plugin step: the code hash of its package. A built-in step has none.
+    code: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class _ChainFile(_Model):
@@ -93,8 +109,13 @@ def _shipped_block(uses: str) -> Block | None:
 
 
 def _shipped_predictor(name: str) -> bool:
-    """True for a built-in predictor that may be a member: a chain holds no chain."""
-    return name != "chain" and is_builtin_predictor(name)
+    """True for a built-in predictor that may be a member."""
+    return name not in _CHAINS and is_builtin_predictor(name)
+
+
+def _installed_predictor(name: str) -> bool:
+    """True for any installed predictor that may be a member of an unvetted chain."""
+    return name not in _CHAINS and bool(entry_points(group=PREDICTOR_GROUP, name=name))
 
 
 def freeze_chain(
@@ -108,14 +129,26 @@ def freeze_chain(
             "V8", pointer, text, expected="output of apply steps", actual="not rebuildable"
         )
     steps: list[_Step] = []
+    # A plugin's threshold or comparators decide what the gate judges by, as a served step does.
+    unvetted = context.plugin_inputs
     for item in output.recipe:
         uses = f"{item.block.descriptor.name}@{item.block.descriptor.version}"
-        if _shipped_block(uses) is not item.block:
+        plugin = item.block.package is not None
+        unvetted = unvetted or plugin
+        if not plugin and _shipped_block(uses) is not item.block:
             text = "a chain holds built-in blocks only."
             path = f"/steps/{item.step}"
             raise _refuse("V4", path, text, expected="built-in block", actual="other block")
         config = item.config.model_dump(mode="json")
-        steps.append(_Step(step=item.step, uses=uses, config=config, models=dict(item.models)))
+        steps.append(
+            _Step(
+                step=item.step,
+                uses=uses,
+                config=config,
+                models=dict(item.models),
+                code=(item.block.code or None) if plugin else None,
+            )
+        )
     match = context.shape is Shape.MATCH
     required = MATCH_COMPARATORS if match else COMPARATORS
     if not set(required) <= {model.name for model in baselines.models}:
@@ -126,10 +159,11 @@ def freeze_chain(
     manifests = {
         name: verify_manifest(model.directory) for name, model in sorted(output.members.items())
     }
-    if any(not _shipped_predictor(manifest.predictor) for manifest in manifests.values()):
-        text = "a chain holds built-in predictors only."
-        expected = "built-in predictor"
+    if not all(_installed_predictor(manifest.predictor) for manifest in manifests.values()):
+        text = "a model of a chain needs an installed predictor, and a chain holds no chain."
+        expected = "installed predictor"
         raise _refuse("V4", pointer, text, expected=expected, actual="other predictor")
+    unvetted = unvetted or not all(_shipped_predictor(m.predictor) for m in manifests.values())
 
     out = context.out_dir
     out.mkdir(parents=True)
@@ -172,7 +206,7 @@ def freeze_chain(
         base_model="chain",
         method="chain",
         adapter_format="json",
-        predictor="chain",
+        predictor=_UNVETTED if unvetted else "chain",
         label_field=context.label_field,
         labels=list(context.labels),
         trained_on={
@@ -218,7 +252,16 @@ def _invalid() -> SubledgerError:
 
 
 def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> ChainPredictor:
-    """Build the predictor of a verified chain directory."""
+    """Build the predictor of a verified chain directory: built-in parts only."""
+    return load_chain(artifact_dir, manifest, plugins=None)
+
+
+def load_chain(
+    artifact_dir: Path, manifest: ArtifactManifest, *, plugins: PluginLookup | None
+) -> ChainPredictor:
+    """Build a chain. `plugins` finds a plugin block by its name and frozen code hash; with it
+    the chain may also hold installed predictors. None: built-in parts only."""
+    unvetted = plugins is not None
     if CHAIN_FILE not in {entry.path for entry in manifest.files}:
         raise _invalid()
     try:
@@ -230,6 +273,8 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
     steps: list[tuple[Block, BaseModel, Mapping[str, Predictor]]] = []
     for step in chain.steps:
         block = _shipped_block(step.uses)
+        if block is None and plugins is not None:
+            block = plugins(step.uses, step.code)
         if block is None:
             raise _invalid()
         ports = block.descriptor.inputs
@@ -246,9 +291,8 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
                 raise _invalid()
             if name not in loaded:
                 member = read_member_manifest(artifact_dir, listed[name])
-                if not _shipped_predictor(member.predictor) or not set(member.labels) <= set(
-                    manifest.labels
-                ):
+                allowed = _installed_predictor if unvetted else _shipped_predictor
+                if not allowed(member.predictor) or not set(member.labels) <= set(manifest.labels):
                     raise _invalid()
                 loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
             models[port] = loaded[name]

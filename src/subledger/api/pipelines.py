@@ -46,7 +46,7 @@ from subledger.api.run import (
 )
 from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.registry import load_backend
-from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.fsio import atomic_write_text
 from subledger.core.ids import content_id, sha256_bytes
 from subledger.core.inputs import open_caller_file
@@ -73,8 +73,14 @@ from subledger.pipelines.executor import (
     step_states,
 )
 from subledger.pipelines.faults import Faults
-from subledger.pipelines.limits import check_destination, check_models, check_quotes, model_uses
-from subledger.pipelines.registry import BUILTIN_BLOCKS
+from subledger.pipelines.limits import (
+    check_destination,
+    check_models,
+    check_plugins,
+    check_quotes,
+    model_uses,
+)
+from subledger.pipelines.registry import BUILTIN_BLOCKS, load_blocks
 from subledger.pipelines.reports import (
     BlockListResult,
     BlockShowResult,
@@ -225,6 +231,7 @@ def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
         for name, block in blocks.items()
         if block.descriptor.runs_as == "job"
     }
+    check_plugins(blocks, policy, faults)
     runs_on: dict[str, Sequence[str]] = {}
     for name, on in jobs.items():
         capabilities = backends(on).capabilities()
@@ -257,7 +264,7 @@ def _checked(
     quotes: dict[str, int] = {}
     limits = None if spec is None else partial(_limits, project, spec, backends, quotes)
     shape = None if spec is None else spec.shape
-    pipeline = check_pipeline(document, shape, BUILTIN_BLOCKS, limits)
+    pipeline = check_pipeline(document, shape, load_blocks(BUILTIN_BLOCKS).blocks, limits)
     assert spec is not None  # noqa: S101 - a file with no task is refused above
     return project, pipeline, spec, backends, sum(quotes.values())
 
@@ -374,6 +381,10 @@ def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
         "steps": [[s.step, s.uses, s.key, s.reused, s.reused_from] for s in steps],
         "quote_micro_usd": ready.quote_micro_usd,
     }
+    # A plugin's code is no part of the package hash, and a step after a fresh one has no key.
+    plugins = {s.name: s.block.code for s in ready.pipeline.steps if s.block.package is not None}
+    if plugins:
+        content["plugins"] = dict(plugins)
     return steps, content_id("plan", content)
 
 
@@ -516,7 +527,15 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
         ),
         run_id=record.run_id,
         job_id=job_ids[-1] if job_ids else None,
+        warnings=_plugin_warnings(pipeline),
     )
+
+
+def _plugin_warnings(pipeline: Pipeline) -> list[WarningItem]:
+    if all(step.block.package is None for step in pipeline.steps):
+        return []
+    text = "This run uses plugin blocks. A chain that serves one is scored on synthetic data only."
+    return [WarningItem(code="plugin_blocks", message=text)]
 
 
 def show(request: PipelineShowRequest) -> OpResult[BaseModel]:
@@ -551,18 +570,29 @@ def list_blocks(request: BlockListRequest) -> OpResult[BaseModel]:
             actual="unknown shape",
             choices=[shape.value for shape in Shape],
         )
+    registry = load_blocks(BUILTIN_BLOCKS)
     lines = block_list(
-        BUILTIN_BLOCKS,
+        registry.blocks,
         shape=None if request.shape is None else Shape(request.shape),
         accepts=request.accepts,
         gives=request.gives,
     )
-    return OpResult[BaseModel](data=BlockListResult(blocks=lines, file=PIPELINE_FILE))
+    warnings = [
+        WarningItem(
+            code="plugin_skipped",
+            message=f"The plugin {found.entry} is not registered: {found.reason}.",
+        )
+        for found in registry.skipped
+    ]
+    return OpResult[BaseModel](
+        data=BlockListResult(blocks=lines, file=PIPELINE_FILE), warnings=warnings
+    )
 
 
 def show_block(request: BlockShowRequest) -> OpResult[BaseModel]:
     """`block.show`: the descriptor, the config schema and one valid example step."""
-    block = BUILTIN_BLOCKS.get(request.name)
+    blocks = load_blocks(BUILTIN_BLOCKS).blocks
+    block = blocks.get(request.name)
     if block is None:
         raise SubledgerError(
             ErrorCode.E_BLOCK_UNKNOWN,
@@ -570,7 +600,7 @@ def show_block(request: BlockShowRequest) -> OpResult[BaseModel]:
             path="/name",
             expected="name@version of a block",
             actual="unknown block",
-            choices=list(BUILTIN_BLOCKS),
+            choices=list(blocks),
             next_tool="block_list",
         )
     shown: BlockShowResult = block_show(block)
