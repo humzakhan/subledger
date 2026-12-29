@@ -289,7 +289,7 @@ def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIss
     issues: list[TaskSpecIssue] = []
     percents = (split.train, split.dev, split.holdout)
     percents_read = not bad & {"train", "dev", "holdout"}
-    dated = "dev_from" in _mapping(value) or "holdout_from" in _mapping(value)
+    dated = any(_mapping(value).get(name) is not None for name in ("dev_from", "holdout_from"))
     if dated:
         if not bad & {"dev_from", "holdout_from"} and not _dates_fit(split):
             message = (

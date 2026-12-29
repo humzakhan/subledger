@@ -37,7 +37,7 @@ class BatchRun(BaseModel):
     index: int  # the place of the run in the file, from 1
     asked_rung: str
     state: Literal["succeeded", "failed"]
-    run_id: str | None
+    run_id: str | None  # none for a failed run
     error_code: str | None
     served: RungDev | None  # the dev result of the serving rung
 
@@ -96,6 +96,8 @@ def run_batch(request: RunBatchRequest) -> OpResult[BaseModel]:
             code = err.errors[0].code
         except SubledgerError as err:
             code = err.code.value
+        except Exception:  # noqa: BLE001 - its text may hold row content, so only a code is kept
+            code = ErrorCode.E_INTERNAL.value
         runs.append(
             BatchRun(
                 index=index,

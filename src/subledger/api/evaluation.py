@@ -87,8 +87,9 @@ def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
 def _accepted(value: object) -> bool:
     if isinstance(value, bool):
         return value
-    if value in ("true", "false"):
-        return value == "true"
+    text = value.lower() if isinstance(value, str) else None
+    if text in ("true", "false"):
+        return text == "true"
     message = "The accepted column must hold true or false on every row."
     raise SubledgerError(ErrorCode.E_VALIDATION, message)
 

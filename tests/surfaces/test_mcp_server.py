@@ -22,6 +22,7 @@ _RESEARCH = [
     "task_new",
     "task_plan",
     "task_run",
+    "task_batch",
     "eval_report",
     "eval_run",
     "model_champion",

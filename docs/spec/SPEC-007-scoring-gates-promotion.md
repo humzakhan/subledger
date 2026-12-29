@@ -72,10 +72,17 @@ class RungRow(BaseModel):         # the candidate or one comparator, scored on t
     automation: Automation
 class Delta(BaseModel):  value: float; lower: float | None; upper: float | None
 class Increment(BaseModel):       # candidate minus the payee_lookup comparator on the same rows (D16)
-    versus: Literal["payee_lookup"]
+    versus: Literal["payee_lookup", "reference"]               # "reference" in a Comparison only
     reviews_saved_per_100: Delta; accepted_errors_per_100: Delta
     interval: Literal["unit_bootstrap"]; sufficient: bool       # False when n_units < gate.min_units; the deltas then carry no interval
     by_novelty: dict[Literal["repeat", "new"], Delta] | None   # repeat = payee key seen in train; present only when each group holds at least gate.min_units units (reviews_saved_per_100 only)
+class ComparedModel(BaseModel):  accuracy: Metric; coverage: Metric; accuracy_when_filed: Metric    # M1, REQ-007-47
+class ComparedRows(BaseModel):   n_rows: int; candidate: ComparedModel; reference: ComparedModel
+class Comparison(BaseModel):      # schema name `comparison`
+    run_id: str; task: str; rung: str; split: Literal["dev", "holdout"]; evidence: Literal["dev", "smoke", "real"]
+    beats_reference: bool; all_rows: ComparedRows
+    by_payee: dict[Literal["repeat", "new"], ComparedRows] | None
+    difference: Increment         # the run minus the other model
 class GateInputs(BaseModel):      # everything the verdict depends on, so replay_gate needs nothing else
     primary: str; floors: dict[str, float]; baseline_margin: float; coverage: float
     max_accepted_error: float; min_holdout_rows: int; min_units: int

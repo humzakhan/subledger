@@ -8,6 +8,8 @@ import pytest
 
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
 from subledger.scoring.compare import Comparison, ReferenceAnswer, eval_compare
+from subledger.storage import ProtectedStore
+from subledger.storage.records import HoldoutRow
 from tests.scoring.conftest import LABELS, TASK, Bench
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "subledger"
@@ -46,19 +48,31 @@ def test_req_007_47_beats_reference_rule(make_bench: Callable[..., Bench]) -> No
     assert _compare(bench, _answers(bench, filed=0, right=0)).beats_reference
 
 
-def test_req_007_48_comparison_guards(make_bench: Callable[..., Bench]) -> None:
+def test_req_007_48_comparison_guards(
+    make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """REQ-007-48: a holdout comparison needs the run's report, charges one evaluation before it
     reads a row, refuses an incomplete file and keeps totals only."""
     bench = make_bench(quota=3)
     answers = _answers(bench, filed=100, right=90)
+    charged_at_read: list[int] = []
+    read = ProtectedStore.holdout_read
+
+    def watched(store: ProtectedStore, task: str) -> list[HoldoutRow]:
+        charged_at_read.append(len(bench.evaluations()))
+        return read(store, task)
+
+    monkeypatch.setattr(ProtectedStore, "holdout_read", watched)
     with pytest.raises(SubledgerError) as early:
         _compare(bench, answers)
+    assert charged_at_read == []
     assert early.value.code is ErrorCode.E_VALIDATION
     assert bench.evaluations() == []
 
     bench.evaluate()
     _compare(bench, answers)
     assert len(bench.evaluations()) == 2
+    assert charged_at_read == [1, 2]  # `eval run`, then the comparison: each after its charge
     kept = (bench.run_dir / "comparison_holdout.json").read_text("utf-8")
     assert not [word for word in (*LABELS, "row_0", "vendor") if word in kept]
     assert bench.evaluate().data is not None  # the report is still the recorded one
@@ -72,12 +86,15 @@ def test_req_007_48_comparison_guards(make_bench: Callable[..., Bench]) -> None:
         _compare(bench, answers)
     assert isinstance(spent.value, SubledgerError)
     assert spent.value.code is ErrorCode.E_HOLDOUT_QUOTA
+    assert charged_at_read == [1, 2, 3]  # a refused charge reads nothing
 
+    guarded = {"holdout_read_predictions", "holdout_evidence"}
     users = {
         path.name
         for path in SOURCE.rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text("utf-8")))
-        if (isinstance(node, ast.Attribute) and node.attr == "holdout_read_predictions")
-        or (isinstance(node, ast.alias) and node.name == "holdout_evidence")
+        if (isinstance(node, ast.Attribute) and node.attr in guarded)
+        or (isinstance(node, ast.Name) and node.id in guarded)
+        or (isinstance(node, ast.alias) and node.name in guarded)
     }
     assert users == {"evaluator.py", "compare.py"}
