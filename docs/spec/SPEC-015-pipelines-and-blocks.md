@@ -211,10 +211,15 @@ value is a `Block`. Nothing in the core changes.
   version and code hash. The run result has the warning `plugin_blocks`.
 - **Code hash.** It covers every file of the installed package, not only the module of the block. When the files cannot be listed,
   the step has no key and is never reused.
+  The same holds when the block's function lives outside the package, or the package failed to load once in this process. Other
+  packages that the plugin uses are not covered: after a change to one of them, raise the plugin's own version.
 - **Limits.** A plugin block runs `inline`. Its descriptor has `data_leaves_machine` (default `false`), and V9 applies to it.
 - **Serving.** A chain that serves a plugin step has the predictor `chain-unvetted`. That predictor is not on the built-in list, so
   the check of SPEC-007 section 1.2b refuses it on a real holdout before the charge. The predictor `chain` refuses to load a
   chain that holds a plugin step. A plugin that only trains may give a model with a built-in predictor.
+  A chain is also `chain-unvetted` when any step before its threshold or its comparators is a plugin step, because such a step
+  could make the comparators weak.
+- **Predictors.** A predictor of a plugin runs behind the same guard as its blocks: a fault gives a fixed message with no row text.
 - **Conformance.** `check_block(block, example)` runs the suite. It checks the descriptor, that the config refuses unknown keys,
   the example step, equal output for equal input, output that fits its declared type, and that no label reached an `apply` port.
 
