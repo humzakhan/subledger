@@ -35,6 +35,9 @@ Template: [../templates/adr.md](../templates/adr.md). Process rule:
 | [ADR-023](ADR-023-windows-console-promotion.md) | Promotion on the Windows console | accepted |
 | [ADR-024](ADR-024-t2-isolation-windows-macos.md) | T2 isolation on Windows (WSL) and macOS | accepted |
 | [ADR-025](ADR-025-cuda-toolkit-undeclared-licence.md) | `cuda-toolkit` declares no licence | accepted |
+| [ADR-026](ADR-026-composable-pipelines.md) | Typed blocks and static pipelines | proposed |
+| [ADR-027](ADR-027-match-contract.md) | Match: cases, links and units | proposed |
+| [ADR-028](ADR-028-chain-artifact.md) | A frozen chain is one artifact | proposed |
 
 ADRs 013 to 015 were left open by the planning brief. Each compared the options and
 recommended one. They were accepted on 2026-12-21 (`plans/planning-brief.md` section

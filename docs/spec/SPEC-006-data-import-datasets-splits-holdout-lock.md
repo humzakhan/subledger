@@ -96,6 +96,25 @@ For a carve, accepted rows include the holdout rows, so the ID changes when any
 row changes while the holdout content stays out of the project directory. The ID
 holds no path and no salt.
 
+### 1.3a Match import (ADR-027)
+
+A Match source file has one line per record. It has the columns `case_id`, `record_id` and `link_id`, and the
+properties of `input_schema`, which describes one record. The mapping covers the record properties only.
+
+- Two records of a case with the same `link_id` are linked. `none` means reviewed with no match. An empty value means not reviewed.
+- One case becomes one dataset row. `input` is `{"case_id": str, "records": [{"record_id": str, ...properties}]}` with
+  records sorted by `record_id`. `label` is `{"links": [[record_id, record_id], ...]}`, with each link and the list sorted.
+  Row order in the source therefore does not change any hash.
+- A fault rejects the whole case. The quarantine holds one line for the case, with the source row of the first fault. Reasons:
+  the reasons of section 1.3, `unreviewed`, `record_id_repeated` and `link_invalid` (a link that does not join exactly
+  two records of one case). A `link_id` used in two cases rejects both cases.
+- With a time split the date of a case is its latest `time_field` value. This holds for the carve and for later imports.
+- Usable partitions: all three parts hold cases; the holdout records reach `gate.min_holdout_rows`; the holdout units that
+  hold a true link reach `gate.min_units`. Codes: `partition_empty`, `holdout_too_small`, `units_too_few`. The class rules do not apply, and
+  `n_missing_labels` is 0.
+- Counts named `n_source_rows` count source lines. All other counts are cases.
+- `split.group_by` is refused for Match in this version.
+
 ### 1.4 Split
 
 The split method comes from the task's `split` block (SPEC-003). The default is `time`.
@@ -265,6 +284,13 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value. The band compares the largest class count with the smallest over labelled rows: `very_skewed` when there are fewer than two classes or the largest is at least 10 times the smallest, else `skewed` when it is at least 3 times, else `balanced`. After carve, per-class counts cover train and dev only (REQ-006-20).
 - **REQ-006-28** `[M1 · S-M1-04]` `data.import` MUST read a CSV file as RFC 4180 with every field a string: the header MUST be the first non-blank line, so a title line above it fails the file; spaces and quotes outside a quoted field MUST be kept as data (`1, "x"` reads as ` "x"`); a quote that ends a quoted field followed by more text (`"x"y`) MUST be read as one field (`xy`); and a row whose field count differs from the header (a trailing comma on data rows only, for example) MUST fail the file with `E_VALIDATION`, a message that names the data row number (counting data records after the header, so not the file line) and both field counts, and no row text.
 
+Match (ADR-027):
+
+- **REQ-006-29** `[M3 · S-M3-05]` The import MUST build one row per case as in section 1.3a, and the row IDs MUST NOT depend on the order of the source rows.
+- **REQ-006-30** `[M3 · S-M3-05]` A case with an unreviewed record, a repeated `record_id`, an invalid link or an invalid record MUST be quarantined whole, with no row value in the quarantine file or a message.
+- **REQ-006-31** `[M3 · S-M3-05]` A case MUST be in exactly one split, and with a time split its latest record MUST decide the split in the carve and in a later import.
+- **REQ-006-32** `[M3 · S-M3-05]` The carve of a Match task MUST apply the usable-partition rules of section 1.3a, and a Classify task MUST keep its hashes and rules.
+
 ## 3 Acceptance
 
 - **AC-006-01** `[REQ-006-01]` `tests/data/test_import.py::test_req_006_01_formats`
@@ -291,6 +317,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-006-26** `[REQ-006-26]` `tests/data/test_correct.py::test_req_006_26_correction_never_reveals_holdout`, `tests/data/test_correct.py::test_req_006_26_torn_append_does_not_block`
 - **AC-006-27** `[REQ-006-27]` `tests/data/test_profile.py::test_req_006_27_precarve_profile_is_aggregate_only`
 - **AC-006-28** `[REQ-006-28]` `tests/data/test_import.py::test_req_006_28_csv_reading_rule`
+
+- **AC-006-29** `[REQ-006-29]` `tests/data/test_match_import.py::test_req_006_29_rows_are_cases`
+- **AC-006-30** `[REQ-006-30]` `tests/data/test_match_import.py::test_req_006_30_bad_case_is_quarantined_whole`
+- **AC-006-31** `[REQ-006-31]` `tests/data/test_match_import.py::test_req_006_31_latest_record_dates_the_case`
+- **AC-006-32** `[REQ-006-32]` `tests/data/test_match_import.py::test_req_006_32_usable_partitions`
 
 ## 4 Failure modes
 

@@ -136,6 +136,29 @@ Classify recipe (`classify/v1`):
 
 `output_schema.properties` MUST contain exactly `label_field` in M0, and `metric.scored_fields` MUST be exactly `[label_field]` (REQ-003-20). Every predictor returns `label` and `confidence`; the scorer projects `label` onto the `label_field` key and compares that field with the truth. `confidence` is never compared (REQ-007-06).
 
+### 1.4a Match `shape_config` (ADR-027)
+
+```yaml
+shape_config:
+  cardinality: one_to_one        # the only value in this version
+  amount_field: amount           # property of input_schema that is Money
+  date_field: date               # property with format date
+  text_fields: [description]     # string properties, at least one
+  unit_fields: [amount]          # properties that define an independent unit
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [links]
+  properties:
+    links: {type: array, items: {type: array, items: {type: string}}}
+```
+
+`output_schema` is exactly the block above and `metric.scored_fields` is `[links]`. The allowed metrics are
+`unit_precision` and `unit_recall`, with `unit_recall` as the default primary. They replace the Match line of section 1.3.
+`input_schema` must not hold `case_id`, `record_id` or `link_id`.
+`match_units(records, links, unit_fields)` in `subledger.shapes.match` returns the units of a case. The carve and the scorer share it.
+The descriptor has `implemented_in: "M3"` and no recipe, so `run start` still raises `E_SHAPE_NOT_IMPLEMENTED`.
+
 ### 1.5 Plugins (M1)
 
 Trigger: the first task that does not fit a built-in shape. Not built in M0.
@@ -271,6 +294,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **REQ-004-25** `[M1 · S-M1-06]` The Classify ladder in this M1 MUST be, in order: the four M0 rungs, `embedding_head` qwen3-embedding-0.6b, then `lora` qwen3.5-0.8b, qwen3.5-2b and qwen3.5-4b; `encoder_finetune` and `reranker` rungs MUST stay tagged M3, and no descriptor MUST name `qwen3.5-9b` (ADR-021).
 
+Match (ADR-027):
+
+- **REQ-004-26** `[M3 · S-M3-05]` The task loader MUST accept a Match task with the config of section 1.4a and MUST return one issue for each fault in it.
+- **REQ-004-27** `[M3 · S-M3-05]` `match_units` MUST return the units of ADR-027 decision 5, with the same result for any order of records and links.
+
 ## 3 Acceptance
 
 - **AC-004-01** `[REQ-004-01]` `tests/shapes/test_registry.py::test_req_004_01_shape_values`
@@ -295,6 +323,9 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-004-23** `[REQ-004-23]` `tests/e2e/test_agent_session.py::test_req_004_23_agent_session_log_valid`
 - **AC-004-24** `[REQ-004-24]` `tests/e2e/test_paper_exercise.py::test_req_004_24_paper_exercise_has_gaps_with_ids`
 - **AC-004-25** `[REQ-004-25]` `tests/shapes/test_classify.py::test_req_004_25_m1_ladder`
+
+- **AC-004-26** `[REQ-004-26]` `tests/shapes/test_match.py::test_req_004_26_config`
+- **AC-004-27** `[REQ-004-27]` `tests/shapes/test_match.py::test_req_004_27_units`
 
 ## 4 Failure modes
 
