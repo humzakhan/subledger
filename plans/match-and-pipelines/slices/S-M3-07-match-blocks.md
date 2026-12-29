@@ -10,7 +10,7 @@ REQ-015-20 to REQ-015-24.
 
 ## Owns
 
-- `src/subledger/pipelines/builtin/{pairs,score,assign,train,fit}.py`, and in the other pipeline files only what registers them, the three
+- `src/subledger/pipelines/builtin/{pairs,pair_rows,score,assign,train,fit}.py`, and in the other pipeline files only what registers them, the three
   new types, and the Match path of `fit.threshold@1` and `chain.freeze@1`
 - `src/subledger/backends/local_cpu/**` (new methods `pair_logreg`, `no_link`, `exact_rule`), `src/subledger/api/predict.py`, `src/subledger/api/models.py`
 - `tests/pipelines/test_match_blocks.py`, `tests/pipelines/test_match_run.py`, `tests/pipelines/test_rerank_block.py`, `tests/backends/test_local_cpu.py`

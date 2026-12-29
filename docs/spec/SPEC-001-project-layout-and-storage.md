@@ -465,7 +465,7 @@ class HoldoutState(BaseModel):
     carve_state: Literal["none", "pending", "complete"]   # REQ-006-23, REQ-006-25
 
 class FrozenControls(BaseModel):
-    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by, evaluation_kind}
+    gate: dict[str, JsonValue]; metric: dict[str, JsonValue]; split: dict[str, JsonValue]   # split: {method, train, dev, holdout, cutoff, group_by, evaluation_kind, first_record}
     spec_hash: str; scorer_hash: str
     project_id: str; task: str; privacy_class: str; dataset_id: str   # the carve binding: later calls are checked against it (REQ-001-32)
 

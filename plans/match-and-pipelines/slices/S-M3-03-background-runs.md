@@ -6,12 +6,12 @@
 
 ## Builds
 
-REQ-015-30 to REQ-015-33.
+REQ-015-30 to REQ-015-34.
 
 ## Owns
 
 - `src/subledger/jobs/**`, `src/subledger/pipelines/driver.py`, `src/subledger/pipelines/builtin/train.py`
-- `src/subledger/api/pipelines.py`, `src/subledger/api/features/pipelines.py`, `src/subledger/api/schemas.py`
+- `src/subledger/api/pipelines.py`, `src/subledger/api/features/pipelines.py`, `src/subledger/api/schemas.py`, `src/subledger/api/models.py`
 - `tests/jobs/**`, `tests/pipelines/test_driver.py`, `tests/pipelines/test_classify_blocks.py`, and expected lists in `tests/cli/**` and `tests/surfaces/**`
 
 ## Reads

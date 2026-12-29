@@ -1,6 +1,7 @@
 """The packaged registry (SPEC-010 section 1.2)."""
 
 from subledger.registry.loader import load_registry
+from subledger.registry.models import ModelKind
 
 _VERIFIED = {
     "classical-tfidf-logreg",
@@ -9,6 +10,7 @@ _VERIFIED = {
     "qwen3.5-0.8b",
     "qwen3.5-2b",
     "qwen3.5-4b",
+    "qwen3-reranker-0.6b",  # REQ-010-18
 }
 _CANDIDATES = {
     "glm-ocr-0.9b",
@@ -16,7 +18,6 @@ _CANDIDATES = {
     "lightonocr-2-1b",
     "modernbert-base",
     "gte-reranker-modernbert-base",
-    "qwen3-reranker-0.6b",
     "qwen3-reranker-4b",
     "classical-lightgbm",
 }
@@ -39,3 +40,19 @@ def test_req_010_15_m1_verified_set() -> None:
             assert entry.revision is not None
             assert len(entry.revision) == 40
             assert any(path.endswith(".safetensors") for path in entry.file_sha256)
+
+
+def test_req_010_18_reranker_verified() -> None:
+    """REQ-010-18: `qwen3-reranker-0.6b` MUST be verified in the packaged registry from its model
+    page and its licence file, with its pinned revision, file hashes and total parameter count."""
+    entry = load_registry().resolve_for_job("qwen3-reranker-0.6b")
+    assert (entry.kind, entry.source) == (ModelKind.RERANKER, "hf:Qwen/Qwen3-Reranker-0.6B")
+    assert entry.revision == "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+    assert (entry.params_total, entry.licence) == (595_776_512, "Apache-2.0")
+    assert entry.licence_url is not None
+    assert str(entry.revision) in entry.licence_url
+    # The repository has no LICENSE file: its README holds the licence statement.
+    assert {"README.md", "config.json", "model.safetensors", "tokenizer.json"} <= set(
+        entry.file_sha256
+    )
+    assert entry.memory_mb == {"fp32": 2273, "fp16": 1137, "q8": 569, "q4": 285}  # weights only

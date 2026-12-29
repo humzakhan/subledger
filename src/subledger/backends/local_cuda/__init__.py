@@ -1,9 +1,10 @@
-"""The `local-cuda` backend: `embedding_head` and `lora` jobs on an NVIDIA GPU (SPEC-009 1.4).
+"""The `local-cuda` backend: `embedding_head`, `lora` and `pair_reranker` jobs on an NVIDIA GPU
+(SPEC-009 1.4 and 1.6).
 
 Nothing leaves the machine: weights come from the hash-checked model cache and the hub stays
 offline. The calling process imports the `cuda` extra only to predict: capabilities and `submit`
 ask a short subprocess whether CUDA is there, once. A card without native bf16 does not offer
-`lora`.
+`lora` or `pair_reranker`.
 """
 
 import functools
@@ -23,6 +24,8 @@ from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
 from subledger.backends.torch_common.lora import LORA, NEEDS_BF16
 from subledger.backends.torch_common.method import Method, load_method_predictor
 from subledger.backends.torch_common.ml import OFFLINE_ENV
+from subledger.backends.torch_common.params import PAIR_METHOD
+from subledger.backends.torch_common.reranker import PAIR_RERANKER
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import ErrorCode, SubledgerError
 
@@ -36,7 +39,11 @@ __all__ = [
 ]
 
 BACKEND_NAME: Final = "local-cuda"
-METHODS: Final[Mapping[str, Method]] = {"embedding_head": EMBEDDING_HEAD, "lora": LORA}
+METHODS: Final[Mapping[str, Method]] = {
+    "embedding_head": EMBEDDING_HEAD,
+    "lora": LORA,
+    PAIR_METHOD: PAIR_RERANKER,
+}
 _MODULES: Final = (
     "torch",
     "transformers",
@@ -105,7 +112,9 @@ class LocalCudaBackend(TorchBackend):
     @override
     def unavailable_methods(self) -> Mapping[str, str]:
         probe = _probe()
-        return {"lora": NEEDS_BF16} if probe.reason is None and not probe.bf16 else {}
+        if probe.reason is not None or probe.bf16:
+            return {}
+        return dict.fromkeys(("lora", PAIR_METHOD), NEEDS_BF16)
 
 
 def load_cuda_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Predictor:

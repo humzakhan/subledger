@@ -1,7 +1,7 @@
 # S-M3-02 Discovery, repairable errors, plan and reuse
 
 - Milestone: M3
-- Status: waits for its dependencies
+- Status: reviewed, fixes in progress
 - Sensitive: no
 
 ## Builds
@@ -14,6 +14,8 @@ REQ-015-09 to REQ-015-15.
 - `src/subledger/api/pipelines.py`, `src/subledger/api/features/pipelines.py`, `src/subledger/api/catalog.py`, `src/subledger/api/schemas.py`
 - `src/subledger/core/errors.py`, `src/subledger/core/exitcodes.py`
 - `tests/pipelines/test_{checker,discovery,reuse,executor}.py`, and expected lists in `tests/cli/**`, `tests/surfaces/**`, `tests/core/**`
+- `tools/isolation/guard.py` and its test, only to allow the read-only commands `block list`, `block show` and `pipeline show`, and
+  the `--plan-hash` flag. The review checked this change and approved it.
 
 ## Reads
 
