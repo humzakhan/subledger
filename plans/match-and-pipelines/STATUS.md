@@ -15,11 +15,11 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | merged; review [R-22](../../reviews/R-22-s-m3-02.md) | `d9cb18c` | 431 passed, 15 skipped at `4a54aba`, with slow and e2e |
-| S-M3-03 | Background runs, GPU Classify | stage A built; stage B in progress | `30b922a` on its branch | 124 passed in the changed areas |
+| S-M3-03 | Background runs, GPU Classify | built; review in progress | `6582470` on its branch | 457 passed, 15 skipped, 1 failed (guard allowlist, fix approved). GPU: both real pipeline cases passed |
 | S-M3-07 | Match rule, features, reranker blocks | merged; review [R-21](../../reviews/R-21-s-m3-07.md) | `bf806d4` | 415 passed, 15 skipped at `2404480`, whose code equals the merge. GPU pipeline at `15d9dc6`: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
-| S-M3-13 | Scorer hooks for chains | done at `f415b5f`; it merges with the join; review R-23 to write | `f415b5f` on its branch | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
-| S-M3-04 | Plugin blocks | in progress | | |
-| S-M3-10 | Two-task chains | stage A built; stage B in progress | `f7ceef8` on its branch | 162 passed in four test folders |
+| S-M3-13 | Scorer hooks for chains | done at `f415b5f`; it merges with the join; review [R-23](../../reviews/R-23-s-m3-13.md) | `f415b5f` on its branch | 410 passed, 15 skipped at `40a58e6`; scoring and chain tests again at `f415b5f` |
+| S-M3-04 | Plugin blocks | built; review and last tests in progress | `9bdc7e6` on its branch | 162 of 215 tests run, no failure |
+| S-M3-10 | Two-task chains | built; review in progress | `2f19388` on its branch | 244 passed, 1 skipped in six test folders |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |
 | S-M3-11 | Agent session, GPU smoke | waits for 04, 08, 10 | | |
 | S-M3-12 | Real evaluation | waits for owner labels | | |
@@ -56,7 +56,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The example task `match-transfers` now allows 3,072 MB. Its own reranker example needs 2,273 MB, and V10 now refuses less.
 - The review of the join with `main` and the accuracy loop found that the loop's target check names classes of a `local_only` task.
   `5ed9800` removes them on the join branch. No name may show without the owner's word and an ADR.
-- The first GPU run on the join, at `5ed9800`, started on 2026-12-29. It is repeated on the finished branch.
+- The first GPU run on the join, at `5ed9800`, gave 28 passed and 1 skipped (the 4B weights are not in the cache). It is repeated on the finished branch.
 
 ## Open for the owner
 
