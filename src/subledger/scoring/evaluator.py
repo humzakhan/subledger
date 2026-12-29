@@ -17,17 +17,21 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
+from subledger.backends.base import ArtifactManifest, verify_manifest
 from subledger.backends.links import accept_links
 from subledger.backends.registry import load_predictor
 from subledger.backends.threshold import load_decision
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
-from subledger.core.ids import sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
-from subledger.scoring.chain_checks import check_artifacts, earliest_day, one_refusal
+from subledger.scoring.chain_checks import (
+    check_artifacts,
+    earliest_day,
+    one_refusal,
+    verified_digest,
+)
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.match_metrics import (
     MatchRung,
@@ -140,6 +144,7 @@ class _Inputs:
     state: "HoldoutState"
     charge: Charge
     rungs: list[_Rung]  # the comparators, then the serving rung unless it is one of them
+    served_sha256: str  # of the verified manifest bytes of the serving rung
     tier: Literal["T0", "T1", "T2"]
     train_keys: frozenset[str]  # empty for a Match task
 
@@ -413,7 +418,6 @@ def _score(
         if split.get("method") == method:
             split["evaluation_kind"] = kind
     served = next(rung for rung in inputs.rungs if rung.name == serving)
-    manifest_path = artifact_dir(inputs.record.run_dir, serving) / MANIFEST_FILE
     report = Report.model_validate(
         {
             "report_id": "",
@@ -446,7 +450,7 @@ def _score(
                 "recipe_id": inputs.config.recipe_id,
                 "backend": inputs.config.backend,
                 "method": served.manifest.method,
-                "artifact_manifest_sha256": sha256_file(manifest_path),
+                "artifact_manifest_sha256": inputs.served_sha256,
                 **served.manifest.model_dump(
                     include={"library_versions", "gpu_name", "driver_version", "seeds"}
                 ),
@@ -530,6 +534,7 @@ def eval_run(
     verified = _verify_rungs(
         record.run_dir, (*comparators, config.serving_rung), "links" if match else "label"
     )
+    served_sha256 = verified_digest(verified, config.serving_rung)
     refuse_used_up(store, charge)  # no check below may read a row for free (REQ-007-03)
     # Before a loader runs and the charge.
     upstreams = _check_chain(project, spec, state, verified, config.dataset_hash)
@@ -548,6 +553,7 @@ def eval_run(
         state=state,
         charge=charge,
         rungs=rungs,
+        served_sha256=served_sha256,
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
