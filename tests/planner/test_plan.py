@@ -84,6 +84,7 @@ def _run(order: int, primary: float, run_id: str = "run_synthetic") -> RunSummar
         primary_metric="macro_f1",
         dev_primary=primary,
         cost_micro_usd=0,
+        dev_metrics={"coverage": 0.9},
     )
 
 

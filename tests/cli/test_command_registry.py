@@ -36,6 +36,9 @@ _TABLE = {
     ("eval", "report"): ("eval.report", False, False),
     ("eval", "compare"): ("eval.compare", True, False),
     ("run", "batch"): ("run.batch", True, False),
+    ("replay", "run"): ("replay.run", True, False),
+    ("replay", "show"): ("replay.show", False, False),
+    ("improve", "diagnose"): ("improve.diagnose", False, False),
 }
 # SPEC-013 section 1.11: command -> (operation, mutating, MCP tool)
 _M1_TABLE = {
@@ -57,6 +60,9 @@ _M1_TABLE = {
     "job events": ("job.events", False, "job_events"),
     "job list": ("job.list", False, "job_list"),
     "job cancel": ("job.cancel", True, "job_cancel"),
+    "replay run": ("replay.run", True, "replay_run"),
+    "replay show": ("replay.show", False, "replay_show"),
+    "improve diagnose": ("improve.diagnose", False, "improve_diagnose"),
 }
 
 

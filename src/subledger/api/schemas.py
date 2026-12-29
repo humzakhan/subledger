@@ -17,6 +17,8 @@ from subledger.api.models import (
     RunStartResult,
     TaskNewResult,
 )
+from subledger.api.replay import ReplayReport
+from subledger.improve.models import Improve
 from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
 from subledger.core.errors import ErrorItem
@@ -54,6 +56,8 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "command-catalog": CommandCatalog,
     "run-start-result": RunStartResult,
     "run-batch-result": RunBatchResult,
+    "replay-report": ReplayReport,
+    "improve": Improve,
     "comparison": Comparison,
     "doctor-report": DoctorReport,
     "project-info": ProjectInfo,

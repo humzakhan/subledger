@@ -6,7 +6,13 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.context import (
+    bound_controls,
+    load_task,
+    open_project,
+    require_normal_run,
+    run_of_task,
+)
 from subledger.api.models import PredictItem, PredictResult, PredictSummary
 from subledger.api.schemas import MONEY_HINT
 from subledger.backends.registry import load_predictor
@@ -115,6 +121,7 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     else:
         record = run_of_task(project, spec.name, request.run)
         rung = str(record.config["serving_rung"])
+    require_normal_run(record)
     inputs = _parse(request, project.root, project.protected().root)
     _validate(inputs, spec.input_schema)
     artifact_dir = record.run_dir / "artifacts" / rung

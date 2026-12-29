@@ -4,7 +4,14 @@ import os
 
 from pydantic import BaseModel
 
-from subledger.api.context import bound_controls, load_task, open_project, redacted, run_of_task
+from subledger.api.context import (
+    bound_controls,
+    load_task,
+    open_project,
+    redacted,
+    require_normal_run,
+    run_of_task,
+)
 from subledger.api.data import read_mapping
 from subledger.api.models import EvalCompareRequest, EvalReportRequest, EvalRunRequest, ReportRef
 from subledger.core.errors import ErrorCode, SubledgerError
@@ -51,7 +58,7 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     spec = load_task(project, request.task)
     frozen = bound_controls(project, spec)
-    run_of_task(project, spec.name, request.run)
+    require_normal_run(run_of_task(project, spec.name, request.run))
     _require_finished(project, request.run)
     private = frozen.privacy_class == "local_only"
     try:
@@ -79,6 +86,7 @@ def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     record = RunStore(project).get(request.run)
     frozen = bound_controls(project, load_task(project, record.task))
+    require_normal_run(record)
     report = load_report(project, request.run)
     data = _reference(report) if frozen.privacy_class == "local_only" else report
     return OpResult(data=data, run_id=request.run)
@@ -117,7 +125,7 @@ def compare_eval(request: EvalCompareRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     spec = load_task(project, request.task)
     bound_controls(project, spec)
-    run_of_task(project, spec.name, request.run)
+    require_normal_run(run_of_task(project, spec.name, request.run))
     _require_finished(project, request.run)
     mapping = read_mapping(request.mapping_file, project)
     _, table = read_caller_source(request.file, project)

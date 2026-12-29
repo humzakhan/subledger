@@ -169,7 +169,8 @@ def _history(project: Project, spec: TaskSpec, descriptor: ShapeDescriptor) -> l
                     primary_metric=primary,
                     dev_primary=item.metrics[primary].value,
                     cost_micro_usd=0,
-                    dev_metrics={name: metric.value for name, metric in item.metrics.items()},
+                    dev_metrics={name: metric.value for name, metric in item.metrics.items()}
+                    | {"coverage": item.automation.achieved_coverage.value},
                 )
             )
     return summaries

@@ -28,7 +28,7 @@ from subledger.shapes.registry import get_descriptor
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import MAX_PARAMS, TaskSpec
 
-__all__ = ["CLASSIC", "method_of", "plan"]
+__all__ = ["CLASSIC", "method_of", "plan", "plateaued"]
 
 CLASSIC = "classic"  # the family of the M0 rungs
 _BUILT = ("M0", "M1")
@@ -118,9 +118,15 @@ def _check(  # noqa: PLR0911, PLR0913, PLR0917 - one return per reason; the argu
 
 
 def _meets_gate(task: TaskSpec, latest: RunSummary, comparators: Sequence[RunSummary]) -> bool:
-    """Every floor, and the margin over the best comparator. A missing metric is not met."""
+    """Every floor, the filed share and the margin over the best comparator.
+
+    A missing metric is not met.
+    """
     values = {**latest.dev_metrics, latest.primary_metric: latest.dev_primary}
     if any(name not in values or values[name] < low for name, low in task.gate.floors.items()):
+        return False
+    filed = values.get("coverage")
+    if filed is None or filed <= 0 or filed < task.gate.coverage:
         return False
     best = max((run.dev_primary for run in comparators), default=None)
     return best is None or latest.dev_primary >= best + task.gate.baseline_margin
@@ -140,6 +146,14 @@ def _plateau(runs: Mapping[int, Sequence[RunSummary]], rule: PlannerRule) -> boo
     if len(best) <= rule.plateau_rungs:
         return False
     return max(best) - max(best[: -rule.plateau_rungs]) < rule.min_gain
+
+
+def plateaued(history: Sequence[RunSummary], rule: PlannerRule | None = None) -> bool:
+    """Whether the last rungs of `history`, which holds model runs only, stopped gaining."""
+    runs: dict[int, list[RunSummary]] = {}
+    for run in history:
+        runs.setdefault(run.rung_order, []).append(run)
+    return _plateau(runs, rule or PlannerRule())
 
 
 def _next(

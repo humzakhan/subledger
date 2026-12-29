@@ -48,6 +48,9 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ],
         ("run", "start"): [*task, "--dataset", project.dataset_id],
         ("run", "batch"): [*task, "--dataset", project.dataset_id, "--file", str(batch)],
+        ("replay", "run"): [*task, "--dataset", project.dataset_id, "--file", str(batch)],
+        ("replay", "show"): ["--run", run_id],
+        ("improve", "diagnose"): [*task, "--run", run_id],
         ("task", "new"): [
             "--name", "new-memo", "--description", "d", "--label", "a", "--label", "b"
         ],
