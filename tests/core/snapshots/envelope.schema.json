@@ -41,7 +41,8 @@
         "E_JOB_CANCELLED",
         "E_JOB_TIMEOUT",
         "E_PROJECT_LOCKED",
-        "E_PRIVACY_REFUSED"
+        "E_PRIVACY_REFUSED",
+        "E_PIPELINE_INVALID"
       ],
       "title": "ErrorCode",
       "type": "string"

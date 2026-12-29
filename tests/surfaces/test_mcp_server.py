@@ -34,6 +34,8 @@ _RESEARCH = [
     "model_fetch",
     "hardware_show",
     "preset_list",
+    "pipeline_check",
+    "pipeline_run",
     "commands",
     "schema",
     "doctor",

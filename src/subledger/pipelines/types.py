@@ -1,0 +1,190 @@
+"""The block contract and the values that flow between steps (SPEC-015 section 1.2)."""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Final, Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+from subledger.backends.base import Predictor
+from subledger.backends.threshold import Decision
+from subledger.core.types import JsonValue
+from subledger.shapes.enums import Shape
+
+__all__ = [
+    "CHAIN",
+    "COMPARATORS",
+    "MODEL",
+    "MODELS",
+    "PREDICTIONS",
+    "ROWS",
+    "TABLE_TYPES",
+    "THRESHOLD",
+    "Block",
+    "BlockContext",
+    "BlockDescriptor",
+    "ChainStep",
+    "ChainValue",
+    "ModelSet",
+    "ModelValue",
+    "NoConfig",
+    "Port",
+    "Record",
+    "Split",
+    "Table",
+    "ThresholdValue",
+    "expect",
+]
+
+ROWS: Final = "rows@1"
+PREDICTIONS: Final = "predictions@1"
+MODEL: Final = "model@1"
+MODELS: Final = "models@1"
+THRESHOLD: Final = "threshold@1"
+CHAIN: Final = "chain@1"
+TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS})  # the types the core can cut by split
+# The comparators of a Classify chain. The scorer loads each from `artifacts/<name>`.
+COMPARATORS: Final = ("majority", "keyword_rules", "payee_lookup")
+
+type Split = Literal["train", "dev"]
+type Use = Literal["fit", "tune", "apply"]
+
+
+class Port(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    accepts: list[str]
+    use: Use  # train rows, dev rows, or both without labels
+    required: bool = True
+
+
+class NoConfig(BaseModel):
+    """The config of a block that takes no setting."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class BlockDescriptor(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    version: int
+    summary: str
+    shapes: list[Shape]
+    inputs: dict[str, Port]
+    outputs: dict[str, str]  # port name to type
+    config_model: type[BaseModel]  # extra="forbid"
+    phase: Literal["source", "fit", "apply", "freeze"]
+    runs_as: Literal["inline", "job"]
+    determinism: Literal["exact", "seeded"]
+    whole_batch: bool
+    source: Literal["builtin", "plugin"]
+
+
+@dataclass(frozen=True, slots=True)
+class Record:
+    """One visible row. `label` is None for a port that must not see labels."""
+
+    row_id: str
+    split: Split
+    values: Mapping[str, JsonValue]
+    label: str | None
+
+
+# An apply block: one pure function from config, loaded models and a table to a table. The
+# executor calls it on the train and dev rows, and the chain predictor on new rows.
+type ApplyFunction = Callable[
+    [BaseModel, Mapping[str, Predictor], Sequence[Mapping[str, JsonValue]]],
+    list[dict[str, JsonValue]],
+]
+
+
+@dataclass(frozen=True, slots=True)
+class ModelValue:
+    name: str  # the folder of the artifact under `artifacts/`
+    directory: Path
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSet:
+    models: tuple[ModelValue, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ThresholdValue:
+    decision: Decision
+    dev_correct: int
+
+
+@dataclass(frozen=True, slots=True)
+class ChainValue:
+    directory: Path
+
+
+@dataclass(frozen=True, slots=True)
+class ChainStep:
+    """One apply step, as the chain will run it again."""
+
+    step: str
+    block: "Block"
+    config: BaseModel
+    table_port: str
+    models: Mapping[str, str]  # port name to member name
+
+
+@dataclass(frozen=True, slots=True)
+class Table:
+    """A table of rows or predictions.
+
+    `recipe` is the list of apply steps that leads from a new input to this table, and `members`
+    the models they need. `recipe` is None when the table cannot be built again at prediction time.
+    """
+
+    records: tuple[Record, ...]
+    recipe: tuple[ChainStep, ...] | None = ()
+    members: Mapping[str, ModelValue] = field(default_factory=dict[str, ModelValue])
+
+
+class TrainJob(Protocol):
+    def __call__(
+        self, step: str, method: str, params: Mapping[str, int], *, folder: str
+    ) -> ModelValue:
+        """Run one training job and leave its artifact in `artifacts/<folder>`."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class BlockContext:
+    """What a block gets. It holds no project and no protected store."""
+
+    step: str
+    seed: int
+    label_field: str
+    labels: tuple[str, ...]
+    max_accepted_error: str
+    dataset_hash: str
+    rows: Table  # the visible train and dev rows; empty for every block but a source
+    out_dir: Path  # where a freeze block writes
+    train: TrainJob
+
+
+type RunFunction = Callable[[BlockContext, BaseModel, Mapping[str, object]], dict[str, object]]
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class Block:
+    """An apply block has `apply`; every other block has `run`."""
+
+    descriptor: BlockDescriptor
+    run: RunFunction | None = None
+    apply: ApplyFunction | None = None
+
+
+def expect[T](inputs: Mapping[str, object], port: str, kind: type[T]) -> T:
+    """Return the input of `port`. The checker has made sure of its type."""
+    value = inputs[port]
+    if not isinstance(value, kind):
+        msg = f"port {port} holds the wrong type"
+        raise TypeError(msg)
+    return value

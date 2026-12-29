@@ -58,6 +58,8 @@ _TABLE = [
     ("model_fetch", "research", "model.fetch", "model fetch", "id project?"),
     ("hardware_show", "research", "hardware.show", "hardware show", "project?"),
     ("preset_list", "research", "preset.list", "preset list", "project?"),
+    ("pipeline_check", "research", "pipeline.check", "pipeline check", "file project?"),
+    ("pipeline_run", "research", "pipeline.run", "pipeline run", "file project?"),
     ("commands", "research", "meta.commands", "commands", ""),
     ("schema", "research", "meta.schema", "schema", "type"),
     ("doctor", "research", "meta.doctor", "doctor", "project?"),

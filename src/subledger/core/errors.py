@@ -64,6 +64,7 @@ class ErrorCode(StrEnum):
     E_JOB_TIMEOUT = "E_JOB_TIMEOUT"
     E_PROJECT_LOCKED = "E_PROJECT_LOCKED"
     E_PRIVACY_REFUSED = "E_PRIVACY_REFUSED"
+    E_PIPELINE_INVALID = "E_PIPELINE_INVALID"
 
 
 RETRYABLE_CODES: Final[frozenset[ErrorCode]] = frozenset(
@@ -136,6 +137,7 @@ DEFAULT_HINTS: Final[dict[ErrorCode, str]] = {
     ErrorCode.E_JOB_TIMEOUT: "The job is still running. Wait again with a longer timeout.",
     ErrorCode.E_PROJECT_LOCKED: "Another process holds the project lock. Wait and run again.",
     ErrorCode.E_PRIVACY_REFUSED: "Change the privacy class, or choose a local destination.",
+    ErrorCode.E_PIPELINE_INVALID: "Fix the pipeline file at each pointer, then run pipeline check.",
 }
 
 

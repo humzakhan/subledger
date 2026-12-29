@@ -29,9 +29,11 @@ __all__ = [
     "DECISION_FILE",
     "MANIFEST_FILE",
     "MAX_PARAMS",
+    "MEMBERS_DIR",
     "TERMINAL_STATES",
     "ArtifactFile",
     "ArtifactManifest",
+    "ArtifactMember",
     "BackendProtocol",
     "Capabilities",
     "CostEstimate",
@@ -49,6 +51,7 @@ __all__ = [
 MAX_PARAMS: Final = 9_000_000_000
 MANIFEST_FILE: Final = "manifest.json"
 DECISION_FILE: Final = "decision.json"
+MEMBERS_DIR: Final = "members"  # the member artifacts of a chain (ADR-028)
 TERMINAL_STATES: Final = frozenset({"succeeded", "failed", "cancelled"})
 
 
@@ -130,6 +133,11 @@ class ArtifactFile(_Frozen):
     bytes: int
 
 
+class ArtifactMember(_Frozen):
+    name: str  # the folder under `members/`
+    manifest_sha256: str
+
+
 class ArtifactManifest(_Frozen):
     format_version: Literal[1]
     files: list[ArtifactFile]  # every file except manifest.json itself
@@ -144,6 +152,8 @@ class ArtifactManifest(_Frozen):
     gpu_name: str | None = None  # None for a job that used no GPU
     driver_version: str | None = None
     seeds: dict[str, StrictInt] = {}
+    members: list[ArtifactMember] = []
+    output_kind: Literal["label", "links"] = "label"
 
 
 @runtime_checkable
@@ -217,7 +227,10 @@ def _mismatch() -> SubledgerError:
 
 
 def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
-    """Recompute every sha256. Raise `E_VALIDATION` `artifact_hash_mismatch` on any difference."""
+    """Recompute every sha256, of the members too.
+
+    Raise `E_VALIDATION` `artifact_hash_mismatch` on any difference.
+    """
     try:
         manifest = ArtifactManifest.model_validate_json((artifact_dir / MANIFEST_FILE).read_bytes())
     except (OSError, ValidationError) as err:
@@ -231,4 +244,27 @@ def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
             raise _mismatch()
         if target.stat().st_size != entry.bytes or sha256_file(target) != entry.sha256:
             raise _mismatch()
+    _verify_members(artifact_dir / MEMBERS_DIR, manifest.members)
     return manifest
+
+
+def _is_folder(path: Path) -> bool:
+    """A real directory: no link or junction can lead out of the artifact."""
+    return path.is_dir() and not path.is_symlink() and not path.is_junction()
+
+
+def _verify_members(folder: Path, members: list[ArtifactMember]) -> None:
+    """Refuse a changed, missing or unlisted member."""
+    names = sorted(member.name for member in members)
+    if not names and not folder.exists():
+        return
+    if not _is_folder(folder) or sorted(path.name for path in folder.iterdir()) != names:
+        raise _mismatch()
+    for member in members:  # the names equal those on disk, each once: none leads elsewhere
+        directory = folder / member.name
+        manifest = directory / MANIFEST_FILE
+        if not _is_folder(directory) or not manifest.is_file():
+            raise _mismatch()
+        if sha256_file(manifest) != member.manifest_sha256:
+            raise _mismatch()
+        verify_manifest(directory)
