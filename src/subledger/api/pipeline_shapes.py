@@ -6,7 +6,7 @@ otherwise the same for both.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -38,6 +38,7 @@ from subledger.taskspec.models import TaskSpec
 
 __all__ = [
     "ShapeRun",
+    "block_backend",
     "job_backend",
     "job_base_model",
     "job_inputs",
@@ -87,9 +88,11 @@ def unit_fields(spec: TaskSpec) -> list[str]:
     return _list(spec, "unit_fields") if spec.shape is Shape.MATCH else []
 
 
-def read_records(spec: TaskSpec, plan: ShapeRun, sets: MaterializedSets) -> tuple[Record, ...]:
-    """The train and dev rows. A Match row is a case, and its label is the JSON of its links."""
-    parts: tuple[tuple[Split, Path], ...] = (("train", sets.train_path), ("dev", sets.dev_path))
+def read_records(
+    spec: TaskSpec, plan: ShapeRun, files: Mapping[Split, bytes]
+) -> tuple[Record, ...]:
+    """The train and dev rows of the content of their files. A Match row is a case, and its label
+    is the JSON of its links."""
     if spec.shape is Shape.MATCH:
         return tuple(
             Record(
@@ -98,18 +101,23 @@ def read_records(spec: TaskSpec, plan: ShapeRun, sets: MaterializedSets) -> tupl
                 case.inputs,
                 canonical_json([list(link) for link in case.links]).decode(),
             )
-            for split, path in parts
-            for case in read_case_rows(path)
+            for split, content in files.items()
+            for case in read_case_rows(content)
         )
     return tuple(
         Record(row.row_id, split, row.inputs, row.label)
-        for split, path in parts
-        for row in read_rows(path, plan.label_field, plan.labels)
+        for split, content in files.items()
+        for row in read_rows(content, plan.label_field, plan.labels)
     )
 
 
 def job_backend(method: str) -> str:
     return _LOCAL_CUDA if method == _RERANKER_METHOD else _LOCAL_CPU
+
+
+def block_backend(block: str) -> str:
+    """The backend that the jobs of the block `block` run on."""
+    return _LOCAL_CUDA if block == _RERANKER_BLOCK else _LOCAL_CPU
 
 
 def job_base_model(method: str) -> str:

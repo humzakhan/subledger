@@ -247,7 +247,9 @@ scores pairs made from the filtered ones. Both `pairs` steps have the same confi
 
 **Privacy.** The run takes the strictest class of both tasks, in the order `local_only`, `cloud_allowed`, `public`. Two
 `cloud_allowed` tasks keep the destinations that both allow, and with none in common the class is `local_only`. The class and its allow
-list are stored as `privacy_class` and `privacy_allow` in the run config and in `chain.json`. A stored `cloud_allowed` with no list counts as `local_only`. Job submission, `eval.run`, `predict`, CLI output and MCP output
+list are stored as `privacy_class` and `privacy_allow` in the run config and in `chain.json`. In a run that uses
+another task's run, a stored `cloud_allowed` with no list counts as `local_only`. An ordinary run stores no list, has one
+task only, and takes the list from that task. Job submission, `eval.run`, `predict`, CLI output and MCP output
 use the stored class or the task's own class, whichever is stricter. Synthetic rows in either task make the evidence synthetic.
 
 **Binding.** The copied member has `upstream: {task, run_id}` and the exact `manifest_sha256` of that run's artifact. A later
