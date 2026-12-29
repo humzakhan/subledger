@@ -32,6 +32,7 @@ _NEW_BODY_FIELDS: Final = {"n_cases", "n_distinct_unit_values"}
 _SHARED_SCORING_FILES: Final = (
     "backends/threshold.py",
     "backends/links.py",
+    "backends/builtin_predictors.py",
     "shapes/classify.py",
     "shapes/match.py",
 )

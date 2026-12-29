@@ -11,13 +11,30 @@ from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from typing import Final
 
-from subledger.backends.base import ArtifactManifest, BackendProtocol, Predictor, verify_manifest
-from subledger.core import ErrorCode, SubledgerError
+from pydantic import ValidationError
 
-__all__ = ["list_backends", "load_backend", "load_predictor", "register_backend"]
+from subledger.backends.base import (
+    MANIFEST_FILE,
+    MEMBERS_DIR,
+    ArtifactManifest,
+    ArtifactMember,
+    BackendProtocol,
+    Predictor,
+    verify_manifest,
+)
+from subledger.backends.builtin_predictors import PREDICTOR_GROUP
+from subledger.core import ErrorCode, SubledgerError
+from subledger.core.ids import sha256_bytes
+
+__all__ = [
+    "list_backends",
+    "load_backend",
+    "load_predictor",
+    "read_member_manifest",
+    "register_backend",
+]
 
 _BACKEND_GROUP: Final = "subledger.backends"
-_PREDICTOR_GROUP: Final = "subledger.predictors"
 
 # Backends added at run time, on top of the installed entry points. Tests that add to it restore it.
 _BACKENDS: dict[str, Callable[[Path], BackendProtocol]] = {}
@@ -67,11 +84,34 @@ def load_backend(name: str, *, project_root: Path) -> BackendProtocol:
     return factory(project_root)
 
 
-def load_predictor(artifact_dir: Path) -> Predictor:
-    """Run `verify_manifest`, then load the predictor the manifest names."""
+def _changed() -> SubledgerError:
+    message = "The artifact changed after it was checked."
+    return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def read_member_manifest(artifact_dir: Path, member: ArtifactMember) -> ArtifactManifest:
+    """Return the manifest of a member of `artifact_dir`, read once, from bytes that have the hash
+    its parent lists. `E_VALIDATION` for any other bytes."""
+    try:
+        content = (artifact_dir / MEMBERS_DIR / member.name / MANIFEST_FILE).read_bytes()
+        if sha256_bytes(content) != member.manifest_sha256:
+            raise _changed()
+        return ArtifactManifest.model_validate_json(content)
+    except (OSError, ValidationError) as err:
+        raise _changed() from err
+
+
+def load_predictor(artifact_dir: Path, checked: ArtifactManifest | None = None) -> Predictor:
+    """Run `verify_manifest`, then load the predictor the manifest names.
+
+    `checked` is a manifest that the caller has judged. A directory that no longer holds it is
+    refused before anything is imported (SPEC-007 section 1.2b).
+    """
     manifest = verify_manifest(artifact_dir)
-    known = sorted(point.name for point in entry_points(group=_PREDICTOR_GROUP))
-    point = _entry(_PREDICTOR_GROUP, manifest.predictor, "predictor", known)
+    if checked is not None and manifest != checked:
+        raise _changed()
+    known = sorted(point.name for point in entry_points(group=PREDICTOR_GROUP))
+    point = _entry(PREDICTOR_GROUP, manifest.predictor, "predictor", known)
     with _installed("predictor"):
         loader: Callable[[Path, ArtifactManifest], Predictor] = point.load()
     return loader(artifact_dir, manifest)

@@ -4,13 +4,12 @@ The chain holds the apply steps, the threshold and a copy of each model they nee
 lists each member with the SHA-256 of that member's manifest, so `verify_manifest` sees a change
 in any of them. It runs the same block functions as the executor did on the train and dev rows.
 
-Until the scorer checks every member's predictor, a chain holds built-in blocks and built-in
-predictors only (REQ-015-06). The loader checks that again.
+A chain holds built-in blocks and built-in predictors only (REQ-015-06), and the loader checks
+that again. The scorer checks every member too (SPEC-007 section 1.2b).
 """
 
 import shutil
 from collections.abc import Mapping, Sequence
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Final
 
@@ -26,12 +25,13 @@ from subledger.backends.base import (
     Predictor,
     verify_manifest,
 )
+from subledger.backends.builtin_predictors import is_builtin_predictor
 from subledger.backends.predictions import (
     DEV_PREDICTIONS_FILE,
     DevPrediction,
     write_dev_predictions,
 )
-from subledger.backends.registry import load_predictor
+from subledger.backends.registry import load_predictor, read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file
@@ -56,14 +56,6 @@ from subledger.shapes.enums import Shape
 __all__ = ["CHAIN_FILE", "ChainPredictor", "freeze_chain", "load_chain_predictor"]
 
 CHAIN_FILE: Final = "chain.json"
-# The predictor names that ship with Subledger, each with the loader its entry point must name.
-_SHIPPED: Final = {
-    "local-cpu": "subledger.backends.local_cpu.predictor:load_local_predictor",
-    "local-cuda": "subledger.backends.local_cuda:load_cuda_predictor",
-    "local-mlx": "subledger.backends.local_mlx:load_mlx_predictor",
-    "lookup-first": "subledger.backends.lookup_first:load_lookup_first",
-    "blend": "subledger.backends.blend:load_blend",
-}
 
 
 class _Model(BaseModel):
@@ -94,9 +86,8 @@ def _shipped_block(uses: str) -> Block | None:
 
 
 def _shipped_predictor(name: str) -> bool:
-    """True when `name` is ours and no installed package has put another loader behind it."""
-    found = entry_points(group="subledger.predictors", name=name)
-    return bool(found) and all(point.value == _SHIPPED.get(name) for point in found)
+    """True for a built-in predictor that may be a member: a chain holds no chain."""
+    return name != "chain" and is_builtin_predictor(name)
 
 
 def freeze_chain(
@@ -217,7 +208,7 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
         chain = _ChainFile.model_validate_json((artifact_dir / CHAIN_FILE).read_bytes())
     except (OSError, ValidationError) as err:
         raise _invalid() from err
-    listed = {member.name for member in manifest.members}
+    listed = {member.name: member for member in manifest.members}
     loaded: dict[str, Predictor] = {}
     steps: list[tuple[Block, BaseModel, Mapping[str, Predictor]]] = []
     for step in chain.steps:
@@ -237,13 +228,12 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
             if name not in listed:
                 raise _invalid()
             if name not in loaded:
-                directory = artifact_dir / MEMBERS_DIR / name
-                member = verify_manifest(directory)
+                member = read_member_manifest(artifact_dir, listed[name])
                 if not _shipped_predictor(member.predictor) or not set(member.labels) <= set(
                     manifest.labels
                 ):
                     raise _invalid()
-                loaded[name] = load_predictor(directory)
+                loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
             models[port] = loaded[name]
         steps.append((block, config, models))
     if not steps:

@@ -9,7 +9,8 @@ from tests.scoring.conftest import LABELS, Bench, Stub, right_first, write_artif
 
 def _serving(bench: Bench, rung: str) -> None:
     """Add a rung that is not one of the fixed four: the run serves it."""
-    manifest = write_artifact(bench.run_dir / "artifacts" / rung, rung, 0.75, LABELS)
+    directory = bench.run_dir / "artifacts" / rung
+    manifest = write_artifact(directory, rung, 0.75, LABELS, dataset_hash=bench.dataset_hash)
     guess = right_first(114)
     bench.predictors[rung] = Stub(
         manifest,

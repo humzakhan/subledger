@@ -43,6 +43,7 @@ __all__ = [
     "JobStatus",
     "LogChunk",
     "Predictor",
+    "UpstreamRun",
     "job_spec_id",
     "resolve_output_dir",
     "sibling_artifacts",
@@ -138,9 +139,17 @@ class ArtifactFile(_Frozen):
     bytes: int
 
 
+class UpstreamRun(_Frozen):
+    """The run of another task that a member was copied from (SPEC-007 section 1.2b)."""
+
+    task: str = Field(pattern=r"^[a-z][a-z0-9-]{1,62}$")
+    run_id: str = Field(pattern=r"^run_[0-9a-f]{16}$")
+
+
 class ArtifactMember(_Frozen):
     name: str  # the folder under `members/`
     manifest_sha256: str
+    upstream: UpstreamRun | None = None
 
 
 class ArtifactManifest(_Frozen):

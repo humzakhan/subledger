@@ -339,6 +339,19 @@ def test_req_006_32_usable_partitions(tmp_path: Path) -> None:
         "dev": "ph_1774d7af68e8aa90",
         "train": "ph_3d048d2509a2f028",
     }
+    classify = project.protected().holdout_state("classify-expense").frozen
+    assert classify is not None
+    assert "first_record" not in classify.split
+
+    # The earliest record of any holdout case is stored for the scorer, and nothing returns it.
+    project = _project(tmp_path / "spanning")
+    outcome = _carve(project, [*_history(20), *_pair("span", "2025-12-30", "2026-01-21")])
+    frozen = project.protected().holdout_state(TASK).frozen
+    assert frozen is not None
+    assert frozen.split["first_record"] == "2025-12-30"
+    assert "2025-12-30" not in outcome.model_dump_json()
+    manifest = project.paths().dataset_dir(TASK, frozen.dataset_id) / "manifest.json"
+    assert "2025-12-30" not in manifest.read_text("utf-8")
 
 
 def test_req_006_34_match_cases_split_by_date(tmp_path: Path) -> None:

@@ -1,8 +1,11 @@
 """`eval.run`: the only module that reads the locked holdout (SPEC-007 section 1.1).
 
-Order: run and lock checks, privacy binding, frozen spec hash, artifacts, quota charge, holdout
-read, score, files. Nothing is released before the charge. A Classify and a Match run differ only
-in their artifacts' `output_kind`, their comparators and how the rows are scored.
+Order: run and lock checks, privacy binding, frozen spec hash, artifacts, chain checks, quota
+charge, holdout read, score, files. Nothing is released before the charge. A Classify and a Match
+run differ only in their artifacts' `output_kind`, their comparators and how the rows are scored.
+
+A used-up quota is refused before the chain checks. One of them can need one value from the
+holdout rows before the charge (SPEC-007 section 1.2b): `_has_real_row` returns only that flag.
 """
 
 import json
@@ -24,6 +27,7 @@ from subledger.core.operation import OpResult
 from subledger.core.types import utc_now_iso
 from subledger.data.split import EVALUATION_KIND
 from subledger.scoring import tier
+from subledger.scoring.chain_checks import check_artifacts, earliest_day
 from subledger.scoring.gate import replay_gate
 from subledger.scoring.match_metrics import (
     MatchRung,
@@ -60,6 +64,7 @@ from subledger.scoring.quota import (
     charge_quota,
     record_report_id,
     recorded_evaluation,
+    refuse_used_up,
 )
 from subledger.scoring.receipt import artifact_dir, record_receipt
 from subledger.scoring.report import (
@@ -76,7 +81,7 @@ from subledger.taskspec.loader import load_task_file, spec_hash
 from subledger.taskspec.models import GateSpec, TaskSpec
 
 if TYPE_CHECKING:
-    from subledger.backends.base import Predictor
+    from subledger.backends.base import Predictor, UpstreamRun
     from subledger.storage.project import Project
     from subledger.storage.protected import ProtectedStore
     from subledger.storage.records import FrozenControls, HoldoutRow, HoldoutState
@@ -85,6 +90,7 @@ __all__ = [
     "Evidence",
     "EvidenceRow",
     "Ready",
+    "check_promotable_chain",
     "classify_shape",
     "eval_run",
     "holdout_evidence",
@@ -212,7 +218,11 @@ def _task_spec(project: "Project", task: str) -> TaskSpec:
 def _verify_rungs(
     run_dir: Path, names: tuple[str, ...], output_kind: Literal["label", "links"]
 ) -> list[tuple[str, Path, ArtifactManifest]]:
-    """Verify each rung's manifest, with its members, and its `output_kind`. It loads nothing."""
+    """Verify each rung's manifest, with its members, and its `output_kind`.
+
+    This runs before the quota charge, so an artifact that does not fit the task's shape costs
+    nothing (REQ-007-49). It loads no predictor.
+    """
     found: list[tuple[str, Path, ArtifactManifest]] = []
     for name in dict.fromkeys(names):
         directory = artifact_dir(run_dir, name)
@@ -228,14 +238,60 @@ def _verify_rungs(
 
 
 def _load_rungs(
-    verified: list[tuple[str, Path, ArtifactManifest]], load: "Callable[[Path], Predictor]"
+    verified: list[tuple[str, Path, ArtifactManifest]], load: "Callable[[Path], Predictor] | None"
 ) -> list[_Rung]:
-    """Read each verified rung's frozen threshold and predictor."""
+    """Read each rung's frozen threshold and predictor. Call it after `_check_chain`.
+
+    The loader gets the manifest that was checked and refuses any other. `load` stands in for it.
+    """
     rungs: list[_Rung] = []
     for name, directory, manifest in verified:
         threshold = load_decision(directory).threshold
-        rungs.append(_Rung(name, load(directory), threshold, manifest))
+        predictor = load_predictor(directory, manifest) if load is None else load(directory)
+        rungs.append(_Rung(name, predictor, threshold, manifest))
     return rungs
+
+
+def _has_real_row(store: "ProtectedStore", task: str, state: "HoldoutState") -> bool:
+    """One real row is enough (REQ-007-52). Read before the charge; only this flag leaves."""
+    if state.evidence == "real":  # no row is synthetic: nothing to read
+        return True
+    return any(row.provenance == "real" for row in store.holdout_read(task))
+
+
+def _check_chain(
+    project: "Project",
+    spec: TaskSpec,
+    state: "HoldoutState",
+    verified: list[tuple[str, Path, ArtifactManifest]],
+    dataset_hash: str,
+) -> "list[UpstreamRun]":
+    """Check what the run is to be scored with, against the split that the carve froze."""
+    frozen = state.frozen
+    if frozen is None:
+        raise SubledgerError(ErrorCode.E_HOLDOUT_NOT_LOCKED, "The holdout is not locked.")
+    store = project.protected()
+    return check_artifacts(
+        project,
+        [(directory, manifest) for _, directory, manifest in verified],
+        dataset_hash=dataset_hash,
+        has_real_row=lambda: _has_real_row(store, spec.name, state),
+        earliest_day=lambda: earliest_day(spec, frozen),
+    )
+
+
+def check_promotable_chain(
+    project: "Project", task: str, run_id: str, serving: str
+) -> "list[UpstreamRun]":
+    """Repeat the chain checks for promotion, and return the upstream runs of the chain."""
+    record = RunStore(project).get(run_id)
+    state = project.protected().holdout_state(task)
+    spec = _task_spec(project, task)
+    match = spec.shape is Shape.MATCH
+    comparators = MATCH_COMPARATORS if match else COMPARATORS
+    verified = _verify_rungs(record.run_dir, (*comparators, serving), "links" if match else "label")
+    dataset_hash = _RunConfig.model_validate(record.config).dataset_hash
+    return _check_chain(project, spec, state, verified, dataset_hash)
 
 
 def train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
@@ -406,7 +462,8 @@ def _score(
     )
     verdict = replay_gate(gate_inputs, candidate, baselines, scores.n_holdout, scores.n_units)
     smoke = any(row.provenance == "synthetic" for row in rows)
-    split = dict(frozen.split)
+    # `first_record` is for the chain check alone: no result returns it (SPEC-006 section 1.4).
+    split = {key: value for key, value in frozen.split.items() if key != "first_record"}
     for method, kind in EVALUATION_KIND.items():
         if split.get("method") == method:
             split["evaluation_kind"] = kind
@@ -523,20 +580,22 @@ def classify_shape(ready: Ready) -> _Shape:
     return ready.shape
 
 
-def _verified_rungs(ready: Ready) -> list[tuple[str, Path, ArtifactManifest]]:
-    """The checks of a run's artifacts that come before the charge.
+def _verified_rungs(project: "Project", ready: Ready) -> list[tuple[str, Path, ArtifactManifest]]:
+    """Every check of a run that comes before the charge, for `eval_run` and `holdout_evidence`.
 
-    `eval_run` and `holdout_evidence` both pass here, so a check of the whole chain belongs here.
-    It loads no predictor and charges nothing, so an artifact that does not fit the task's shape
-    costs no evaluation (REQ-007-49).
+    The artifacts fit the task's shape (REQ-007-49), the quota is not used up and the chain checks
+    of section 1.2b pass. It loads no predictor and charges nothing.
     """
     match = isinstance(ready.shape, _MatchShape)
     comparators = MATCH_COMPARATORS if match else COMPARATORS
-    return _verify_rungs(
+    verified = _verify_rungs(
         ready.record.run_dir,
         (*comparators, ready.config.serving_rung),
         "links" if match else "label",
     )
+    refuse_used_up(project.protected(), ready.charge)  # no check below may read a row for free
+    _check_chain(project, ready.spec, ready.state, verified, ready.config.dataset_hash)
+    return verified
 
 
 def _stored_scores(store: "ProtectedStore", ready: Ready, rows: "list[HoldoutRow]") -> Scored:
@@ -567,7 +626,7 @@ def holdout_evidence(
             "The run has no report from this scorer.",
             "Run `eval run` for it first.",
         )
-    _verified_rungs(ready)
+    _verified_rungs(project, ready)
     train_keys = train_payee_keys(ready.record.run_dir, shape.payee_field)
     charge_quota(store, charge, utc_now_iso(clock or (lambda: datetime.now(UTC))))
     try:
@@ -629,7 +688,7 @@ def eval_run(
         frozen=ready.frozen,
         state=ready.state,
         charge=charge,
-        rungs=_load_rungs(_verified_rungs(ready), load or load_predictor),
+        rungs=_load_rungs(_verified_rungs(project, ready), load),
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
