@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, TextIO
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.scoring import tier
 from subledger.scoring.console import Console, open_console
+from subledger.scoring.evaluator import check_promotable_chain
 from subledger.scoring.models import Champion, Report, ScoringFailure
 from subledger.scoring.receipt import verify_receipt
 from subledger.scoring.report import read_report, report_warnings
@@ -28,6 +29,21 @@ def _check_report(project: "Project", report: Report) -> None:
     frozen = project.protected().holdout_state(report.task).frozen
     if frozen is None or report.lineage.task_spec_hash != frozen.spec_hash:
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "report is stale")
+
+
+def _check_chain(project: "Project", report: Report) -> None:
+    """The checks of `eval run` again, and every upstream member is still the champion of its
+    task (REQ-007-54). `E_VALIDATION` with a fixed message."""
+    serving = report.gate_inputs.candidate
+    for run in check_promotable_chain(project, report.task, report.run_id, serving):
+        try:
+            current, _ = verified_champion(project, run.task)
+        except SubledgerError:
+            current = None
+        if current != run.run_id:
+            raise SubledgerError(
+                ErrorCode.E_VALIDATION, "An upstream model is not the champion of its task."
+            )
 
 
 def _refuse_agent(project: "Project") -> None:
@@ -83,11 +99,13 @@ def promote(project: "Project", task: str, run_id: str, *, tty: TextIO | None = 
         _check_report(project, report)
         _refuse_agent(project)
         verify_receipt(project, report, digest, run_dir)
+        _check_chain(project, report)
         with _console(tty) as console:
             console.confirm(_summary(report), f"promote {run_id}")
         # Again, because the files may have changed while the person was reading.
         _check_report(project, report)
         verify_receipt(project, *read_report(run_dir), run_dir)
+        _check_chain(project, report)
     except SubledgerError as error:
         raise ScoringFailure(
             [error.to_item()], run_id=run_id, warnings=report_warnings(report)

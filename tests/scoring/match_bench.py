@@ -133,7 +133,10 @@ class MatchBench:
             db.close()
 
 
-def build_match_bench(root: Path, serving: str = SERVING, *, min_units: int = 20) -> MatchBench:
+def build_match_bench(
+    root: Path, serving: str = SERVING, *, min_units: int = 20, early: str | None = None
+) -> MatchBench:
+    """`early` dates one record of the first case before the others of that case."""
     root.mkdir(parents=True, exist_ok=True)
     project = make_project(root)
     task_dir = project.paths().task_dir(TASK)
@@ -143,6 +146,11 @@ def build_match_bench(root: Path, serving: str = SERVING, *, min_units: int = 20
     (task_dir / "task.yaml").write_text(yaml.safe_dump(document), "utf-8")
     spec = load_task_file(task_dir / "task.yaml")
     rows = [case_row(i) for i in range(CASES)]
+    if early is not None:
+        records = rows[0].input["records"]
+        assert isinstance(records, list)
+        assert isinstance(records[2], dict)
+        records[2]["date"] = early
     frozen = FrozenControls(
         gate=spec.gate.model_dump(mode="json"),
         metric=spec.metric.model_dump(mode="json"),
