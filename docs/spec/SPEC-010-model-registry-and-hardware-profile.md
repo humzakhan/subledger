@@ -143,6 +143,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-010-16** `[M1 · S-M1-03]` On Windows, `detect_hardware` MUST report an NVIDIA GPU and its memory from `nvidia-smi` and total RAM from the Win32 memory call, and `accelerator = "cpu"` when `nvidia-smi` is absent (this replaces the M5 rule of section 1.3).
 - **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
 
+- **REQ-010-18** `[M3 · S-M3-08]` `qwen3-reranker-0.6b` MUST be verified in the packaged registry from its model page and its licence file, with its pinned revision, file hashes and total parameter count.
+
 ## 3 Acceptance
 
 - **AC-010-01** `[REQ-010-01]` `tests/registry/test_registry.py::test_req_010_01_loads_packaged_file`
@@ -161,6 +163,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-010-15** `[REQ-010-15]` `tests/registry/test_models_yaml.py::test_req_010_15_m1_verified_set`
 - **AC-010-16** `[REQ-010-16]` `tests/hardware/test_detect.py::test_req_010_16_windows`
 - **AC-010-17** `[REQ-010-17]` `tests/core/test_contracts.py::test_req_010_17_model_entry_file_hashes`
+
+- **AC-010-18** `[REQ-010-18]` `tests/registry/test_models_yaml.py::test_req_010_18_reranker_verified`
 
 ## 4 Failure modes
 

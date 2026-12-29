@@ -55,6 +55,65 @@ c: tp 3, fn 0, fp 1. `f1_a = 6/7`, `f1_b = 4/6`, `f1_c = 6/7`. macro_f1 = `(6/7 
 `accuracy = 8/10 = 0.8`, Wilson interval `(0.4901625, 0.9433178)` (tolerance 1e-6).
 Wilson for `0/10` is `(0.0, 0.2775328)` and for `10/10` is `(0.7224672, 1.0)`.
 
+### 1.2a Match metrics (ADR-027)
+
+A Match predictor returns one output for each case:
+
+```json
+{"links": [["r1", "r2"]], "confidences": [0.93], "candidates": [["r1", "r2"], ["r2", "r3"]]}
+```
+
+`links` and `confidences` have equal length. `candidates` is optional: it holds every pair that candidate
+generation kept. A link must name two different records of the case, and no pair may occur twice in either order.
+Any other output fails the evaluation with `E_INTERNAL` and no row text.
+
+**One accept rule.** `accept_links(output, threshold)` in `subledger.backends.links` returns the accepted links and
+the links for review. A link is accepted when its confidence is above zero and `decide(confidence, threshold)` is true.
+Confidence 0 therefore means "a person must look", which is how a rule abstains on a tie. The scorer, the threshold
+choice and the chain use this one function.
+
+**Threshold.** `select_link_threshold(cases, max_accepted_error)` in the same module returns the lowest distinct dev
+confidence above zero at which `1 - unit_precision` is at most the limit, else `None`.
+
+Units come from `match_units` on the true links, over all cases. A link **touches** the unit of each of its two records.
+A link is **right** only when it is a true link. A wrong link that touches two units counts against both.
+
+| Name | Numerator | Denominator |
+|---|---|---|
+| `unit_precision` | Units touched by an accepted link and by no wrong accepted link | Units touched by an accepted link |
+| `unit_recall` | Units with a true link where every true link is accepted and no wrong accepted link touches it | Units with a true link |
+| `link_precision` | Right accepted links | Accepted links |
+| `link_recall` | True links that are accepted | True links |
+| `candidate_recall` | True links in `candidates`. Absent when the predictor gives no `candidates` | True links |
+| `false_link_rate` | Units with no true link that an accepted link touches | Units with no true link |
+
+Each is an exact proportion with a Wilson interval. The `Automation` block counts units: `n` is all units,
+`n_accepted` is the denominator of `unit_precision`, `accepted_errors` is that count less its numerator, `n_review` is
+the units touched by a link for review, and `achieved_coverage` is `(n - n_review) / n`. A unit can be accepted and in
+review at once, so the two counts need not add up to `n`. `reviews_saved_per_100` is `100 * (n - n_review) / n`.
+
+**Worked example.** The case of ADR-027: A −100, B +100, C −100, D +40, and the true link A–B. The units are {A, B, C}
+and {D}. The threshold is 0.8.
+
+| Proposed links | `unit_precision` | `unit_recall` | Coverage | `false_link_rate` |
+|---|---|---|---|---|
+| A–B 0.9 | 1/1 | 1/1 | 2/2 | 0/1 |
+| B–C 0.9 | 0/1 | 0/1 | 2/2 | 0/1 |
+| A–B 0.9, C–D 0.85 | 0/2 | 0/1 | 2/2 | 1/1 |
+| A–B 0.5 | 0/0 | 0/1 | 1/2 | 0/1 |
+| A–B 0.9, C–D 0.5 | 1/1 | 1/1 | 0/2 | 0/1 |
+| none | 0/0 | 0/1 | 2/2 | 0/1 |
+
+**Gate.** The gate function does not change. `n_holdout` is the number of records and `n_units` is the number of units
+with a true link. The comparators are `no_link` and `exact_rule`. `no_link` never proposes a link. When `exact_rule` is
+the candidate, only `no_link` is left to beat, and the report carries the warning `rule_is_candidate`.
+
+**Report.** `scorer_version` is `4`. New fields: `n_cases` (Match only, else null), `n_distinct_unit_values` (the distinct
+values of `unit_fields` over records in units with a true link, Match only) and `n_prior_evaluations` (evaluations charged
+on this holdout before this one). `n_prior_evaluations` is outside the body of `report_id`. For Match, `sampling_unit` is
+`match_unit`, `increment.versus` is `exact_rule`, its bootstrap resamples units, `by_novelty` is null and
+`n_unscored_classes` is 0. A stored version 3 report still loads, and its `report_id` still checks.
+
 ### 1.3 Report
 
 ```python
@@ -270,6 +329,12 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first (every binding except the scorer hash), MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
 - **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
 
+- **REQ-007-47** `[M3 · S-M3-06]` The scorer MUST compute the Match metrics and automation counts of section 1.2a exactly as its worked example shows, with the same result for any order of cases, records and links.
+- **REQ-007-48** `[M3 · S-M3-06]` `accept_links` MUST be the only code that accepts a link, and `select_link_threshold` MUST choose the threshold on dev cases only.
+- **REQ-007-49** `[M3 · S-M3-06]` `eval.run` MUST score a Match run against `no_link` and `exact_rule`, and MUST refuse before the quota charge an artifact whose `output_kind` does not fit the task's shape.
+- **REQ-007-50** `[M3 · S-M3-06]` A Classify report MUST keep the metrics, increment and verdict it had in version 3, and a stored version 3 report MUST still load with a valid `report_id`.
+- **REQ-007-51** `[M3 · S-M3-06]` A report MUST state `n_prior_evaluations`, and a Match report MUST state `n_cases` and `n_distinct_unit_values`. No field may hold a record ID.
+
 ## 3 Acceptance
 
 - **AC-007-01** `[REQ-007-01]` `tests/scoring/test_boundary.py::test_req_007_01_only_evaluator_reads_holdout`
@@ -308,6 +373,12 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
 - **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
 - **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
+
+- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_match_metrics.py::test_req_007_47_worked_examples` and `::test_req_007_47_order_does_not_matter`
+- **AC-007-48** `[REQ-007-48]` `tests/backends/test_links.py::test_req_007_48_accept_and_threshold`
+- **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`
+- **AC-007-50** `[REQ-007-50]` `tests/scoring/test_report.py::test_req_007_50_version_3_report_loads`
+- **AC-007-51** `[REQ-007-51]` `tests/scoring/test_match_evaluator.py::test_req_007_51_report_counts`
 
 ## 4 Failure modes
 

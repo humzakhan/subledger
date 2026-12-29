@@ -11,12 +11,12 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | building | | |
-| S-M3-05 | Match task and import | building | | |
-| S-M3-06 | Match scorer | next | | |
-| S-M3-08 | Reranker trainer (CUDA) | next | | |
+| S-M3-05 | Match task and import | built, in review | `d604bc4` on its branch | 321 passed, 1 failed (a ladder list to update) |
+| S-M3-06 | Match scorer | building stage A; stage B waits for 01, 05 | | |
+| S-M3-08 | Reranker trainer (CUDA) | building | | |
 | S-M3-02 | Discovery, errors, reuse | waits for 01 | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
-| S-M3-07 | Match rule and features | waits for 02, 06 | | |
+| S-M3-07 | Match rule, features, reranker blocks | waits for 02, 06 | | |
 | S-M3-13 | Scorer hooks for chains | waits for 06 | | |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
 | S-M3-10 | Two-task chains | waits for 03, 07, 13 | | |
@@ -29,6 +29,11 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - 2026-12-28: the owner authorised the build, as many Claude agents as needed, and conventional commits in this repo.
 - Baseline before any code: 316 passed, 13 skipped on native Windows (`-m "not gpu and not slow and not e2e"`).
 - Nothing is pushed or merged to `main` without the owner's word.
+
+- S-M3-08 starts before S-M3-07. It builds the trainer only. Pair building from cases and the reranker blocks move to S-M3-07.
+- S-M3-06 has two stages, so its pure metrics are built while S-M3-01 and S-M3-05 run.
+- S-M3-05 found that a later import could put early records of a sealed holdout case into train. A Match task therefore takes one
+  import only. Later imports need record keys in the protected store, which no slice builds yet.
 
 ## Open for the owner
 
