@@ -1,6 +1,7 @@
 """Read `task.yaml` into a `TaskSpec` and collect every issue (SPEC-003 sections 1.4 and 1.5)."""
 
 from collections.abc import Iterator, Mapping
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -271,13 +272,32 @@ def _metric_issues(
     return issues
 
 
+def _dates_fit(split: SplitSpec) -> bool:
+    """Whether a split by date has both dates, in order, and nothing that contradicts them."""
+    dates = (split.dev_from or "", split.holdout_from or "")
+    try:
+        valid = all(date.fromisoformat(text).isoformat() == text for text in dates)
+    except ValueError:
+        return False
+    percents = {"train", "dev", "holdout"} & split.model_fields_set
+    return valid and dates[0] < dates[1] and split.method == "time" and not percents
+
+
 def _split_issues(value: JsonValue, input_schema: JsonValue) -> list[TaskSpecIssue]:
     split, bad = _partial(SplitSpec, value, {"train": 1, "dev": 1, "holdout": 1})
     properties = _mapping(_mapping(input_schema).get("properties"))
     issues: list[TaskSpecIssue] = []
     percents = (split.train, split.dev, split.holdout)
     percents_read = not bad & {"train", "dev", "holdout"}
-    if percents_read and (min(percents) < 1 or sum(percents) != 100):  # noqa: PLR2004 - percents
+    dated = "dev_from" in _mapping(value) or "holdout_from" in _mapping(value)
+    if dated:
+        if not bad & {"dev_from", "holdout_from"} and not _dates_fit(split):
+            message = (
+                "dev_from and holdout_from are two quoted YYYY-MM-DD dates, dev_from first, with "
+                "method time and no percents."
+            )
+            issues.append(_issue("/split", "bad_split", message))
+    elif percents_read and (min(percents) < 1 or sum(percents) != 100):  # noqa: PLR2004 - percents
         issues.append(_issue("/split", "bad_split", "Percents must be at least 1 and sum to 100."))
     if split.method == "time":
         field = _mapping(properties.get(split.time_field or ""))

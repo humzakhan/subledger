@@ -147,6 +147,33 @@ def test_req_003_16_split_percents_and_group_by(example: Spec, write_task: Write
     assert load_task_file(write_task(example)).split.method == "time"
 
 
+def test_req_003_28_split_by_date(example: Spec, write_task: WriteTask) -> None:
+    """Two ordered dates replace the percents of a `time` split, and nothing else changes."""
+    dates: dict[str, JsonValue] = {
+        "dev_from": "2026-02-01",
+        "holdout_from": "2026-06-01",
+        "time_field": "date",
+    }
+    for change in (
+        {"holdout_from": "2026-02-01"},
+        {"dev_from": "2026-2-1"},
+        {"dev_from": None},
+        {"train": 70},
+        {"method": "random", "allow_random": True},
+    ):
+        example["split"] = {**dates, **change}
+        assert _found(write_task(example)) == {("/split", "bad_split")}, change
+    example["split"] = {"holdout_from": "2026-06-01", "time_field": "date"}
+    assert _found(write_task(example)) == {("/split", "bad_split")}
+    example["split"] = dates
+    assert load_task_file(write_task(example)).split.holdout_from == "2026-06-01"
+
+    percents: dict[str, JsonValue] = {"train": 70, "dev": 15, "holdout": 15, "time_field": "date"}
+    example["split"] = percents
+    dumped = load_task_file(write_task(example)).split.model_dump(mode="json")
+    assert not {"dev_from", "holdout_from"} & set(dumped)  # so `spec_hash` is what it was
+
+
 def test_req_003_20_label_field_required_and_scored(example: Spec, write_task: WriteTask) -> None:
     """`scored_fields` is exactly the label field and nothing is ignored."""
     good = dict(_section(example, "metric"))

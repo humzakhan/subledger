@@ -4,6 +4,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
+from subledger.api.batch import RunBatchResult
 from subledger.api.features import hardware, jobs
 from subledger.api.models import (
     CommandCatalog,
@@ -26,6 +27,7 @@ from subledger.hardware.profile import HardwareProfile
 from subledger.jobs.models import JobRecord
 from subledger.planner import Plan
 from subledger.presets.listing import PresetList
+from subledger.scoring.compare import Comparison
 from subledger.scoring.models import Champion, Report
 from subledger.storage.project import ProjectConfig
 from subledger.taskspec.models import TaskSpec
@@ -51,6 +53,8 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "predict-result": PredictResult,
     "command-catalog": CommandCatalog,
     "run-start-result": RunStartResult,
+    "run-batch-result": RunBatchResult,
+    "comparison": Comparison,
     "doctor-report": DoctorReport,
     "project-info": ProjectInfo,
     "predict-summary": PredictSummary,

@@ -44,8 +44,9 @@ _TABLE = [
         "research",
         "run.start",
         "run start",
-        "task datasets backend? seed? rung? params? project?",
+        "task datasets backend? seed? rung? params? lookup_first? project?",
     ),
+    ("task_batch", "research", "run.batch", "run batch", "task datasets file project?"),
     ("eval_report", "research", "eval.report", "eval report", "run project?"),
     ("eval_run", "research", "eval.run", "eval run", "task run project?"),
     ("model_champion", "research", "model.champion", "model champion", "task project?"),
@@ -104,7 +105,13 @@ def test_req_013_26_forbidden_words_and_operations() -> None:
     names = [tool.name for tool in TOOLS]
     names += [field for tool in TOOLS for field in input_fields(tool)]
     assert [(n, w) for n in names for w in FORBIDDEN_WORDS if w in n.lower()] == []
-    assert {"approval.issue", "model.promote", "ledger.show", "data.import"} == EXCLUDED_OPERATIONS
+    assert {
+        "approval.issue",
+        "model.promote",
+        "ledger.show",
+        "data.import",
+        "eval.compare",
+    } == EXCLUDED_OPERATIONS
     assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS
 
 

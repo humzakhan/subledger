@@ -154,6 +154,7 @@ judges the result. The report carries `gate_inputs`, so `replay_gate` recomputes
 | Operation | Request | Response | Mutating | Costly | Errors |
 |---|---|---|---|---|---|
 | `eval.run` | `{task, run}` | `Report` (the CLI returns a `ReportRef` for a `local_only` task, SPEC-013 REQ-013-35) | yes (writes report, charges quota) | no | `E_HOLDOUT_NOT_LOCKED`, `E_HOLDOUT_QUOTA`, `E_RUN_NOT_FOUND`, `E_PRIVACY_REFUSED`, `E_VALIDATION`, `E_GATE_FAILED` (data = report) |
+| `eval.compare` (M1) | `{task, run, file, split: dev or holdout, label_column, accepted_column, mapping_file?}` | `Comparison`, totals only | yes (writes the comparison, charges quota for the holdout) | no | `E_APPROVAL_REQUIRED`, `E_HOLDOUT_QUOTA`, `E_RUN_NOT_FOUND`, `E_VALIDATION`, `E_GATE_FAILED` |
 | `eval.report` | `{run, format: json or md}` | stored report | no | no | `E_RUN_NOT_FOUND` |
 | `model.promote` | `{task, run}` | `Champion` | yes | no | `E_GATE_FAILED`, `E_GATE_EVIDENCE_NOT_REAL`, `E_APPROVAL_REQUIRED` |
 | `model.champion` (M1) | `{task}` | `Champion` or none | no | no | none |
@@ -269,6 +270,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-44** `[M1 · S-M1-05]` With `SUBLEDGER_AGENT=1`, `promote` MUST refuse with `E_APPROVAL_REQUIRED` even when a console opens. Row 5 of the M0 precedence table (REQ-007-33) is replaced by the M1 promotion of REQ-007-35.
 - **REQ-007-45** `[M1 · S-M1-05]` `predict run` without `--run` MUST use the champion, MUST verify the receipt of REQ-007-39 first (every binding except the scorer hash), MUST return `E_CHAMPION_NOT_FOUND` when there is none, and MUST send every output that fails a check or falls below the threshold to review.
 - **REQ-007-46** `[M1 · S-M1-01]` `Lineage` and `ArtifactManifest` MUST each have the fields `library_versions` (name to version), `gpu_name`, `driver_version` and `seeds` (name to integer), with empty or `None` defaults so that an M0 artifact still loads.
+- **REQ-007-47** `[M1 · S-M1-05]` `eval.compare` MUST score a finished run and the answers of another model on every row of one split (`dev` or `holdout`) and return a `Comparison`: exact counts of accuracy, coverage and accuracy among filed rows for both, the same for repeat and new payees when each group has `gate.min_units` payees, and the paired unit-bootstrap difference of REQ-007-38. `beats_reference` MUST be true only when the run files more rows and its accuracy among filed rows is not lower, decided on integers. It is a statement about these rows: the interval, not `beats_reference`, says how sure it is, and it is no gate and never enters a report. Trigger: the first model to replace.
+- **REQ-007-48** `[M1 · S-M1-05]` A comparison on the holdout MUST require the run's recorded report from the current scorer, MUST charge one holdout evaluation before a holdout row is read, MUST use the answers that `eval.run` stored, and MUST refuse with `E_VALIDATION` a file that leaves any row of the split unanswered, without saying which. `Comparison` and `runs/<run_id>/comparison_<split>.json` MUST hold no row, row id or class name. Only `scoring/evaluator.py` MUST call `holdout_read_predictions`, and only `scoring/compare.py` MUST import `holdout_evidence`.
 
 ## 3 Acceptance
 
@@ -308,6 +311,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
 - **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
 - **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
+- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_compare.py::test_req_007_47_beats_reference_rule`
+- **AC-007-48** `[REQ-007-48]` `tests/scoring/test_compare.py::test_req_007_48_comparison_guards`
 
 ## 4 Failure modes
 

@@ -44,10 +44,11 @@ FEATURE = Feature(
         command(
             "data carve",
             "data.carve",
-            "Import the first CSV or Parquet file of a task, split it and lock the holdout. A "
-            "person must run this before any agent has seen the source file; an agent rehearses "
-            "with --provenance synthetic only. The source file is moved into the protected store. "
-            "Needs a project and a task. Returns the dataset id (ds_...) and the isolation tier.",
+            "Import the first CSV, JSON Lines or Parquet file of a task, split it and lock the "
+            "holdout. A person must run this before any agent has seen the source file; an agent "
+            "rehearses with --provenance synthetic only. The source file is moved into the "
+            "protected store. Needs a project and a task. Returns the dataset id (ds_...) and the "
+            "isolation tier.",
             "import-result",
             args=(
                 argument("FILE", "path", "The source file. Omit with --resume.", required=False),
@@ -68,9 +69,9 @@ FEATURE = Feature(
         command(
             "data import",
             "data.import",
-            "Add a later CSV or Parquet file to a task whose holdout is locked. A person runs "
-            "this. Rows that the frozen split sends to the holdout are dropped. Returns the "
-            "dataset id (ds_...).",
+            "Add a later CSV, JSON Lines or Parquet file to a task whose holdout is locked. A "
+            "person runs this. Rows that the frozen split sends to the holdout are dropped. "
+            "Returns the dataset id (ds_...).",
             "import-result",
             args=(
                 argument("FILE", "path", "The source file."),
@@ -97,7 +98,7 @@ FEATURE = Feature(
             args=(
                 TASK_OPTION,
                 option("--dataset", "str", "Dataset id (ds_...)."),
-                option("--file", "path", "A CSV or Parquet source file."),
+                option("--file", "path", "A CSV, JSON Lines or Parquet source file."),
                 option("--mapping-file", "path", "YAML or JSON file that maps columns to fields."),
             ),
             errors=(6, 8),

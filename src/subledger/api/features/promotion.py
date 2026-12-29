@@ -1,4 +1,4 @@
-"""Scoring and the champion: `eval run`, `model promote`, `model champion`, `predict run`."""
+"""Scoring and the champion: the `eval`, `model` and `predict` commands that use a run."""
 
 from collections.abc import Sequence
 
@@ -8,6 +8,7 @@ from subledger.api.features.common import (
     TASK_OPTION,
     Feature,
     Operation,
+    argument,
     command,
     operation,
     option,
@@ -15,12 +16,14 @@ from subledger.api.features.common import (
 )
 from subledger.api.models import (
     CommandSpec,
+    EvalCompareRequest,
     EvalOutput,
     EvalRunRequest,
     ModelPromoteRequest,
     PredictOutput,
 )
 from subledger.api.schemas import MONEY_HINT
+from subledger.scoring.compare import Comparison
 from subledger.scoring.models import Champion
 
 __all__ = ["FEATURE"]
@@ -29,6 +32,9 @@ __all__ = ["FEATURE"]
 def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation], ...]:
     return (
         operation("eval.run", EvalRunRequest, EvalOutput, evaluation.run_eval, mutating=True),
+        operation(
+            "eval.compare", EvalCompareRequest, Comparison, evaluation.compare_eval, mutating=True
+        ),
         operation(
             "model.promote", ModelPromoteRequest, Champion, model.promote_model, mutating=True
         ),
@@ -56,6 +62,39 @@ FEATURE = Feature(
             args=(TASK_OPTION, RUN_OPTION),
             mutating=True,
             errors=(4, 8),
+        ),
+        command(
+            "eval compare",
+            "eval.compare",
+            "Compare a finished run with another model on the same rows. A person runs this. FILE "
+            "holds the rows of the carve, with the other model's label and whether it would file "
+            "the row unreviewed. Returns totals only. --split holdout needs `eval run` first and "
+            "uses one more holdout evaluation.",
+            "comparison",
+            args=(
+                argument("FILE", "path", "The source rows with the other model's two columns."),
+                TASK_OPTION,
+                RUN_OPTION,
+                option(
+                    "--split",
+                    "choice",
+                    "The rows to compare on.",
+                    required=True,
+                    choices=["dev", "holdout"],
+                ),
+                option(
+                    "--label-column", "str", "Column with the other model's label.", required=True
+                ),
+                option(
+                    "--accepted-column",
+                    "str",
+                    "Column with true where the other model files the row, else false.",
+                    required=True,
+                ),
+                option("--mapping-file", "path", "The mapping file of the carve."),
+            ),
+            mutating=True,
+            errors=(3, 4, 6, 7, 8),
         ),
         command(
             "model promote",

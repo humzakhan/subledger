@@ -56,7 +56,7 @@ and column `currency` for the currency.
 ```python
 class ImportRequest(BaseModel):
     task: str
-    file: Path                                 # .csv (UTF-8, header row, BOM allowed) or .parquet
+    file: Path                                 # .csv (UTF-8, header row, BOM allowed), .jsonl (M1, REQ-006-33) or .parquet
                                                # CSV is read as RFC 4180, every field a string: the header is the first line,
                                                # spaces are data, and a row with a different field count fails the file (M1, REQ-006-28)
     provenance: Literal["real", "synthetic"]   # required, no default
@@ -109,6 +109,7 @@ def time_cutoffs(dates_sorted: Sequence[str], split: SplitSpec) -> tuple[str, st
     # dates_sorted: ISO YYYY-MM-DD strings, ascending, n = len(dates). A row whose date does not parse is
     # quarantined `schema_invalid` before this point, so every date here is valid.
     # k_h = max(1, n*holdout//100); k_d = max(1, n*dev//100)
+    # With split.dev_from and split.holdout_from (M1, REQ-006-34) those two dates are the cuts and no count is used.
     # holdout_cut = dates[n - k_h]; dev_cut = dates[n - k_h - k_d]  (an index below 0 is E_HOLDOUT_TOO_SMALL, partition_empty)
     # holdout: date >= holdout_cut ; dev: dev_cut <= date < holdout_cut ; train: date < dev_cut
 ```
@@ -233,7 +234,7 @@ no command reads it: a person handles it by hand.
 
 ## 2 Requirements
 
-- **REQ-006-01** `[M0 · S-M0-04]` `data.carve` MUST accept a UTF-8 CSV with a header row (BOM allowed) and a Parquet file, and MUST fail with `E_VALIDATION` for any other format or a CSV with no header.
+- **REQ-006-01** `[M0 · S-M0-04]` `data.carve` MUST accept a UTF-8 CSV with a header row (BOM allowed) and a Parquet file, and MUST fail with `E_VALIDATION` for any other format or a CSV with no header. JSON Lines is accepted from M1 (REQ-006-33).
 - **REQ-006-02** `[M0 · S-M0-04]` With no mapping, `data.carve` MUST use same-name columns; when a mapped or default column is missing it MUST fail with `E_VALIDATION` naming every missing column and write nothing; and it MUST fail with `E_VALIDATION` (`mapping_target_leak`) when any source column is mapped both to an input property and to a label property, so a target cannot double as an input.
 - **REQ-006-03** `[M0 · S-M0-04]` `data.carve` MUST validate each row's input and label against `input_schema` and `output_schema` and quarantine a failing row with reason `schema_invalid`, and a quarantine file and every message MUST hold only counts, column names and reason codes.
 - **REQ-006-04** `[M0 · S-M0-04]` `data.carve` MUST parse Money text with `parse_amount`, MUST quarantine an unparsable amount as `amount_unparsable`, and MUST fail with `E_MONEY_FLOAT` when a Parquet money column has a float type.
@@ -264,6 +265,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-006-26** `[M1 · S-M1-04]` `data.correct` (MCP `submit_correction`) MUST take a `row_id`, MUST apply the correction (a row that keeps the split and provenance of its source row; the post-lock exclusion rule of REQ-006-15 is not re-applied to it) only when that ID is a train or dev row already visible to the agent, MUST queue every other ID for a person without applying it, MUST decide which from the visible rows alone without reading the protected store, MUST never write to the protected store, and MUST return the same response in both cases, and MUST make an applied correction supersede its source row in `select_rows` (latest correction wins, never counted as a label conflict); the test MUST submit the same correction over neighbouring holdouts and find all observable agent state identical: `data profile` counts, `dataset_hash`, visible rows and the tool response.
 - **REQ-006-27** `[M1 · S-M1-04]` `data.profile` on a source file before carve MUST return only the row count, field names, per-field empty counts, label coverage, the number of classes and a balance band (`balanced`, `skewed`, `very_skewed`), with no class name, per-class count or row value. The band compares the largest class count with the smallest over labelled rows: `very_skewed` when there are fewer than two classes or the largest is at least 10 times the smallest, else `skewed` when it is at least 3 times, else `balanced`. After carve, per-class counts cover train and dev only (REQ-006-20).
 - **REQ-006-28** `[M1 · S-M1-04]` `data.import` MUST read a CSV file as RFC 4180 with every field a string: the header MUST be the first non-blank line, so a title line above it fails the file; spaces and quotes outside a quoted field MUST be kept as data (`1, "x"` reads as ` "x"`); a quote that ends a quoted field followed by more text (`"x"y`) MUST be read as one field (`xy`); and a row whose field count differs from the header (a trailing comma on data rows only, for example) MUST fail the file with `E_VALIDATION`, a message that names the data row number (counting data records after the header, so not the file line) and both field counts, and no row text.
+- **REQ-006-33** `[M1 · S-M1-04]` `data.carve`, `data.import` and `data.profile` MUST read a `.jsonl` file as UTF-8 JSON Lines (BOM allowed): one object per line, blank lines skipped, the columns are the union of the keys and a key that a line leaves out is an empty cell. A line that is not one object, repeats a key or holds `NaN` or `Infinity`, and a file with no row, MUST fail with `E_VALIDATION` naming the line number and no value. A money column that holds a JSON number with a fraction or exponent MUST fail with `E_MONEY_FLOAT`, and a row with an array or object in a mapped column MUST be quarantined as `schema_invalid`. Trigger: the first real export kept as JSON Lines. (REQ-006-29 to REQ-006-32 are reserved by an unmerged plan.)
+- **REQ-006-34** `[M1 · S-M1-04]` A carve of a task with `split.dev_from` and `split.holdout_from` (REQ-003-28) MUST put a row dated on or after `holdout_from` in the holdout, else on or after `dev_from` in dev, else in train, whatever the row counts, MUST still apply the usable-partition rules, and MUST freeze those dates as the cutoffs that a later import uses.
 
 ## 3 Acceptance
 
@@ -291,6 +294,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-006-26** `[REQ-006-26]` `tests/data/test_correct.py::test_req_006_26_correction_never_reveals_holdout`, `tests/data/test_correct.py::test_req_006_26_torn_append_does_not_block`
 - **AC-006-27** `[REQ-006-27]` `tests/data/test_profile.py::test_req_006_27_precarve_profile_is_aggregate_only`
 - **AC-006-28** `[REQ-006-28]` `tests/data/test_import.py::test_req_006_28_csv_reading_rule`
+- **AC-006-33** `[REQ-006-33]` `tests/data/test_import.py::test_req_006_33_json_lines`
+- **AC-006-34** `[REQ-006-34]` `tests/data/test_split.py::test_req_006_34_split_by_date`
 
 ## 4 Failure modes
 

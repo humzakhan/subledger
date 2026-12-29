@@ -5,7 +5,7 @@ read, score, files. Nothing is released before the charge.
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,9 +56,19 @@ from subledger.taskspec.models import GateSpec, TaskSpec
 if TYPE_CHECKING:
     from subledger.backends.base import Predictor
     from subledger.storage.project import Project
+    from subledger.storage.protected import ProtectedStore
     from subledger.storage.records import FrozenControls, HoldoutRow, HoldoutState
 
-__all__ = ["eval_run"]
+__all__ = [
+    "Evidence",
+    "EvidenceRow",
+    "Ready",
+    "eval_run",
+    "holdout_evidence",
+    "payee_unit",
+    "ready_run",
+    "train_payee_keys",
+]
 
 
 class _RunConfig(BaseModel):
@@ -83,6 +93,45 @@ class _Shape(BaseModel):
     label_field: str
     labels: list[str]
     payee_field: str
+
+
+@dataclass(frozen=True, slots=True)
+class Ready:
+    """A run that may be scored: the lock, the binding and the frozen spec were checked."""
+
+    record: RunRecord
+    config: _RunConfig
+    shape: _Shape
+    frozen: "FrozenControls"
+    state: "HoldoutState"
+    charge: Charge
+
+    @property
+    def gate(self) -> GateSpec:
+        return GateSpec.model_validate(self.frozen.gate)
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceRow:
+    row_id: str
+    truth: str
+    unit: str
+
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    """The rows of one split with a run's answers. It never leaves `subledger.scoring`."""
+
+    run_id: str
+    task: str
+    split: Literal["dev", "holdout"]
+    kind: Literal["dev", "smoke", "real"]
+    rows: list[EvidenceRow]
+    scored: Scored  # the serving rung, in row order
+    labels: list[str]
+    train_keys: frozenset[str]
+    seed: int
+    min_units: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +175,7 @@ def _load_rungs(run_dir: Path, serving: str, load: "Callable[[Path], Predictor]"
     return rungs
 
 
-def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
+def train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
     """Return the payee keys seen in train, to split the increment into repeat and new."""
     import duckdb  # noqa: PLC0415 - heavy, loaded only when needed
 
@@ -141,9 +190,14 @@ def _train_payee_keys(run_dir: Path, payee_field: str) -> frozenset[str]:
     return frozenset(key for key in keys if key)
 
 
-def _key(values: dict[str, JsonValue], payee_field: str) -> str:
+def _key(values: Mapping[str, JsonValue], payee_field: str) -> str:
     text = values.get(payee_field)
     return payee_key(text) if isinstance(text, str) else ""
+
+
+def payee_unit(row_id: str, values: Mapping[str, JsonValue], payee_field: str) -> str:
+    """The payee key of a row. An empty key is its own unit; keys hold no ":", so they differ."""
+    return _key(values, payee_field) or f"row:{row_id}"
 
 
 def _predict(
@@ -173,8 +227,7 @@ def _score(
     gate = GateSpec.model_validate(frozen.gate)
     truths = [str(row.label.get(shape.label_field)) for row in rows]
     keys = [_key(row.input, shape.payee_field) for row in rows]
-    # An empty key is its own unit; keys hold no ":" so the two kinds cannot collide.
-    units = [key or f"row:{row.row_id}" for key, row in zip(keys, rows, strict=True)]
+    units = [payee_unit(row.row_id, row.input, shape.payee_field) for row in rows]
     repeat = [key in inputs.train_keys for key in keys]
     n_units = len(set(units))
     seed = bootstrap_seed(inputs.charge.holdout_hash)
@@ -296,20 +349,8 @@ def _outcome(report: Report) -> OpResult[Report]:
     raise ScoringFailure([error], data=report, run_id=report.run_id, warnings=warnings)
 
 
-def eval_run(
-    project: "Project",
-    task: str,
-    run_id: str,
-    *,
-    clock: Callable[[], datetime] | None = None,
-    load: "Callable[[Path], Predictor] | None" = None,
-) -> OpResult[Report]:
-    """Score a run on the holdout and write `metrics.json`, `report.json` and `report.md`.
-
-    A passed gate returns the report, with its warnings. A failed gate raises `ScoringFailure`
-    with `E_GATE_FAILED`, the report as `data` and the same warnings. Other refusals raise
-    `SubledgerError`.
-    """
+def ready_run(project: "Project", task: str, run_id: str) -> Ready:
+    """Check everything that needs no holdout row and no artifact. It charges nothing."""
     record = RunStore(project).get(run_id)
     store = project.protected()
     state = store.holdout_state(task)
@@ -328,30 +369,106 @@ def eval_run(
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "gate changed since lock")
     if config.task_spec_hash != frozen.spec_hash:
         raise SubledgerError(ErrorCode.E_GATE_FAILED, "run trained under another spec")
-
     charge = Charge(task, run_id, frozen.spec_hash, holdout_hash, scorer_hash())
+    return Ready(record, config, _Shape.model_validate(spec.shape_config), frozen, state, charge)
+
+
+def _stored_scores(store: "ProtectedStore", ready: Ready, rows: "list[HoldoutRow]") -> Scored:
+    """The serving rung's answers as `eval_run` stored them, in the order of `rows`."""
+    rung = ready.config.serving_rung
+    stored = {
+        str(item["row_id"]): item
+        for item in store.holdout_read_predictions(ready.charge.task, ready.charge.run_id)
+        if item["rung"] == rung
+    }
+    if stored.keys() != {row.row_id for row in rows}:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The stored predictions are not complete.")
+    answers = [stored[row.row_id] for row in rows]
+    labels = [None if answer["label"] is None else str(answer["label"]) for answer in answers]
+    return Scored(rung, None, labels, [answer["accepted"] is True for answer in answers])
+
+
+def holdout_evidence(
+    project: "Project", ready: Ready, *, clock: Callable[[], datetime] | None = None
+) -> Evidence:
+    """Charge one evaluation, then read the holdout and the answers that `eval_run` stored."""
+    store, charge, shape = project.protected(), ready.charge, ready.shape
+    recorded = recorded_report_id(store, charge)
+    if recorded is None or _stored(project, charge, recorded) is None:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION,
+            "The run has no report from this scorer.",
+            "Run `eval run` for it first.",
+        )
+    train_keys = train_payee_keys(ready.record.run_dir, shape.payee_field)
+    charge_quota(store, charge, utc_now_iso(clock or (lambda: datetime.now(UTC))))
+    try:
+        rows = sorted(store.holdout_read(charge.task), key=lambda row: row.row_id)
+        return Evidence(
+            run_id=charge.run_id,
+            task=charge.task,
+            split="holdout",
+            kind="smoke" if any(row.provenance == "synthetic" for row in rows) else "real",
+            rows=[
+                EvidenceRow(
+                    row.row_id,
+                    str(row.label.get(shape.label_field)),
+                    payee_unit(row.row_id, row.input, shape.payee_field),
+                )
+                for row in rows
+            ],
+            scored=_stored_scores(store, ready, rows),
+            labels=shape.labels,
+            train_keys=train_keys,
+            seed=bootstrap_seed(charge.holdout_hash),
+            min_units=ready.gate.min_units,
+        )
+    except SubledgerError:
+        raise
+    except Exception:  # noqa: BLE001 - as in `eval_run`: no row text may leave
+        raise SubledgerError(
+            ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
+        ) from None
+
+
+def eval_run(
+    project: "Project",
+    task: str,
+    run_id: str,
+    *,
+    clock: Callable[[], datetime] | None = None,
+    load: "Callable[[Path], Predictor] | None" = None,
+) -> OpResult[Report]:
+    """Score a run on the holdout and write `metrics.json`, `report.json` and `report.md`.
+
+    A passed gate returns the report, with its warnings. A failed gate raises `ScoringFailure`
+    with `E_GATE_FAILED`, the report as `data` and the same warnings. Other refusals raise
+    `SubledgerError`.
+    """
+    ready = ready_run(project, task, run_id)
+    record, config, shape, charge = ready.record, ready.config, ready.shape, ready.charge
+    store = project.protected()
     recorded = recorded_report_id(store, charge)
     if recorded is not None:
         stored = _stored(project, charge, recorded)
         if stored is not None:
             return _outcome(stored)
 
-    shape = _Shape.model_validate(spec.shape_config)
     inputs = _Inputs(
         record=record,
         config=config,
         shape=shape,
-        frozen=frozen,
-        state=state,
+        frozen=ready.frozen,
+        state=ready.state,
         charge=charge,
         rungs=_load_rungs(record.run_dir, config.serving_rung, load or load_predictor),
         tier=tier.stamp(
             tier.host_facts(),
             agent_user=store.agent_user(),
             store_root=store.root,
-            carve_state=state.carve_state,
+            carve_state=ready.state.carve_state,
         ),
-        train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
+        train_keys=train_payee_keys(record.run_dir, shape.payee_field),
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
     seq = charge_quota(store, charge, now)

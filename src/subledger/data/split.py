@@ -27,7 +27,9 @@ def partition(b: int, split: SplitSpec) -> Partition:
 
 
 def time_cutoffs(dates_sorted: Sequence[str], split: SplitSpec) -> tuple[str, str]:
-    """Return `(holdout_cut, dev_cut)` from ascending ISO dates."""
+    """Return `(holdout_cut, dev_cut)`: the dates of the task, else from ascending ISO dates."""
+    if split.holdout_from is not None and split.dev_from is not None:
+        return split.holdout_from, split.dev_from
     n = len(dates_sorted)
     k_h = max(1, n * split.holdout // 100)
     k_d = max(1, n * split.dev // 100)

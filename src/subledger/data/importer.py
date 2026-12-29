@@ -19,6 +19,7 @@ from subledger.core.money import parse_amount
 from subledger.core.types import JsonValue
 from subledger.data.csv_bytes import CsvError, read_csv_bytes
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
+from subledger.data.jsonl_bytes import JsonlError, read_jsonl_bytes
 from subledger.data.mapping import check_mapping, default_mapping, properties_of
 from subledger.data.models import ImportMapping, MoneySource
 from subledger.storage.parquet import ParquetError, read_parquet
@@ -81,8 +82,17 @@ def _read_parquet(content: bytes) -> SourceTable:
     return SourceTable(table.columns, table.float_columns, table.rows)
 
 
+def _read_jsonl(content: bytes) -> SourceTable:
+    try:
+        columns, rows = read_jsonl_bytes(content)
+    except JsonlError as err:
+        raise _invalid(str(err)) from err
+    floats = {name for row in rows for name, value in row.items() if isinstance(value, float)}
+    return SourceTable(columns, frozenset(floats), rows)
+
+
 def read_source(path: Path) -> SourceTable:
-    """Read a `.csv` or `.parquet` file. Any other suffix is `E_VALIDATION`."""
+    """Read a `.csv`, `.jsonl` or `.parquet` file. Any other suffix is `E_VALIDATION`."""
     if not path.is_file():
         raise _invalid("The source file does not exist.")
     return read_source_bytes(path.read_bytes(), path.suffix.lower())
@@ -92,9 +102,11 @@ def read_source_bytes(content: bytes, suffix: str) -> SourceTable:
     """Parse bytes that were already opened, in memory: no copy of them is written."""
     if suffix == ".csv":
         return _read_csv(content)
+    if suffix == ".jsonl":
+        return _read_jsonl(content)
     if suffix == ".parquet":
         return _read_parquet(content)
-    raise _invalid("The source file must be .csv or .parquet.")
+    raise _invalid("The source file must be .csv, .jsonl or .parquet.")
 
 
 def read_caller_bytes(path: Path, project: Project) -> bytes:
@@ -223,6 +235,16 @@ def _inputs(
     return found, unparsable
 
 
+def _mapped_columns(mapping: ImportMapping) -> set[str]:
+    columns = set(mapping.labels.values())
+    for source in mapping.inputs.values():
+        if isinstance(source, MoneySource):
+            columns |= {source.amount_column, source.currency_column or source.amount_column}
+        else:
+            columns.add(source)
+    return columns
+
+
 def _label_rejections(spec: TaskSpec, items: list[CheckItem]) -> dict[int, Quarantined]:
     """Run the task's `label` checks over all the rows at once, by source row number."""
     checked, _ = run_checks(spec, Target.LABEL, items, {})
@@ -235,6 +257,25 @@ def _label_rejections(spec: TaskSpec, items: list[CheckItem]) -> dict[int, Quara
                 rejected[number] = Quarantined(number, result.code, field)
                 break
     return rejected
+
+
+def _distinct(
+    accepted: list[DatasetRecord], quarantine: list[Quarantined]
+) -> tuple[list[DatasetRecord], int]:
+    """Drop and count exact duplicates. Quarantine every row of an input with two labels."""
+    labels_of: dict[str, set[str]] = {}
+    for record in accepted:
+        labels_of.setdefault(record.input_hash, set()).add(record.label_hash)
+    records: dict[str, DatasetRecord] = {}
+    n_duplicates = 0
+    for record in accepted:
+        if len(labels_of[record.input_hash]) > 1:
+            quarantine.append(Quarantined(record.source_row, "label_conflict", None))
+        elif record.row_id in records:
+            n_duplicates += 1
+        else:
+            records[record.row_id] = record
+    return list(records.values()), n_duplicates
 
 
 def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | None) -> Validated:
@@ -256,7 +297,11 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
 
     parsed: list[CheckItem] = []  # the rows that fit `input_schema`
     quarantine: list[Quarantined] = []
+    mapped = _mapped_columns(chosen)
     for number, row in enumerate(table.rows, start=1):
+        if any(isinstance(row[name], list | dict) for name in mapped):  # never read as text
+            quarantine.append(Quarantined(number, "schema_invalid", None))
+            continue
         input_obj, unparsable = _inputs(row, chosen, input_properties, required_names)
         if unparsable is not None:
             quarantine.append(Quarantined(number, "amount_unparsable", unparsable))
@@ -290,17 +335,6 @@ def validate_rows(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | N
             continue
         accepted.append(record)
 
-    labels_of: dict[str, set[str]] = {}
-    for record in accepted:
-        labels_of.setdefault(record.input_hash, set()).add(record.label_hash)
-    records: dict[str, DatasetRecord] = {}
-    n_duplicates = 0
-    for record in accepted:
-        if len(labels_of[record.input_hash]) > 1:
-            quarantine.append(Quarantined(record.source_row, "label_conflict", None))
-        elif record.row_id in records:
-            n_duplicates += 1
-        else:
-            records[record.row_id] = record
+    records, n_duplicates = _distinct(accepted, quarantine)
     quarantine.sort(key=lambda item: item.source_row)
-    return Validated(list(records.values()), quarantine, unmapped, len(table.rows), n_duplicates)
+    return Validated(records, quarantine, unmapped, len(table.rows), n_duplicates)

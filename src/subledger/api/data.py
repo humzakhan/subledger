@@ -83,7 +83,7 @@ class ProfileResult(RootModel[DatasetProfile | SourceProfile]):
     """What `data.profile` returns: of a dataset, or of a source file."""
 
 
-def _mapping(path: Path | None, project: Project) -> ImportMapping | None:
+def read_mapping(path: Path | None, project: Project) -> ImportMapping | None:
     if path is None:
         return None
     try:
@@ -113,7 +113,7 @@ def carve_data(request: DataCarveRequest) -> OpResult[BaseModel]:
             file=request.file or Path(),  # ignored with `resume`
             content=content,
             provenance=request.provenance,
-            mapping=_mapping(request.mapping_file, project),
+            mapping=read_mapping(request.mapping_file, project),
             resume=request.resume,
         ),
         scorer_hash=scorer_hash(),
@@ -134,7 +134,7 @@ def import_data(request: DataImportRequest) -> OpResult[BaseModel]:
             task=spec.name,
             file=request.file,
             provenance=request.provenance,
-            mapping=_mapping(request.mapping_file, project),
+            mapping=read_mapping(request.mapping_file, project),
             strict=request.strict,
         ),
     )
@@ -155,7 +155,7 @@ def profile_data(request: DataProfileRequest) -> OpResult[BaseModel]:
         message = "Give a dataset or a source file, not both."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     if request.file is not None:
-        mapping = _mapping(request.mapping_file, project)
+        mapping = read_mapping(request.mapping_file, project)
         return OpResult[BaseModel](data=profile_source(project, spec, request.file, mapping))
     privacy_class = spec.privacy.privacy_class
     # A class relaxed in task.yaml after the carve is refused, not believed.
