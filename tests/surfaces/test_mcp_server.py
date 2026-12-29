@@ -43,6 +43,7 @@ _RESEARCH = [
     "pipeline_check",
     "pipeline_run",
     "pipeline_show",
+    "pipeline_cancel",
     "commands",
     "schema",
     "doctor",

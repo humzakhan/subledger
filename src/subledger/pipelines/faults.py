@@ -38,6 +38,9 @@ def pointer_of(*path: object) -> str:
     return "/" + "/".join(_shown(part) for part in path)
 
 
+_MAX_FAULTS: Final = 50  # returned to the caller
+
+
 class Faults:
     def __init__(self) -> None:
         self.items: list[ErrorItem] = []
@@ -77,8 +80,8 @@ class Faults:
         """
         if not self.items:
             return
-        items = self.items
-        if any(item.code is not ErrorCode.E_PRIVACY_REFUSED for item in items):
+        items = self.items[:_MAX_FAULTS]
+        if any(item.code is not ErrorCode.E_PRIVACY_REFUSED for item in self.items):
             code = ErrorCode.E_PIPELINE_INVALID
             items = [item.model_copy(update={"code": code}) for item in items]
         raise OpFailure(items)

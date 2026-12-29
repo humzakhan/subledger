@@ -33,6 +33,7 @@ _TABLE = {
     ("pipeline", "check"): ("pipeline.check", False, False),
     ("pipeline", "run"): ("pipeline.run", True, False),
     ("pipeline", "show"): ("pipeline.show", False, False),
+    ("pipeline", "cancel"): ("pipeline.cancel", True, False),
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
     ("doctor",): ("meta.doctor", False, False),

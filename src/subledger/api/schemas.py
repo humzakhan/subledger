@@ -17,7 +17,11 @@ from subledger.api.models import (
     RunStartResult,
     TaskNewResult,
 )
-from subledger.api.pipelines import PipelinePlanResult
+from subledger.api.pipelines import (
+    PipelineCancelResult,
+    PipelinePlanResult,
+    PipelineStateResult,
+)
 from subledger.api.replay import ReplayReport
 from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
@@ -28,7 +32,7 @@ from subledger.data.profile import DatasetProfile, SourceProfile
 from subledger.hardware.profile import HardwareProfile
 from subledger.improve.models import Improve
 from subledger.jobs.models import JobRecord
-from subledger.pipelines.reports import BlockListResult, BlockShowResult, PipelineShowResult
+from subledger.pipelines.reports import BlockListResult, BlockShowResult
 from subledger.planner import Plan
 from subledger.presets.listing import PresetList
 from subledger.scoring.compare import Comparison
@@ -60,7 +64,8 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "block-list-result": BlockListResult,
     "block-show-result": BlockShowResult,
     "pipeline-check-result": PipelinePlanResult,
-    "pipeline-show-result": PipelineShowResult,
+    "pipeline-show-result": PipelineStateResult,
+    "pipeline-cancel-result": PipelineCancelResult,
     "run-batch-result": RunBatchResult,
     "replay-report": ReplayReport,
     "improve": Improve,

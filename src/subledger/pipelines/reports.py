@@ -58,7 +58,7 @@ class BlockShowResult(BlockLine):
 class StepState(BaseModel):
     step: str
     uses: str
-    state: str  # "done", "failed" or "not_run"
+    state: str  # "queued", "running", "done", "failed", "cancelled", "lost" or "not_run"
     reused: bool
     reused_from: str | None  # the run the outputs were copied from
     outputs: dict[str, JsonValue]  # port name to file hash

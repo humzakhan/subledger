@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from subledger.core.ids import canonical_json, content_id
 from subledger.core.types import JsonValue
+from subledger.pipelines.builtin.train import TRAIN_METHODS
 from subledger.pipelines.faults import Faults, kind_of
 from subledger.pipelines.rules import Node, check_fitted_rows, check_served_steps
 from subledger.pipelines.types import (
@@ -46,10 +47,9 @@ _PIPELINE_NAME: Final = re.compile(r"[a-z][a-z0-9_-]{0,62}")
 _TASK_KEYS: Final = frozenset({"gate", "metric", "privacy", "limits", "split", "checks"})
 _TOP_KEYS: Final = frozenset({"pipeline_version", "name", "task", "seed", "steps"})
 _STEP_KEYS: Final = frozenset({"uses", "in", "config"})
-# A training step leaves its model in `artifacts/<step>`, so it cannot take these folder names.
-_RESERVED: Final = frozenset(
-    {*COMPARATORS, *MATCH_COMPARATORS, "tfidf_logreg", "pair_logreg", "pair_reranker", "chain"}
-)
+# A step that gives a model leaves it in `artifacts/<step>`. These folders are written by others:
+# the comparators, the folder each job fetches into, and the chain. They are also the scored rungs.
+_RESERVED: Final = frozenset({*COMPARATORS, *MATCH_COMPARATORS, *TRAIN_METHODS, "chain"})
 _ANSWERS: Final = (PREDICTIONS, LINKS)  # what a chain answers with: a Classify or a Match table
 _DEFAULT_SEED: Final = 1337
 # A step name becomes a folder, and Windows keeps these names for devices. Refused everywhere,

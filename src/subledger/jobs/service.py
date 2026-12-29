@@ -50,6 +50,7 @@ __all__ = [
     "BackendLoader",
     "cancel_job",
     "follow_events",
+    "is_stale",
     "list_jobs",
     "refresh",
     "submit_job",
@@ -189,12 +190,16 @@ def _end_worker(job: store.Job, record: JobRecord, grace_seconds: float) -> None
         )
 
 
-def _is_lost(job: store.Job, record: JobRecord, at: datetime) -> bool:
-    """True when the heartbeat is stale, or was never written long after the submission."""
-    beat = store.heartbeat_time(job)
+def is_stale(beat: datetime | None, started: datetime, at: datetime) -> bool:
+    """The lost rule of SPEC-008: the heartbeat is stale, or was never written long after the
+    start."""
     if beat is None:
-        return at - datetime.fromisoformat(record.created_at) > _START_GRACE
+        return at - started > _START_GRACE
     return at - beat > _STALE_AFTER
+
+
+def _is_lost(job: store.Job, record: JobRecord, at: datetime) -> bool:
+    return is_stale(store.heartbeat_time(job), datetime.fromisoformat(record.created_at), at)
 
 
 def refresh(

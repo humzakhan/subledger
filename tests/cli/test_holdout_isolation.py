@@ -80,6 +80,7 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("block", "list"): [],
         ("block", "show"): ["fit.threshold@1"],
         ("pipeline", "show"): ["--run", run_id],
+        ("pipeline", "cancel"): ["--run", run_id],
         ("pipeline", "check"): ["--file", str(tmp_path / "pipeline.yaml")],
         ("pipeline", "run"): ["--file", str(tmp_path / "pipeline.yaml")],
         ("commands",): [],

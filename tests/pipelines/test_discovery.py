@@ -62,6 +62,8 @@ def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProje
         "train.pair_logreg@1",
         "train.pair_reranker@1",
         "train.tfidf_logreg@1",
+        "train.embedding_head@1",
+        "train.lora@1",
     ]
     taking = project.run("block", "list", "--accepts", "threshold@1", "--shape", "classify")
     assert [line["uses"] for line in taking.envelope["data"]["blocks"]] == ["chain.freeze@1"]

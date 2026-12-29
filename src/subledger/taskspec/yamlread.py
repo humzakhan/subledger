@@ -1,5 +1,7 @@
 """Safe YAML reading that reports duplicate keys with their JSON pointers (REQ-003-02)."""
 
+from typing import Final
+
 import yaml
 
 __all__ = ["read_yaml"]
@@ -22,17 +24,33 @@ def _duplicates(node: yaml.Node, pointer: str, found: list[str]) -> None:
             _duplicates(item, f"{pointer}/{index}", found)
 
 
+_MAX_DEPTH: Final = 32  # mappings and lists inside each other
+_MAX_FAULTS: Final = 50
+
+
+def _bounded(text: str) -> None:
+    """Refuse aliases, and nesting deeper than the limit, before a node tree is built."""
+    depth = 0
+    for event in yaml.parse(text, Loader=yaml.SafeLoader):
+        if isinstance(event, yaml.AliasEvent):
+            msg = "YAML aliases are not supported"
+            raise ValueError(msg)
+        depth += isinstance(event, yaml.CollectionStartEvent)
+        depth -= isinstance(event, yaml.CollectionEndEvent)
+        if depth > _MAX_DEPTH:
+            msg = "YAML is nested too deeply"
+            raise ValueError(msg)
+
+
 def read_yaml(text: str) -> tuple[object, list[str]]:
     """Return the document built by the safe loader, and the pointer of each duplicate key.
 
-    Raise `ValueError` for any alias: expanding shared nodes can take exponential time.
+    Raise `ValueError` for any alias, as expanding shared nodes can take exponential time, and for
+    nesting deeper than the limit. At most 50 pointers are returned.
     """
-    events = yaml.parse(text, Loader=yaml.SafeLoader)
-    if any(isinstance(event, yaml.AliasEvent) for event in events):
-        msg = "YAML aliases are not supported"
-        raise ValueError(msg)
+    _bounded(text)
     found: list[str] = []
     root = yaml.compose(text, Loader=yaml.SafeLoader)
     if root is not None:
         _duplicates(root, "", found)
-    return yaml.safe_load(text), found
+    return yaml.safe_load(text), found[:_MAX_FAULTS]
