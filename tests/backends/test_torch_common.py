@@ -460,4 +460,5 @@ def test_req_009_28_non_finite_score_is_an_error(monkeypatch: pytest.MonkeyPatch
         head._encoder = SimpleNamespace(
             embed=lambda texts, **_: np.zeros((len(texts), 2), np.float32)
         )
-        refused(lambda head=head: head.classify(rows))
+        with np.errstate(invalid="ignore"):  # inf - inf is the case under test
+            refused(lambda head=head: head.classify(rows))
