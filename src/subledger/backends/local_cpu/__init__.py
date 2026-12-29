@@ -4,6 +4,10 @@ Params (all strings unless noted): `text_fields` (comma-separated), `label_field
 `payee_field`, `max_accepted_error`; for `tfidf_logreg` also the ints `n_features_log2`,
 `ngram_max`, `c_milli` and `max_iter`.
 
+Match methods: `pair_logreg` takes `text_fields` (`query,document`), `label_field` (`match`),
+`labels_json` and `max_accepted_error`. `no_link` and `exact_rule` take `amount_field`,
+`date_field`, `text_fields`, `unit_fields` and `max_accepted_error`.
+
 `submit` returns once the worker runs. The job state lives under the project root, so any backend
 instance, in any process, can use the handle. A failed job reports `failed` with a reason
 (`dataset_hash_mismatch`, `worker_died`) or the exception class as `message`.
@@ -37,7 +41,7 @@ from subledger.backends.base import (
     verify_manifest,
 )
 from subledger.backends.local_cpu import jobfiles
-from subledger.backends.local_cpu.params import load_settings
+from subledger.backends.local_cpu.params import load_match_params, load_settings
 from subledger.backends.proc import is_locked, spawn_detached, terminate_tree
 from subledger.backends.threshold import Decision, decide, select_threshold
 from subledger.core import (
@@ -51,7 +55,15 @@ from subledger.core import (
 __all__ = ["BACKEND_NAME", "METHODS", "LocalCpuBackend"]
 
 BACKEND_NAME: Final = "local-cpu"
-METHODS: Final = ("majority", "keyword_rules", "payee_lookup", "tfidf_logreg")
+LINK_METHODS: Final = ("no_link", "exact_rule")  # they return links, not labels
+METHODS: Final = (
+    "majority",
+    "keyword_rules",
+    "payee_lookup",
+    "tfidf_logreg",
+    "pair_logreg",
+    *LINK_METHODS,
+)
 _VERSION: Final = "1"
 _HANDLE_ID = re.compile(r"lc_[0-9a-f]{16}")
 _WORKER_MODULE: Final = "subledger.backends.local_cpu.worker"
@@ -98,7 +110,7 @@ class LocalCpuBackend:
         resolve_output_dir(self._root, job.output_dir)  # first: a refusal writes nothing
         if job.method not in METHODS:
             raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown training method.")
-        settings = load_settings(job)
+        params = load_match_params(job) if job.method in LINK_METHODS else load_settings(job).params
         if not _has_sklearn():
             raise SubledgerError(
                 ErrorCode.E_BACKEND_UNAVAILABLE,
@@ -117,7 +129,7 @@ class LocalCpuBackend:
             shutil.rmtree(directory)
         directory.mkdir(parents=True)
         record = jobfiles.Job(
-            output_dir=job.output_dir, max_accepted_error=settings.params.max_accepted_error
+            output_dir=job.output_dir, max_accepted_error=params.max_accepted_error
         )
         jobfiles.write_job(directory, record)
         self._start(handle, directory, job)
@@ -184,7 +196,11 @@ class LocalCpuBackend:
         if source != dest.resolve():
             for entry in files:
                 shutil.copyfile(source / entry.path, dest / entry.path)
-        _write_decision(job.max_accepted_error, done.dev, dest)
+        if done.decision is None:
+            _write_decision(job.max_accepted_error, done.dev, dest)
+        else:
+            document = canonical_json(done.decision.model_dump())
+            atomic_write_bytes(dest / DECISION_FILE, document)
         decision = dest / DECISION_FILE
         files.append(
             ArtifactFile(
