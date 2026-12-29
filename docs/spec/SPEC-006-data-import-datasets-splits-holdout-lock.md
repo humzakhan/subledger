@@ -148,7 +148,8 @@ def time_cutoffs(dates_sorted: Sequence[str], split: SplitSpec) -> tuple[str, st
 
 Vector: `bucket("1337", "row1") == 47`, so with 70/15/15 it is `train`.
 All integer arithmetic. No shuffling, no random module, no floats. The frozen split
-records the two cutoff dates for `time`.
+records the two cutoff dates for `time`. For a Match task it also records `first_record`, the date of the earliest record in
+any holdout case. It is one date, and the scorer needs it (SPEC-007 section 1.2b). No operation returns it.
 
 ### 1.5 Files written by import
 
@@ -297,7 +298,7 @@ Match (ADR-027):
 - **REQ-006-29** `[M3 · S-M3-05]` The import MUST build one row per case as in section 1.3a, and the row IDs MUST NOT depend on the order of the source rows.
 - **REQ-006-30** `[M3 · S-M3-05]` A case with an unreviewed record, a repeated `record_id`, an invalid link or an invalid record MUST be quarantined whole, with no row value in the quarantine file or a message.
 - **REQ-006-31** `[M3 · S-M3-05]` A case MUST be in exactly one split, and with a time split its latest record MUST decide the split. A `record_id` in two cases MUST reject those cases, and an import after the carve MUST be refused.
-- **REQ-006-32** `[M3 · S-M3-05]` The carve of a Match task MUST apply the usable-partition rules of section 1.3a, and a Classify task MUST keep its hashes and rules.
+- **REQ-006-32** `[M3 · S-M3-05]` The carve of a Match task MUST apply the usable-partition rules of section 1.3a and store `first_record` in the frozen split, and a Classify task MUST keep its hashes and rules.
 
 ## 3 Acceptance
 
