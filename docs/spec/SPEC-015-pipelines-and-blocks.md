@@ -75,7 +75,7 @@ The core removes labels from what an `apply` port receives.
 | V8 | The pipeline does not end in exactly one `chain@1` for the shape, its comparators are missing, or its threshold was not fitted on the same output it freezes |
 | V12 | The file has a key that belongs to the task: `gate`, `metric`, `privacy`, `limits`, `split` or `checks` |
 
-A refusal is `E_PIPELINE_INVALID` (exit 4). It returns one error item for each fault. Each message starts with the
+A refusal is `E_PIPELINE_INVALID` (exit 4), except that a file whose only faults are V9 gives `E_PRIVACY_REFUSED` (exit 8). It returns one error item for each fault. Each message starts with the
 rule and a JSON pointer, for example `V2 /steps/model/in/train:`. No message repeats a config value or row text.
 S-M3-02 adds V6, V7, V9, V10 and V11. Until then every step runs on `local-cpu` and no quote is above zero.
 
@@ -120,15 +120,17 @@ foreground and returns `RunStartResult`. `eval run` then scores the run as it sc
 
 | Rule | Refused when |
 |---|---|
-| V6 | A `fit` port receives output that depends on a model fitted on any of the same rows, or on rows it cannot name |
+| V6 | A `fit` port receives output that depends on a model fitted on any of the same rows, or on rows it cannot name. A model counts as fitted on the rows its `fit` and `tune` ports received, and on no others |
 | V7 | A served step needs a `fit` or `tune` input, or a Classify chain serves a `whole_batch` block |
 | V9 | The backend of a step may not receive the task's privacy class |
-| V10 | A model is unverified, above the size limits, or does not fit this machine |
+| V10 | A model is unverified, above the size limits, or does not fit this machine at the precision the step uses. It applies to every registry model a step names, in any config field |
 | V11 | The quotes add up to more than zero |
 
 **Step key.** The hash of: block, version, block code hash, backend name and version, canonical config, input hashes, seed,
-base-model revision, library versions and accelerator. A finished step with the same key is copied into the new run after
-its file hashes are checked. Privacy and evidence are worked out again from the current task and data, never copied.
+base-model revision, library versions, Python version and accelerator. The code hashes and versions are those the process
+loaded. When the files on disk no longer match them, no step is reused and no step key is stored.
+A finished step with the same key is copied into the new run after its file hashes are checked. When a hash differs, the copy
+is removed and the step runs. `pipeline.check` writes no file that holds rows. Privacy and evidence are worked out again from the current task and data, never copied.
 
 ### 1.7 Match and reranker blocks (S-M3-07)
 
@@ -196,7 +198,7 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 
 - **REQ-015-01** `[M3 · S-M3-01]` `pipeline.run` MUST execute the file of section 1.1 on `local-cpu`, and `eval.run` MUST score the result with no change to the scorer.
 - **REQ-015-02** `[M3 · S-M3-01]` For the same data, seed and settings, the chain MUST give the same labels, confidences and threshold as `run.start` with `tfidf_logreg`.
-- **REQ-015-03** `[M3 · S-M3-01]` A pipeline that breaks a rule of section 1.3 MUST be refused with `E_PIPELINE_INVALID` before a run is created, with one error item for each fault.
+- **REQ-015-03** `[M3 · S-M3-01]` A pipeline that breaks a rule of section 1.3 MUST be refused with the code that section names before a run is created, with one error item for each fault.
 - **REQ-015-04** `[M3 · S-M3-01]` A block MUST receive no label through an `apply` port, only train rows through a `fit` port and only dev rows through a `tune` port.
 - **REQ-015-05** `[M3 · S-M3-01]` `verify_manifest` MUST check every member of an artifact, and a changed, missing or unlisted member MUST make evaluation (before the quota is charged), promotion and champion prediction refuse.
 - **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger.
@@ -206,7 +208,7 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **REQ-015-09** `[M3 · S-M3-02]` `block.list` and `block.show` MUST return enough to write the file of section 1.1 without another document, and the example step of every built-in block MUST pass its own config check.
 - **REQ-015-10** `[M3 · S-M3-02]` Every `E_PIPELINE_INVALID` item MUST have `path`, `expected`, `actual` and a hint, and MUST hold no row text.
 - **REQ-015-11** `[M3 · S-M3-02]` The checker MUST apply V6, V7, V9, V10 and V11.
-- **REQ-015-12** `[M3 · S-M3-02]` A finished step MUST be reused only when every field of its step key is equal and its files still match their hashes, and a change to any one field MUST run that step and every step after it.
+- **REQ-015-12** `[M3 · S-M3-02]` A finished step MUST be reused only when every field of its step key is equal and its files still match their hashes, and a change to any one field MUST run that step and every step that depends on it. A stored step that fails its hash check MUST run again, and MUST NOT stop this run or a later one.
 - **REQ-015-13** `[M3 · S-M3-02]` Reused output MUST carry the privacy class and evidence of the current task and data.
 - **REQ-015-14** `[M3 · S-M3-02]` `pipeline.run` MUST return `E_PLAN_STALE` and create no run when the plan hash given is not current.
 - **REQ-015-15** `[M3 · S-M3-02]` A block registered by a test MUST run between two built-in steps with no change to the core.

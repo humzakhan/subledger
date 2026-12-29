@@ -14,7 +14,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md) | `2de044a` | 403 passed, 13 skipped, with slow and e2e |
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
-| S-M3-02 | Discovery, errors, reuse | built, in review | `90f8b3b` on its branch | 411 passed, 13 skipped, 2 failed under load; both pass alone |
+| S-M3-02 | Discovery, errors, reuse | reviewed: 3 major, 6 minor; fixes in progress | `90f8b3b` on its branch | 411 passed, 13 skipped, 2 failed under load; both pass alone |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | reviewed: 1 major, 5 minor; fixes in progress | `15d9dc6` on its branch | Real reranker pipeline ran on the GPU: 391 s, unit precision 27/28, unit recall 27/34, synthetic |
 | S-M3-13 | Scorer hooks for chains | built, in review | `8ebc3b9` on its branch | 407 passed, 13 skipped after re-runs of parts |
