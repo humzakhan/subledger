@@ -1,4 +1,4 @@
-"""The `local-cuda` backend: `embedding_head` and `lora` jobs on an NVIDIA GPU (SPEC-009 1.4).
+"""The `local-cuda` backend: training jobs on an NVIDIA GPU (SPEC-009 1.4).
 
 Nothing leaves the machine: weights come from the hash-checked model cache and the hub stays
 offline. The calling process imports the `cuda` extra only to predict: capabilities and `submit`

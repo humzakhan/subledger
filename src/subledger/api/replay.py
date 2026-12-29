@@ -7,6 +7,8 @@ functions of `subledger.replay`. The result holds counts, names and ids only, ne
 import gc
 import json
 import shutil
+import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
@@ -215,6 +217,16 @@ def _rows(project: Project, spec: TaskSpec, selection: Selection) -> dict[str, _
     return rows
 
 
+def _clear(folder: Path) -> None:
+    """Delete a folder. A file that stays would mix two windows, so the last failure is raised."""
+    for wait_s in (1, 5, 15):  # Windows can hold a new file open for a moment
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(wait_s)
+    shutil.rmtree(folder)
+
+
 def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     project: Project,
     record: RunRecord,
@@ -239,8 +251,7 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     # The job runner collects into `artifacts/<method>` of the run, so one window at a time.
     artifacts = record.run_dir / "artifacts"
     for folder in (work, artifacts):  # what an interrupted replay left
-        if folder.exists():
-            shutil.rmtree(folder)  # a file that stays would mix two windows
+        _clear(folder)
     try:
         sets = materialize(project, part, work / "inputs")
         train_steps(ready, record, [*steps, *ready.models], sets, artifacts)
@@ -250,6 +261,8 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
         outputs = predictor.predict([rows[row_id].inputs for row_id in window.test_ids])
         del predictor
         gc.collect()  # one GPU model at a time
+        if "torch" in sys.modules:  # give the memory that torch keeps to the next job
+            sys.modules["torch"].cuda.empty_cache()
     finally:
         for folder in (work, artifacts):
             shutil.rmtree(folder, ignore_errors=True)
