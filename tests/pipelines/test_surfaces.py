@@ -1,7 +1,9 @@
 """`pipeline check` and `pipeline run` on both surfaces. All data is synthetic."""
 
 import json
+import os
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -42,3 +44,22 @@ def test_req_015_08_cli_and_mcp(locked: Callable[..., LockedProject]) -> None:
     for output in (checked.stdout, ran.stdout, ran.stderr, line):
         assert not [word for word in _ROW_TEXT if word in output]
     assert tools["pipeline_run"].profile == tools["pipeline_check"].profile == "research"
+
+
+def test_req_015_08_an_agent_session_reads_project_files_only(
+    locked: Callable[..., LockedProject], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under `SUBLEDGER_AGENT`, as under the guard, `--file` gets the checks of `predict run`."""
+    project = locked()
+    inside = write_pipeline(project.root, document(project.dataset_id))
+    outside = write_pipeline(tmp_path, document(project.dataset_id))
+    linked = project.root / "linked.yaml"
+    os.link(outside, linked)  # a second name of a file outside the project
+    monkeypatch.setenv("SUBLEDGER_AGENT", "1")
+
+    assert project.run("pipeline", "check", "--file", str(inside)).code == 0
+    for path in (outside, linked):
+        for command in ("check", "run"):
+            refused = project.run("pipeline", command, "--file", str(path))
+            assert refused.error_code == "E_VALIDATION", refused.stdout
+    assert not list((project.root / "runs").glob("run_*"))
