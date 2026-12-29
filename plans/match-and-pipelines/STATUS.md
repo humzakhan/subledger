@@ -13,7 +13,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-01 | Pipeline engine, Classify | reviewed: 3 major, 7 minor; fixes in progress | `48c196e` on its branch | 340 passed, 1 failed (guard allowlist) |
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
 | S-M3-06 | Match scorer | stage A merged; review [R-17](../../reviews/R-17-s-m3-06-stage-a.md); stage B waits for 01 | `1140ca7` | 337 passed, 13 skipped, with slow and e2e |
-| S-M3-08 | Reranker trainer (CUDA) | built, in review | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
+| S-M3-08 | Reranker trainer (CUDA) | reviewed: approved, 4 minor; 3 being fixed | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
 | S-M3-02 | Discovery, errors, reuse | waits for 01 | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | waits for 02, 06 | | |

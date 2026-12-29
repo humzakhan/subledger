@@ -118,6 +118,20 @@ on this holdout before this one). `n_prior_evaluations` is outside the body of `
 `n_unscored_classes` is 0. The increment counts units: a unit with no link for review counts as a saved review, and a unit
 that a wrong accepted link touches counts as an error. It is sufficient when `n_units` reaches `gate.min_units`. A stored version 3 report still loads, and its `report_id` still checks.
 
+### 1.2b Checks on a chain before the charge (ADR-028)
+
+These run on the served artifact, on both comparators and on every member, before the quota is charged.
+
+1. **Predictor.** On a holdout with real rows, each predictor must ship with Subledger: its name and its loader are both
+   on the built-in list. A holdout that is fully synthetic may use any installed predictor.
+2. **Upstream task.** An `ArtifactMember` gains `upstream: {task, run_id} | None` (default `None`). It names the run that a copied
+   model came from. That run must exist in this project, and its artifact must have the member's `manifest_sha256`. Both
+   tasks must use a time split. Every train and dev row of the upstream run must be dated before the earliest record of
+   this task's holdout. A row with no date is a refusal.
+
+A failed check returns `E_VALIDATION` with a fixed message. The message has no date, count or row ID.
+Promotion repeats both checks and also refuses unless each upstream member is the champion of its task.
+
 ### 1.3 Report
 
 ```python
@@ -338,6 +352,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-007-49** `[M3 · S-M3-06]` `eval.run` MUST score a Match run against `no_link` and `exact_rule`, and MUST refuse before the quota charge an artifact whose `output_kind` does not fit the task's shape.
 - **REQ-007-50** `[M3 · S-M3-06]` A Classify report MUST keep the metrics, increment and verdict it had in version 3, and a stored version 3 report MUST still load with a valid `report_id`.
 - **REQ-007-51** `[M3 · S-M3-06]` A report MUST state `n_prior_evaluations`, and a Match report MUST state `n_cases` and `n_distinct_unit_values`. No field may hold a record ID.
+- **REQ-007-52** `[M3 · S-M3-13]` `eval.run` MUST refuse, before the quota charge, a real holdout when the predictor of the artifact, a comparator or any member does not ship with Subledger.
+- **REQ-007-53** `[M3 · S-M3-13]` `eval.run` MUST refuse, before the quota charge, a chain with an upstream member that fails a check of section 1.2b, and the message MUST be the same for every date fault.
+- **REQ-007-54** `[M3 · S-M3-13]` Promotion MUST refuse a chain unless each upstream member is the current champion of its task.
+- **REQ-007-55** `[M3 · S-M3-13]` A champion promoted from a version 3 report MUST still predict.
 
 ## 3 Acceptance
 
@@ -383,6 +401,10 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`
 - **AC-007-50** `[REQ-007-50]` `tests/scoring/test_report.py::test_req_007_50_version_3_report_loads`
 - **AC-007-51** `[REQ-007-51]` `tests/scoring/test_match_evaluator.py::test_req_007_51_report_counts`
+- **AC-007-52** `[REQ-007-52]` `tests/scoring/test_chain_checks.py::test_req_007_52_foreign_predictor_is_refused_uncharged`
+- **AC-007-53** `[REQ-007-53]` `tests/scoring/test_chain_checks.py::test_req_007_53_upstream_dates_are_checked`
+- **AC-007-54** `[REQ-007-54]` `tests/scoring/test_chain_checks.py::test_req_007_54_upstream_must_be_champion`
+- **AC-007-55** `[REQ-007-55]` `tests/scoring/test_chain_checks.py::test_req_007_55_version_3_champion_predicts`
 
 ## 4 Failure modes
 

@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02), [OUT-03](../01-outcomes.md#out-03)
 - Milestone: M3
-- Built by: S-M3-01, S-M3-02, S-M3-07
+- Built by: S-M3-01, S-M3-02, S-M3-03, S-M3-07
 
 An outside coding agent writes a pipeline file, checks it and runs it. The result is one frozen chain
 that the locked scorer treats like any other artifact.
@@ -168,6 +168,22 @@ is proposed at confidence 1. Every other pair is proposed at confidence 0.
 
 `predict run` on a Match task returns, for each case, the accepted links, the links for review and `needs_review`.
 
+### 1.8 Background runs and GPU Classify blocks (S-M3-03)
+
+| Operation | CLI | MCP | What it does |
+|---|---|---|---|
+| `pipeline.run` | adds `--background` | adds `background` | Checks the file, creates the run, starts one driver process and returns the run ID at once |
+| `pipeline.show` | as section 1.6 | as section 1.6 | Also `queued`, `running`, `done`, `failed`, `cancelled` or `lost` for the run and each step |
+| `pipeline.cancel` | `pipeline cancel --run RUN` | `pipeline_cancel` | Cancels the current job and starts no later step |
+
+Without `--background` the run stays in the foreground. The driver runs the same executor. The step files are the only
+source of a step's state, and the job record points to them. A driver that stops reporting is `lost`, by the
+rule and the time limit that SPEC-008 uses for a lost worker. A cancelled, failed or lost run cannot be evaluated.
+Running the file again makes a new run that reuses the finished steps.
+
+`train.embedding_head@1` and `train.lora@1` take the ports of `train.tfidf_logreg@1` and give `model@1`. Their config
+names the backend, the base model and the method's own parameters. V9 and V10 apply to them.
+
 ## 2 Requirements
 
 - **REQ-015-01** `[M3 · S-M3-01]` `pipeline.run` MUST execute the file of section 1.1 on `local-cpu`, and `eval.run` MUST score the result with no change to the scorer.
@@ -191,6 +207,10 @@ is proposed at confidence 1. Every other pair is proposed at confidence 0.
 - **REQ-015-22** `[M3 · S-M3-07]` A pair MUST compare money as integer minor units in one currency, and MUST join two records of one case.
 - **REQ-015-23** `[M3 · S-M3-07]` `predict run` on a Match task MUST return links with `needs_review`, and only a reference for a `local_only` task.
 - **REQ-015-24** `[M3 · S-M3-07]` `train.pair_reranker@1` MUST replace `train.pair_logreg@1` by a change to one step, and its training pairs MUST come from train cases only.
+- **REQ-015-30** `[M3 · S-M3-03]` `pipeline.run` with `background` MUST return the run ID before the first step ends, and MUST give the same chain as a foreground run.
+- **REQ-015-31** `[M3 · S-M3-03]` `pipeline.cancel` MUST stop the current job and start no later step, and a driver that is killed MUST be shown as `lost`.
+- **REQ-015-32** `[M3 · S-M3-03]` After a cancel, running the same file again MUST make a new run that reuses the finished steps and that `eval.run` accepts.
+- **REQ-015-33** `[M3 · S-M3-03]` `train.embedding_head@1` and `train.lora@1` MUST each replace `train.tfidf_logreg@1` by a change to one step.
 
 ## 3 Acceptance
 
@@ -215,6 +235,10 @@ is proposed at confidence 1. Every other pair is proposed at confidence 0.
 - **AC-015-22** `[REQ-015-22]` `tests/pipelines/test_match_blocks.py::test_req_015_22_pairs_compare_money_exactly`
 - **AC-015-23** `[REQ-015-23]` `tests/pipelines/test_match_run.py::test_req_015_23_predict_returns_links`
 - **AC-015-24** `[REQ-015-24]` `tests/pipelines/test_rerank_block.py::test_req_015_24_one_step_swap_and_train_cases_only`
+- **AC-015-30** `[REQ-015-30]` `tests/pipelines/test_driver.py::test_req_015_30_background_equals_foreground`
+- **AC-015-31** `[REQ-015-31]` `tests/pipelines/test_driver.py::test_req_015_31_cancel_and_lost_driver`
+- **AC-015-32** `[REQ-015-32]` `tests/pipelines/test_driver.py::test_req_015_32_rerun_after_cancel_is_scored`
+- **AC-015-33** `[REQ-015-33]` `tests/pipelines/test_classify_blocks.py::test_req_015_33_one_step_swap`
 
 ## 4 Failure modes
 
