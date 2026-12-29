@@ -38,6 +38,7 @@ Rules:
 | RISK-14 | Backend API drift and vendor lock-in | high | medium | SPEC-009 | open |
 | RISK-15 | Metric gates do not predict production | high | high | SPEC-007 | open |
 | RISK-16 | A changed step and its stored hash are reused together | low | medium | SPEC-015 | accepted |
+| RISK-18 | Repeated date checks reveal when an upstream holdout starts | low | low | SPEC-015 | accepted |
 
 ---
 
@@ -486,5 +487,25 @@ optimistic or too weak to show the difference.
   3. The run records which steps were reused and from which run.
 - **Accepted because** the hash guards against damage and mistakes, not against someone
   who can already write to the project. Review R-22 of S-M3-02 raised it.
+- **Owning SPEC:** SPEC-015.
+- **Status:** accepted.
+
+<a id="risk-18"></a>
+
+## RISK-18 Repeated date checks reveal when an upstream holdout starts
+
+- **Description:** a chain over two tasks is refused when a train or dev record of the
+  scored task is dated on or after the first holdout date of the upstream task (rule V13).
+  `pipeline.check` gives this answer for free. Someone who makes many scored tasks with
+  chosen dates could repeat the check and find that first holdout date.
+- **Likelihood:** low. **Impact:** low (one date; no row, label or score is shown).
+- **Early-warning signal:** many Match tasks with nearly the same data and different last
+  dates, all checked against one upstream run.
+- **Mitigation:**
+  1. The message is the same for every date fault and has no date or count.
+  2. Each probe needs a scored task with its own data and locked holdout.
+- **Accepted because** the rule must refuse before a run starts. Without it, the run could
+  write predictions about sealed rows of the upstream task, which is worse than one date.
+  The review of S-M3-10 raised it.
 - **Owning SPEC:** SPEC-015.
 - **Status:** accepted.

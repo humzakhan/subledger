@@ -12,7 +12,7 @@ REQ-015-50 to REQ-015-55.
 
 - `src/subledger/pipelines/builtin/tasks.py`, `src/subledger/pipelines/{checker,rules,chain,executor,registry,types}.py`
 - `src/subledger/core/privacy.py`, `src/subledger/jobs/service.py`
-- `src/subledger/api/{pipelines,predict,evaluation,model}.py`, `src/subledger/surfaces/mcp_calls.py`
+- `src/subledger/api/{pipelines,pipeline_upstream,predict,evaluation,model}.py`, `src/subledger/surfaces/mcp_calls.py`
 - `tests/pipelines/test_tasks.py`, `tests/core/test_privacy.py`, `tests/jobs/test_service.py`, `tests/surfaces/**`
 
 ## Reads

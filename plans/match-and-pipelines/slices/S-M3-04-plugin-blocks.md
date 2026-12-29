@@ -11,6 +11,8 @@ REQ-015-40 to REQ-015-44.
 ## Owns
 
 - `src/subledger/pipelines/{registry,plugins,conformance,types,chain,discovery,reuse,limits}.py`, `src/subledger/pipelines/builtin/chain.py`
+- `src/subledger/api/pipelines.py`, `src/subledger/pipelines/{checker,executor,reports,rules}.py`, `src/subledger/core/errors.py`
+- `src/subledger/backends/{base,builtin_predictors,installed,registry}.py` (the guard for plugin predictors)
 - `src/subledger/testing/fake_block.py`, and the `chain-unvetted` entry point in `pyproject.toml`
 - `tests/pipelines/test_{plugins,conformance,chain,discovery}.py`, `tests/scoring/test_plugin_predictor.py`
 
