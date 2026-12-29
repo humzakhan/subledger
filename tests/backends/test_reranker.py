@@ -7,6 +7,7 @@ import pytest
 from test_torch_common import job_spec
 
 from subledger.backends.local_cuda import LocalCudaBackend
+from subledger.backends.pairs import pair_score
 from subledger.backends.torch_common.reranker import PairPrompt
 from subledger.core import ErrorCode, SubledgerError, canonical_json
 from subledger.testing.splits import write_split_pair
@@ -65,6 +66,18 @@ def test_req_009_42_text_stays_data() -> None:
                 assert len(tokenizer.encode(cut).ids) >= min(len(original), 1)
                 assert len(ids) <= len(empty) + 2 * _MAX_LENGTH
     assert prompt.cut("a short memo") == "a short memo"
+    # One character is one token here. A long text keeps exactly `max_length` of them, the query
+    # and the document each, and the fixed parts come on top.
+    long = "a" * 5000
+    assert prompt.cut(long) == "a" * _MAX_LENGTH
+    assert len(prompt.ids(long, long)) == len(empty) + 2 * _MAX_LENGTH
+
+
+def test_req_009_40_pair_score_reads_the_label() -> None:
+    """SPEC-009 1.6: The score of a pair is `confidence` for `yes` and `1 - confidence` for
+    `no`."""
+    assert pair_score({"label": "yes", "confidence": 0.9}) == 0.9
+    assert pair_score({"label": "no", "confidence": 0.9}) == pytest.approx(0.1)
 
 
 def test_req_009_43_refusals(tmp_path: Path) -> None:
