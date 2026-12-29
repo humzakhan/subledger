@@ -193,7 +193,7 @@ class BlockShowRequest(BaseModel):
     model_config = PipelineRequest.model_config
 
     project: Path | None = None
-    name: str  # "name@version"
+    name: str  # "name@version", or the name alone for its newest version
 
 
 class PlannedStep(PipelineStep):
@@ -849,7 +849,9 @@ def show_block(request: BlockShowRequest) -> OpResult[BaseModel]:
     """`block.show`: the descriptor, the config schema and one valid example step."""
     registry = load_blocks(BUILTIN_BLOCKS)
     blocks = registry.blocks
-    block = blocks.get(request.name)
+    versions = [block for block in blocks.values() if block.descriptor.name == request.name]
+    newest = max(versions, key=lambda block: block.descriptor.version, default=None)
+    block = blocks.get(request.name, newest)
     if block is None:
         reasons = {found.entry: found.reason for found in registry.skipped}
         reason = reasons.get(request.name)

@@ -57,6 +57,9 @@ def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProje
         assert set(step.get("in", {})) == set(block.descriptor.inputs) == set(shown["inputs"])
         block.descriptor.config_model.model_validate(step.get("config", {}))
         assert shown["config_schema"] == block.descriptor.config_model.model_json_schema()
+    # `block list` also gives the name alone, and an agent may ask with it
+    by_name = project.run("block", "show", "train.tfidf_logreg").envelope["data"]
+    assert by_name == project.run("block", "show", "train.tfidf_logreg@1").envelope["data"]
     only = project.run("block", "list", "--gives", "model@1").envelope["data"]["blocks"]
     assert [line["uses"] for line in only] == [
         "train.pair_logreg@1",

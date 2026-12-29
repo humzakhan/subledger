@@ -69,7 +69,7 @@ Dev rows (the threshold is fitted on them, so these are optimistic):
 ## What confused it
 
 1. `block_list` answers with `name` and `uses`, and `block_show` takes only the `uses` form in its `name` argument.
-   The agent passed the `name` six times.
+   The agent passed the `name` six times. Fixed after the session: `block_show` now takes both.
 2. `data_profile`, `task_plan` and `improve_diagnose` are listed, and refuse a Match task.
 3. A failed gate gave two reason codes and no number. For a `local_only` task no tool gives the metrics, so the agent
    could not say which floor it missed or by how much. It told the user to read the report file. Its ideas for the next

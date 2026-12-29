@@ -88,7 +88,7 @@ FEATURE = Feature(
             "block.show",
             _SHOW_BLOCK,
             "block-show-result",
-            args=(argument("NAME", "str", "The block, as name@version.", required=True),),
+            args=(argument("NAME", "str", "The block, as name@version or name.", required=True),),
         ),
         command(
             "pipeline check",

@@ -110,7 +110,7 @@ foreground and returns `RunStartResult`. `eval run` then scores the run as it sc
 | Operation | CLI | MCP | Returns |
 |---|---|---|---|
 | `block.list` | `block list [--shape S] [--accepts T] [--gives T]` | `block_list` | One line per block: name, version, summary, inputs, outputs |
-| `block.show` | `block show NAME@N` | `block_show` | The descriptor, the config JSON Schema and one valid example step |
+| `block.show` | `block show NAME@N` | `block_show` | The descriptor, the config JSON Schema and one valid example step. A name with no `@N` gives the newest version |
 | `pipeline.check` | as section 1.5 | as section 1.5 | Also `plan_hash`, and for each step whether it is reused |
 | `pipeline.run` | adds `--plan-hash HASH` (optional) | as section 1.5 | `E_PLAN_STALE` when the hash given is not the hash of the plan now |
 | `pipeline.show` | `pipeline show --run RUN` | `pipeline_show` | The state, reuse and output hashes of each step |
