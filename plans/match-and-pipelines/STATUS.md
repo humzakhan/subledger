@@ -43,6 +43,11 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The isolation guard now lets the agent user run `pipeline check` and `pipeline run`. Both open the file through the same
   checked reader as `predict run --file`.
 
+- `main` moved to `8873cab` (real-data loop). It conflicts here in 8 files, among them the scorer. It is merged here after S-M3-13, by one
+  agent, and reviewed by another. `eval compare` reads the holdout too, so it must refuse a Match run and apply the checks of S-M3-13.
+- The accuracy-loop build (`build/accuracy-loop`, SPEC-016 to SPEC-018, ADR-030 and ADR-031) merges first, and this branch takes it in.
+  Both branches have a review R-16. The one here is renumbered at that merge.
+
 ## Open for the owner
 
 - Accept ADR-026, ADR-027 and ADR-028.
