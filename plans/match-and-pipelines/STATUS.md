@@ -12,12 +12,12 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
 | S-M3-01 | Pipeline engine, Classify | merged; review [R-18](../../reviews/R-18-s-m3-01.md) | `ed3a260` | 402 passed, 13 skipped, with slow and e2e |
 | S-M3-05 | Match task and import | merged; review [R-16](../../reviews/R-16-s-m3-05.md) | `7e435cf` | 322 passed on its branch |
-| S-M3-06 | Match scorer | stage A merged ([R-17](../../reviews/R-17-s-m3-06-stage-a.md)); stage B in review | `1140ca7`; stage B `24de96a` on its branch | stage B: 369 passed, 13 skipped |
+| S-M3-06 | Match scorer | merged; reviews [R-17](../../reviews/R-17-s-m3-06-stage-a.md), [R-19](../../reviews/R-19-s-m3-06-stage-b.md); checks on the merged branch are running | `2de044a` | 369 passed on its branch |
 | S-M3-08 | Reranker trainer (CUDA) | reviewed: approved, 4 minor; 3 being fixed | `01fc7c9` on its branch | full check passes; parity gap 0.000004; peak 2,398 MB; 60 s for 12 pairs |
 | S-M3-02 | Discovery, errors, reuse | building | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
 | S-M3-07 | Match rule, features, reranker blocks | building | | |
-| S-M3-13 | Scorer hooks for chains | waits for 06 | | |
+| S-M3-13 | Scorer hooks for chains | building | | |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
 | S-M3-10 | Two-task chains | waits for 03, 07, 13 | | |
 | S-M3-09 | Reranker trainer (MLX) | waits for 08 and Mac access | | |

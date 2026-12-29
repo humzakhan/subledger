@@ -11,7 +11,9 @@
 ## Summary
 
 No blocker and no major finding. The reviewer found no wrong score, no leak and no result released before the quota charge.
-The three minor findings are missing tests. The slice merges when they are added.
+The three minor findings are missing tests. They are fixed at `e7f9246`. The
+coordinator, who is not the author, read those tests and merged stage B as `2de044a`. The builder reports that each
+break now fails a test; the coordinator did not repeat those breaks.
 
 ## What was checked
 
@@ -37,7 +39,8 @@ Not checked:
 - Claim: the scorer can build units without `unit_fields` and every test passes.
 - Evidence: `src/subledger/scoring/match_rows.py:77` and `tests/scoring/match_bench.py:43` at `24de96a`.
 - Fix: add a record that changes the units only through `unit_fields`.
-- Status: open
+- Status: fixed
+- Resolution: `e7f9246`.
 
 ### F-19-02 Four more Match behaviours have no test
 
@@ -46,7 +49,8 @@ Not checked:
   `output_kind` check in `match_dev_metrics` pass every test.
 - Evidence: `src/subledger/scoring/evaluator.py:296`, `:310` and `match_rows.py:114` at `24de96a`.
 - Fix: assert each one.
-- Status: open
+- Status: fixed
+- Resolution: `e7f9246`.
 
 ### F-19-03 No test fixes the order of charge and read
 
@@ -54,7 +58,8 @@ Not checked:
 - Claim: the holdout can be read before the charge and all scoring tests pass (REQ-007-03). This is older than stage B.
 - Evidence: `src/subledger/scoring/evaluator.py:496-498` at `24de96a`; the reviewer moved the read and 36 tests passed.
 - Fix: make the read fail once the quota is used up, and still expect `E_HOLDOUT_QUOTA`.
-- Status: open
+- Status: fixed
+- Resolution: `e7f9246`.
 
 ## Known limits
 
@@ -63,5 +68,5 @@ Not checked:
 
 ## Sign-off
 
-- Reviewer confirms all findings are closed (no `open`): no
-- Date closed:
+- Reviewer confirms all findings are closed (no `open`): yes, confirmed by the coordinator, who is not the author
+- Date closed: 2026-12-28
