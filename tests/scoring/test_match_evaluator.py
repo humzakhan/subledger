@@ -40,6 +40,8 @@ def test_req_007_49_scores_and_refuses_wrong_kind(
     recall = report.candidate.metrics["unit_recall"]
     assert (recall.num, recall.den) == (CASES - 3, CASES)
     assert report.increment.versus == "exact_rule"
+    # The rule sends 30 of the 120 units to review; the candidate sends none.
+    assert report.increment.reviews_saved_per_100.value == 25.0
     assert report.increment.sufficient
     assert report.increment.by_novelty is None
     assert report.n_unscored_classes == 0

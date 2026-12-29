@@ -61,16 +61,22 @@ def case_row(i: int) -> HoldoutRow:
     )
 
 
-def outputs_for(rows: Sequence[HoldoutRow], n_right: int) -> list[dict[str, JsonValue]]:
-    """The true link, confidence 0.9, for the first `n_right` cases; no link for the others."""
+def outputs_for(
+    rows: Sequence[HoldoutRow], n_right: int, *, abstains: bool = False
+) -> list[dict[str, JsonValue]]:
+    """The true link, confidence 0.9, for the first `n_right` cases.
+
+    For the others: no link, or with `abstains` the link at confidence 0, which means review.
+    """
     found: list[dict[str, JsonValue]] = []
     for i, _ in enumerate(rows):
         a, b, c = (record_id(i, letter) for letter in "abc")
         right = i < n_right
+        named = right or abstains
         found.append(
             {
-                "links": [[a, b]] if right else [],
-                "confidences": [0.9] if right else [],
+                "links": [[a, b]] if named else [],
+                "confidences": [0.9 if right else 0.0] if named else [],
                 "candidates": [[a, b], [b, c]],
             }
         )
@@ -161,7 +167,7 @@ def build_match_bench(root: Path, serving: str = SERVING) -> MatchBench:
         directory = record.run_dir / "artifacts" / rung
         write_artifact(directory, rung, 0.5, [])
         set_output_kind(directory, "links")
-        outputs = outputs_for(rows, right)
+        outputs = outputs_for(rows, right, abstains=rung == "exact_rule")
         if rung == "no_link":
             outputs = [{"links": [], "confidences": []} for _ in rows]
         bench.predictors[rung] = MatchStub(
