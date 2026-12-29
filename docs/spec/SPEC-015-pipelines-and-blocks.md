@@ -188,7 +188,10 @@ is proposed at confidence 1. Every other pair is proposed at confidence 0.
 
 Without `--background` the run stays in the foreground. The driver runs the same executor. The step files are the only
 source of a step's state. A training job names the run, and the driver has no job record of its own. A driver that stops reporting is `lost`, by the
-rule and the time limit that SPEC-008 uses for a lost worker. A cancelled, failed or lost run cannot be evaluated.
+rule and the time limit that SPEC-008 uses for a lost worker. A run that is not `done` cannot be evaluated,
+promoted or used by `predict`. When a driver is killed, its training job goes on until it ends or until a call reads the state of the
+run, which then cancels it. A project has at most 4 active background runs. A pipeline file or text nests at most 32 levels, and an
+answer names at most 50 faults.
 Running the file again makes a new run that reuses the finished steps. A background run copies steps only from the runs that its
 shown plan named, so a run that finishes in between changes nothing. The isolation guard lets the agent user start and cancel one.
 
