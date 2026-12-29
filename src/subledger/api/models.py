@@ -123,7 +123,10 @@ class TaskPlanRequest(_Request):
 
 
 class PipelineRequest(_Request):
-    file: Path  # the pipeline file
+    """The pipeline, as a file or as text: exactly one (REQ-015-34). The CLI takes a file."""
+
+    file: Path | None = None  # the pipeline file
+    text: str | None = None  # the pipeline itself
 
 
 class EvalReportRequest(_Request):

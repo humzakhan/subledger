@@ -1,8 +1,11 @@
-"""Background pipeline runs (SPEC-015 section 1.8): one detached driver process for one run.
+"""The state of a pipeline run, and background runs (SPEC-015 section 1.8): one detached driver
+process for one run.
 
 `runs/<run_id>/driver/` holds `driver.json`, `heartbeat.json`, `driver.lock`, `driver.log`, the
-`cancel` marker, `state.lock` and, for a run that did not finish, `outcome.json`. The heartbeat,
-the lost rule, the process helpers and the job cancel are those of `jobs`.
+`cancel` marker, `state.lock`, what the driver reads and, for a run that did not finish,
+`outcome.json`. A foreground run has `driver.json` and a heartbeat too, so that one that died is
+`lost`; nothing cancels or ends it from outside. The heartbeat, the lost rule, the process helpers
+and the job cancel are those of `jobs`.
 
 A run is done when it has `dev_metrics.json`. `drive` writes that file last, under `state.lock`,
 and never after a cancel, a failure or a lost driver, so `eval.run` refuses those runs as it
@@ -10,7 +13,6 @@ refuses any run that has not finished. Nothing here writes the state of a step.
 """
 
 import contextlib
-import dataclasses
 import json
 import threading
 import time
@@ -23,21 +25,28 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.backends.proc import hold_lock, is_locked, spawn_detached, terminate_tree
-from subledger.core import ErrorCode, SubledgerError, UtcTimestamp, atomic_write_text, utc_now_iso
+from subledger.core import (
+    ErrorCode,
+    SubledgerError,
+    UtcTimestamp,
+    atomic_write_bytes,
+    atomic_write_text,
+    utc_now_iso,
+)
 from subledger.jobs import store
 from subledger.jobs.models import TERMINAL_JOB_STATES
 from subledger.jobs.runner import beating, failure_reason
 from subledger.jobs.service import cancel_job, is_stale, list_jobs
-from subledger.pipelines.types import Block
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 
 __all__ = [
     "RunState",
+    "attended",
     "cancel_run",
     "check_cancel",
     "drive",
-    "gated",
+    "driver_file",
     "run_state",
     "start_driver",
 ]
@@ -70,6 +79,7 @@ class _Driver(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     created_at: UtcTimestamp
+    background: bool  # False: the caller's own process runs the steps
 
 
 class _Outcome(BaseModel):
@@ -106,8 +116,28 @@ def _ended(run_dir: Path) -> RunState | None:
     outcome = _read(run_dir / _HOME / _OUTCOME_FILE, _Outcome)
     if outcome is not None:
         return outcome.state
-    background = (run_dir / _HOME / _DRIVER_FILE).is_file()
-    return RunState.FAILED if not background and (run_dir / _FAILED_FILE).is_file() else None
+    failed = not _background(run_dir) and (run_dir / _FAILED_FILE).is_file()
+    return RunState.FAILED if failed else None
+
+
+def _background(run_dir: Path) -> bool:
+    driver = _read(run_dir / _HOME / _DRIVER_FILE, _Driver)
+    return driver is not None and driver.background
+
+
+def _announce(run_dir: Path, *, background: bool) -> Path:
+    home = run_dir / _HOME
+    home.mkdir(exist_ok=True)
+    document = _Driver(created_at=utc_now_iso(store.now), background=background)
+    store.write_file(home / _DRIVER_FILE, document.model_dump(mode="json"))
+    return home
+
+
+@contextlib.contextmanager
+def attended(run_dir: Path) -> Generator[None]:
+    """Beat for a foreground run, so that `run_state` can tell it from one that died."""
+    with beating(_announce(run_dir, background=False)):
+        yield
 
 
 def _write_outcome(run_dir: Path, state: RunState, reason: str | None) -> None:
@@ -146,31 +176,16 @@ def check_cancel(run_dir: Path) -> None:
         raise SubledgerError(ErrorCode.E_JOB_CANCELLED, "The run was cancelled.")
 
 
-def _after[**P, R](check: Callable[[], None], function: Callable[P, R]) -> Callable[P, R]:
-    def call(*args: P.args, **kwargs: P.kwargs) -> R:
-        check()
-        return function(*args, **kwargs)
-
-    return call
+def driver_file(run_dir: Path, name: str) -> Path:
+    """A file that the caller of `start_driver` left for the driver."""
+    return run_dir / _HOME / name
 
 
-def gated(blocks: Mapping[str, Block], check: Callable[[], None]) -> dict[str, Block]:
-    """The blocks, each asking `check` before it works, so that a cancel stops the next step."""
-    return {
-        name: dataclasses.replace(
-            block,
-            run=None if block.run is None else _after(check, block.run),
-            apply=None if block.apply is None else _after(check, block.apply),
-        )
-        for name, block in blocks.items()
-    }
-
-
-def start_driver(run_dir: Path, argv: Sequence[str]) -> None:
-    """Start `argv`, which calls `drive` for this run, as a detached process."""
-    home = run_dir / _HOME
-    home.mkdir(exist_ok=True)
-    store.write_file(home / _DRIVER_FILE, {"created_at": utc_now_iso(store.now)})
+def start_driver(run_dir: Path, argv: Sequence[str], files: Mapping[str, bytes]) -> None:
+    """Write `files`, then start `argv`, which calls `drive` for this run, as a detached process."""
+    home = _announce(run_dir, background=True)
+    for name, content in files.items():
+        atomic_write_bytes(home / name, content)
     try:
         process = spawn_detached(argv, log_path=home / _LOG_FILE)
     except OSError as err:
@@ -241,8 +256,9 @@ def drive(
 def run_state(
     project: Project, run_id: str, *, now: Callable[[], datetime] = store.now
 ) -> RunState | None:
-    """The state of a run, or None for a foreground run that has not ended. A driver that stopped
-    reporting is `lost`, and what it left running is ended."""
+    """The state of a run, or None for a run that was never announced. A driver that stopped
+    reporting is `lost`, and what it left running is ended. A silent foreground run is only shown
+    as `lost`: its process may be the caller's server."""
     run_dir = RunStore(project).get(run_id).run_dir
     ended = _ended(run_dir)
     driver = _read(run_dir / _HOME / _DRIVER_FILE, _Driver)
@@ -252,6 +268,8 @@ def run_state(
     seen = None if beat is None else beat[1]
     if not is_stale(seen, datetime.fromisoformat(driver.created_at), now()):
         return RunState.QUEUED if beat is None else RunState.RUNNING
+    if not driver.background:
+        return RunState.LOST
     state, first = _end(run_dir, RunState.LOST)
     if first:
         _end_process(run_dir)
@@ -265,9 +283,14 @@ def cancel_run(
     """Ask the driver to stop, and end it after the grace period. Return the state of the run and
     whether it had ended before the request."""
     run_dir = RunStore(project).get(run_id).run_dir
-    if run_state(project, run_id) is None and not (run_dir / _HOME / _DRIVER_FILE).is_file():
-        raise SubledgerError(ErrorCode.E_VALIDATION, "This run has no background driver.")
-    (run_dir / _HOME).mkdir(exist_ok=True)
+    if not _background(run_dir):
+        message = "This run has no background driver."
+        hint = (
+            "Only a run started with --background can be cancelled. Stop a foreground run by "
+            "stopping the command that runs it."
+        )
+        raise SubledgerError(ErrorCode.E_VALIDATION, message, hint)
+    run_state(project, run_id)  # a driver that is already silent is `lost`, not cancelled
     with _state_lock(run_dir):
         ended = _ended(run_dir)
         if ended is None:

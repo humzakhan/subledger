@@ -1,27 +1,40 @@
-"""The driver process of a background run, with stand-in steps. All data is synthetic."""
+"""Background runs: the driver process with stand-in steps, then real pipeline runs.
+All data is synthetic."""
 
+import contextlib
 import json
 import sys
-from collections.abc import Callable, Generator
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from collections.abc import Callable, Generator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from subledger.backends.proc import is_locked, terminate_tree
+from subledger.api import pipelines as pipelines_module
+from subledger.backends.base import BackendProtocol, JobSpec
+from subledger.backends.conformance import WORKER_GROUP
+from subledger.backends.proc import hold_lock, is_locked, terminate_tree
 from subledger.backends.registry import load_backend
 from subledger.core import ErrorCode, SubledgerError
 from subledger.jobs import store
 from subledger.jobs.models import JobState
 from subledger.jobs.runner import SubprocessRunner
-from subledger.jobs.service import refresh
+from subledger.jobs.service import list_jobs, refresh
 from subledger.pipelines import driver
 from subledger.pipelines.driver import RunState
+from subledger.pipelines.executor import RunSetup
+from subledger.storage.binding import user_data_dir
+from subledger.storage.project import Project
+from subledger.taskspec.models import TaskSpec
 from tests.jobs.conftest import Bench, bench, plugin, until
+from tests.pipelines.conftest import TASK, LockedProject, document, write_pipeline
 
 __all__ = ["bench", "plugin"]
+
+pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
 _ROW_TEXT = "SECRET ROW TEXT"
 # A driver whose work is two stand-in steps, each held until `<project>/<name>.go` exists.
@@ -30,8 +43,6 @@ import sys, time
 from pathlib import Path
 from subledger.jobs.service import wait_job
 from subledger.pipelines import driver
-from subledger.pipelines.registry import BUILTIN_BLOCKS
-from subledger.pipelines.types import Block
 from subledger.storage.project import Project
 
 project, run_id, job_id = Project.open(Path(sys.argv[1])), sys.argv[2], sys.argv[3]
@@ -42,18 +53,12 @@ def hold(name):
     while not (root / (name + ".go")).exists():
         time.sleep(0.01)
 
-def step(context, config, inputs):
-    hold(inputs["name"])
-    return {}
-
 def work():
     if job_id != "-":
         wait_job(project, job_id, timeout_s=None)
-    block = Block(next(iter(BUILTIN_BLOCKS.values())).descriptor, run=step)
-    gate = lambda: driver.check_cancel(run_dir)
-    run = driver.gated({"step": block}, gate)["step"].run
     for name in ("first", "second"):
-        run(None, None, {"name": name})
+        driver.check_cancel(run_dir)  # where the executor asks before each step
+        hold(name)
     if (root / "fail").exists():
         raise ValueError("SECRET ROW TEXT")
 
@@ -80,7 +85,7 @@ class _Run:
 
     def start(self, job_id: str = "-") -> None:
         argv = [sys.executable, "-P", "-c", _DRIVER, str(self.bench.root), self.run_id, job_id]
-        driver.start_driver(self.directory, argv)
+        driver.start_driver(self.directory, argv, {})
 
     def reached(self, name: str) -> None:
         until(lambda: self.file(f"{name}.started").exists())
@@ -219,6 +224,26 @@ def test_req_015_31_cancel_and_lost_driver(case: Callable[[_Run], None], run: _R
     assert not (run.directory / "dev_metrics.json").exists()
 
 
+def test_req_015_31_the_first_final_state_stays(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    """REQ-015-31: a driver that is killed MUST be shown as `lost`. A cancel that comes to
+    record its own state later does not change that."""
+    run.go("boot")
+    run.start()
+    run.reached("first")  # the step never looks at the cancel marker
+    later = store.now() + timedelta(seconds=90)
+    real = driver._end_process
+
+    def kill_then_another_reader_looks(run_dir: Path) -> None:
+        monkeypatch.setattr(driver, "_end_process", real)
+        real(run_dir)
+        assert driver.run_state(run.bench.project, run.run_id, now=lambda: later) is RunState.LOST
+
+    monkeypatch.setattr(driver, "_end_process", kill_then_another_reader_looks)
+
+    assert run.cancel(grace_seconds=1) == (RunState.LOST, False)
+    assert run.state() is RunState.LOST
+
+
 def test_req_015_31_driver_that_cannot_start(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
     """REQ-015-31: a driver that is killed MUST be shown as `lost`. One that never started is
     `failed` at once."""
@@ -231,3 +256,255 @@ def test_req_015_31_driver_that_cannot_start(run: _Run, monkeypatch: pytest.Monk
         run.start()
     assert caught.value.code is ErrorCode.E_BACKEND_UNAVAILABLE
     assert run.state() is RunState.FAILED
+
+
+@contextlib.contextmanager
+def _no_training_slot() -> Generator[None]:
+    """Hold the machine's training lock, so that every `local-cpu` job stays `queued`."""
+    path = user_data_dir() / "training.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with hold_lock(path, wait_seconds=60) as taken:
+        assert taken
+        yield
+
+
+@dataclass(frozen=True)
+class _Project:
+    made: LockedProject
+
+    @property
+    def project(self) -> Project:
+        return Project.open(self.made.root)
+
+    @property
+    def pipeline(self) -> str:
+        return str(write_pipeline(self.made.root, document(self.made.dataset_id)))
+
+    def directory(self, run_id: str) -> Path:
+        return self.made.root / "runs" / run_id
+
+    def run(self, *options: str) -> str:
+        result = self.made.run("pipeline", "run", "--file", self.pipeline, *options)
+        assert result.code == 0, result.stdout
+        return result.envelope["data"]["run_id"]
+
+    def show(self, run_id: str) -> tuple[str, dict[str, str], dict[str, str | None]]:
+        """The state of the run, of each step, and where each step was copied from."""
+        result = self.made.run("pipeline", "show", "--run", run_id)
+        assert result.code == 0, result.stdout
+        data = result.envelope["data"]
+        states = {step["step"]: step["state"] for step in data["steps"]}
+        return data["state"], states, {s["step"]: s["reused_from"] for s in data["steps"]}
+
+    def outputs(self, run_id: str) -> dict[str, object]:
+        lock = json.loads((self.directory(run_id) / "pipeline.lock.json").read_bytes())
+        return {name: step["outputs"] for name, step in lock["steps"].items()}
+
+    def scored(self, run_id: str) -> str | None:
+        """The error code of `eval run`, or None when the run was scored."""
+        result = self.made.run("eval", "run", "--task", TASK, "--run", run_id)
+        return None if result.code == 0 else result.error_code
+
+
+@pytest.fixture
+def made(locked: Callable[..., LockedProject]) -> Generator[_Project]:
+    project = _Project(locked())
+    yield project
+    for run_dir in (project.made.root / "runs").glob("run_*"):
+        lock = run_dir / "driver" / "driver.lock"
+        beat = store.read_beat(run_dir / "driver")
+        if beat is not None and is_locked(lock):  # a failed test leaves no driver behind
+            terminate_tree(beat[0], is_running=lambda path=lock: is_locked(path), grace_seconds=0)
+
+
+def _driven_here(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Start no driver process: keep its arguments, for the test to call `drive_run` itself."""
+    kept: list[list[str]] = []
+    real = pipelines_module.start_driver
+
+    def start(run_dir: Path, argv: list[str], files: Mapping[str, bytes]) -> None:
+        kept.append(argv[-2:])
+        real(run_dir, [sys.executable, "-c", "pass"], files)
+
+    monkeypatch.setattr(pipelines_module, "start_driver", start)
+    return kept
+
+
+def _checked_by(monkeypatch: pytest.MonkeyPatch, before: Callable[[RunSetup], None]) -> None:
+    """Call `before` wherever the executor asks whether the run must stop."""
+    real = pipelines_module.execute
+
+    def execute(pipeline: object, setup: RunSetup, **rest: object) -> None:
+        def check() -> None:
+            before(setup)
+            setup.check()
+
+        real(pipeline, replace(setup, check=check), **rest)  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(pipelines_module, "execute", execute)
+
+
+def _done(setup: RunSetup, step: str) -> bool:
+    return (setup.run_dir / "steps" / step / "step.json").is_file()
+
+
+def test_req_015_30_background_equals_foreground(made: _Project) -> None:
+    """REQ-015-30: `pipeline.run` with `background` MUST return the run ID before the first step
+    ends, and MUST give the same chain as a foreground run."""
+    foreground = made.run()
+    for record in made.directory(foreground).glob("steps/*/step.json"):
+        record.unlink()  # nothing to copy: the background runs train for themselves
+
+    with _no_training_slot():  # no training step can end while the two calls return
+        runs = [made.run("--background"), made.run("--background")]  # two at once
+        for run_id in runs:
+            state, steps, _ = made.show(run_id)
+            assert state in {"queued", "running"}
+            assert steps["chain"] == "queued"
+            assert made.scored(run_id) == "E_JOB_NOT_FINISHED"
+
+    for run_id in runs:
+        until(lambda run_id=run_id: made.show(run_id)[0] not in {"queued", "running"}, 180)
+        state, steps, reused = made.show(run_id)
+        assert (state, set(steps.values()), set(reused.values())) == ("done", {"done"}, {None})
+        assert made.outputs(run_id) == made.outputs(foreground)
+        assert made.scored(run_id) is None
+
+
+def test_req_015_30_the_driver_runs_the_shown_plan(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-30: a background run MUST give the chain of the run that the caller asked for, so
+    a driver whose plan differs ends `failed` with `E_PLAN_STALE`."""
+    argv = _driven_here(monkeypatch)
+    waiting = made.run("--background")
+    made.run()  # another run finishes its steps meanwhile: the shown plan stays as it was
+    pipelines_module.drive_run(argv[0])
+    state, _, reused = made.show(waiting)
+    assert (state, set(reused.values())) == ("done", {None})
+
+    run_id = made.run("--background")
+    facts = {
+        "os": "linux",
+        "arch": "other",
+        "accelerator": "cpu",
+        "accelerator_ready": True,
+        "cpu_cores": 4,
+        "ram_mb": 16_000,
+        "ram_known": True,
+        "vram_mb": None,
+    }
+    monkeypatch.setenv("SUBLEDGER_HARDWARE", json.dumps(facts))  # another machine, another plan
+
+    pipelines_module.drive_run(argv[1])
+
+    assert made.show(run_id)[0] == "failed"
+    failed = json.loads((made.directory(run_id) / "failed.json").read_bytes())
+    assert failed == {"code": "E_PLAN_STALE"}
+    assert not (made.directory(run_id) / "artifacts").exists()
+
+
+def test_req_015_31_pipeline_cancel_stops_a_background_run(made: _Project) -> None:
+    """REQ-015-31: `pipeline.cancel` MUST stop the current job and start no later step."""
+    with _no_training_slot():
+        run_id = made.run("--background")
+        until(lambda: made.show(run_id)[1]["baselines"] == "running", 120)
+        cancelled = made.made.run("pipeline", "cancel", "--run", run_id)
+        assert cancelled.code == 0, cancelled.stdout
+        assert cancelled.envelope["data"] == {"run_id": run_id, "state": "cancelled"}
+        again = made.made.run("pipeline", "cancel", "--run", run_id)
+        assert [w["code"] for w in again.envelope["warnings"]] == ["already_terminal"]
+
+    state, steps, _ = made.show(run_id)
+    assert (state, steps["baselines"], steps["model"]) == ("cancelled", "cancelled", "not_run")
+    jobs = list_jobs(made.project, run_id)
+    assert jobs
+    assert {job.state for job in jobs} == {JobState.CANCELLED}
+    refused = made.made.run("pipeline", "cancel", "--run", made.run())
+    [error] = refused.envelope["errors"]
+    assert (error["code"], "--background" in error["hint"]) == ("E_VALIDATION", True)
+
+
+def test_req_015_31_a_cancel_stops_before_a_copied_step(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-31: `pipeline.cancel` MUST start no later step, one that would be copied too."""
+    made.run()
+    argv = _driven_here(monkeypatch)
+
+    def cancel_after_the_baselines(setup: RunSetup) -> None:
+        if _done(setup, "baselines"):
+            (setup.run_dir / "driver" / "cancel").touch()
+
+    _checked_by(monkeypatch, cancel_after_the_baselines)
+    run_id = made.run("--background")
+    pipelines_module.drive_run(argv[0])
+
+    state, steps, reused = made.show(run_id)
+    assert (state, steps["baselines"], steps["model"]) == ("cancelled", "done", "not_run")
+    assert reused["baselines"] is not None
+    assert not (made.directory(run_id) / "artifacts" / "model").exists()
+
+
+class _Died(BaseException):
+    """Stands for the death of the process: nothing handles it."""
+
+
+def test_req_015_31_a_run_that_dies_between_two_steps_is_lost(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-31: a driver that is killed MUST be shown as `lost`. A foreground run too, and
+    not while it still runs."""
+    alive: list[RunState | None] = []
+
+    def die_after_the_baselines(setup: RunSetup) -> None:
+        if _done(setup, "baselines"):
+            alive.append(driver.run_state(made.project, setup.run_dir.name))
+            raise _Died
+
+    _checked_by(monkeypatch, die_after_the_baselines)
+    with pytest.raises(_Died):
+        made.run()
+    [run_dir] = (made.made.root / "runs").glob("run_*")
+
+    later = store.now() + timedelta(seconds=31)
+    monkeypatch.setattr(pipelines_module, "run_state", partial(driver.run_state, now=lambda: later))
+    state, steps, _ = made.show(run_dir.name)
+
+    assert alive == [RunState.RUNNING]
+    assert (state, steps["baselines"], steps["model"]) == ("lost", "done", "not_run")
+    assert made.scored(run_dir.name) == "E_JOB_NOT_FINISHED"
+
+
+def test_req_015_32_rerun_after_cancel_is_scored(
+    made: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-32: after a cancel, running the same file again MUST make a new run that reuses
+    the finished steps and that `eval.run` accepts."""
+    argv = _driven_here(monkeypatch)
+    real = pipelines_module.run_job
+    requests: list[Future[tuple[RunState, bool]]] = []
+
+    def run_job(project: Project, job: JobSpec, spec: TaskSpec, backend: BackendProtocol) -> str:
+        if job.method != "tfidf_logreg" or requests:
+            return real(project, job, spec, backend)
+        with _no_training_slot():  # the job waits, so the cancel reaches it
+            requests.append(pool.submit(driver.cancel_run, project, job.run_id))
+            until((made.directory(job.run_id) / "driver" / "cancel").exists)
+            return real(project, job, spec, backend)
+
+    monkeypatch.setattr(pipelines_module, "run_job", run_job)
+    with ThreadPoolExecutor() as pool:
+        first = made.run("--background")
+        pipelines_module.drive_run(argv[0])
+        assert requests[0].result() == (RunState.CANCELLED, False)
+    state, steps, _ = made.show(first)
+    assert (state, steps["baselines"], steps["model"]) == ("cancelled", "done", "cancelled")
+    assert made.scored(first) == "E_JOB_NOT_FINISHED"
+
+    second = made.run()
+
+    state, steps, reused = made.show(second)
+    assert (state, set(steps.values())) == ("done", {"done"})
+    assert (reused["baselines"], reused["model"]) == (first, None)
+    assert made.scored(second) is None

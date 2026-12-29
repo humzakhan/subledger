@@ -10,12 +10,13 @@ from subledger.api.features.common import (
     Operation,
     argument,
     command,
+    flag,
     operation,
     option,
     tool,
 )
 from subledger.api.models import CommandSpec, PipelineRequest, RunStartResult
-from subledger.pipelines.reports import BlockListResult, BlockShowResult, PipelineShowResult
+from subledger.pipelines.reports import BlockListResult, BlockShowResult
 
 __all__ = ["FEATURE"]
 
@@ -35,7 +36,17 @@ def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation]
             mutating=True,
         ),
         operation(
-            "pipeline.show", pipelines.PipelineShowRequest, PipelineShowResult, pipelines.show
+            "pipeline.show",
+            pipelines.PipelineShowRequest,
+            pipelines.PipelineStateResult,
+            pipelines.show,
+        ),
+        operation(
+            "pipeline.cancel",
+            pipelines.PipelineCancelRequest,
+            pipelines.PipelineCancelResult,
+            pipelines.cancel,
+            mutating=True,
         ),
     )
 
@@ -50,7 +61,13 @@ _LIST: Final = (
     "write a pipeline file."
 )
 _SHOW_BLOCK: Final = "Show one block: its ports, its config schema and one valid example step."
-_SHOW_RUN: Final = "Show the state, reuse and output hashes of each step of a pipeline run."
+_SHOW_RUN: Final = (
+    "Show the state of a pipeline run, and the state, reuse and output hashes of each step."
+)
+_CANCEL: Final = (
+    "Cancel a background pipeline run: stop its current job and start no later step. Running the "
+    "file again reuses the steps that finished."
+)
 
 FEATURE = Feature(
     operations=_operations,
@@ -92,6 +109,7 @@ FEATURE = Feature(
             args=(
                 _FILE,
                 option("--plan-hash", "str", "Refuse unless the plan still has this hash."),
+                flag("--background", "Return the run id at once and run the steps in a driver."),
             ),
             mutating=True,
             errors=(3, 4, 5, 7, 8),
@@ -102,6 +120,14 @@ FEATURE = Feature(
             _SHOW_RUN,
             "pipeline-show-result",
             args=(RUN_OPTION,),
+        ),
+        command(
+            "pipeline cancel",
+            "pipeline.cancel",
+            _CANCEL,
+            "pipeline-cancel-result",
+            args=(RUN_OPTION,),
+            mutating=True,
         ),
     ),
     tools=(
@@ -127,7 +153,7 @@ FEATURE = Feature(
             "pipeline_check",
             "pipeline.check",
             "pipeline check",
-            "{file, project?}",
+            "{file?, text?, project?}",
             "PipelineCheckResult",
             _CHECK,
             milestone="M3",
@@ -136,10 +162,11 @@ FEATURE = Feature(
             "pipeline_run",
             "pipeline.run",
             "pipeline run",
-            "{file, plan_hash?, project?}",
+            "{file?, text?, plan_hash?, background?, project?}",
             "RunStartResult",
-            "Run a pipeline file as one run: check it, train its models on this machine and "
-            "freeze them as one chain. file is the path of the pipeline file.",
+            "Run a pipeline as one run: check it, train its models on this machine and freeze "
+            "them as one chain. Give file, the path of the pipeline file, or text, the pipeline "
+            "itself. With background, the run id comes back at once: see pipeline_show.",
             milestone="M3",
         ),
         tool(
@@ -149,6 +176,15 @@ FEATURE = Feature(
             "{run, project?}",
             "PipelineShowResult",
             _SHOW_RUN,
+            milestone="M3",
+        ),
+        tool(
+            "pipeline_cancel",
+            "pipeline.cancel",
+            "pipeline cancel",
+            "{run, project?}",
+            "PipelineCancelResult",
+            _CANCEL,
             milestone="M3",
         ),
     ),

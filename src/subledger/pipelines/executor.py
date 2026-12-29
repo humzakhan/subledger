@@ -5,10 +5,13 @@ rows for `tune`, and both without labels for `apply` (REQ-015-04).
 
 A step that an earlier run finished with the same step key is copied instead of run. The same
 walk, without running anything, gives the plan.
+
+`started.json` says that a step began, for `pipeline show` only. A step is finished when it has
+its record, `step.json`: reuse and the lock file read nothing else.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Final
@@ -48,11 +51,27 @@ from subledger.pipelines.types import (
 )
 from subledger.shapes.enums import Shape
 
-__all__ = ["PLAN_FILE", "RunSetup", "StepPlan", "execute", "key_parts", "plan", "step_states"]
+__all__ = [
+    "PLAN_FILE",
+    "RunSetup",
+    "StepPlan",
+    "execute",
+    "key_parts",
+    "plan",
+    "step_states",
+    "write_plan",
+]
 
 PLAN_FILE: Final = "plan.json"
+_STARTED_FILE: Final = "started.json"
+# Of a run: the states in which a step that began and has no record can be found.
+_ACTIVE: Final = frozenset({"queued", "running"})
 # The fields of `BlockContext` that hold rows, a place or a function. Rows count as inputs.
 _NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train"})
+
+
+def _go() -> None:
+    """A run that nothing can cancel."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +97,8 @@ class RunSetup:
     step_backends: Mapping[str, tuple[str, str]] = field(default_factory=dict[str, tuple[str, str]])
     privacy_class: str = ""  # of the task now
     evidence: str = ""  # of the data now
+    # Asked before each step is run or copied. It raises when the run must stop.
+    check: Callable[[], None] = _go
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,6 +295,9 @@ def _walk(
     taken: list[StepPlan] = []
     record: dict[str, JsonValue] = {}
     for step in pipeline.steps:
+        if jobs is not None:
+            setup.check()
+            _write_started(setup.run_dir, step)
         source = step.block.descriptor.phase == "source"
         ready = all(ref in values for ref in step.inputs.values())
         inputs = _inputs(step, values, truth) if ready else {}
@@ -333,19 +357,51 @@ def _walk(
     return taken, record
 
 
+def write_plan(pipeline: Pipeline, run_dir: Path) -> None:
+    """The steps of a run in run order, so that they can be shown before the first one runs."""
+    steps: list[JsonValue] = [{"step": s.name, "uses": _uses(s)} for s in pipeline.steps]
+    (run_dir / "steps").mkdir(parents=True, exist_ok=True)
+    atomic_write_bytes(run_dir / "steps" / PLAN_FILE, canonical_json(steps))
+
+
 def plan(pipeline: Pipeline, setup: RunSetup, *, input_hashes: Mapping[str, str]) -> list[StepPlan]:
     """What a run would do now. Earlier files are checked where they are: nothing is written."""
     return _walk(pipeline, setup, input_hashes, None)[0]
 
 
-def step_states(run_dir: Path, *, failed: bool) -> list[StepState]:
-    """Each step of the run in run order. With `failed`, the first step with no record failed."""
+def _write_started(run_dir: Path, step: CheckedStep) -> None:
+    folder = run_dir / "steps" / step.name
+    folder.mkdir(parents=True, exist_ok=True)
+    content: JsonValue = {"step": step.name, "uses": _uses(step)}
+    atomic_write_bytes(folder / _STARTED_FILE, canonical_json(content))
+
+
+def step_states(run_dir: Path, *, run: str) -> list[StepState]:
+    """Each step of the run in run order, from its files. `run` is the state of the run.
+
+    A step that began and has no record is in the state of the run. One that never began is
+    `queued` while the run goes on, else `not_run`. A run can fail with no step begun and
+    unfinished, as when its data cannot be written: its first step with no record then failed.
+    """
+    items = json.loads((run_dir / "steps" / PLAN_FILE).read_text(encoding="utf-8"))
+    records = {item["step"]: read_record(run_dir, item["step"]) for item in items}
+    begun = {
+        name
+        for name, done in records.items()
+        if done is None and (run_dir / "steps" / name / _STARTED_FILE).is_file()
+    }
+    unplaced = run == "failed" and not begun
     states: list[StepState] = []
-    for item in json.loads((run_dir / "steps" / PLAN_FILE).read_text(encoding="utf-8")):
-        done = read_record(run_dir, item["step"])
+    for item in items:
+        done = records[item["step"]]
         state = "done"
         if done is None:
-            state, failed = ("failed" if failed else "not_run"), False
+            if item["step"] in begun:
+                state = run
+            elif unplaced:
+                state, unplaced = "failed", False
+            else:
+                state = "queued" if run in _ACTIVE else "not_run"
         outputs = {} if done is None else {p: o.hash for p, o in done.outputs.items()}
         states.append(
             StepState(
@@ -373,9 +429,7 @@ def execute(
 
     `jobs` is filled by the caller's `train` with the job ids of each step.
     """
-    steps: list[JsonValue] = [{"step": s.name, "uses": _uses(s)} for s in pipeline.steps]
-    (setup.run_dir / "steps").mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(setup.run_dir / "steps" / PLAN_FILE, canonical_json(steps))
+    write_plan(pipeline, setup.run_dir)
     _, record = _walk(pipeline, setup, input_hashes, jobs)
     lock: dict[str, JsonValue] = {
         "pipeline": pipeline.canonical,

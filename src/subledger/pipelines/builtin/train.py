@@ -10,9 +10,9 @@ rows come from train cases only and their dev rows from dev cases only.
 """
 
 from collections.abc import Mapping
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, computed_field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
 
 from subledger.pipelines.builtin.pair_rows import model_row, pairs_of
 from subledger.pipelines.types import (
@@ -39,6 +39,7 @@ from subledger.shapes.enums import Shape
 __all__ = [
     "BLOCKS",
     "RERANKER_MODEL",
+    "TRAIN_METHODS",
     "EmbeddingHeadConfig",
     "LoraConfig",
     "RerankerConfig",
@@ -47,6 +48,9 @@ __all__ = [
 ]
 
 RERANKER_MODEL: Final = "qwen3-reranker-0.6b"
+# The methods a block submits for the one model it gives. A job fetches into `artifacts/<method>`,
+# so no step that gives a model may bear one of these names.
+TRAIN_METHODS: Final = ("tfidf_logreg", "pair_logreg", "pair_reranker", "embedding_head", "lora")
 _INSTRUCTION: Final = (
     "Decide whether the two records are the two sides of one transfer of money between "
     "accounts of the same owner."
@@ -72,7 +76,7 @@ class TfidfConfig(BaseModel):
 class TorchConfig(BaseModel):
     """What each torch step names: where it runs and, in a subclass, what it starts from. A setting
     left out takes the default of the backend. `quant` is what the backend will use, so that rule
-    V10 sizes that precision; a pipeline cannot set it."""
+    V10 sizes that precision."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -85,28 +89,35 @@ class EmbeddingHeadConfig(TorchConfig):
     """A logistic regression head on the frozen embeddings of one model (SPEC-009 1.4)."""
 
     base_model: Literal["qwen3-embedding-0.6b"] = "qwen3-embedding-0.6b"
+    quant: Literal["fp32"] = "fp32"
     c_milli: StrictInt | None = Field(default=None, ge=1)
     max_iter: StrictInt | None = Field(default=None, ge=1)
 
-    @computed_field
-    @property
-    def quant(self) -> Literal["fp32"]:
-        return "fp32"
+
+def _lora_quant(backend: object, base_model: object) -> Literal["q4", "fp16"]:
+    four_bit = base_model == "qwen3.5-4b" and backend == "local-cuda"
+    return "q4" if four_bit else "fp16"  # MLX has no 4-bit training
 
 
 class LoraConfig(TorchConfig):
     """A LoRA adapter on a generative model (REQ-009-34)."""
 
     base_model: Literal["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"]
+    quant: Literal["q4", "fp16"] = Field(
+        default_factory=lambda data: _lora_quant(data.get("backend"), data.get("base_model")),
+        description="Fixed: q4 for qwen3.5-4b on local-cuda, else fp16.",
+    )
     epochs: StrictInt | None = Field(default=None, ge=1, le=100)
     learning_rate_micro: StrictInt | None = Field(default=None, ge=1, le=100_000)
     lora_rank: StrictInt | None = Field(default=None, ge=1, le=256)
 
-    @computed_field
-    @property
-    def quant(self) -> Literal["q4", "fp16"]:
-        four_bit = self.base_model == "qwen3.5-4b" and self.backend == "local-cuda"
-        return "q4" if four_bit else "fp16"  # MLX has no 4-bit training
+    @model_validator(mode="after")
+    def _fixed_quant(self) -> Self:
+        wanted = _lora_quant(self.backend, self.base_model)
+        if self.quant != wanted:
+            msg = f"quant is fixed at {wanted} for this backend and base model"
+            raise ValueError(msg)
+        return self
 
 
 _PAIR_PORTS: Final = {

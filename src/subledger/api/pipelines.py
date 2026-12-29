@@ -1,13 +1,17 @@
-"""`pipeline check`, `run` and `show`, and `block list` and `show` (SPEC-015 1.3 to 1.6).
+"""`pipeline check`, `run`, `show` and `cancel`, and `block list` and `show` (SPEC-015 1.3 to 1.8).
 
 This module opens the file and the data, submits the jobs and measures the dev rows.
 `subledger.pipelines` checks the file, plans it and runs its steps: it gets no project.
 
 `check` and `run` make the same plan. The plan hash covers everything a run would depend on, so
 a run with `--plan-hash` refuses when any of it changed (REQ-015-14).
+
+A background run is made here and its steps run in a second process, `drive_run`, which checks
+and plans the stored text again and runs only the plan that the caller was shown.
 """
 
 import json
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache, partial
@@ -24,6 +28,7 @@ from subledger.api.models import (
     PipelineStep,
     RungDev,
     RunStartResult,
+    pipeline_bytes,
 )
 from subledger.api.pipeline_shapes import (
     ShapeRun,
@@ -31,7 +36,6 @@ from subledger.api.pipeline_shapes import (
     job_backend,
     job_base_model,
     job_inputs,
-    needs_reranker,
     read_records,
     rung_metrics,
     shape_run,
@@ -50,13 +54,14 @@ from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_text
 from subledger.core.ids import content_id, sha256_bytes
 from subledger.core.inputs import open_caller_file
-from subledger.core.operation import OpResult
+from subledger.core.operation import OpResult, WarningItem
 from subledger.core.privacy import PrivacyClass, PrivacyPolicy
 from subledger.core.types import JsonValue
 from subledger.data.materialize import materialize, select_rows, selected_rows
 from subledger.data.models import Selection
 from subledger.hardware.detect import detect_hardware
 from subledger.pipelines.builtin.rows import SelectConfig
+from subledger.pipelines.builtin.train import EmbeddingHeadConfig, LoraConfig
 from subledger.pipelines.checker import (
     CheckedStep,
     Pipeline,
@@ -64,6 +69,16 @@ from subledger.pipelines.checker import (
     read_document,
 )
 from subledger.pipelines.discovery import PIPELINE_FILE, block_list, block_show
+from subledger.pipelines.driver import (
+    RunState,
+    attended,
+    cancel_run,
+    check_cancel,
+    drive,
+    driver_file,
+    run_state,
+    start_driver,
+)
 from subledger.pipelines.executor import (
     PLAN_FILE,
     RunSetup,
@@ -71,6 +86,7 @@ from subledger.pipelines.executor import (
     execute,
     plan,
     step_states,
+    write_plan,
 )
 from subledger.pipelines.faults import Faults
 from subledger.pipelines.limits import check_destination, check_models, check_quotes, model_uses
@@ -87,18 +103,23 @@ from subledger.scoring.models import DevMetrics
 from subledger.shapes.enums import Shape
 from subledger.storage.parquet import ColumnKind, parquet_bytes
 from subledger.storage.project import Project
-from subledger.storage.runs import RunStore
+from subledger.storage.runs import RunRecord, RunStore
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import TaskSpec
 
 __all__ = [
     "BlockListRequest",
     "BlockShowRequest",
+    "PipelineCancelRequest",
+    "PipelineCancelResult",
     "PipelinePlanResult",
     "PipelineRunRequest",
     "PipelineShowRequest",
+    "PipelineStateResult",
     "PlannedStep",
+    "cancel",
     "check",
+    "drive_run",
     "list_blocks",
     "run",
     "show",
@@ -107,12 +128,18 @@ __all__ = [
 
 _BACKEND: Final = "local-cpu"  # every built-in block runs here, the reranker trainer aside
 _CHAIN: Final = "chain"
-_MAX_FILE_BYTES: Final = 1_048_576
+# The driver reads these two from its run folder, and takes the project and the run as arguments.
+_TEXT_FILE: Final = "pipeline.yaml"
+_SHOWN_FILE: Final = "shown.json"
+_DRIVER: Final = (
+    "import sys; from subledger.api.pipelines import drive_run; drive_run(sys.argv[1:])"
+)
 _NO_RUN: Final = "run_0000000000000000"  # a job that is only quoted belongs to no run
 
 
 class PipelineRunRequest(PipelineRequest):
     plan_hash: str | None = None
+    background: bool = False
 
 
 class PipelineShowRequest(BaseModel):
@@ -120,6 +147,28 @@ class PipelineShowRequest(BaseModel):
 
     project: Path | None = None
     run: str
+
+
+class PipelineCancelRequest(PipelineShowRequest):
+    """The same two fields as `pipeline show`."""
+
+
+class PipelineCancelResult(BaseModel):
+    run_id: str
+    state: str  # of the run, after the request
+
+
+class PipelineStateResult(PipelineShowResult):
+    state: str  # "queued", "running", "done", "failed", "cancelled" or "lost"
+
+
+class _Shown(BaseModel):
+    """The plan the caller saw: its hash, and the runs it copies steps from."""
+
+    model_config = PipelineRequest.model_config
+
+    plan_hash: str
+    reused_from: list[str]
 
 
 class BlockListRequest(BaseModel):
@@ -165,6 +214,14 @@ class _Ready:
     backends: Callable[[str], BackendProtocol]
     setup: RunSetup  # with no run folder, rows or trainer yet
     quote_micro_usd: int
+    data: bytes  # the pipeline, as it was read
+
+
+def _backend_of(block: str, config: BaseModel | None) -> str:
+    """The backend that the jobs of a step run on: a torch step names its own."""
+    if isinstance(config, EmbeddingHeadConfig | LoraConfig):
+        return config.backend
+    return block_backend(block)
 
 
 def _backends(project: Project) -> Callable[[str], BackendProtocol]:
@@ -220,8 +277,9 @@ def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
     """Rules V9, V10 and V11. `quotes` gets the quote of each job step in micro-USD."""
     privacy_class = _privacy_class(project, spec)
     policy = PrivacyPolicy.model_validate({"class": privacy_class, "allow": spec.privacy.allow})
+    configs = {step.name: step.config for step in steps}
     jobs = {
-        name: block_backend(block.descriptor.name)
+        name: _backend_of(block.descriptor.name, configs.get(name))
         for name, block in blocks.items()
         if block.descriptor.runs_as == "job"
     }
@@ -241,16 +299,15 @@ def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
 
 def _checked(
     request: PipelineRequest,
-) -> tuple[Project, Pipeline, TaskSpec, Callable[[str], BackendProtocol], int]:
-    """The project, the checked file, its task, the backends and the quote in micro-USD."""
+) -> tuple[Project, Pipeline, TaskSpec, Callable[[str], BackendProtocol], int, bytes]:
+    """The project, the checked file, its task, the backends, the quote in micro-USD and the
+    bytes that were checked."""
     project = open_project(request.project)
-    try:
-        with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
-            data = handle.read(_MAX_FILE_BYTES + 1)
-    except OSError as err:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file cannot be read.") from err
-    if len(data) > _MAX_FILE_BYTES:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file is larger than 1 MiB.")
+    data = pipeline_bytes(
+        None if request.file is None else str(request.file),
+        request.text,
+        lambda name: open_caller_file(Path(name), project.root, store=project.protected().root),
+    )
     document = read_document(data)
     spec = None if document.task is None else load_task(project, document.task)
     backends = _backends(project)
@@ -259,7 +316,7 @@ def _checked(
     shape = None if spec is None else spec.shape
     pipeline = check_pipeline(document, shape, BUILTIN_BLOCKS, limits)
     assert spec is not None  # noqa: S101 - a file with no task is refused above
-    return project, pipeline, spec, backends, sum(quotes.values())
+    return project, pipeline, spec, backends, sum(quotes.values()), data
 
 
 def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
@@ -271,8 +328,9 @@ def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
     return "real"
 
 
-def _ready(request: PipelineRequest) -> _Ready:
-    project, pipeline, spec, backends, quote = _checked(request)
+def _ready(request: PipelineRequest, reuse_from: Sequence[str] | None = None) -> _Ready:
+    """`reuse_from` limits the runs that steps are copied from. None: every run of the task."""
+    project, pipeline, spec, backends, quote, data = _checked(request)
     shape = shape_run(spec)
     dataset_ids = sorted(
         {
@@ -295,7 +353,7 @@ def _ready(request: PipelineRequest) -> _Ready:
     step_backends = {
         step.name: (on, backends(on).capabilities().version)
         for step in pipeline.steps
-        if (on := block_backend(step.block.descriptor.name)) != _BACKEND
+        if (on := _backend_of(step.block.descriptor.name, step.config)) != _BACKEND
     }
 
     def no_training(
@@ -308,7 +366,11 @@ def _ready(request: PipelineRequest) -> _Ready:
     ) -> ModelValue:
         raise AssertionError  # a plan runs no step but the source of rows
 
-    records = RunStore(project).list(spec.name)
+    records = [
+        record
+        for record in RunStore(project).list(spec.name)
+        if reuse_from is None or record.run_id in reuse_from
+    ]
     setup = RunSetup(
         run_dir=project.root,
         rows=(),
@@ -331,7 +393,7 @@ def _ready(request: PipelineRequest) -> _Ready:
         privacy_class=frozen.privacy_class,
         evidence=_evidence(project, spec.name, selection.dataset_ids),
     )
-    return _Ready(project, pipeline, spec, shape, selection, backends, setup, quote)
+    return _Ready(project, pipeline, spec, shape, selection, backends, setup, quote, data)
 
 
 def _records(ready: _Ready) -> tuple[tuple[Record, ...], dict[str, str]]:
@@ -399,24 +461,66 @@ def check(request: PipelineRequest) -> OpResult[BaseModel]:
     )
 
 
-def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
-    """`pipeline.run`: check again, then run the steps as one new run, in the foreground."""
-    ready = _ready(request)
-    reranker = needs_reranker(ready.pipeline)
-    names = [_BACKEND, job_backend("pair_reranker")] if reranker else [_BACKEND]
+def _allowed(ready: _Ready) -> str:
+    """Refuse, before a run exists, a backend the task may not use and weights that are not
+    there. Return the backend the run is recorded with."""
     policy = PrivacyPolicy.model_validate(
         {"class": ready.setup.privacy_class, "allow": ready.spec.privacy.allow}
     )
-    for name in names:
-        enforce_backend(policy, name, ready.backends(name))
-    if reranker:  # refused before a run exists, with the `model fetch` hint
-        require_weights(job_base_model("pair_reranker"), ready.backends(names[-1]).capabilities())
-    if request.plan_hash is not None and _plan(ready)[1] != request.plan_hash:
-        raise SubledgerError(
-            ErrorCode.E_PLAN_STALE,
-            "The plan changed since this plan hash was made.",
-            next_tool="pipeline_check",
+    used = _BACKEND
+    enforce_backend(policy, used, ready.backends(used))
+    for step in ready.pipeline.steps:
+        config, block = step.config, step.block.descriptor
+        on = _backend_of(block.name, config)
+        if block.runs_as != "job" or on == _BACKEND:
+            continue
+        enforce_backend(policy, on, ready.backends(on))
+        base_model = (
+            config.base_model
+            if isinstance(config, EmbeddingHeadConfig | LoraConfig)
+            else job_base_model("pair_reranker")
         )
+        require_weights(base_model, ready.backends(on).capabilities())  # with `model fetch` hint
+        used = on
+    return used
+
+
+def _create(ready: _Ready, backend: str) -> RunRecord:
+    spec, selection, pipeline = ready.spec, ready.selection, ready.pipeline
+    config: dict[str, JsonValue] = {
+        "task": spec.name,
+        "task_version": spec.version,
+        "task_spec_hash": spec_hash(spec),
+        "dataset_ids": list(selection.dataset_ids),
+        "dataset_hash": selection.dataset_hash,
+        "backend": backend,
+        "rungs": [*ready.shape.comparators, _CHAIN],
+        "serving_rung": _CHAIN,
+        "candidate": _CHAIN,
+        "base_model": _CHAIN,
+        "privacy_class": ready.setup.privacy_class,
+        "params": {},
+        "seed": pipeline.seed,
+        "recipe_id": ready.shape.recipe_id,
+        "pipeline_hash": pipeline.pipeline_hash,
+    }
+    return RunStore(ready.project).create(spec.name, config, None)
+
+
+@dataclass(frozen=True, slots=True)
+class _Done:
+    n_train: int
+    n_dev: int
+    metrics: list[DevMetrics]
+    job_ids: list[str]
+
+    def document(self) -> str:
+        """`dev_metrics.json`."""
+        return json.dumps({"rungs": [item.model_dump(mode="json") for item in self.metrics]}) + "\n"
+
+
+def _execute(ready: _Ready, record: RunRecord, check: Callable[[], None]) -> _Done:
+    """Run the steps of a new run and measure its dev rows. `check` raises to stop the run."""
     project, pipeline, spec, selection = (
         ready.project,
         ready.pipeline,
@@ -424,89 +528,81 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
         ready.selection,
     )
     shape = ready.shape
-    config: dict[str, JsonValue] = {
-        "task": spec.name,
-        "task_version": spec.version,
-        "task_spec_hash": spec_hash(spec),
-        "dataset_ids": list(selection.dataset_ids),
-        "dataset_hash": selection.dataset_hash,
-        "backend": names[-1],
-        "rungs": [*shape.comparators, _CHAIN],
-        "serving_rung": _CHAIN,
-        "candidate": _CHAIN,
-        "base_model": _CHAIN,
-        "privacy_class": ready.setup.privacy_class,
-        "params": {},
-        "seed": pipeline.seed,
-        "recipe_id": shape.recipe_id,
-        "pipeline_hash": pipeline.pipeline_hash,
-    }
-    record = RunStore(project).create(spec.name, config, None)
     artifacts = record.run_dir / "artifacts"
+    configs = {step.name: step.config for step in pipeline.steps}
     jobs: dict[str, list[str]] = {}
     job_ids: list[str] = []
-    try:
-        sets = materialize(project, selection, record.run_dir / "inputs")
+    sets = materialize(project, selection, record.run_dir / "inputs")
 
-        def train(
-            step: str,
-            method: str,
-            params: Mapping[str, int | str],
-            *,
-            folder: str,
-            data: PairRows | None = None,
-        ) -> ModelValue:
-            keys, job_sets = job_inputs(
-                spec, shape, method, sets, data, record.run_dir / "steps" / step
-            )
-            name = job_backend(method)
-            job = build_job(
-                project,
-                record,
-                spec,
-                selection,
-                job_sets,
-                backend=name,
-                method=method,
-                base_model=job_base_model(method),
-                params=dict(params),
-                seed=pipeline.seed,
-                task_keys=keys,
-            )
-            job_id = run_job(project, job, spec, ready.backends(name))
-            jobs.setdefault(step, []).append(job_id)
-            job_ids.append(job_id)
-            if folder != method:  # the job runner always fetches into `artifacts/<method>`
-                (artifacts / method).rename(artifacts / folder)
-            return ModelValue(folder, artifacts / folder)
+    def train(
+        step: str,
+        method: str,
+        params: Mapping[str, int | str],
+        *,
+        folder: str,
+        data: PairRows | None = None,
+    ) -> ModelValue:
+        check()
+        keys, job_sets = job_inputs(
+            spec, shape, method, sets, data, record.run_dir / "steps" / step
+        )
+        config = configs[step]
+        torch = isinstance(config, EmbeddingHeadConfig | LoraConfig)
+        name = config.backend if torch else job_backend(method)
+        job = build_job(
+            project,
+            record,
+            spec,
+            selection,
+            job_sets,
+            backend=name,
+            method=method,
+            base_model=config.base_model if torch else job_base_model(method),
+            params=dict(params),
+            seed=pipeline.seed,
+            task_keys=keys,
+        )
+        job_id = run_job(project, job, spec, ready.backends(name))
+        jobs.setdefault(step, []).append(job_id)
+        job_ids.append(job_id)
+        if folder != method:  # the job runner always fetches into `artifacts/<method>`
+            (artifacts / method).rename(artifacts / folder)
+        return ModelValue(folder, artifacts / folder)
 
-        rows, _ = _records(ready)
-        execute(
-            pipeline,
-            replace(ready.setup, run_dir=record.run_dir, rows=rows, train=train),
-            input_hashes={"train": sets.train_sha256, "dev": sets.dev_sha256},
-            jobs=jobs,
-        )
-        metrics: list[DevMetrics] = [
-            rung_metrics(spec, rung, artifacts / rung, sets.dev_path)
-            for rung in (*shape.comparators, _CHAIN)
-        ]
-        document = {"rungs": [item.model_dump(mode="json") for item in metrics]}
-        atomic_write_text(record.run_dir / "dev_metrics.json", json.dumps(document) + "\n")
-    except Exception as err:
-        atomic_write_text(
-            record.run_dir / "failed.json", json.dumps({"code": failure_code(err)}) + "\n"
-        )
-        raise
+    rows, _ = _records(ready)
+    execute(
+        pipeline,
+        replace(ready.setup, run_dir=record.run_dir, rows=rows, train=train, check=check),
+        input_hashes={"train": sets.train_sha256, "dev": sets.dev_sha256},
+        jobs=jobs,
+    )
+    metrics = [
+        rung_metrics(spec, rung, artifacts / rung, sets.dev_path)
+        for rung in (*shape.comparators, _CHAIN)
+    ]
+    return _Done(sets.n_train, sets.n_dev, metrics, job_ids)
+
+
+def _record_failure(record: RunRecord, err: Exception) -> None:
+    atomic_write_text(
+        record.run_dir / "failed.json", json.dumps({"code": failure_code(err)}) + "\n"
+    )
+
+
+def _started(ready: _Ready, record: RunRecord, done: _Done | None) -> OpResult[BaseModel]:
+    """The result of `pipeline.run`. With `done` None the run goes on in the background."""
+    selection = ready.selection
+    metrics = [] if done is None else done.metrics
+    job_id = done.job_ids[-1] if done is not None and done.job_ids else None
     return OpResult[BaseModel](
         data=RunStartResult(
             run_id=record.run_id,
-            backend=names[-1],
-            task=spec.name,
+            backend=str(record.config["backend"]),
+            task=ready.spec.name,
             dataset_ids=list(selection.dataset_ids),
             dataset_hash=selection.dataset_hash,
-            n_train=sets.n_train,
-            n_dev=sets.n_dev,
+            n_train=len(selection.train_ids) if done is None else done.n_train,
+            n_dev=len(selection.dev_ids) if done is None else done.n_dev,
             rungs=[
                 RungDev(
                     rung=m.rung, dev_correct=m.dev_correct, n_dev=m.n_dev, threshold=m.threshold
@@ -515,23 +611,117 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
             ],
         ),
         run_id=record.run_id,
-        job_id=job_ids[-1] if job_ids else None,
+        job_id=job_id,
+    )
+
+
+def _in_background(ready: _Ready, record: RunRecord, steps: list[StepPlan], plan_hash: str) -> None:
+    write_plan(ready.pipeline, record.run_dir)  # `pipeline show` answers before the first step
+    shown = _Shown(
+        plan_hash=plan_hash,
+        reused_from=sorted({step.reused_from for step in steps if step.reused_from is not None}),
+    )
+    start_driver(
+        record.run_dir,
+        # `-P`: the working directory, which may be the project, never supplies modules.
+        [sys.executable, "-P", "-c", _DRIVER, str(ready.project.root), record.run_id],
+        {_TEXT_FILE: ready.data, _SHOWN_FILE: shown.model_dump_json().encode("utf-8")},
+    )
+
+
+def drive_run(arguments: Sequence[str]) -> None:
+    """The driver process of one background run: `PROJECT RUN_ID`."""
+    root, run_id = arguments
+    project = open_project(Path(root))
+    record = RunStore(project).get(run_id)
+    check = partial(check_cancel, record.run_dir)
+    finished: list[_Done] = []
+
+    def work() -> None:
+        try:
+            shown = _Shown.model_validate_json(
+                driver_file(record.run_dir, _SHOWN_FILE).read_bytes()
+            )
+            text = driver_file(record.run_dir, _TEXT_FILE).read_bytes().decode("utf-8")
+            ready = _ready(PipelineRequest(project=project.root, text=text), shown.reused_from)
+            _allowed(ready)
+            if _plan(ready)[1] != shown.plan_hash:
+                raise _stale()
+            finished.append(_execute(ready, record, check))
+        except Exception as err:
+            _record_failure(record, err)
+            raise
+
+    def measure() -> str:
+        return finished[0].document()  # `work` fills `finished`, so look it up only now
+
+    drive(project, run_id, work, measure)
+
+
+def _stale() -> SubledgerError:
+    return SubledgerError(
+        ErrorCode.E_PLAN_STALE,
+        "The plan changed since this plan hash was made.",
+        next_tool="pipeline_check",
+    )
+
+
+def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
+    """`pipeline.run`: check again, then run the steps as one new run, here or in a driver."""
+    ready = _ready(request)
+    backend = _allowed(ready)
+    steps, plan_hash = _plan(ready) if request.background or request.plan_hash else ([], "")
+    if request.plan_hash is not None and plan_hash != request.plan_hash:
+        raise _stale()
+    record = _create(ready, backend)
+    if request.background:
+        _in_background(ready, record, steps, plan_hash)
+        return _started(ready, record, None)
+    with attended(record.run_dir):
+        try:
+            done = _execute(ready, record, lambda: None)
+            atomic_write_text(record.run_dir / "dev_metrics.json", done.document())
+        except Exception as err:
+            _record_failure(record, err)
+            raise
+    return _started(ready, record, done)
+
+
+def _named_run(request: PipelineShowRequest) -> tuple[Project, RunRecord]:
+    project = open_project(request.project)
+    found = RunStore(project).get(request.run)
+    return project, run_of_task(project, found.task, request.run)
+
+
+def cancel(request: PipelineCancelRequest) -> OpResult[BaseModel]:
+    """`pipeline.cancel`: stop the current job of a background run and start no later step."""
+    project, record = _named_run(request)
+    state, ended = cancel_run(project, record.run_id)
+    warnings = (
+        [WarningItem(code="already_terminal", message="The run has ended already.")]
+        if ended
+        else []
+    )
+    return OpResult[BaseModel](
+        data=PipelineCancelResult(run_id=record.run_id, state=state.value),
+        warnings=warnings,
+        run_id=record.run_id,
     )
 
 
 def show(request: PipelineShowRequest) -> OpResult[BaseModel]:
-    """`pipeline.show`: the state, reuse and output hashes of each step of a run."""
-    project = open_project(request.project)
-    found = RunStore(project).get(request.run)
-    record = run_of_task(project, found.task, request.run)
+    """`pipeline.show`: the state of a run, and the state, reuse and output hashes of each step."""
+    project, record = _named_run(request)
     planned = record.run_dir / "steps" / PLAN_FILE
     if not planned.is_file():
         raise SubledgerError(ErrorCode.E_VALIDATION, "This run was not made from a pipeline.")
-    failed = (record.run_dir / "failed.json").is_file()
-    steps = step_states(record.run_dir, failed=failed)
+    # A run that was never announced and has not ended is one that nothing reports on.
+    state = run_state(project, record.run_id) or RunState.LOST
+    steps = step_states(record.run_dir, run=state.value)
     return OpResult[BaseModel](
-        data=PipelineShowResult(
+        data=PipelineStateResult(
             run_id=record.run_id,
+            state=state.value,
             task=record.task,
             pipeline_hash=str(record.config["pipeline_hash"]),
             steps=steps,
