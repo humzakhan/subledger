@@ -239,7 +239,8 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     # The job runner collects into `artifacts/<method>` of the run, so one window at a time.
     artifacts = record.run_dir / "artifacts"
     for folder in (work, artifacts):  # what an interrupted replay left
-        shutil.rmtree(folder, ignore_errors=True)
+        if folder.exists():
+            shutil.rmtree(folder)  # a file that stays would mix two windows
     try:
         sets = materialize(project, part, work / "inputs")
         train_steps(ready, record, [*steps, *ready.models], sets, artifacts)
@@ -424,6 +425,8 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
             reference,
             Fraction(str(spec.gate.max_accepted_error)),
             request.confirm_months,
+            planned=[window.month for window in plan.windows],
+            wanted=request.windows,
         )
     except ReplayError as err:
         raise _invalid(str(err)) from None

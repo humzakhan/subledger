@@ -1,7 +1,13 @@
 """`replay run --resume` gives the report of an uninterrupted replay."""
 
+import json
 from typing import Any
 
+import pytest
+
+from subledger.api import replay
+from subledger.data.models import MaterializedSets
+from subledger.storage.parquet import read_parquet
 from subledger.storage.project import Project
 from subledger.storage.runs import RunStore
 from tests.cli.conftest import TASK, LockedProject
@@ -37,3 +43,23 @@ def test_replay_resume_gives_the_same_report(months_project: LockedProject) -> N
         "--resume", first["run_id"],
     )  # fmt: skip
     assert changed.error_code == "E_VALIDATION"
+
+
+def test_replay_trains_only_on_earlier_months(
+    months_project: LockedProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    train_steps = replay.train_steps
+
+    def spy(ready: Any, record: Any, steps: Any, sets: MaterializedSets, artifacts: Any) -> Any:
+        month = sets.train_path.parent.parent.name.split("-", 1)[1]  # work/e1-2024-02/inputs
+        for path in (sets.train_path, sets.dev_path):
+            rows = read_parquet(path, ["input_json"]).rows
+            assert rows
+            assert all(json.loads(row["input_json"])["date"][:7] < month for row in rows)
+        seen.append(month)
+        return train_steps(ready, record, steps, sets, artifacts)
+
+    monkeypatch.setattr(replay, "train_steps", spy)
+    data = _replay(months_project)
+    assert seen == data["months"] * 2

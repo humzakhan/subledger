@@ -75,24 +75,27 @@ def _failures(mine: PooledCounts, reference: PooledCounts, limit: Fraction) -> l
     return failed
 
 
-def choose(
+def choose(  # noqa: PLR0913, PLR0917 - the parts of one rule
     candidates: Mapping[str, Sequence[WindowCounts]],
     reference: str,
     error_limit: Fraction,
     confirm_months: int = 3,
+    planned: Sequence[str] = (),
+    wanted: int = 0,
 ) -> Choice:
     """Apply the rule. `candidates` is in list order, and holds the reference too.
 
-    The months are all months that any candidate has. A candidate that lacks one of them cannot
-    qualify. A candidate needs to file at least as much as the reference in more than half of
-    the earlier months (3 of 5).
+    The months are the `planned` ones and all months that any candidate has, so a month that no
+    candidate finished still counts. A candidate that lacks one of them cannot qualify. Fewer
+    months than `wanted` give no winner. A candidate needs to file at least as much as the
+    reference in more than half of the earlier months (3 of 5).
     """
     if reference not in candidates:
         raise ReplayError("The reference is not one of the candidates.")
     if confirm_months < 1:
         raise ReplayError("confirm_months must be 1 or more.")
     by_name = {name: {w.month: w for w in pool_seeds(ws)} for name, ws in candidates.items()}
-    months = sorted({month for windows in by_name.values() for month in windows})
+    months = sorted({*planned, *(month for windows in by_name.values() for month in windows)})
     earlier = tuple(months[:-confirm_months])
     latest = tuple(months[-confirm_months:])
 
@@ -104,7 +107,7 @@ def choose(
             reason=reason, choose_months=earlier, confirm_months=latest, verdicts=verdicts
         )
 
-    if not earlier:
+    if not earlier or len(months) < wanted:
         return stop("too_few_months")
     base = by_name[reference]
     if any(month not in base for month in months):
