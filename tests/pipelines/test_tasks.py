@@ -222,7 +222,7 @@ _TIME = "{method: time, train: 60, dev: 10, holdout: 30, time_field: date}"
 _RANDOM = "{method: random, allow_random: true, train: 60, dev: 10, holdout: 30}"
 
 
-def _upstream(
+def _classify_run(
     project: LockedProject,
     name: str,
     holdout: date,
@@ -270,7 +270,7 @@ def _upstream(
 def _two_tasks(cli: Cli, tmp_path: Path, upstream_class: str = "public") -> _Two:
     project = match_project(cli, tmp_path, "public", max_error="0.2")
     holdout = date(2026, 1, 1)  # after every Match row (2025)
-    run_id = _upstream(project, _UPSTREAM, holdout, upstream_class=upstream_class)
+    run_id = _classify_run(project, _UPSTREAM, holdout, upstream_class=upstream_class)
     return _Two(project, run_id)
 
 
@@ -523,7 +523,7 @@ def test_req_015_51_v13_refuses_a_real_run(  # noqa: PLR0915 - one project serve
     every case."""
     project = match_project(cli, tmp_path, "public", max_error="0.2")
     last = _last_scored_day(project)
-    two = _Two(project, _upstream(project, _UPSTREAM, last + timedelta(days=1)))
+    two = _Two(project, _classify_run(project, _UPSTREAM, last + timedelta(days=1)))
     document = _document(two)
     accepted = _pipeline(two, "check", document)
     assert accepted.code == 0, accepted.stdout
@@ -571,9 +571,9 @@ def test_req_015_51_v13_refuses_a_real_run(  # noqa: PLR0915 - one project serve
 
     # Last, because each needs a task of its own: the cut on the last scored date, another
     # task's run, and a holdout that is not split by time.
-    equal = _Two(project, _upstream(project, "tag-equal", last), "tag-equal")
+    equal = _Two(project, _classify_run(project, "tag-equal", last), "tag-equal")
     _refused(equal, _document(equal), _DATES)
-    run_id = _upstream(project, "tag-random", last + timedelta(days=1), split=_RANDOM)
+    run_id = _classify_run(project, "tag-random", last + timedelta(days=1), split=_RANDOM)
     shuffled = _Two(project, run_id, "tag-random")
     _refused(shuffled, _document(shuffled), _DATES)
     other = _document(replace(two, task="tag-equal"))
