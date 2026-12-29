@@ -110,7 +110,7 @@ def _eval_run(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) 
     command = ("eval", "run", "--task", TASK, "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
     chain = _chain(root, run_id)
-    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    assert '"metrics"' not in _cli(root, capfd, *command)
     chain.unlink()
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
@@ -119,7 +119,7 @@ def _eval_run(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) 
     _store_class(root, run_id, privacy_class="cloud_allowed")
     assert '"metrics"' in _cli(root, capfd, *command)
     _store_class(root, run_id, **_NO_LIST)
-    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    assert '"metrics"' not in _cli(root, capfd, *command)
 
 
 def _predict(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
@@ -142,7 +142,7 @@ def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]
     command = ("eval", "report", "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
     chain = _chain(root, run_id)
-    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    assert '"metrics"' not in _cli(root, capfd, *command)
     chain.unlink()
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
@@ -151,7 +151,7 @@ def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]
     _store_class(root, run_id, privacy_class="cloud_allowed")
     assert '"metrics"' in _cli(root, capfd, *command)
     _store_class(root, run_id, **_NO_LIST)
-    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    assert '"metrics"' not in _cli(root, capfd, *command)
 
 
 def _model_promote(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
