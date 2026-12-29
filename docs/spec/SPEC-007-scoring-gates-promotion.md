@@ -414,7 +414,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-44** `[REQ-007-44]` `tests/scoring/test_promote.py::test_req_007_44_agent_refused_with_console`
 - **AC-007-45** `[REQ-007-45]` `tests/scoring/test_champion_predict.py::test_req_007_45_predict_uses_verified_champion`
 - **AC-007-46** `[REQ-007-46]` `tests/core/test_contracts.py::test_req_007_46_environment_fields`
-- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_compare.py::test_req_007_47_beats_reference_rule`, `tests/scoring/test_match_evaluator.py::test_req_007_47_match_run_is_not_compared` and `tests/pipelines/test_match_run.py::test_req_007_47_match_task_is_not_compared`
+- **AC-007-47** `[REQ-007-47]` `tests/scoring/test_compare.py::test_req_007_47_beats_reference_rule`, `tests/scoring/test_match_evaluator.py::test_req_007_47_match_run_is_not_compared` and `tests/pipelines/test_match_run.py::test_req_007_47_match_task_is_not_compared` and `tests/scoring/test_compare.py::test_req_007_47_a_changed_artifact_is_refused_uncharged`
 - **AC-007-48** `[REQ-007-48]` `tests/scoring/test_compare.py::test_req_007_48_comparison_guards`
 
 - **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`

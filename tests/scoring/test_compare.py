@@ -48,6 +48,29 @@ def test_req_007_47_beats_reference_rule(make_bench: Callable[..., Bench]) -> No
     assert _compare(bench, _answers(bench, filed=0, right=0)).beats_reference
 
 
+def test_req_007_47_a_changed_artifact_is_refused_uncharged(
+    make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-007-47 and REQ-009-15: the holdout comparison verifies the run's artifacts again. One
+    changed since `eval run` is refused with no new charge and no stored answer read."""
+    bench = make_bench()
+    bench.evaluate()
+    answers = _answers(bench, filed=100, right=90)
+    decision = bench.run_dir / "artifacts" / "tfidf_logreg" / "decision.json"
+    decision.write_bytes(decision.read_bytes() + b"\n")
+
+    def no_read(*_: object) -> object:
+        raise AssertionError("a stored answer was read")
+
+    monkeypatch.setattr(ProtectedStore, "holdout_read_predictions", no_read)
+    before = bench.evaluations()
+    with pytest.raises(SubledgerError) as refused:
+        _compare(bench, answers)
+    assert refused.value.code is ErrorCode.E_VALIDATION
+    assert refused.value.message == "artifact_hash_mismatch"
+    assert bench.evaluations() == before
+
+
 def test_req_007_48_comparison_guards(
     make_bench: Callable[..., Bench], monkeypatch: pytest.MonkeyPatch
 ) -> None:
