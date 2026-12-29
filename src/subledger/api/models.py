@@ -5,11 +5,13 @@ A request field name is the destination of its CLI argument: `--budget-usd` is `
 `project` is the global `--project` option.
 """
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Final, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, RootModel
 
+from subledger.core import ErrorCode, SubledgerError
 from subledger.scoring.models import Report
 
 __all__ = [
@@ -45,7 +47,31 @@ __all__ = [
     "TaskNewRequest",
     "TaskNewResult",
     "TaskPlanRequest",
+    "pipeline_bytes",
 ]
+
+_MAX_PIPELINE_BYTES: Final = 1_048_576
+
+
+def pipeline_bytes(
+    file: str | None, text: str | None, open_file: Callable[[str], BinaryIO]
+) -> bytes:
+    """The bytes of a pipeline given as a file or as text (SPEC-015 section 1.8): exactly one of
+    the two, with one size limit. `read_document` reads either."""
+    if (file is None) == (text is None):
+        raise SubledgerError(ErrorCode.E_VALIDATION, "Give exactly one of `file` and `text`.")
+    try:
+        if text is not None:
+            data = text.encode("utf-8")
+        else:
+            with open_file(str(file)) as handle:
+                data = handle.read(_MAX_PIPELINE_BYTES + 1)
+    except (OSError, UnicodeEncodeError):
+        # no chain: the error of an encoder carries the text
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline cannot be read.") from None
+    if len(data) > _MAX_PIPELINE_BYTES:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline is larger than 1 MiB.")
+    return data
 
 
 class _Request(BaseModel):
