@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02), [OUT-03](../01-outcomes.md#out-03)
 - Milestone: M3
-- Built by: S-M3-01
+- Built by: S-M3-01, S-M3-02, S-M3-07
 
 An outside coding agent writes a pipeline file, checks it and runs it. The result is one frozen chain
 that the locked scorer treats like any other artifact.
@@ -105,6 +105,68 @@ runs/<run_id>/dev_metrics.json            the comparators, then chain
 `pipeline check` returns the steps in run order, with block and version. `pipeline run` checks again, runs in the
 foreground and returns `RunStartResult`. `eval run` then scores the run as it scores any other.
 
+### 1.6 Discovery, plan and reuse (S-M3-02)
+
+| Operation | CLI | MCP | Returns |
+|---|---|---|---|
+| `block.list` | `block list [--shape S] [--accepts T] [--gives T]` | `block_list` | One line per block: name, version, summary, inputs, outputs |
+| `block.show` | `block show NAME@N` | `block_show` | The descriptor, the config JSON Schema and one valid example step |
+| `pipeline.check` | as section 1.5 | as section 1.5 | Also `plan_hash`, and for each step whether it is reused |
+| `pipeline.run` | adds `--plan-hash HASH` (optional) | as section 1.5 | `E_PLAN_STALE` when the hash given is not the hash of the plan now |
+| `pipeline.show` | `pipeline show --run RUN` | `pipeline_show` | The state, reuse and output hashes of each step |
+
+`ErrorItem` gains the optional fields `path`, `expected`, `actual`, `choices` and `next_tool`. For `E_PIPELINE_INVALID`,
+`path` is the JSON pointer, `expected` and `actual` are type or rule names, and `choices` lists blocks, ports or steps that fit.
+
+| Rule | Refused when |
+|---|---|
+| V6 | A `fit` port receives output that depends on a model fitted on any of the same rows, or on rows it cannot name |
+| V7 | A served step needs a `fit` or `tune` input, or a Classify chain serves a `whole_batch` block |
+| V9 | The backend of a step may not receive the task's privacy class |
+| V10 | A model is unverified, above the size limits, or does not fit this machine |
+| V11 | The quotes add up to more than zero |
+
+**Step key.** The hash of: block, version, block code hash, backend name and version, canonical config, input hashes, seed,
+base-model revision, library versions and accelerator. A finished step with the same key is copied into the new run after
+its file hashes are checked. Privacy and evidence are worked out again from the current task and data, never copied.
+
+### 1.7 Match and reranker blocks (S-M3-07)
+
+For a Match task, `rows@1` holds cases. New types:
+
+| Type | One row holds |
+|---|---|
+| `pairs@1` | case row ID, two record IDs in sorted order, a feature map of integers, and the text of each record |
+| `scores@1` | case row ID, two record IDs and a score from 0 to 1 |
+| `links@1` | case row ID and the predictor output of SPEC-007 section 1.2a |
+
+The core adds the match flag to pairs, from the case's own links, for `fit` and `tune` ports only.
+
+| Block | From, to | What it does |
+|---|---|---|
+| `pairs.exact_amount@1` | `rows@1` → `pairs@1` | Pairs in one case with the same currency, equal absolute minor units, opposite signs and at most `window_days` between dates. It keeps `max_per_record` nearest, by date gap and then record ID |
+| `score.date_gap@1` | `pairs@1` → `scores@1` | `1 - gap / (window_days + 1)` |
+| `train.pair_logreg@1` | `pairs@1` → `model@1` | Logistic regression on the pair features, stored as JSON |
+| `train.pair_reranker@1` | `pairs@1` → `model@1` | The `pair_reranker` method of SPEC-009 section 1.6 |
+| `score.pairs@1` | `pairs@1`, `model@1` → `scores@1` | The score of either trained pair model |
+| `assign.one_to_one@1` | `scores@1` → `links@1` | One-to-one links with a margin |
+| `train.match_baselines@1` | `rows@1` → `models@1` | `no_link` and `exact_rule` |
+| `fit.threshold@1` | `links@1`, dev `rows@1` → `threshold@1` | Uses `select_link_threshold` |
+
+Pair features are integers: the date gap in days, the sign of the gap, the number of rival pairs of each record, the rank of
+this pair among them, and shared words of the text fields in thousandths.
+
+**Assignment.** It works in rounds on the pairs that are left. A pair is chosen when it has the highest score of both its
+records. Its margin is its score less the highest rival score of either record, or its score when there is no rival. With a
+margin of at least `min_margin_bp` (basis points, minimum 1) its confidence is its score. With less, the pair and its
+near rivals are proposed at confidence 0, so a person looks. The records of a chosen pair leave the next round. The result does not
+depend on the order of the input.
+
+**`exact_rule`.** Pairs from `pairs.exact_amount@1` with `window_days` 5. A pair that is the only pair of both its records
+is proposed at confidence 1. Every other pair is proposed at confidence 0.
+
+`predict run` on a Match task returns, for each case, the accepted links, the links for review and `needs_review`.
+
 ## 2 Requirements
 
 - **REQ-015-01** `[M3 · S-M3-01]` `pipeline.run` MUST execute the file of section 1.1 on `local-cpu`, and `eval.run` MUST score the result with no change to the scorer.
@@ -115,6 +177,19 @@ foreground and returns `RunStartResult`. `eval run` then scores the run as it sc
 - **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger.
 - **REQ-015-07** `[M3 · S-M3-01]` `subledger.pipelines` MUST NOT import `subledger.scoring`, `subledger.data.holdout` or `subledger.storage.protected`, and MUST NOT call `protected()`.
 - **REQ-015-08** `[M3 · S-M3-01]` `pipeline.check` and `pipeline.run` MUST be available through the CLI and MCP, and the output of a `local_only` task MUST hold counts and IDs only.
+
+- **REQ-015-09** `[M3 · S-M3-02]` `block.list` and `block.show` MUST return enough to write the file of section 1.1 without another document, and the example step of every built-in block MUST pass its own config check.
+- **REQ-015-10** `[M3 · S-M3-02]` Every `E_PIPELINE_INVALID` item MUST have `path`, `expected`, `actual` and a hint, and MUST hold no row text.
+- **REQ-015-11** `[M3 · S-M3-02]` The checker MUST apply V6, V7, V9, V10 and V11.
+- **REQ-015-12** `[M3 · S-M3-02]` A finished step MUST be reused only when every field of its step key is equal and its files still match their hashes, and a change to any one field MUST run that step and every step after it.
+- **REQ-015-13** `[M3 · S-M3-02]` Reused output MUST carry the privacy class and evidence of the current task and data.
+- **REQ-015-14** `[M3 · S-M3-02]` `pipeline.run` MUST return `E_PLAN_STALE` and create no run when the plan hash given is not current.
+- **REQ-015-15** `[M3 · S-M3-02]` A block registered by a test MUST run between two built-in steps with no change to the core.
+- **REQ-015-20** `[M3 · S-M3-07]` `assign.one_to_one@1` and `exact_rule` MUST give the same links for any order of cases, records and pairs, and MUST abstain on every tie.
+- **REQ-015-21** `[M3 · S-M3-07]` The Match blocks MUST compose into a chain that `eval.run` scores on synthetic data, once with `score.date_gap@1` and once with `train.pair_logreg@1`.
+- **REQ-015-22** `[M3 · S-M3-07]` A pair MUST compare money as integer minor units in one currency, and MUST join two records of one case.
+- **REQ-015-23** `[M3 · S-M3-07]` `predict run` on a Match task MUST return links with `needs_review`, and only a reference for a `local_only` task.
+- **REQ-015-24** `[M3 · S-M3-07]` `train.pair_reranker@1` MUST replace `train.pair_logreg@1` by a change to one step, and its training pairs MUST come from train cases only.
 
 ## 3 Acceptance
 
@@ -127,6 +202,19 @@ foreground and returns `RunStartResult`. `eval run` then scores the run as it sc
 - **AC-015-07** `[REQ-015-07]` `tests/pipelines/test_boundary.py::test_req_015_07_no_protected_access`
 - **AC-015-08** `[REQ-015-08]` `tests/pipelines/test_surfaces.py::test_req_015_08_cli_and_mcp`
 
+- **AC-015-09** `[REQ-015-09]` `tests/pipelines/test_discovery.py::test_req_015_09_blocks_describe_themselves`
+- **AC-015-10** `[REQ-015-10]` `tests/pipelines/test_checker.py::test_req_015_10_errors_say_how_to_repair`
+- **AC-015-11** `[REQ-015-11]` `tests/pipelines/test_checker.py::test_req_015_11_planning_rules_refuse` (parametrised by rule)
+- **AC-015-12** `[REQ-015-12]` `tests/pipelines/test_reuse.py::test_req_015_12_each_key_field_matters`
+- **AC-015-13** `[REQ-015-13]` `tests/pipelines/test_reuse.py::test_req_015_13_reuse_takes_current_class`
+- **AC-015-14** `[REQ-015-14]` `tests/pipelines/test_discovery.py::test_req_015_14_stale_plan_is_refused`
+- **AC-015-15** `[REQ-015-15]` `tests/pipelines/test_discovery.py::test_req_015_15_new_block_needs_no_core_change`
+- **AC-015-20** `[REQ-015-20]` `tests/pipelines/test_match_blocks.py::test_req_015_20_order_free_and_abstains`
+- **AC-015-21** `[REQ-015-21]` `tests/pipelines/test_match_run.py::test_req_015_21_match_chain_is_scored`
+- **AC-015-22** `[REQ-015-22]` `tests/pipelines/test_match_blocks.py::test_req_015_22_pairs_compare_money_exactly`
+- **AC-015-23** `[REQ-015-23]` `tests/pipelines/test_match_run.py::test_req_015_23_predict_returns_links`
+- **AC-015-24** `[REQ-015-24]` `tests/pipelines/test_rerank_block.py::test_req_015_24_one_step_swap_and_train_cases_only`
+
 ## 4 Failure modes
 
 - A step fails. The run holds `failed.json` with the error code and cannot be evaluated. Run the file again for a new run.
@@ -134,8 +222,7 @@ foreground and returns `RunStartResult`. `eval run` then scores the run as it sc
 
 ## 5 Out of scope
 
-Background runs, reuse of finished steps, discovery commands and plugin blocks. Later slices of
-`plans/match-and-pipelines/PLAN.md` build them.
+Background runs, plugin blocks and chains over two tasks. Later slices of `plans/match-and-pipelines/PLAN.md` build them.
 
 ## 6 Open questions
 
