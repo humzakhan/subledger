@@ -25,12 +25,13 @@ from subledger.backends.base import (
     Predictor,
     verify_manifest,
 )
+from subledger.backends.builtin_predictors import is_builtin_predictor
 from subledger.backends.predictions import (
     DEV_PREDICTIONS_FILE,
     DevPrediction,
     write_dev_predictions,
 )
-from subledger.backends.registry import is_builtin_predictor, load_predictor
+from subledger.backends.registry import load_predictor
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_file

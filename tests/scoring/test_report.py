@@ -126,7 +126,13 @@ def test_req_007_29_tier_and_scorer_hash_stamped(make_bench: Callable[..., Bench
     assert len(report.scorer_hash) == 64
     package = Path(subledger.__file__).parent
     hashed = sorted((package / "scoring").glob("*.py"), key=lambda path: path.name)
-    shared = ("backends/threshold.py", "backends/links.py", "shapes/classify.py", "shapes/match.py")
+    shared = (
+        "backends/threshold.py",
+        "backends/links.py",
+        "backends/builtin_predictors.py",
+        "shapes/classify.py",
+        "shapes/match.py",
+    )
     hashed += [package / name for name in shared]
     assert report.scorer_hash == sha256(b"".join(path.read_bytes() for path in hashed)).hexdigest()
     first = (bench.run_dir / "report.md").read_text("utf-8").splitlines()[0]

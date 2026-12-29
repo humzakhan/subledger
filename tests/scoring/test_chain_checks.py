@@ -18,7 +18,7 @@ from pydantic import JsonValue
 
 from subledger.api import predict as predict_module
 from subledger.api.models import PredictSummary
-from subledger.backends import registry
+from subledger.backends import builtin_predictors
 from subledger.backends.base import MANIFEST_FILE, MEMBERS_DIR, verify_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import canonical_json, sha256_file
@@ -160,7 +160,7 @@ def test_req_007_52_foreign_predictor_is_refused_uncharged(
 
     # Another installed package puts its loader behind a built-in name.
     shadowed = make_bench(provenance="real")
-    real_entry_points = registry.entry_points
+    real_entry_points = builtin_predictors.entry_points
 
     def two_loaders(**select: str) -> Sequence[EntryPoint]:
         found = list(real_entry_points(**select))
@@ -169,7 +169,7 @@ def test_req_007_52_foreign_predictor_is_refused_uncharged(
         return found
 
     with monkeypatch.context() as patch:
-        patch.setattr(registry, "entry_points", two_loaders)
+        patch.setattr(builtin_predictors, "entry_points", two_loaders)
         assert refused(shadowed) in messages
 
     # Promotion repeats the check: a comparator is not bound by the receipt.

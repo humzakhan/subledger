@@ -21,7 +21,7 @@ from subledger.backends.base import (
     ArtifactMember,
     UpstreamRun,
 )
-from subledger.backends.registry import is_builtin_predictor
+from subledger.backends.builtin_predictors import is_builtin_predictor
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import content_id, sha256_file
 from subledger.core.types import JsonValue
