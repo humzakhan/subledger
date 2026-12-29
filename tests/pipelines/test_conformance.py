@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from subledger.backends.base import ArtifactManifest, Predictor
 from subledger.core.types import JsonValue
-from subledger.pipelines.conformance import BUILTIN_PREFIXES, Example, check_block
+from subledger.pipelines.conformance import BUILTIN_PREFIXES, Example, check_block, output_fault
 from subledger.pipelines.registry import BUILTIN_BLOCKS
 from subledger.pipelines.types import PREDICTIONS, Block, Port
 from subledger.testing.fake_block import SOFTEN, TRAIN, SoftenConfig
@@ -74,6 +74,19 @@ _EXAMPLES: Final = {
     "assign.one_to_one@1": Example(
         rows=[{"pairs": [{"first": "a", "second": "b", "score": 0.9, "held": False}]}]
     ),
+    "apply.label_records@1": Example(rows=[_CASE], models=_MODELS),
+    "rows.keep_labels@1": Example(
+        rows=[
+            {
+                **_CASE,
+                "predicted": {
+                    "a": {"label": "yes", "confidence": 0.75},
+                    "b": {"label": "no", "confidence": 0.75},
+                },
+            }
+        ],
+        config={"labels": ["yes"]},
+    ),
 }
 _SOFTEN_EXAMPLE: Final = Example(rows=[{"label": "yes", "confidence": 0.8}])
 
@@ -130,6 +143,25 @@ _BROKEN: Final = {
     "deterministic": _unsteady(),
     "output_type": _gives(2.0),
 }
+
+
+@pytest.mark.parametrize(
+    "predicted",
+    [
+        {"a": {"label": "yes", "confidence": 0.5}},  # one record has none
+        {"a": {"label": "yes", "confidence": 0.5}, "c": {"label": "yes", "confidence": 0.5}},
+        {"a": {"label": "yes", "confidence": 0.5}, "b": {"label": "yes", "confidence": 1.5}},
+        {"a": {"label": "yes", "confidence": 0.5}, "b": {"label": None, "confidence": 0.5}},
+        None,
+    ],
+)
+def test_req_015_44_labelled_rows_hold_one_prediction_for_each_record(predicted: object) -> None:
+    """REQ-015-44: The conformance suite MUST fail a block that breaks any one of its checks: here
+    the type of its output, for the cases that `apply.label_records@1` gives."""
+    block = BUILTIN_BLOCKS["apply.label_records@1"]
+    good = {name: {"label": "yes", "confidence": 0.5} for name in ("a", "b")}
+    assert not output_fault(block, 1, [{**_CASE, "predicted": good}])
+    assert output_fault(block, 1, [{**_CASE, "predicted": predicted}])
 
 
 @pytest.mark.parametrize("check", list(_BROKEN))

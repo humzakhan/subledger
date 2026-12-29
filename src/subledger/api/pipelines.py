@@ -20,6 +20,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
+from subledger.api import pipeline_upstream as upstream
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.features.jobs import require_weights, run_job
 from subledger.api.models import (
@@ -223,6 +224,7 @@ class _Ready:
     setup: RunSetup  # with no run folder, rows or trainer yet
     quote_micro_usd: int
     data: bytes  # the pipeline, as it was read
+    upstreams: tuple[upstream.Upstream, ...]  # of the `model.from_task` steps
 
 
 def _backend_of(block: str, config: BaseModel | None) -> str:
@@ -283,8 +285,10 @@ def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
     faults: Faults,
 ) -> None:
     """Rules V9, V10 and V11. `quotes` gets the quote of each job step in micro-USD."""
-    privacy_class = _privacy_class(project, spec)
-    policy = PrivacyPolicy.model_validate({"class": privacy_class, "allow": spec.privacy.allow})
+    own = {"class": _privacy_class(project, spec), "allow": spec.privacy.allow}
+    others = upstream.open_upstreams(project, steps)
+    policy = upstream.combined(PrivacyPolicy.model_validate(own), others)
+    privacy_class = policy.privacy_class.value
     configs = {step.name: step.config for step in steps}
     jobs = {
         name: _backend_of(block.descriptor.name, configs.get(name))
@@ -350,6 +354,9 @@ def _ready(request: PipelineRequest, reuse_from: Sequence[str] | None = None) ->
         }
     )
     frozen = bound_controls(project, spec, dataset_ids)
+    others = upstream.open_upstreams(project, pipeline.steps)
+    own = {"class": frozen.privacy_class, "allow": spec.privacy.allow}
+    policy = upstream.combined(PrivacyPolicy.model_validate(own), others)
     require_datasets(project, spec.name, dataset_ids)
     selection = select_rows(project, spec.name, dataset_ids)
     require_dev_rows(selection)
@@ -399,10 +406,26 @@ def _ready(request: PipelineRequest, reuse_from: Sequence[str] | None = None) ->
         task_params={} if spec.shape is Shape.MATCH else task_params(spec),
         revisions=revisions,
         step_backends=step_backends,
-        privacy_class=frozen.privacy_class,
+        privacy_class=policy.privacy_class.value,
         evidence=_evidence(project, spec.name, selection.dataset_ids),
+        privacy=upstream.recorded(policy, others) if others else None,
     )
-    return _Ready(project, pipeline, spec, shape, selection, backends, setup, quote, data)
+    ready = _Ready(project, pipeline, spec, shape, selection, backends, setup, quote, data, others)
+    return _with_upstreams(ready) if others else ready
+
+
+def _with_upstreams(ready: _Ready) -> _Ready:
+    """Refuse by V13, then give the plan the models of the upstream runs. Writes nothing."""
+    upstream.check(ready.project, ready.spec, ready.upstreams, _records(ready)[0])
+    evidence = [ready.setup.evidence] + [
+        _evidence(ready.project, item.run.task, item.dataset_ids) for item in ready.upstreams
+    ]
+    setup = replace(
+        ready.setup,
+        evidence="smoke" if "smoke" in evidence else "real",
+        upstream=upstream.models(ready.upstreams, None),
+    )
+    return replace(ready, setup=setup)
 
 
 def _records(ready: _Ready) -> tuple[tuple[Record, ...], dict[str, str]]:
@@ -449,6 +472,11 @@ def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
     plugins = {s.name: s.block.code for s in ready.pipeline.steps if s.block.package is not None}
     if plugins:
         content["plugins"] = dict(plugins)
+    if ready.upstreams:
+        content["upstream"] = [
+            [item.run.task, item.run.run_id, item.manifest_sha256] for item in ready.upstreams
+        ]
+        content["privacy"] = plain(ready.setup.privacy)
     return steps, content_id("plan", content)
 
 
@@ -470,16 +498,29 @@ def check(request: PipelineRequest) -> OpResult[BaseModel]:
             privacy_class=ready.setup.privacy_class,
             evidence=ready.setup.evidence,
             quote_micro_usd=ready.quote_micro_usd,
-        )
+        ),
+        warnings=_warnings(ready),
     )
+
+
+def _warnings(ready: _Ready) -> list[WarningItem]:
+    """One warning for each upstream run that is not the champion of its task."""
+    found: list[WarningItem] = []
+    for item in ready.upstreams:
+        champion = ready.project.protected().champion(item.run.task)
+        if champion is None or champion.run_id != item.run.run_id:
+            message = f"The upstream run of step {item.step!r} is not the champion of its task."
+            found.append(WarningItem(code="upstream_not_champion", message=message))
+    return found
 
 
 def _allowed(ready: _Ready) -> str:
     """Refuse, before a run exists, a backend the task may not use and weights that are not
     there. Return the backend the run is recorded with."""
-    policy = PrivacyPolicy.model_validate(
-        {"class": ready.setup.privacy_class, "allow": ready.spec.privacy.allow}
-    )
+    allow: JsonValue = list(ready.spec.privacy.allow)
+    if ready.setup.privacy is not None:  # the list that both tasks allow
+        allow = ready.setup.privacy["privacy_allow"]
+    policy = PrivacyPolicy.model_validate({"class": ready.setup.privacy_class, "allow": allow})
     used = _BACKEND
     enforce_backend(policy, used, ready.backends(used))
     for step in ready.pipeline.steps:
@@ -516,6 +557,7 @@ def _create(ready: _Ready, backend: str) -> RunRecord:
         "seed": pipeline.seed,
         "recipe_id": ready.shape.recipe_id,
         "pipeline_hash": pipeline.pipeline_hash,
+        **(ready.setup.privacy or {}),
     }
     return RunStore(ready.project).create(spec.name, config, None)
 
@@ -583,7 +625,14 @@ def _execute(ready: _Ready, record: RunRecord, check: Callable[[], None]) -> _Do
     rows, _ = _records(ready)
     execute(
         pipeline,
-        replace(ready.setup, run_dir=record.run_dir, rows=rows, train=train, check=check),
+        replace(
+            ready.setup,
+            run_dir=record.run_dir,
+            rows=rows,
+            train=train,
+            check=check,
+            upstream=upstream.models(ready.upstreams, artifacts),
+        ),
         input_hashes={"train": sets.train_sha256, "dev": sets.dev_sha256},
         jobs=jobs,
     )

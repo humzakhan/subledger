@@ -7,7 +7,7 @@ projection are the command line's. No message here holds an argument value or an
 import json
 import re
 import secrets
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Final
 
@@ -15,6 +15,7 @@ from subledger.api import registry
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.core.envelope import Envelope
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
+from subledger.core.privacy import PrivacyClass, run_policy
 from subledger.core.types import JsonValue
 from subledger.surfaces.mcp_manifest import (
     REFUSED_UNDER_GUARD,
@@ -77,15 +78,41 @@ def delimit(
     ]
 
 
+def _strings(value: JsonValue) -> Iterator[str]:
+    """Every text value in `value`, in order. A key is a field name and is not one."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+
+
+def _with_strings(value: JsonValue, texts: Iterator[str]) -> JsonValue:
+    """`value` with each text replaced by the next of `texts`, in the order of `_strings`."""
+    if isinstance(value, str):
+        return next(texts)
+    if isinstance(value, list):
+        return [_with_strings(item, texts) for item in value]
+    if isinstance(value, dict):
+        return {key: _with_strings(item, texts) for key, item in value.items()}
+    return value
+
+
 def _delimit_row_text(document: dict[str, JsonValue]) -> None:
-    """Wrap each `PredictItem.label`, the one row-derived value of an M0 result."""
+    """Wrap every text of the items of a prediction, all of it from a row (REQ-015-55).
+
+    That is the `label` of a Classify item, and the `case_id` and record IDs of a Match item.
+    All text is wrapped, so that a field added later cannot be missed. One nonce serves the
+    whole response.
+    """
     data = document.get("data")
-    items = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(items, list):
+    if not isinstance(data, dict) or "items" not in data:
         return
-    rows = [item for item in items if isinstance(item, dict)]
-    for item, label in zip(rows, delimit([str(item["label"]) for item in rows]), strict=True):
-        item["label"] = label
+    items = data["items"]
+    data["items"] = _with_strings(items, iter(delimit(list(_strings(items)))))
 
 
 def _refusal(code: ErrorCode, message: str) -> Envelope:
@@ -175,9 +202,10 @@ def read_report(root: Path | None, run_id: str) -> str:
         raise _no_run()
     _, config = _json_object(run_dir / "config.json", run_dir)
     task = str(config.get("task"))
-    frozen = bound_controls(project, load_task(project, task))  # also checks the binding
+    spec = load_task(project, task)
+    bound_controls(project, spec)  # also checks the binding
     run_of_task(project, task, run_id)
-    if "local_only" in (frozen.privacy_class, config.get("privacy_class")):
+    if run_policy(spec.privacy, config, run_dir).privacy_class is PrivacyClass.LOCAL_ONLY:
         message = "The report of a local_only task stays under runs/. Use eval_run for a reference."
         raise SubledgerError(ErrorCode.E_PRIVACY_REFUSED, message)
     text, report = _json_object(run_dir / "report.json", run_dir)

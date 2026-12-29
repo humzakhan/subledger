@@ -68,7 +68,7 @@ _STARTED_FILE: Final = "started.json"
 _ACTIVE: Final = frozenset({"queued", "running"})
 # The fields of `BlockContext` that hold rows, a place or a function. Rows count as inputs.
 # `plugin_inputs` follows from the keys of the inputs.
-_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train", "plugin_inputs"})
+_NOT_IN_KEY: Final = frozenset({"rows", "out_dir", "train", "plugin_inputs", "upstream"})
 
 
 def _go() -> None:
@@ -100,6 +100,10 @@ class RunSetup:
     evidence: str = ""  # of the data now
     # Asked before each step is run or copied. It raises when the run must stop.
     check: Callable[[], None] = _go
+    # Of a run that uses another task: the model of each `model.from_task` step, and what the
+    # chain records about where it came from.
+    upstream: Mapping[str, ModelValue] = field(default_factory=dict[str, ModelValue])
+    privacy: Mapping[str, JsonValue] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +180,8 @@ def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockCon
         shape=setup.shape,
         unit_fields=tuple(map(str, unit_fields)) if isinstance(unit_fields, list) else (),
         plugin_inputs=step.block.descriptor.phase == "freeze" and _judged_by_plugin(pipeline, step),
+        upstream=setup.upstream.get(step.name),
+        privacy=setup.privacy,
     )
 
 

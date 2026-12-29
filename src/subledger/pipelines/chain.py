@@ -10,7 +10,6 @@ predictor, gets the predictor `chain-unvetted` (REQ-015-42). That name is not on
 list, so the scorer refuses it on a real holdout before the charge (SPEC-007 section 1.2b).
 """
 
-import shutil
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Final
@@ -25,6 +24,7 @@ from subledger.backends.base import (
     ArtifactManifest,
     ArtifactMember,
     Predictor,
+    UpstreamRun,
     sibling_artifacts,
     verify_manifest,
 )
@@ -45,12 +45,15 @@ from subledger.pipelines.builtin import apply as apply_family
 from subledger.pipelines.builtin import assign as assign_family
 from subledger.pipelines.builtin import pairs as pairs_family
 from subledger.pipelines.builtin import score as score_family
+from subledger.pipelines.builtin import tasks as tasks_family
+from subledger.pipelines.reuse import copy_artifact
 from subledger.pipelines.types import (
     COMPARATORS,
     MATCH_COMPARATORS,
     MODEL,
     Block,
     BlockContext,
+    ChainStep,
     ChainValue,
     ModelSet,
     Table,
@@ -87,8 +90,17 @@ class _Step(_Model):
     code: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class _Privacy(_Model):
+    """Of a chain that holds the model of another task (SPEC-015 section 1.10)."""
+
+    privacy_class: str
+    privacy_allow: list[str]
+    upstream: list[UpstreamRun]
+
+
 class _ChainFile(_Model):
     steps: list[_Step]
+    privacy: _Privacy | None = None  # no key in a chain of one task
 
 
 def _refuse(rule: str, path: str, text: str, *, expected: str, actual: str) -> SubledgerError:
@@ -103,7 +115,7 @@ def _refuse(rule: str, path: str, text: str, *, expected: str, actual: str) -> S
 
 
 def _shipped_block(uses: str) -> Block | None:
-    families = (apply_family, pairs_family, score_family, assign_family)
+    families = (apply_family, pairs_family, score_family, assign_family, tasks_family)
     for block in (block for family in families for block in family.BLOCKS):
         if f"{block.descriptor.name}@{block.descriptor.version}" == uses:
             return block
@@ -126,23 +138,12 @@ def _installed_predictor(name: str) -> bool:
     return name not in _CHAINS and any(p.name == name for p in installed(PREDICTOR_GROUP)[0])
 
 
-def freeze_chain(
-    context: BlockContext, output: Table, threshold: ThresholdValue, baselines: ModelSet
-) -> ChainValue:
-    """Write `context.out_dir` as one artifact. `E_PIPELINE_INVALID` for a foreign part."""
-    pointer = f"/steps/{context.step}"
-    if not output.recipe:
-        text = "this output cannot be built again for a new input."
-        raise _refuse(
-            "V8", pointer, text, expected="output of apply steps", actual="not rebuildable"
-        )
+def _served_steps(recipe: Sequence[ChainStep]) -> list[_Step]:
+    """The steps as the chain stores them. `E_PIPELINE_INVALID` for a foreign block."""
     steps: list[_Step] = []
-    # A plugin that reaches the threshold or the comparators decides what the gate judges by.
-    unvetted = context.plugin_inputs
-    for item in output.recipe:
+    for item in recipe:
         uses = f"{item.block.descriptor.name}@{item.block.descriptor.version}"
         plugin = item.block.package is not None
-        unvetted = unvetted or plugin
         if not plugin and _shipped_block(uses) is not item.block:
             text = "a chain holds built-in blocks only."
             path = f"/steps/{item.step}"
@@ -157,6 +158,22 @@ def freeze_chain(
                 code=(item.block.code or None) if plugin else None,
             )
         )
+    return steps
+
+
+def freeze_chain(
+    context: BlockContext, output: Table, threshold: ThresholdValue, baselines: ModelSet
+) -> ChainValue:
+    """Write `context.out_dir` as one artifact. `E_PIPELINE_INVALID` for a foreign part."""
+    pointer = f"/steps/{context.step}"
+    if not output.recipe:
+        text = "this output cannot be built again for a new input."
+        raise _refuse(
+            "V8", pointer, text, expected="output of apply steps", actual="not rebuildable"
+        )
+    steps = _served_steps(output.recipe)
+    # A plugin that reaches the threshold or the comparators decides what the gate judges by.
+    unvetted = context.plugin_inputs or any(item.block.package for item in output.recipe)
     match = context.shape is Shape.MATCH
     required = MATCH_COMPARATORS if match else COMPARATORS
     if not set(required) <= {model.name for model in baselines.models}:
@@ -182,17 +199,17 @@ def freeze_chain(
     out = context.out_dir
     out.mkdir(parents=True)
     members: list[ArtifactMember] = []
-    for name, manifest in manifests.items():
-        source = output.members[name].directory
+    for name in manifests:
+        model = output.members[name]
         target = out / MEMBERS_DIR / name
-        target.mkdir(parents=True)
-        for file_name in [*(entry.path for entry in manifest.files), MANIFEST_FILE]:
-            shutil.copyfile(source / file_name, target / file_name)
-        members.append(
-            ArtifactMember(name=name, manifest_sha256=sha256_file(target / MANIFEST_FILE))
-        )
+        copy_artifact(model.directory, target)  # with the `members/` of the member
+        digest = sha256_file(target / MANIFEST_FILE)
+        members.append(ArtifactMember(name=name, manifest_sha256=digest, upstream=model.upstream))
 
-    atomic_write_bytes(out / CHAIN_FILE, canonical_json(_ChainFile(steps=steps).model_dump()))
+    content = _ChainFile(steps=steps).model_dump(exclude={"privacy"})
+    if any(member.upstream is not None for member in members):
+        content["privacy"] = _Privacy.model_validate(context.privacy).model_dump()
+    atomic_write_bytes(out / CHAIN_FILE, canonical_json(content))
     atomic_write_bytes(out / DECISION_FILE, canonical_json(threshold.decision.model_dump()))
     dev = [record for record in output.records if record.split == "dev"]
     listed = [CHAIN_FILE, DECISION_FILE]
@@ -247,8 +264,10 @@ class ChainPredictor:
         self,
         manifest: ArtifactManifest,
         steps: Sequence[tuple[Block, BaseModel, Mapping[str, Predictor]]],
+        privacy: Mapping[str, JsonValue] | None = None,
     ) -> None:
         self.manifest = manifest
+        self.privacy = privacy  # None for a chain of one task
         self._steps = steps
 
     def check_privacy(self, policy: PrivacyPolicy) -> None:
@@ -328,11 +347,17 @@ def load_chain(
             if name not in loaded:
                 member = read_member_manifest(artifact_dir, listed[name])
                 allowed = _installed_predictor if unvetted else _shipped_predictor
-                if not allowed(member.predictor) or not set(member.labels) <= set(manifest.labels):
+                # The labels of another task stay inside the chain: its steps only filter on them.
+                own = listed[name].upstream is None
+                if not allowed(member.predictor) or (
+                    own and not set(member.labels) <= set(manifest.labels)
+                ):
                     raise _invalid()
                 loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
             models[port] = loaded[name]
         steps.append((block, config, models))
-    if not steps:
+    # Without its class, a chain that holds another task's model could be read as looser.
+    if not steps or (chain.privacy is None and any(m.upstream for m in manifest.members)):
         raise _invalid()
-    return ChainPredictor(manifest, steps)
+    privacy = None if chain.privacy is None else chain.privacy.model_dump(mode="json")
+    return ChainPredictor(manifest, steps, privacy)

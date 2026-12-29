@@ -95,6 +95,7 @@ WARNING_CODES: Final[frozenset[str]] = frozenset(
         "smoke_evidence",
         "tier_convention",
         "random_split",
+        "upstream_not_champion",
         "budget_overrun",
         "rule_is_candidate",
         "improve_check_failed",

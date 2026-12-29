@@ -2,6 +2,8 @@
 
 Every function takes the project. The `idempotency_key` of `submit_job` and the budget ledger are
 not built: with no paid backend every job quotes 0 (REQ-008-31).
+
+A job takes the strictest class of its task, its run and its own spec (SPEC-015 section 1.10).
 """
 
 import contextlib
@@ -29,6 +31,7 @@ from subledger.core import (
     random_id,
     utc_now_iso,
 )
+from subledger.core.privacy import PrivacyPolicy, is_looser, stricter_policy
 from subledger.jobs import store
 from subledger.jobs.budget import reserve_amount
 from subledger.jobs.events import Event, StateEvent, read_events
@@ -68,23 +71,34 @@ class BackendLoader(Protocol):
     def __call__(self, name: str, *, project_root: Path) -> BackendProtocol: ...
 
 
-def _check_spec(project: Project, request: SubmitRequest, task: TaskSpec) -> None:
-    """Raise `E_VALIDATION` unless the spec is this task and run, with paths inside the project."""
+def _mismatch() -> SubledgerError:
+    return SubledgerError(
+        ErrorCode.E_VALIDATION, "The job spec does not match the run and its task."
+    )
+
+
+def _check_spec(project: Project, request: SubmitRequest, task: TaskSpec) -> PrivacyPolicy:
+    """Raise `E_VALIDATION` unless the spec is this task and run, with paths inside the project.
+
+    The class of the spec may be stricter than that of the task and the run, never looser.
+    Return the policy to enforce on the job.
+    """
     spec = request.job_spec
     if (
         request.run_id != spec.run_id
         or spec.task != task.name
         or spec.task_spec_hash != spec_hash(task)
-        or spec.privacy_class != task.privacy.privacy_class
-        or RunStore(project).get(spec.run_id).task != task.name
     ):
-        raise SubledgerError(
-            ErrorCode.E_VALIDATION, "The job spec does not match the run and its task."
-        )
+        raise _mismatch()
+    record = RunStore(project).get(spec.run_id)
+    policy = stricter_policy(task.privacy, record.config)
+    if record.task != task.name or is_looser(spec.privacy_class, policy.privacy_class):
+        raise _mismatch()
     root = project.root.resolve()
     for relative in (spec.train_path, spec.dev_path, spec.output_dir):
         if not (root / relative).resolve().is_relative_to(root):
             raise SubledgerError(ErrorCode.E_VALIDATION, "A job path is outside the project.")
+    return stricter_policy(policy, {"privacy_class": spec.privacy_class})
 
 
 def _current(job: store.Job) -> JobRecord:
@@ -108,11 +122,11 @@ def submit_job(  # noqa: PLR0913 - the signature of SPEC-008 section 1.6
 
     Nothing is written when the call is refused or is a dry run.
     """
-    _check_spec(project, request, task)
+    policy = _check_spec(project, request, task)
     spec = request.job_spec
     caps = backend.capabilities()
     enforce_privacy(
-        task.privacy,
+        policy,
         Destination(
             kind=DestinationKind.BACKEND,
             name=spec.backend,

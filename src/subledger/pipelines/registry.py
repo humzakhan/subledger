@@ -7,7 +7,17 @@ from types import MappingProxyType
 from typing import Final
 
 from subledger.backends.base import ArtifactManifest
-from subledger.pipelines.builtin import apply, assign, chain, fit, pairs, rows, score, train
+from subledger.pipelines.builtin import (
+    apply,
+    assign,
+    chain,
+    fit,
+    pairs,
+    rows,
+    score,
+    tasks,
+    train,
+)
 from subledger.pipelines.chain import ChainPredictor, load_chain
 from subledger.pipelines.plugins import Skipped, load_plugins
 from subledger.pipelines.types import Block, source_hash
@@ -17,7 +27,7 @@ __all__ = ["BUILTIN_BLOCKS", "Registry", "load_blocks", "load_unvetted_chain_pre
 BUILTIN_BLOCKS: Final[Mapping[str, Block]] = MappingProxyType(
     {
         f"{block.descriptor.name}@{block.descriptor.version}": block
-        for family in (rows, train, pairs, score, assign, apply, fit, chain)
+        for family in (rows, train, pairs, score, assign, apply, fit, chain, tasks)
         for block in family.BLOCKS
     }
 )

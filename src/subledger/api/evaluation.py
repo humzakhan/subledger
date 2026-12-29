@@ -1,4 +1,7 @@
-"""Operations on evaluations: `eval run`, `eval report` and `eval compare`."""
+"""Operations on evaluations: `eval run`, `eval report` and `eval compare`.
+
+The first two print by the stricter of the class the run stored and the class of its task.
+"""
 
 import os
 
@@ -16,6 +19,7 @@ from subledger.api.data import read_mapping
 from subledger.api.models import EvalCompareRequest, EvalReportRequest, EvalRunRequest, ReportRef
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.operation import OpResult
+from subledger.core.privacy import PrivacyClass, run_policy
 from subledger.data.importer import SourceTable, read_caller_source, validate_rows
 from subledger.jobs.models import JobState
 from subledger.jobs.service import list_jobs, refresh
@@ -58,10 +62,12 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
     """`eval.run`: returns `Report`, or `ReportRef` for `local_only`."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
-    frozen = bound_controls(project, spec)
-    require_normal_run(run_of_task(project, spec.name, request.run))
+    bound_controls(project, spec)
+    record = run_of_task(project, spec.name, request.run)
+    require_normal_run(record)
     _require_finished(project, request.run)
-    private = frozen.privacy_class == "local_only"
+    privacy_class = run_policy(spec.privacy, record.config, record.run_dir).privacy_class
+    private = privacy_class is PrivacyClass.LOCAL_ONLY
     try:
         result = eval_run(project, spec.name, request.run)
     except ScoringFailure as failure:
@@ -72,12 +78,12 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
             failure.errors,
             _reference(data) if isinstance(data, Report) else None,
             failure.run_id,
-            redacted(failure.warnings, frozen.privacy_class),
+            redacted(failure.warnings, privacy_class),
         ) from None
     data = result.data
     return OpResult[BaseModel](
         data=_reference(data) if private and data is not None else data,
-        warnings=redacted(result.warnings, frozen.privacy_class),
+        warnings=redacted(result.warnings, privacy_class),
         run_id=request.run,
     )
 
@@ -86,10 +92,13 @@ def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
     """`eval.report`: the stored report of a run, as `eval run` would return it."""
     project = open_project(request.project)
     record = RunStore(project).get(request.run)
-    frozen = bound_controls(project, load_task(project, record.task))
+    spec = load_task(project, record.task)
+    bound_controls(project, spec)
     require_normal_run(record)
     report = load_report(project, request.run)
-    data = _reference(report) if frozen.privacy_class == "local_only" else report
+    policy = run_policy(spec.privacy, record.config, record.run_dir)
+    private = policy.privacy_class is PrivacyClass.LOCAL_ONLY
+    data = _reference(report) if private else report
     return OpResult(data=data, run_id=request.run)
 
 

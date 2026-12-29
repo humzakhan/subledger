@@ -20,6 +20,7 @@ from subledger.core.types import JsonValue
 from subledger.pipelines.types import (
     BUILTIN_TYPES,
     CHAIN,
+    LABELLED_ROWS,
     LINKS,
     MODEL,
     MODELS,
@@ -52,7 +53,7 @@ _NAME: Final = re.compile(r"([a-z][a-z0-9_]*)(\.[a-z][a-z0-9_]*)+")
 # The prefixes of the blocks that ship. A test compares this with the registry.
 _TWO: Final = 2  # record ids of one link
 BUILTIN_PREFIXES: Final = frozenset(
-    {"rows", "train", "apply", "fit", "chain", "pairs", "score", "assign"}
+    {"rows", "train", "apply", "fit", "chain", "pairs", "score", "assign", "model"}
 )
 _CHECKS: Final = (
     "descriptor",
@@ -184,21 +185,46 @@ def _pair_fits(item: JsonValue, kind: str) -> bool:
     )
 
 
+def _prediction_fits(item: JsonValue) -> bool:
+    return (
+        isinstance(item, dict)
+        and set(item) == {"label", "confidence"}
+        and isinstance(item["label"], str)
+        and _number(item["confidence"])
+    )
+
+
+def _labelled_fits(row: Mapping[str, JsonValue]) -> bool:
+    """A case with one prediction for each of its records."""
+    records, predicted = row.get("records"), row.get("predicted")
+    if not isinstance(records, list) or not isinstance(predicted, dict):
+        return False
+    ids = [item.get("record_id") for item in records if isinstance(item, dict)]
+    return (
+        len(ids) == len(records) == len(predicted)
+        and set(ids) == set(predicted)
+        and all(map(_prediction_fits, predicted.values()))
+    )
+
+
+def _pairs_fit(row: Mapping[str, JsonValue], kind: str) -> bool:
+    pairs = row.get("pairs")
+    if kind == PAIRS and type(row.get("window_days")) is not int:
+        return False
+    return isinstance(pairs, list) and all(_pair_fits(item, kind) for item in pairs)
+
+
 def _row_fits(row: Mapping[str, JsonValue], kind: str, columns: list[str] | None) -> bool:
     if kind == ROWS:
         return True
     if kind == PREDICTIONS:
-        return set(row) == {"label", "confidence"} and (
-            isinstance(row["label"], str) and _number(row["confidence"])
-        )
+        return _prediction_fits(dict(row))
+    if kind == LABELLED_ROWS:
+        return _labelled_fits(row)
     if kind == LINKS:
         return _links_fit(row)
     if kind in (PAIRS, SCORES):
-        pairs = row.get("pairs")
-        window = row.get("window_days")
-        if kind == PAIRS and type(window) is not int:
-            return False
-        return isinstance(pairs, list) and all(_pair_fits(item, kind) for item in pairs)
+        return _pairs_fit(row, kind)
     return columns is not None and set(row) == set(columns)
 
 

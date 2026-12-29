@@ -441,7 +441,8 @@ def _roles(
                     actual="none of those rows",
                 )
             seen |= given
-        if descriptor.phase == "source":
+        rows_source = any(is_table(kind) for kind in descriptor.outputs.values())
+        if descriptor.phase == "source" and rows_source:
             sources += 1
             if sources > 1:  # a run has one train file and one dev file
                 text = "a pipeline has one source of rows."

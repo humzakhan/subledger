@@ -64,6 +64,7 @@ __all__ = [
     "Restored",
     "StepRecord",
     "code_on_disk",
+    "copy_artifact",
     "digest",
     "environment",
     "find_records",
@@ -340,7 +341,7 @@ def _folder_name(name: str) -> str:
     return name
 
 
-def _copy_artifact(source: Path, target: Path) -> None:
+def copy_artifact(source: Path, target: Path) -> None:
     """Copy what the manifest lists, and no other file."""
     manifest = ArtifactManifest.model_validate_json((source / MANIFEST_FILE).read_bytes())
     target.mkdir(parents=True)
@@ -351,7 +352,7 @@ def _copy_artifact(source: Path, target: Path) -> None:
         shutil.copyfile(source / name, target / name)
     for member in manifest.members:
         folder = Path(MEMBERS_DIR) / _folder_name(member.name)
-        _copy_artifact(source / folder, target / folder)
+        copy_artifact(source / folder, target / folder)
 
 
 type _Kind = Literal["model", "models", "chain", "threshold", "table"]
@@ -392,7 +393,7 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
                     msg = "the artifact folder is in use"
                     raise ValueError(msg)
                 made.append(target)
-                _copy_artifact(folder, target)
+                copy_artifact(folder, target)
                 folder = target
             verify_manifest(folder)
             hashes[name] = sha256_file(folder / MANIFEST_FILE)

@@ -8,7 +8,7 @@ from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from subledger.backends.base import Predictor
+from subledger.backends.base import Predictor, UpstreamRun
 from subledger.backends.threshold import Decision
 from subledger.core.ids import sha256_file
 from subledger.core.types import JsonValue
@@ -18,6 +18,7 @@ __all__ = [
     "BUILTIN_TYPES",
     "CHAIN",
     "COMPARATORS",
+    "LABELLED_ROWS",
     "LINKS",
     "MATCH_COMPARATORS",
     "MODEL",
@@ -59,8 +60,10 @@ CHAIN: Final = "chain@1"
 PAIRS: Final = "pairs@1"
 SCORES: Final = "scores@1"
 LINKS: Final = "links@1"
+# cases whose records hold the label another model gave them (SPEC-015 section 1.10)
+LABELLED_ROWS: Final = "labelled_rows@1"
 # the types the core can cut by split
-TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS})
+TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS, LABELLED_ROWS})
 BUILTIN_TYPES: Final = TABLE_TYPES | {MODEL, MODELS, THRESHOLD, CHAIN}
 # The comparators of a Classify chain. The scorer loads each from `artifacts/<name>`.
 COMPARATORS: Final = ("majority", "keyword_rules", "payee_lookup")
@@ -126,6 +129,7 @@ type ApplyFunction = Callable[
 class ModelValue:
     name: str  # the folder of the artifact under `artifacts/`
     directory: Path
+    upstream: UpstreamRun | None = None  # set for a model of another task
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +220,9 @@ class BlockContext:
     unit_fields: tuple[str, ...] = ()  # of a Match task
     # of a freeze step: a plugin block is upstream of its threshold or its comparators
     plugin_inputs: bool = False
+    upstream: ModelValue | None = None  # what `model.from_task` gives
+    # Of a run that uses another task: the class, the allow list and the runs it came from.
+    privacy: Mapping[str, JsonValue] | None = None
 
 
 class Package(Protocol):

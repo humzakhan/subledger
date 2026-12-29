@@ -1,4 +1,7 @@
-"""Operations on predictions (SPEC-013 section 1.7)."""
+"""Operations on predictions (SPEC-013 section 1.7).
+
+What is printed follows the stricter of the class the run stored and the class of its task.
+"""
 
 import json
 from collections.abc import Iterable
@@ -30,6 +33,7 @@ from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, OpFailure
 from subledger.core.ids import random_id
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
+from subledger.core.privacy import PrivacyClass, stricter_policy
 from subledger.core.types import JsonValue
 from subledger.pipelines.chain import ChainPredictor
 from subledger.scoring.promote import verified_champion
@@ -212,7 +216,7 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     """`predict.run`: `PredictSummary` for `local_only`, else the answers of the shape."""
     project = open_project(request.project)
     spec = load_task(project, request.task)
-    frozen = bound_controls(project, spec)
+    bound_controls(project, spec)
     if request.run is None:
         run_id, rung = verified_champion(project, spec.name)  # before any artifact is loaded
         record = run_of_task(project, spec.name, run_id)
@@ -231,8 +235,12 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
         _validate(inputs, spec.input_schema)
     artifact_dir = record.run_dir / "artifacts" / rung
     predictor = load_predictor(artifact_dir)
+    policy = stricter_policy(spec.privacy, record.config)
+    # A chain of two tasks keeps its own class: the stricter of the two holds.
+    if (kept := getattr(predictor, "privacy", None)) is not None:
+        policy = stricter_policy(policy, kept)
     if isinstance(predictor, ChainPredictor):  # V9 again, for what the task allows now
-        predictor.check_privacy(spec.privacy)
+        predictor.check_privacy(policy)
     threshold = load_decision(artifact_dir).threshold  # the one `eval run` uses
     items = (
         _links(spec, predictor, threshold, inputs, records)
@@ -241,7 +249,7 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     )
     n_review = sum(item.needs_review for item in items)
     data: BaseModel
-    if frozen.privacy_class == "local_only":
+    if policy.privacy_class is PrivacyClass.LOCAL_ONLY:
         ref = random_id("out")
         rows: list[dict[str, JsonValue]] = [item.model_dump(mode="json") for item in items]
         project.protected().write_outputs(spec.name, ref, rows)

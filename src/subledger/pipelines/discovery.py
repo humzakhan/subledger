@@ -84,8 +84,9 @@ def _value(schema: Mapping[str, JsonValue]) -> JsonValue:
     if kind == "boolean":
         return False
     pattern = str(schema.get("pattern", ""))
-    # A dataset id is the one patterned string of the built-in blocks.
-    return "ds_0123456789abcdef" if pattern.startswith("^ds_") else "value"
+    # A dataset id and a run id are the patterned strings of the built-in blocks.
+    prefix = next((p for p in ("ds_", "run_") if pattern.startswith(f"^{p}")), None)
+    return "value" if prefix is None else f"{prefix}0123456789abcdef"
 
 
 def example_step(block: Block) -> dict[str, JsonValue]:
