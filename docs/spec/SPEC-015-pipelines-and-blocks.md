@@ -72,7 +72,7 @@ The core removes labels from what an `apply` port receives.
 | V3 | The graph has a cycle, or an output of a step other than the final `chain@1` is never used |
 | V4 | The block does not support the shape of the task |
 | V5 | A `fit` port would receive anything but train rows, or a `tune` port anything but dev rows |
-| V8 | The pipeline does not end in exactly one `chain@1` for the shape, or its comparators are missing |
+| V8 | The pipeline does not end in exactly one `chain@1` for the shape, its comparators are missing, or its threshold was not fitted on the same output it freezes |
 | V12 | The file has a key that belongs to the task: `gate`, `metric`, `privacy`, `limits`, `split` or `checks` |
 
 A refusal is `E_PIPELINE_INVALID` (exit 4). It returns one error item for each fault. Each message starts with the

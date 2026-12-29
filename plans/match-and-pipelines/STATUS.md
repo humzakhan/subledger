@@ -10,7 +10,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | Slice | Work | State | Commit | Evidence |
 | --- | --- | --- | --- | --- |
 | S-M3-00 | Specs, ADRs, slice files | drafted; ADRs await the owner | `7a422b9` | `spec_check` passes |
-| S-M3-01 | Pipeline engine, Classify | building | | |
+| S-M3-01 | Pipeline engine, Classify | built, in review | `48c196e` on its branch | 340 passed, 1 failed (guard allowlist) |
 | S-M3-05 | Match task and import | built, in review | `d604bc4` on its branch | 321 passed, 1 failed (a ladder list to update) |
 | S-M3-06 | Match scorer | stage A built, in review; stage B waits for 01, 05 | `57269a1` on its branch | 321 passed |
 | S-M3-08 | Reranker trainer (CUDA) | building | | |
@@ -35,6 +35,8 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - S-M3-05 found that a later import could put early records of a sealed holdout case into train. A Match task therefore takes one
   import only. Later imports need record keys in the protected store, which no slice builds yet.
 - `scorer_hash` now also covers the accept rule and the unit rules, so a change to either needs a new evaluation before promotion.
+- The isolation guard now lets the agent user run `pipeline check` and `pipeline run`. Both open the file through the same
+  checked reader as `predict run --file`.
 
 ## Open for the owner
 

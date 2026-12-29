@@ -10,7 +10,7 @@ REQ-015-09 to REQ-015-15.
 
 ## Owns
 
-- `src/subledger/pipelines/**` except `blocks/match.py`, `blocks/rerank.py`, `blocks/pairs*.py` and `blocks/assign.py`
+- `src/subledger/pipelines/**` except `builtin/pairs.py`, `builtin/score.py`, `builtin/assign.py`, `builtin/train.py` and `builtin/fit.py`
 - `src/subledger/api/pipelines.py`, `src/subledger/api/features/pipelines.py`, `src/subledger/api/catalog.py`, `src/subledger/api/schemas.py`
 - `src/subledger/core/errors.py`, `src/subledger/core/exitcodes.py`
 - `tests/pipelines/test_{checker,discovery,reuse,executor}.py`, and expected lists in `tests/cli/**`, `tests/surfaces/**`, `tests/core/**`
