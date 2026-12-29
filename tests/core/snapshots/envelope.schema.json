@@ -42,14 +42,16 @@
         "E_JOB_TIMEOUT",
         "E_PROJECT_LOCKED",
         "E_PRIVACY_REFUSED",
-        "E_PIPELINE_INVALID"
+        "E_PIPELINE_INVALID",
+        "E_BLOCK_UNKNOWN",
+        "E_PLAN_STALE"
       ],
       "title": "ErrorCode",
       "type": "string"
     },
     "ErrorItem": {
       "additionalProperties": false,
-      "description": "One error in an envelope.",
+      "description": "One error in an envelope.\n\nThe last five fields say how to repair a refused pipeline file (SPEC-015 section 1.6). They\nhold pointers, type and rule names and names of blocks, ports and steps: never a value of the\nfile or of a row. A field that is not set is left out of the output.",
       "properties": {
         "code": {
           "$ref": "#/$defs/ErrorCode"
@@ -61,6 +63,69 @@
         "hint": {
           "title": "Hint",
           "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual"
+        },
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Choices"
+        },
+        "next_tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Tool"
         }
       },
       "required": [

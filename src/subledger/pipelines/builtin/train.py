@@ -146,7 +146,12 @@ def _tfidf(
 
 
 def _trainer(
-    name: str, summary: str, config: type[BaseModel], run: RunFunction, **kinds: str
+    name: str,
+    summary: str,
+    config: type[BaseModel],
+    run: RunFunction,
+    loads: tuple[str, ...] = (),
+    **kinds: str,
 ) -> Block:
     """A Match trainer block: `inputs` and `output` name the port types."""
     pairs = kinds["inputs"] == PAIRS
@@ -166,6 +171,7 @@ def _trainer(
             source="builtin",
         ),
         run=run,
+        loads=loads,
     )
 
 
@@ -183,6 +189,7 @@ BLOCKS: Final = (
         "A LoRA adapter on a reranker, on an NVIDIA GPU.",
         RerankerConfig,
         _pair_reranker,
+        loads=(RERANKER_MODEL,),
         inputs=PAIRS,
         output=MODEL,
     ),

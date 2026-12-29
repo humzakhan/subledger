@@ -39,6 +39,7 @@ from subledger.core import ErrorCode, SubledgerError, atomic_write_bytes, canoni
 __all__ = [
     "BACKEND_NAME",
     "METHODS",
+    "MODULES",
     "LocalMlxBackend",
     "load_mlx_predictor",
     "mlx_methods",
@@ -46,7 +47,7 @@ __all__ = [
 ]
 
 BACKEND_NAME: Final = "local-mlx"
-_MODULES: Final = ("mlx", "mlx_lm", "torch", "transformers", "tokenizers", "safetensors")
+MODULES: Final = ("mlx", "mlx_lm", "torch", "transformers", "tokenizers", "safetensors")
 _INSTALL_MLX: Final = 'pip install "subledger[mlx]"'
 _PROBE: Final = (
     "import mlx.core as mx, torch; "
@@ -89,7 +90,7 @@ def probe_metal() -> str | None:
 def _not_ready_reason() -> str | None:
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         return "local-mlx needs macOS on Apple silicon."
-    if any(importlib.util.find_spec(name) is None for name in _MODULES):
+    if any(importlib.util.find_spec(name) is None for name in MODULES):
         return _INSTALL_MLX
     try:
         return probe_metal()

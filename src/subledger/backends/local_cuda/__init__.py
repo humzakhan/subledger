@@ -32,6 +32,7 @@ from subledger.core import ErrorCode, SubledgerError
 __all__ = [
     "BACKEND_NAME",
     "METHODS",
+    "MODULES",
     "CudaProbe",
     "LocalCudaBackend",
     "load_cuda_predictor",
@@ -45,7 +46,7 @@ METHODS: Final[Mapping[str, Method]] = {
     "lora": LORA,
     PAIR_METHOD: PAIR_RERANKER,
 }
-_MODULES: Final = (
+MODULES: Final = (
     "torch",
     "transformers",
     "tokenizers",
@@ -91,7 +92,7 @@ def probe_cuda() -> CudaProbe:
 
 
 def _probe() -> CudaProbe:
-    if any(importlib.util.find_spec(name) is None for name in _MODULES):
+    if any(importlib.util.find_spec(name) is None for name in MODULES):
         return CudaProbe(_INSTALL_CUDA)
     try:
         return probe_cuda()
