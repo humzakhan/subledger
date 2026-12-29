@@ -29,7 +29,7 @@ from subledger.scoring.receipt import record_receipt
 from subledger.scoring.report import report_id_for, write_report
 from subledger.storage.project import Project
 from subledger.storage.protected import ProtectedStore
-from tests.scoring.conftest import TASK, Bench, FakeTty, Setup, Stub, build_bench
+from tests.scoring.conftest import CUTOFF, TASK, Bench, FakeTty, Setup, Stub, build_bench
 from tests.scoring.match_bench import SERVING as MATCH_SERVING
 from tests.scoring.match_bench import build_match_bench
 
@@ -86,9 +86,13 @@ def _refusal(evaluate: Callable[[], object], charged: Callable[[], object]) -> s
 
 
 def _promotion_refusal(bench: Bench, run_id: str | None = None) -> str:
+    """The message of a promotion refused before the person is asked to confirm it."""
     run = run_id or bench.run_id
+    asked: list[str] = []
+    tty = FakeTty(f"promote {run}\n", on_read=lambda: asked.append(run))
     with pytest.raises(ScoringFailure) as refused:
-        promote(bench.project, bench.task, run, tty=FakeTty(f"promote {run}\n"))
+        promote(bench.project, bench.task, run, tty=tty)
+    assert asked == []
     [error] = refused.value.errors
     assert error.code is ErrorCode.E_VALIDATION
     return error.message
@@ -204,7 +208,7 @@ def test_req_007_53_upstream_dates_are_checked(
     count = iter(range(100))
 
     def pair(down: Mapping[str, object] | None = None, **up: object) -> tuple[Bench, Bench, Path]:
-        bench = make_bench(**(down or {}))
+        bench = make_bench(cutoff=CUTOFF, **(down or {}))
         upstream = _upstream(tmp_path / f"up{next(count)}", bench.project, **up)
         return bench, upstream, _chain(bench, upstream)
 
@@ -248,7 +252,7 @@ def test_req_007_53_upstream_dates_are_checked(
     )
     other_spec = pair(trained_spec_hash="another")[0]
     # The upstream member of an upstream member is checked too.
-    deep = make_bench()
+    deep = make_bench(cutoff=CUTOFF)
     first = _upstream(tmp_path / "first", deep.project, train_dates=["2026-02-01"])
     second = _upstream(tmp_path / "second", deep.project, lock=False)
     _chain(second, first)
@@ -279,7 +283,7 @@ def test_req_007_54_upstream_must_be_champion(
 ) -> None:
     """REQ-007-54: promotion MUST refuse a chain unless each upstream member is the current
     champion of its task."""
-    down = make_bench(provenance="real", carved=True)
+    down = make_bench(provenance="real", carved=True, cutoff=CUTOFF)
     first = _upstream(tmp_path / "first", down.project)
     _chain(down, first)
     down.evaluate()

@@ -32,7 +32,7 @@ from subledger.testing.project import make_project
 TASK: Final = "classify-expense"
 LABELS: Final = ["meals", "software", "travel"]
 DATASET_ID: Final = "ds_synthetic0001"
-# The stored cut-offs of the bench holdout, whose first row is dated `holdout_cut`.
+# Cut-offs as a carve stores them, for a bench holdout whose first row is dated `holdout_cut`.
 CUTOFF: Final = {"dev_cut": "2025-12-01", "holdout_cut": "2026-01-01"}
 
 # Prediction of one rung for one row: `(row number, true label) -> (label, confidence)`.
@@ -283,6 +283,7 @@ class Setup:
     task: str = TASK
     n_real: int = 0  # the first rows that are `real` whatever `provenance` says
     split_method: str = "time"  # of the frozen split
+    cutoff: str | Mapping[str, str] = "2026-01-01"  # of the frozen split; a chain needs `CUTOFF`
     train_dates: Sequence[str | None] = ("2025-11-01",) * 20  # None leaves the date out
     dev_dates: Sequence[str | None] = ("2025-12-01",) * 5
 
@@ -357,7 +358,7 @@ def build_bench(root: Path, setup: Setup, project: Project | None = None) -> Ben
             "train": 70,
             "dev": 15,
             "holdout": 15,
-            "cutoff": CUTOFF,
+            "cutoff": setup.cutoff,
         },
         spec_hash=spec_hash(spec),
         scorer_hash="synthetic",
