@@ -6,7 +6,8 @@ Params (all strings unless noted): `text_fields` (comma-separated), `label_field
 
 Match methods: `pair_logreg` takes `text_fields` (`query,document`), `label_field` (`match`),
 `labels_json` and `max_accepted_error`. `no_link` and `exact_rule` take `amount_field`,
-`date_field`, `text_fields`, `unit_fields` and `max_accepted_error`.
+`date_field`, `text_fields`, `unit_fields` and `max_accepted_error`. `submit` takes all three,
+but `capabilities` does not list them: REQ-009-07 fixes that list at the Classify methods.
 
 `submit` returns once the worker runs. The job state lives under the project root, so any backend
 instance, in any process, can use the handle. A failed job reports `failed` with a reason
@@ -56,14 +57,8 @@ __all__ = ["BACKEND_NAME", "METHODS", "LocalCpuBackend"]
 
 BACKEND_NAME: Final = "local-cpu"
 LINK_METHODS: Final = ("no_link", "exact_rule")  # they return links, not labels
-METHODS: Final = (
-    "majority",
-    "keyword_rules",
-    "payee_lookup",
-    "tfidf_logreg",
-    "pair_logreg",
-    *LINK_METHODS,
-)
+METHODS: Final = ("majority", "keyword_rules", "payee_lookup", "tfidf_logreg")  # advertised
+_ACCEPTED: Final = (*METHODS, "pair_logreg", *LINK_METHODS)
 _VERSION: Final = "1"
 _HANDLE_ID = re.compile(r"lc_[0-9a-f]{16}")
 _WORKER_MODULE: Final = "subledger.backends.local_cpu.worker"
@@ -108,7 +103,7 @@ class LocalCpuBackend:
 
     def submit(self, job: JobSpec) -> JobHandle:
         resolve_output_dir(self._root, job.output_dir)  # first: a refusal writes nothing
-        if job.method not in METHODS:
+        if job.method not in _ACCEPTED:
             raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown training method.")
         params = load_match_params(job) if job.method in LINK_METHODS else load_settings(job).params
         if not _has_sklearn():
