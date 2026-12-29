@@ -39,6 +39,6 @@ gate:
   min_holdout_rows: 100          # records, not cases
   min_units: 20                  # holdout units that hold a true link
 split: {method: time, train: 70, dev: 15, holdout: 15, time_field: date}
-limits: {max_params: 9000000000, max_latency_ms: 500, max_memory_mb: 2048}
+limits: {max_params: 9000000000, max_latency_ms: 500, max_memory_mb: 3072}
 privacy: {class: local_only}
 teacher: null

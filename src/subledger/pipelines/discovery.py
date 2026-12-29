@@ -10,7 +10,7 @@ from subledger.pipelines.reports import (
     BlockShowResult,
     PipelineFile,
 )
-from subledger.pipelines.types import Block
+from subledger.pipelines.types import MODEL, Block
 from subledger.shapes.enums import Shape
 
 __all__ = ["PIPELINE_FILE", "block_line", "block_list", "block_show", "example_step"]
@@ -29,9 +29,9 @@ PIPELINE_FILE: Final = PipelineFile(
         "left out when empty."
     ),
     result=(
-        "Exactly one chain.freeze step. Its output port takes predictions, its threshold port a "
-        "threshold fitted on those predictions and its baselines port the comparators. Every "
-        "other output is used. No key of the task file."
+        "Exactly one chain.freeze step. Its output port takes predictions (links for a Match "
+        "task), its threshold port a threshold fitted on that output and its baselines port the "
+        "comparators. Every other output is used. No key of the task file."
     ),
 )
 
@@ -111,8 +111,21 @@ def example_step(block: Block) -> dict[str, JsonValue]:
     return step
 
 
+def _example_name(block: Block, step: Mapping[str, JsonValue]) -> str:
+    """A step name the checker accepts, which is not also a step that the example reads."""
+    descriptor = block.descriptor
+    if MODEL in descriptor.outputs.values():
+        return "model"  # its method name is a run folder, so V1 reserves it
+    name = descriptor.name.split(".")[-1]
+    wiring = step.get("in")
+    sources: list[JsonValue] = list(wiring.values()) if isinstance(wiring, dict) else []
+    read = [str(source).split(".")[0] for source in sources]
+    return descriptor.name.replace(".", "_") if name in read else name
+
+
 def block_show(block: Block) -> BlockShowResult:
     descriptor = block.descriptor
+    step = example_step(block)
     return BlockShowResult(
         **block_line(block).model_dump(),
         shapes=[shape.value for shape in descriptor.shapes],
@@ -122,6 +135,6 @@ def block_show(block: Block) -> BlockShowResult:
         whole_batch=descriptor.whole_batch,
         source=descriptor.source,
         config_schema=descriptor.config_model.model_json_schema(),
-        example={descriptor.name.split(".")[-1]: example_step(block)},
+        example={_example_name(block, step): step},
         file=PIPELINE_FILE,
     )

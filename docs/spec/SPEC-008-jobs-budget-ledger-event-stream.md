@@ -190,8 +190,8 @@ command table in SPEC-013 closed (see ADR-015 as amended).
 
 `submit_job` order (a failure stops all later steps):
 
-1. Validate: `job_spec.task == task.name`, `job_spec.task_spec_hash == spec_hash(task)`, `job_spec.privacy_class == task.privacy.privacy_class`. Else `E_VALIDATION`.
-2. `enforce_privacy(task.privacy, Destination(kind=BACKEND, name=backend_name, data_leaves_machine=caps.data_leaves_machine))`, where `caps = backend.capabilities()`. A refusal is `E_PRIVACY_REFUSED` (exit 8). This runs for `dry_run` too. Then, if `caps.ready` is false: `E_BACKEND_UNAVAILABLE` with `caps.not_ready_reason` as the hint.
+1. Validate: `job_spec.task == task.name`, `job_spec.task_spec_hash == spec_hash(task)`, and `job_spec.privacy_class` is the task's class or a stricter one (a chain over two tasks, SPEC-015 section 1.10). Else `E_VALIDATION`.
+2. `enforce_privacy(policy, Destination(kind=BACKEND, name=backend_name, data_leaves_machine=caps.data_leaves_machine))`, where `caps = backend.capabilities()` and `policy` is the stricter of the task's policy and the policy stored in the run. A refusal is `E_PRIVACY_REFUSED` (exit 8). This runs for `dry_run` too. Then, if `caps.ready` is false: `E_BACKEND_UNAVAILABLE` with `caps.not_ready_reason` as the hint.
 3. `backend.estimate(job_spec)` and `reserve_amount`. Check against the caps in section 1.3.
 4. If `dry_run`: return `SubmitPlan`; stop with no writes.
 5. Write `jobspec.json`. Write the ledger `reserve`. Append `StateEvent(queued)`. Write `state.json`.

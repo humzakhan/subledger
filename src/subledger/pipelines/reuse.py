@@ -25,6 +25,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 import subledger
+from subledger.backends import local_cuda, local_mlx
 from subledger.backends.base import (
     MANIFEST_FILE,
     MEMBERS_DIR,
@@ -75,21 +76,29 @@ __all__ = [
 
 RECORD_FILE: Final = "step.json"
 _NAME: Final = re.compile(r"[a-z][a-z0-9_]{0,31}")
-# A library whose version can change what a step computes.
-_LIBRARIES: Final = (
-    "subledger",
-    "numpy",
-    "scipy",
-    "scikit-learn",
-    "pyarrow",
-    "duckdb",
-    "pydantic",
-    "torch",
-    "transformers",
-    "peft",
-    "safetensors",
-    "mlx",
-    "mlx-lm",
+# A library whose version can change what a step computes: the core's own, then what each GPU
+# backend needs and what each of its methods records. Importing those backends loads no library.
+_LIBRARIES: Final = tuple(
+    dict.fromkeys(
+        name.replace("_", "-")  # a module name of a backend, as its distribution is named
+        for name in (
+            "subledger",
+            "numpy",
+            "scipy",
+            "scikit-learn",
+            "pyarrow",
+            "duckdb",
+            "pydantic",
+            *local_cuda.MODULES,
+            *local_mlx.MODULES,
+            *(
+                library
+                for methods in (local_cuda.METHODS, local_mlx.METHODS)
+                for method in methods.values()
+                for library in method.libraries
+            ),
+        )
+    )
 )
 
 

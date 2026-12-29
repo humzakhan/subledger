@@ -1,6 +1,6 @@
 # The same as pipeline-pair-logreg.yaml with one step changed: `model` uses a reranker.
-# It needs an NVIDIA GPU and `subledger model fetch qwen3-reranker-0.6b`, and a task whose
-# `limits.max_memory_mb` is 2273 or more: the example task's 2048 is too low for this model.
+# It needs an NVIDIA GPU and `subledger model fetch qwen3-reranker-0.6b`. Scoring loads that model
+# in float32, so the task's `limits.max_memory_mb` must be 2273 or more. The example task has 3072.
 # Put your own dataset ID under `rows`, then: subledger pipeline run --file <this file>
 pipeline_version: 1
 name: match-pair-model
