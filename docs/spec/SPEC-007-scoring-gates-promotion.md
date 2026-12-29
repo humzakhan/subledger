@@ -120,7 +120,10 @@ that a wrong accepted link touches counts as an error. It is sufficient when `n_
 
 ### 1.2b Checks on a chain before the charge (ADR-028)
 
-These run on the served artifact, on both comparators and on every member, before the quota is charged. A used-up quota is
+These run on the served artifact, on both comparators and on every member, before the quota is charged. They also run on
+every sibling that a `lookup_first` or `blend` artifact names, at any depth and in any mix with members; below, a sibling
+counts as a member. Each manifest is read against the hash that its parent lists. A tree that holds itself or leaves the
+run folder is refused. `eval.run` and the holdout comparison of `eval.compare` pass these checks. A used-up quota is
 refused before them, so no check reads a holdout row then. The charge repeats that test in its own transaction.
 
 1. **Predictor.** On a holdout with real rows, each predictor must ship with Subledger: its name and its loader are both
@@ -380,7 +383,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 
 - **AC-007-01** `[REQ-007-01]` `tests/scoring/test_boundary.py::test_req_007_01_only_evaluator_reads_holdout`
 - **AC-007-02** `[REQ-007-02]` `tests/scoring/test_evaluator.py::test_req_007_02_requires_locked_holdout`
-- **AC-007-03** `[REQ-007-03]` `tests/scoring/test_evaluator.py::test_req_007_03_quota_enforced_and_recorded`
+- **AC-007-03** `[REQ-007-03]` `tests/scoring/test_evaluator.py::test_req_007_03_quota_enforced_and_recorded` and `tests/scoring/test_joined_checks.py::test_req_007_03_both_callers_check_before_the_charge`
 - **AC-007-05** `[REQ-007-05]` `tests/scoring/test_report.py::test_req_007_05_report_has_no_row_content`
 - **AC-007-06** `[REQ-007-06]` `tests/scoring/test_metrics.py::test_req_007_06_worked_vector_and_rounding`
 - **AC-007-10** `[REQ-007-10]` `tests/scoring/test_evaluator.py::test_req_007_10_output_checks_applied`
@@ -406,7 +409,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-36** `[REQ-007-36]` `tests/scoring/test_gate.py::test_req_007_36_replay_gate_pure_and_excludes_candidate`
 - **AC-007-37** `[REQ-007-37]` `tests/scoring/test_evaluator.py::test_req_007_37_frozen_threshold_and_automation_reasons`
 - **AC-007-38** `[REQ-007-38]` `tests/scoring/test_report.py::test_req_007_38_increment_over_payee_lookup`
-- **AC-007-39** `[REQ-007-39]` `tests/scoring/test_promote.py::test_req_007_39_receipt_binds_report_artifact_threshold`
+- **AC-007-39** `[REQ-007-39]` `tests/scoring/test_promote.py::test_req_007_39_receipt_binds_report_artifact_threshold` and `tests/scoring/test_joined_checks.py::test_req_007_39_only_the_verified_manifest_is_named`
 - **AC-007-40** `[REQ-007-40]` `tests/scoring/test_metrics.py::test_req_007_40_unit_bootstrap_and_insufficient_evidence`
 - **AC-007-41** `[REQ-007-41]` `tests/scoring/test_console.py::test_req_007_41_windows_console_only`
 - **AC-007-42** `[REQ-007-42]` `tests/scoring/test_candidate.py::test_req_007_42_candidate_is_serving_rung`
@@ -420,8 +423,8 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-007-49** `[REQ-007-49]` `tests/scoring/test_match_evaluator.py::test_req_007_49_scores_and_refuses_wrong_kind`
 - **AC-007-50** `[REQ-007-50]` `tests/scoring/test_report.py::test_req_007_50_version_3_report_loads`
 - **AC-007-51** `[REQ-007-51]` `tests/scoring/test_match_evaluator.py::test_req_007_51_report_counts`
-- **AC-007-52** `[REQ-007-52]` `tests/scoring/test_chain_checks.py::test_req_007_52_foreign_predictor_is_refused_uncharged`
-- **AC-007-53** `[REQ-007-53]` `tests/scoring/test_chain_checks.py::test_req_007_53_upstream_dates_are_checked`
+- **AC-007-52** `[REQ-007-52]` `tests/scoring/test_chain_checks.py::test_req_007_52_foreign_predictor_is_refused_uncharged` and `tests/scoring/test_joined_checks.py::test_req_007_52_every_sibling_and_member_has_a_built_in_predictor`
+- **AC-007-53** `[REQ-007-53]` `tests/scoring/test_chain_checks.py::test_req_007_53_upstream_dates_are_checked` and `tests/scoring/test_joined_checks.py::test_req_007_53_every_sibling_was_trained_on_the_rows_of_its_run`, `tests/scoring/test_joined_checks.py::test_req_007_53_each_sibling_is_the_one_its_parent_lists`, `tests/scoring/test_joined_checks.py::test_req_007_53_a_joined_loader_takes_only_what_was_checked`
 - **AC-007-54** `[REQ-007-54]` `tests/scoring/test_chain_checks.py::test_req_007_54_upstream_must_be_champion`
 - **AC-007-55** `[REQ-007-55]` `tests/scoring/test_chain_checks.py::test_req_007_55_version_3_champion_predicts`
 - **AC-007-56** `[REQ-007-56]` `tests/scoring/test_match_metrics.py::test_req_007_56_worked_examples` and `::test_req_007_56_order_does_not_matter`
