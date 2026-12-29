@@ -109,7 +109,7 @@ and {D}. The threshold is 0.8.
 with a true link. The comparators are `no_link` and `exact_rule`. `no_link` never proposes a link. When `exact_rule` is
 the candidate, only `no_link` is left to beat, and the report carries the warning `rule_is_candidate`.
 
-**Dev metrics.** `match_dev_metrics` scores the dev cases of one rung with the same functions, for `dev_metrics.json`.
+**Dev metrics.** `match_dev_metrics` scores the dev cases of one rung with the same functions, for `dev_metrics.json`. There, `dev_correct` and `n_dev` are the two counts of `unit_recall`.
 
 **Report.** `scorer_version` is `4`. New fields: `n_cases` (Match only, else null), `n_distinct_unit_values` (the distinct
 values of `unit_fields` over records in units with a true link, Match only) and `n_prior_evaluations` (evaluations charged

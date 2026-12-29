@@ -15,6 +15,8 @@ REQ-015-20 to REQ-015-24.
 - `src/subledger/backends/local_cpu/**` (new methods `pair_logreg`, `no_link`, `exact_rule`), `src/subledger/api/predict.py`, `src/subledger/api/models.py`
 - `tests/pipelines/test_match_blocks.py`, `tests/pipelines/test_match_run.py`, `tests/pipelines/test_rerank_block.py`, `tests/backends/test_local_cpu.py`
 - `tasks/examples/match-transfers/**` (example pipeline files)
+- The Match path of `pipeline.run`: a new module `src/subledger/api/pipeline_shapes.py` for what depends on the shape (recipe, labels,
+  comparators, dev metrics), and only the calls to it in `src/subledger/api/pipelines.py` and `src/subledger/api/run.py`
 
 ## Reads
 
@@ -39,6 +41,8 @@ L. Budget: 75 agent minutes.
 ## Notes for the builder
 
 - S-M3-02 works at the same time on the checker, the executor and discovery. Keep your edits there small and separate.
+- `pipeline.run` handles only Classify today: `require_recipe` refuses Match, and it uses `labels_json`, the Classify comparators and
+  `dev_metrics`. Use `match_dev_metrics` of `subledger.scoring.match_rows`. `run.start` must still refuse Match.
 - `subledger.shapes.match`, `subledger.backends.links` and `subledger.backends.pairs` hold the shared rules. Do not write a second copy.
 - Synthetic ties may be easier than real ones. Every result here is smoke only.
 

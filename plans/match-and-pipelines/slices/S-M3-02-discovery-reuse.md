@@ -38,6 +38,7 @@ L. Budget: 60 agent minutes.
 ## Notes for the builder
 
 - S-M3-07 works at the same time and adds blocks. Keep the way a block is registered unless you must change it, and say so if you do.
+- S-M3-07 also moves what depends on the shape out of `api/pipelines.py`. Do not restructure `run` there beyond what reuse needs.
 - Wrong reuse gives a wrong result with no error. Test the step key one field at a time.
 - V6 needs the row IDs that each model was fitted on, carried forward through every step.
 
