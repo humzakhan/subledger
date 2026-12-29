@@ -1,0 +1,29 @@
+# A Match pipeline with no trained model: score each pair by its date gap.
+# Put your own dataset ID under `rows`, then: subledger pipeline run --file <this file>
+pipeline_version: 1
+name: match-date-gap
+task: match-transfers
+steps:
+  rows:
+    uses: rows.select@1
+    config: {datasets: [ds_0000000000000000]}
+  baselines:
+    uses: train.match_baselines@1
+    in: {train: rows.rows, dev: rows.rows}
+  pairs:
+    uses: pairs.exact_amount@1
+    config: {window_days: 5}
+    in: {rows: rows.rows}
+  scores:
+    uses: score.date_gap@1
+    in: {pairs: pairs.pairs}
+  links:
+    uses: assign.one_to_one@1
+    config: {min_margin_bp: 500}
+    in: {scores: scores.scores}
+  threshold:
+    uses: fit.threshold@1
+    in: {output: links.links, dev: rows.rows}
+  chain:
+    uses: chain.freeze@1
+    in: {output: links.links, threshold: threshold.threshold, baselines: baselines.models}
