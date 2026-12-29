@@ -128,6 +128,7 @@ def test_req_015_52_classes_combine() -> None:
     assert stricter_policy(cloud, {"privacy_class": "cloud_allowed"}) == cloud
     two = {"privacy_class": "cloud_allowed", "upstream": []}  # of two tasks, with no list
     assert stricter_policy(cloud, two) == _LOCAL
+    assert stricter_policy(_PUBLIC, {"upstream": []}) == _LOCAL  # no class at all
     assert stricter_policy(cloud, {**two, "privacy_allow": ["b"]}) == _cloud("b")
     stored = {"privacy_class": "cloud_allowed", "privacy_allow": ["b"]}
     assert stricter_policy(_PUBLIC, stored) == _cloud("b")

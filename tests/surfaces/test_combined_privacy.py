@@ -41,6 +41,15 @@ def _store_class(root: Path, run_id: str, **stored: object) -> None:
     path.write_text(json.dumps({**config, **stored}), encoding="utf-8")
 
 
+def _chain(root: Path, run_id: str) -> Path:
+    """A hand-written `local_only` chain in a run whose config is looser."""
+    path = root / "runs" / run_id / "artifacts" / "chain" / "chain.json"
+    path.parent.mkdir(parents=True)
+    privacy = {"privacy_class": "local_only", "privacy_allow": [], "upstream": []}
+    path.write_text(json.dumps({"steps": [], "privacy": privacy}), encoding="utf-8")
+    return path
+
+
 def _job_submission(tmp_path: Path, _serve: Serve, _capfd: pytest.CaptureFixture[str]) -> None:
     project = make_project(tmp_path)
     bench = Bench(project, load_task_file(write_task(project, privacy_class="public")))
@@ -100,6 +109,9 @@ def _eval_run(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) 
     root, run_id = trained_project(tmp_path, "open", _CLOUD, _LABELS)
     command = ("eval", "run", "--task", TASK, "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
+    chain = _chain(root, run_id)
+    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    chain.unlink()
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
     assert data["report_path"] == f"runs/{run_id}/report.json"
@@ -129,6 +141,9 @@ def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]
     root, run_id = trained_project(tmp_path, "open", _CLOUD, _LABELS)
     command = ("eval", "report", "--run", run_id)
     assert '"metrics"' in _cli(root, capfd, *command)
+    chain = _chain(root, run_id)
+    assert "metrics" not in json.loads(_cli(root, capfd, *command))["data"]
+    chain.unlink()
     _store_class(root, run_id, privacy_class="local_only")
     data = json.loads(_cli(root, capfd, *command))["data"]
     assert data["report_path"] == f"runs/{run_id}/report.json"
@@ -160,6 +175,10 @@ def _mcp_report(tmp_path: Path, serve: Serve, _capfd: pytest.CaptureFixture[str]
     server = serve("--profile", "research", cwd=root)
     uri = f"subledger://runs/{run_id}/report"
     assert "result" in server.request("resources/read", {"uri": uri})
+    chain = _chain(root, run_id)
+    hidden = server.request("resources/read", {"uri": uri})
+    assert hidden["error"]["data"] == {"code": "E_PRIVACY_REFUSED"}
+    chain.unlink()
     _store_class(root, run_id, privacy_class="local_only")
     refused = server.request("resources/read", {"uri": uri})
     assert refused["error"]["data"] == {"code": "E_PRIVACY_REFUSED"}

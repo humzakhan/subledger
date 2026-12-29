@@ -9,7 +9,7 @@ from subledger.api.context import bound_controls, load_task, open_project, redac
 from subledger.api.models import EvalReportRequest, EvalRunRequest, ReportRef
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.operation import OpResult
-from subledger.core.privacy import PrivacyClass, stricter_policy
+from subledger.core.privacy import PrivacyClass, run_policy
 from subledger.jobs.models import JobState
 from subledger.jobs.service import list_jobs, refresh
 from subledger.scoring.evaluator import eval_run
@@ -52,7 +52,7 @@ def run_eval(request: EvalRunRequest) -> OpResult[BaseModel]:
     bound_controls(project, spec)
     record = run_of_task(project, spec.name, request.run)
     _require_finished(project, request.run)
-    privacy_class = stricter_policy(spec.privacy, record.config).privacy_class
+    privacy_class = run_policy(spec.privacy, record.config, record.run_dir).privacy_class
     private = privacy_class is PrivacyClass.LOCAL_ONLY
     try:
         result = eval_run(project, spec.name, request.run)
@@ -81,6 +81,7 @@ def read_eval(request: EvalReportRequest) -> OpResult[BaseModel]:
     spec = load_task(project, record.task)
     bound_controls(project, spec)
     report = load_report(project, request.run)
-    private = stricter_policy(spec.privacy, record.config).privacy_class is PrivacyClass.LOCAL_ONLY
+    policy = run_policy(spec.privacy, record.config, record.run_dir)
+    private = policy.privacy_class is PrivacyClass.LOCAL_ONLY
     data = _reference(report) if private else report
     return OpResult(data=data, run_id=request.run)

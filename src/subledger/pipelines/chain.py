@@ -268,7 +268,8 @@ def load_chain_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> Chai
                 loaded[name] = load_predictor(artifact_dir / MEMBERS_DIR / name, member)
             models[port] = loaded[name]
         steps.append((block, config, models))
-    if not steps:
+    # Without its class, a chain that holds another task's model could be read as looser.
+    if not steps or (chain.privacy is None and any(m.upstream for m in manifest.members)):
         raise _invalid()
     privacy = None if chain.privacy is None else chain.privacy.model_dump(mode="json")
     return ChainPredictor(manifest, steps, privacy)

@@ -15,7 +15,7 @@ from subledger.api import registry
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.core.envelope import Envelope
 from subledger.core.errors import DEFAULT_HINTS, ErrorCode, ErrorItem, SubledgerError
-from subledger.core.privacy import PrivacyClass, stricter_policy
+from subledger.core.privacy import PrivacyClass, run_policy
 from subledger.core.types import JsonValue
 from subledger.surfaces.mcp_manifest import (
     REFUSED_UNDER_GUARD,
@@ -200,7 +200,7 @@ def read_report(root: Path | None, run_id: str) -> str:
     spec = load_task(project, task)
     bound_controls(project, spec)  # also checks the binding
     run_of_task(project, task, run_id)
-    if stricter_policy(spec.privacy, config).privacy_class is PrivacyClass.LOCAL_ONLY:
+    if run_policy(spec.privacy, config, run_dir).privacy_class is PrivacyClass.LOCAL_ONLY:
         message = "The report of a local_only task stays under runs/. Use eval_run for a reference."
         raise SubledgerError(ErrorCode.E_PRIVACY_REFUSED, message)
     text, report = _json_object(run_dir / "report.json", run_dir)

@@ -4,15 +4,19 @@ import copy
 import json
 import shutil
 import stat
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+import pyarrow.parquet
 import pytest
 import yaml
 
+from subledger.api import pipeline_upstream
+from subledger.api import pipelines as api_pipelines
 from subledger.backends.base import ArtifactManifest, verify_manifest
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.backends.registry import load_predictor
@@ -21,6 +25,7 @@ from subledger.core.ids import sha256_file
 from subledger.core.types import JsonValue
 from subledger.pipelines.builtin.tasks import (
     BLOCKS,
+    FromTaskConfig,
     KeepLabelsConfig,
     ScoredFacts,
     UpstreamFacts,
@@ -204,6 +209,7 @@ class _Two:
 
     project: LockedProject
     run_id: str  # the upstream run
+    task: str = _UPSTREAM
 
     @property
     def served(self) -> Path:
@@ -212,20 +218,37 @@ class _Two:
         return run_dir / "artifacts" / str(config.get("serving_rung", "candidate"))
 
 
-def _two_tasks(cli: Cli, tmp_path: Path, upstream_class: str = "public") -> _Two:
-    project = match_project(cli, tmp_path, "public", max_error="0.2")
-    # YAML holds the odd label in quotes. The train and dev rows (the first 168) are dated before
-    # the holdout of the Match task, and the holdout after every Match row (2025).
+_TIME = "{method: time, train: 60, dev: 10, holdout: 30, time_field: date}"
+_RANDOM = "{method: random, allow_random: true, train: 60, dev: 10, holdout: 30}"
+
+
+def _upstream(
+    project: LockedProject,
+    name: str,
+    holdout: date,
+    *,
+    upstream_class: str = "public",
+    split: str = _TIME,
+) -> str:
+    """Carve and train a Classify task whose time holdout starts on `holdout`. Return the run.
+
+    The train and dev rows (the first 168 of 240) are dated in 2024, before the holdout of the
+    Match task.
+    """
+    # YAML holds the odd label in quotes.
     write_task(
         Project.open(project.root),
-        _UPSTREAM,
+        name,
         labels=(f'"{_TRANSFER}"', _SPEND),
         privacy_class=upstream_class,
-        split="{method: time, train: 60, dev: 10, holdout: 30, time_field: date}",
+        split=split,
     )
+    early = date(2024, 1, 1)
     rows = [
         {
-            "date": (date(2024 if i < 168 else 2026, 1, 1) + timedelta(days=i % 168)).isoformat(),
+            "date": (
+                early + timedelta(days=i) if i < 168 else holdout + timedelta(days=i - 168)
+            ).isoformat(),
             "description": f"{_PHRASES[i // 2 % 8]} {_PLACES[i // 16 % 4]} #{i}"
             if i % 2
             else f"{_SHOPS[i // 2 % 8]} purchase #{i}",
@@ -235,15 +258,20 @@ def _two_tasks(cli: Cli, tmp_path: Path, upstream_class: str = "public") -> _Two
         }
         for i in range(240)
     ]
-    source = write_csv(tmp_path / "kinds.csv", rows)
-    carve = project.run(
-        "data", "carve", "--task", _UPSTREAM, str(source), "--provenance", "synthetic"
-    )
+    source = write_csv(project.root.parent / f"{name}.csv", rows)
+    carve = project.run("data", "carve", "--task", name, str(source), "--provenance", "synthetic")
     assert carve.code == 0, carve.stdout
     dataset = carve.envelope["data"]["ds_id"]
-    started = project.run("run", "start", "--task", _UPSTREAM, "--dataset", dataset)
+    started = project.run("run", "start", "--task", name, "--dataset", dataset)
     assert started.code == 0, started.stdout
-    return _Two(project, started.envelope["data"]["run_id"])
+    return started.envelope["data"]["run_id"]
+
+
+def _two_tasks(cli: Cli, tmp_path: Path, upstream_class: str = "public") -> _Two:
+    project = match_project(cli, tmp_path, "public", max_error="0.2")
+    holdout = date(2026, 1, 1)  # after every Match row (2025)
+    run_id = _upstream(project, _UPSTREAM, holdout, upstream_class=upstream_class)
+    return _Two(project, run_id)
 
 
 def _document(two: _Two, name: str = "pipeline-date-gap.yaml") -> dict[str, Any]:
@@ -252,7 +280,7 @@ def _document(two: _Two, name: str = "pipeline-date-gap.yaml") -> dict[str, Any]
     steps = document["steps"]
     steps["kind"] = {
         "uses": "model.from_task@1",
-        "config": {"task": _UPSTREAM, "run": two.run_id},
+        "config": {"task": two.task, "run": two.run_id},
     }
     steps["labelled"] = {
         "uses": "apply.label_records@1",
@@ -445,3 +473,115 @@ def test_req_015_54_member_is_bound(cli: Cli, tmp_path: Path) -> None:
     predicted = _predict(two, run_dir)
     assert predicted.envelope["data"]["result_ref"]
     assert "items" not in predicted.envelope["data"]
+    manifest = verify_manifest(chain)
+    chain_file = chain / "chain.json"
+    chain_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    steps = json.loads(chain_file.read_bytes())["steps"]
+    chain_file.write_text(json.dumps({"steps": steps}), "utf-8")
+    with pytest.raises(SubledgerError):
+        load_chain_predictor(chain, manifest)
+
+
+def _last_scored_day(project: LockedProject) -> date:
+    """The latest date of a train or dev record of the Match task, which no case holds first."""
+    path = next((project.root / "data" / MATCH_TASK).rglob("rows.parquet"))
+    rows: list[dict[str, str]] = pyarrow.parquet.read_table(path).to_pylist()
+    cases: list[list[dict[str, str]]] = [
+        json.loads(row["input_json"])["records"] for row in rows if row["split"] in ("train", "dev")
+    ]
+    last = max(record["date"] for case in cases for record in case)
+    # So a check of the first record of each case alone would miss it.
+    assert last > max(case[0]["date"] for case in cases)
+    return date.fromisoformat(last)
+
+
+@contextmanager
+def _edited(path: Path, **changes: object) -> Iterator[None]:
+    """A JSON file with `changes`, put back afterwards."""
+    path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    kept = path.read_bytes()
+    path.write_text(json.dumps({**json.loads(kept), **changes}), "utf-8")
+    try:
+        yield
+    finally:
+        path.write_bytes(kept)
+
+
+def _refused(two: _Two, document: Mapping[str, Any], *texts: str) -> None:
+    before = _runs(two)
+    result = _pipeline(two, "run", document)
+    assert result.error_code == "E_PIPELINE_INVALID", result.stdout
+    for text in ("V13", *texts):
+        assert text in result.stdout, result.stdout
+    assert _runs(two) == before
+
+
+def test_req_015_51_v13_refuses_a_real_run(  # noqa: PLR0915 - one project serves every case
+    cli: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-51, REQ-015-54: V13 and the copy read what the project holds. One project for
+    every case."""
+    project = match_project(cli, tmp_path, "public", max_error="0.2")
+    last = _last_scored_day(project)
+    two = _Two(project, _upstream(project, _UPSTREAM, last + timedelta(days=1)))
+    document = _document(two)
+    accepted = _pipeline(two, "check", document)
+    assert accepted.code == 0, accepted.stdout
+
+    run_dir = project.root / "runs" / two.run_id
+    config = run_dir / "config.json"
+    with _edited(config, purpose="replay"):
+        _refused(two, document, "is a replay run")
+    with _edited(config, task_spec_hash="sh_0000000000000000"):
+        _refused(two, document, "was not made from the frozen spec")
+    with _edited(config, serving_rung="../x"):
+        _refused(two, document, "has no artifact")
+    metrics = run_dir / "dev_metrics.json"
+    metrics.rename(run_dir / "kept.json")
+    _refused(two, document, "did not succeed")
+    (run_dir / "kept.json").rename(metrics)
+    spec_file = project.root / "tasks" / _UPSTREAM / "task.yaml"
+    spec = spec_file.read_text("utf-8")
+    text = "{type: string, minLength: 1}"
+    spec_file.write_text(spec.replace(text, "{type: string, format: uri}"), "utf-8")
+    _refused(two, document, "reads the field 'description'", "another type", "frozen spec")
+    spec_file.write_text(spec, "utf-8")
+
+    evidence = api_pipelines._evidence  # pyright: ignore[reportPrivateUsage] - one source real
+    with monkeypatch.context() as patch:  # only the second source, the upstream, is synthetic
+        patch.setattr(
+            api_pipelines,
+            "_evidence",
+            lambda *args: "real" if args[1] == MATCH_TASK else evidence(*args),
+        )
+        checked = _pipeline(two, "check", document)
+    assert checked.envelope["data"]["evidence"] == "smoke", checked.stdout
+
+    copy_artifact = pipeline_upstream.copy_artifact
+
+    def changed(source: Path, target: Path) -> None:
+        copy_artifact(source, target)
+        with (target / "manifest.json").open("ab") as handle:
+            handle.write(b"\n")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pipeline_upstream, "copy_artifact", changed)
+        result = _pipeline(two, "run", document)
+    assert "changed after it was checked" in result.stdout, result.stdout
+
+    # Last, because each needs a task of its own: the cut on the last scored date, another
+    # task's run, and a holdout that is not split by time.
+    equal = _Two(project, _upstream(project, "tag-equal", last), "tag-equal")
+    _refused(equal, _document(equal), _DATES)
+    run_id = _upstream(project, "tag-random", last + timedelta(days=1), split=_RANDOM)
+    shuffled = _Two(project, run_id, "tag-random")
+    _refused(shuffled, _document(shuffled), _DATES)
+    other = _document(replace(two, task="tag-equal"))
+    _refused(two, other, "needs a run of the task it names")
+    unsafe = _pipeline(two, "check", _document(replace(two, task="../x")))
+    assert "/config/task" in unsafe.stdout, unsafe.stdout
+    # `earliest_day` refuses such a split too, so only the fact itself shows the method.
+    config_of = FromTaskConfig(task=shuffled.task, run=shuffled.run_id)
+    opened = pipeline_upstream._open(Project.open(project.root), "kind", config_of)  # pyright: ignore[reportPrivateUsage]
+    assert opened.facts is not None
+    assert opened.facts.split_method == "random"

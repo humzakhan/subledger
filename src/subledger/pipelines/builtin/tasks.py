@@ -51,7 +51,7 @@ class KeepLabelsConfig(BaseModel):
 class FromTaskConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    task: str = Field(min_length=1)
+    task: str = Field(pattern=r"^[a-z][a-z0-9-]{1,62}$")  # as `UpstreamRun.task`
     run: str = Field(pattern=r"^run_[0-9a-f]{16}$")
 
 
@@ -262,8 +262,8 @@ def check_v13(upstream: UpstreamFacts | None, scored: ScoredFacts) -> tuple[V13F
             faults.append(
                 V13Fault(
                     f"The upstream model reads the field {name!r}.",
-                    expected=f"a record field of type {kind}",
-                    actual="no such record field" if found is None else found,
+                    expected="a record field of the same name and type",
+                    actual="no such record field" if found is None else "another type",
                 )
             )
     if _dates_fail(upstream, scored):

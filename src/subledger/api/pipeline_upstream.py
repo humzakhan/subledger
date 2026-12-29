@@ -137,9 +137,14 @@ def _open(project: Project, step: str, config: FromTaskConfig) -> Upstream:
             first = earliest_day(spec, frozen)
         except (SubledgerError, ValueError):
             first = None  # V13 refuses it with the text of every other date fault
-    served = artifact_dir(record.run_dir, str(record.config.get("serving_rung", CANDIDATE)))
+    try:
+        served = artifact_dir(record.run_dir, str(record.config.get("serving_rung", CANDIDATE)))
+    except SubledgerError:  # not the name of a rung
+        served = record.run_dir / "artifacts" / CANDIDATE
+        fault = "has no artifact"
+    else:
+        fault = _artifact_fault(served) if (served / MANIFEST_FILE).is_file() else "has no artifact"
     manifest = served / MANIFEST_FILE
-    fault = _artifact_fault(served) if manifest.is_file() else "has no artifact"
     facts = UpstreamFacts(
         shape=spec.shape,
         succeeded=_succeeded(project, record),

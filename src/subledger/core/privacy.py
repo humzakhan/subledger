@@ -7,9 +7,11 @@ chain stored never loosens the class of its task, and a stored value that cannot
 as `local_only`.
 """
 
+import json
 from collections.abc import Mapping
 from enum import StrEnum
-from typing import Final, Self
+from pathlib import Path
+from typing import Final, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +26,7 @@ __all__ = [
     "combine_policies",
     "enforce_privacy",
     "is_looser",
+    "run_policy",
     "stricter_policy",
 ]
 
@@ -89,7 +92,8 @@ def stricter_policy(own: PrivacyPolicy, stored: Mapping[str, object]) -> Privacy
     gives `own`. With no allow list only the classes are compared.
     """
     if "privacy_class" not in stored:
-        return own
+        # Another task's run with no class at all says nothing of what that task allows.
+        return PrivacyPolicy() if "upstream" in stored else own
     allow = stored.get("privacy_allow")
     # A run or chain of two tasks with no list cannot show what both allow.
     if allow is None and "upstream" in stored and stored["privacy_class"] == "cloud_allowed":
@@ -103,6 +107,26 @@ def stricter_policy(own: PrivacyPolicy, stored: Mapping[str, object]) -> Privacy
         return combine_policies(own, PrivacyPolicy.model_validate(found))
     except ValueError:  # an unknown class, or a list that does not fit the class
         return PrivacyPolicy()
+
+
+def run_policy(own: PrivacyPolicy, config: Mapping[str, object], run_dir: Path) -> PrivacyPolicy:
+    """The stricter of the task's own policy, the run config's and that of the run's chain."""
+    policy = stricter_policy(own, config)
+    path = run_dir / "artifacts" / "chain" / "chain.json"
+    if not path.is_file():
+        return policy
+    try:
+        chain: object = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return PrivacyPolicy()
+    if not isinstance(chain, dict):
+        return PrivacyPolicy()
+    kept = cast("dict[str, object]", chain).get("privacy")
+    if kept is None:  # a chain of one task
+        return policy
+    if not isinstance(kept, dict):
+        return PrivacyPolicy()
+    return stricter_policy(policy, cast("dict[str, object]", kept))
 
 
 class DestinationKind(StrEnum):
