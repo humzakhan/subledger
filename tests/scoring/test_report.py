@@ -130,6 +130,7 @@ def test_req_007_29_tier_and_scorer_hash_stamped(make_bench: Callable[..., Bench
         "backends/threshold.py",
         "backends/links.py",
         "backends/builtin_predictors.py",
+        "backends/installed.py",
         "shapes/classify.py",
         "shapes/match.py",
     )

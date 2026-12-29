@@ -61,6 +61,10 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 - The affected tests on `18f9b25`: 412 passed, 1 skipped, 1 failed. The failing test expected that a chain can hold the new
   `chain-unvetted` predictor. The test was wrong and is corrected with the merge of `d44b818`.
 - The live agent session (S-M3-11) built and scored a Match pipeline on its first try. The pipeline failed the gate. Review R-29.
+- **Final full run at `de16d57`, not GPU:** 691 tests in seven parts: 671 passed, 18 skipped, 2 failed. Both failures were tests that still
+  described the scorer before F-28-12: one patched the old lookup, one listed the scorer files without `backends/installed.py`. Both are
+  corrected in the commit that adds this line, and pass. No code changed.
+- **Final GPU round at `d8be554`:** 41 passed, 1 skipped (the 4B weights are not in the cache). The source at `de16d57` differs only in `block show`.
 
 ## Follow-ups, not built
 

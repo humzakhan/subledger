@@ -20,7 +20,7 @@ from pydantic import JsonValue
 
 from subledger.api import predict as predict_module
 from subledger.api.models import PredictSummary
-from subledger.backends import builtin_predictors
+from subledger.backends import builtin_predictors, installed
 from subledger.backends.base import (
     MANIFEST_FILE,
     MEMBERS_DIR,
@@ -221,15 +221,15 @@ def _trained_on(directory: Path, dataset_hash: str) -> None:
 
 def _shadow_local_cpu(patch: pytest.MonkeyPatch) -> None:
     """A second installed package puts its own loader behind the name `local-cpu`."""
-    real = builtin_predictors.entry_points
+    real = installed.entry_points
 
     def two_loaders(**select: str) -> Sequence[EntryPoint]:
         found = list(real(**select))
-        if select.get("name") == "local-cpu":
+        if select["group"] == builtin_predictors.PREDICTOR_GROUP:
             found.append(EntryPoint("local-cpu", "foreign.module:load", select["group"]))
         return found
 
-    patch.setattr(builtin_predictors, "entry_points", two_loaders)
+    patch.setattr(installed, "entry_points", two_loaders)
 
 
 def test_req_007_52_foreign_predictor_is_refused_uncharged(
