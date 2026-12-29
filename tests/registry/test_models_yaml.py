@@ -9,12 +9,12 @@ _VERIFIED = {
     "qwen3.5-0.8b",
     "qwen3.5-2b",
     "qwen3.5-4b",
+    "modernbert-base",  # REQ-017-22
 }
 _CANDIDATES = {
     "glm-ocr-0.9b",
     "paddleocr-vl",
     "lightonocr-2-1b",
-    "modernbert-base",
     "gte-reranker-modernbert-base",
     "qwen3-reranker-0.6b",
     "qwen3-reranker-4b",
