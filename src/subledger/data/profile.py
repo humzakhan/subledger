@@ -7,10 +7,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.data.importer import check_float_money, read_caller_source
 from subledger.data.mapping import check_mapping, default_mapping
 from subledger.data.materialize import select_rows, selected_rows
 from subledger.data.models import ImportMapping
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.records import Provenance
 from subledger.taskspec.loader import load_task_file
@@ -56,11 +58,19 @@ def _balance(counts: list[int]) -> Balance:
     return "skewed" if max(counts) >= _SKEWED * min(counts) else "balanced"
 
 
+def _require_labels(spec: TaskSpec) -> None:
+    """A profile counts classes, and a Match task has none."""
+    if spec.shape is not Shape.CLASSIFY:
+        message = "data profile is not built for this shape."
+        raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, message)
+
+
 def profile_dataset(project: Project, task: str, dataset_id: str) -> DatasetProfile:
     """Count the visible rows of one dataset, applied corrections included."""
     selection = select_rows(project, task, [dataset_id])
     rows = selected_rows(project, selection)
     spec = load_task_file(project.paths().task_dir(task) / "task.yaml")
+    _require_labels(spec)
     label_field = str(spec.shape_config["label_field"])
     labels = [
         str(json.loads(rows[row_id]["label_json"]).get(label_field))
@@ -83,6 +93,7 @@ def profile_source(
     project: Project, spec: TaskSpec, path: Path, mapping: ImportMapping | None = None
 ) -> SourceProfile:
     """Aggregate a source file. It reads the file only: nothing of the project's datasets."""
+    _require_labels(spec)
     _content, table = read_caller_source(path, project)
     chosen = mapping or default_mapping(spec.input_schema, spec.output_schema)
     check_mapping(chosen, spec.input_schema, table.columns)

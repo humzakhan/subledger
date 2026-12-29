@@ -13,23 +13,19 @@ from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.ids import content_id, sha256_bytes, sha256_file
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
+from subledger.data.cases import case_counts, row_date, validate_source
 from subledger.data.dataset import (
     DatasetRecord,
     build_manifest,
     quarantine_counts,
     write_dataset_files,
 )
-from subledger.data.importer import (
-    SourceTable,
-    Validated,
-    read_source,
-    read_source_bytes,
-    validate_rows,
-)
+from subledger.data.importer import SourceTable, Validated, read_source, read_source_bytes
 from subledger.data.lock import project_lock
 from subledger.data.models import CarveRequest, ImportMapping, ImportResult
 from subledger.data.split import EVALUATION_KIND, partition, time_cutoffs
 from subledger.shapes.classify import payee_key
+from subledger.shapes.enums import Shape
 from subledger.storage.project import Project
 from subledger.storage.records import FrozenControls, HoldoutRow, Provenance
 from subledger.taskspec.loader import load_task_file, spec_hash
@@ -116,15 +112,16 @@ def _assign(
         ], None
     if not records:
         return [], None
-    field = split.time_field or ""
-    holdout_cut, dev_cut = time_cutoffs(sorted(str(r.input[field]) for r in records), split)
+    holdout_cut, dev_cut = time_cutoffs(
+        sorted(str(row_date(spec, r.input)) for r in records), split
+    )
 
     def name(value: str) -> str:
         if value >= holdout_cut:
             return "holdout"
         return "dev" if value >= dev_cut else "train"
 
-    assigned = [replace(r, split=name(str(r.input[field]))) for r in records]
+    assigned = [replace(r, split=name(str(row_date(spec, r.input)))) for r in records]
     return assigned, {"dev_cut": dev_cut, "holdout_cut": holdout_cut}
 
 
@@ -132,11 +129,24 @@ def _too_small(code: str, detail: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_HOLDOUT_TOO_SMALL, f"{code}: {detail}")
 
 
+def _check_usable_cases(spec: TaskSpec, holdout: list[DatasetRecord]) -> None:
+    """The rules of a Match task on its holdout cases (SPEC-006 section 1.3a)."""
+    counts = case_counts(spec, holdout)
+    if counts.n_records < spec.gate.min_holdout_rows:
+        raise _too_small("holdout_too_small", "the holdout is below gate.min_holdout_rows.")
+    if counts.n_linked_units < spec.gate.min_units:
+        detail = "the holdout holds fewer units with a true link than gate.min_units."
+        raise _too_small("units_too_few", detail)
+
+
 def _check_usable(spec: TaskSpec, records: list[DatasetRecord]) -> int:
     """Apply the usable-partition rules (F-03-13). Return `n_missing_labels`."""
     parts = {name: [r for r in records if r.split == name] for name in ("train", "dev", "holdout")}
     if not all(parts.values()):
         raise _too_small("partition_empty", "train, dev and holdout must each hold rows.")
+    if spec.shape is Shape.MATCH:  # no class rules, and no label list
+        _check_usable_cases(spec, parts["holdout"])
+        return 0
     if len(parts["holdout"]) < spec.gate.min_holdout_rows:
         raise _too_small("holdout_too_small", "the holdout is below gate.min_holdout_rows.")
     label_field = str(spec.shape_config["label_field"])
@@ -162,7 +172,7 @@ def _prepare(
     provenance: Provenance,
     mapping: ImportMapping | None,
 ) -> _Prepared:
-    validated = validate_rows(spec, table, mapping)
+    validated = validate_source(spec, table, mapping)
     records, cutoff = _assign(project, spec, validated.records)
     n_missing = _check_usable(spec, records)
     ds_id = content_id(
