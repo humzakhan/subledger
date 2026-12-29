@@ -3,6 +3,7 @@
 import importlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
@@ -21,12 +22,14 @@ class LabelledRow:
     label: str
 
 
-def read_rows(path: Path, label_field: str, labels: Sequence[str]) -> list[LabelledRow]:
+def read_rows(source: Path | bytes, label_field: str, labels: Sequence[str]) -> list[LabelledRow]:
     """Return the rows ordered by `row_id`. Every label must be one of `labels`."""
     parquet = importlib.import_module("pyarrow.parquet")
     columns = ["row_id", "input_json", "label_json"]
     records: list[dict[str, str]] = parquet.read_table(
-        path, columns=columns, use_threads=False
+        BytesIO(source) if isinstance(source, bytes) else source,
+        columns=columns,
+        use_threads=False,
     ).to_pylist()
     rows: list[LabelledRow] = []
     for record in sorted(records, key=lambda item: item["row_id"]):

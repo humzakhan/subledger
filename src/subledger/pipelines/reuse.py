@@ -36,6 +36,7 @@ from subledger.core.errors import SubledgerError
 from subledger.core.fsio import atomic_write_bytes
 from subledger.core.ids import canonical_json, sha256_bytes, sha256_file
 from subledger.core.types import JsonValue
+from subledger.pipelines.tables import write_table
 from subledger.pipelines.types import (
     CHAIN,
     MODEL,
@@ -126,7 +127,8 @@ class KeyParts:
     context: JsonValue  # step name, seed, labels, error limit, dataset
     files: JsonValue  # the hashes of the run's train and dev files, which a job reads
     task_params: JsonValue
-    base_model_revision: JsonValue  # each registry model the step names, with its revision
+    shape_config: JsonValue  # the task's field names: what the Match blocks and jobs read
+    base_model_revision: JsonValue  # each registry model the step loads: revision and precision
     libraries: JsonValue
     python: str
     accelerator: str
@@ -204,6 +206,7 @@ class _Model(BaseModel):
 
 class _Output(_Model):
     hash: JsonValue  # as in the lock file
+    rows: str | None = None  # of the JSON rows, when `hash` is of a Parquet view of them
     digest: str
     names: list[str] = []  # the artifact folders of a model or a model set
 
@@ -232,9 +235,10 @@ class _Threshold(_Model):
     dev_correct: int
 
 
-def store(run_dir: Path, step: str, port: str, value: object) -> _Output:
+def store(run_dir: Path, step: str, port: str, kind: str, value: object) -> _Output:
     """Write an output that is not a model artifact, and return what the record keeps of it."""
     hashed: JsonValue = None
+    rows_hash: str | None = None
     names: list[str] = []
     if isinstance(value, ModelValue):
         names = [value.name]
@@ -250,7 +254,7 @@ def store(run_dir: Path, step: str, port: str, value: object) -> _Output:
             "decision": value.decision.model_dump(mode="json"),
             "dev_correct": value.dev_correct,
         }
-        hashed = _write(run_dir, step, port, canonical_json(content))
+        hashed = _write(run_dir, step, f"{port}.json", canonical_json(content))
     else:
         assert isinstance(value, Table)  # noqa: S101 - the last type a block returns
         if value.recipe != ():  # the rows of a source are the files under `inputs/`
@@ -258,14 +262,17 @@ def store(run_dir: Path, step: str, port: str, value: object) -> _Output:
                 {"row_id": r.row_id, "split": r.split, "values": dict(r.values)}
                 for r in value.records
             ]
-            hashed = _write(run_dir, step, port, canonical_json(rows))
-    return _Output(hash=hashed, digest=digest(value), names=names)
+            hashed = _write(run_dir, step, f"{port}.json", canonical_json(rows))
+        if value.recipe:  # a table of an apply step also has a Parquet view
+            view = run_dir / "steps" / step / f"{port}.parquet"
+            rows_hash, hashed = str(hashed), write_table(view, kind, value)
+    return _Output(hash=hashed, rows=rows_hash, digest=digest(value), names=names)
 
 
-def _write(run_dir: Path, step: str, port: str, content: bytes) -> str:
+def _write(run_dir: Path, step: str, name: str, content: bytes) -> str:
     folder = run_dir / "steps" / step
     folder.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(folder / f"{port}.json", content)
+    atomic_write_bytes(folder / name, content)
     return sha256_bytes(content)
 
 
@@ -353,7 +360,7 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
     made: list[Path],
 ) -> object:
     """Check one output, after a copy into `run_dir` when there is one. `made` collects it."""
-    old_dir, step = source
+    old_dir = source[0]
     if kind in ("model", "models", "chain"):
         names = ["chain"] if kind == "chain" else [_folder_name(name) for name in old.names]
         if kind != "chain" and "chain" in names:
@@ -380,13 +387,34 @@ def _restore_port(  # noqa: PLR0913, PLR0917 - one output, where it was and wher
         if kind == "chain":
             return ChainValue(models[0].directory)
         return ModelSet(tuple(models)) if kind == "models" else models[0]
-    content = (old_dir / "steps" / step / f"{port}.json").read_bytes()
-    if sha256_bytes(content) != old.hash:
+    return _restore_table(kind, port, old, source, run_dir, made)
+
+
+def _restore_table(  # noqa: PLR0913, PLR0917 - as `_restore_port`, for an output kept as files
+    kind: _Kind,
+    port: str,
+    old: _Output,
+    source: tuple[Path, str],
+    run_dir: Path | None,
+    made: list[Path],
+) -> object:
+    """A table or a threshold: its JSON, and the Parquet view of a table that has one."""
+    old_dir, step = source
+    folder = old_dir / "steps" / step
+    content = (folder / f"{port}.json").read_bytes()
+    files = {f"{port}.json": content}
+    if old.rows is not None:
+        files[f"{port}.parquet"] = (folder / f"{port}.parquet").read_bytes()
+        if sha256_bytes(files[f"{port}.parquet"]) != old.hash:
+            msg = "the file changed"
+            raise ValueError(msg)
+    if sha256_bytes(content) != (old.hash if old.rows is None else old.rows):
         msg = "the file changed"
         raise ValueError(msg)
     if run_dir is not None:
-        made.append(run_dir / "steps" / step / f"{port}.json")
-        _write(run_dir, step, port, content)
+        for name, data in files.items():
+            made.append(run_dir / "steps" / step / name)
+            _write(run_dir, step, name, data)
     if kind == "threshold":
         found = _Threshold.model_validate_json(content)
         return ThresholdValue(found.decision, found.dev_correct)

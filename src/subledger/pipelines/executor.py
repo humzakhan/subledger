@@ -9,9 +9,11 @@ walk, without running anything, gives the plan.
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Final
+
+from pydantic import BaseModel
 
 from subledger.backends.registry import load_predictor
 from subledger.core.fsio import atomic_write_bytes
@@ -33,7 +35,9 @@ from subledger.pipelines.reuse import (
     unchanged,
     write_record,
 )
+from subledger.pipelines.tables import flagged
 from subledger.pipelines.types import (
+    PAIRS,
     BlockContext,
     ChainStep,
     ModelValue,
@@ -42,6 +46,7 @@ from subledger.pipelines.types import (
     TrainJob,
     Use,
 )
+from subledger.shapes.enums import Shape
 
 __all__ = ["PLAN_FILE", "RunSetup", "StepPlan", "execute", "key_parts", "plan", "step_states"]
 
@@ -61,11 +66,16 @@ class RunSetup:
     max_accepted_error: str
     dataset_hash: str
     train: TrainJob
+    shape: Shape = Shape.CLASSIFY
+    # Of a Match task: what `bind` and the units read. A row's label is then the JSON of its links.
+    shape_config: Mapping[str, JsonValue] = field(default_factory=dict[str, JsonValue])
     # For reuse. With no environment, nothing is reused.
     environment: Environment | None = None
     earlier: tuple[Path, ...] = ()  # run folders of the same task, newest first
     task_params: Mapping[str, bool | int | str] | None = None
-    revisions: Mapping[str, JsonValue] | None = None  # step to the models it names
+    revisions: Mapping[str, JsonValue] | None = None  # step to the models it loads
+    # Step to (backend, version), for a step whose job does not run on `environment.backend`.
+    step_backends: Mapping[str, tuple[str, str]] = field(default_factory=dict[str, tuple[str, str]])
     privacy_class: str = ""  # of the task now
     evidence: str = ""  # of the data now
 
@@ -86,12 +96,20 @@ def _view(table: Table, use: Use) -> Table:
     return replace(table, records=tuple(r for r in table.records if r.split == split))
 
 
-def _inputs(step: CheckedStep, values: Mapping[tuple[str, str], object]) -> dict[str, object]:
+def _inputs(
+    step: CheckedStep,
+    values: Mapping[tuple[str, str], object],
+    truth: Mapping[str, str | None],
+) -> dict[str, object]:
     found: dict[str, object] = {}
     for port, ref in step.inputs.items():
         value = values[ref]
-        use = step.block.descriptor.inputs[port].use
-        found[port] = _view(value, use) if isinstance(value, Table) else value
+        spec = step.block.descriptor.inputs[port]
+        if isinstance(value, Table):
+            value = _view(value, spec.use)
+            if PAIRS in spec.accepts and spec.use != "apply":
+                value = flagged(value, truth)
+        found[port] = value
     return found
 
 
@@ -101,6 +119,7 @@ def _uses(step: CheckedStep) -> str:
 
 def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockContext:
     source = step.block.descriptor.phase == "source"
+    unit_fields = setup.shape_config.get("unit_fields")
     return BlockContext(
         step=step.name,
         seed=pipeline.seed,
@@ -111,6 +130,8 @@ def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockCon
         rows=Table(setup.rows if source else ()),
         out_dir=setup.run_dir / "artifacts" / "chain",
         train=setup.train,
+        shape=setup.shape,
+        unit_fields=tuple(map(str, unit_fields)) if isinstance(unit_fields, list) else (),
     )
 
 
@@ -131,12 +152,15 @@ def key_parts(  # noqa: PLR0913, PLR0917 - what the key is made of
         for item in fields(context)
         if item.name not in _NOT_IN_KEY
     }
+    backend, version = setup.step_backends.get(
+        step.name, (environment.backend, environment.backend_version)
+    )
     return KeyParts(
         block=descriptor.name,
         version=descriptor.version,
         block_code=step.block.code,
-        backend=environment.backend,
-        backend_version=environment.backend_version,
+        backend=backend,
+        backend_version=version,
         backend_code=environment.code.package,
         config=step.config.model_dump(mode="json"),
         inputs={
@@ -146,6 +170,7 @@ def key_parts(  # noqa: PLR0913, PLR0917 - what the key is made of
         context=values,
         files=dict(input_hashes),
         task_params=dict(setup.task_params or {}),
+        shape_config=dict(setup.shape_config),
         base_model_revision=(setup.revisions or {}).get(step.name),
         libraries=dict(environment.code.libraries),
         python=environment.code.python,
@@ -153,25 +178,42 @@ def key_parts(  # noqa: PLR0913, PLR0917 - what the key is made of
     )
 
 
-def _link(step: CheckedStep, inputs: Mapping[str, object], rows: Sequence[Record]) -> Table:
+def _config(step: CheckedStep, shape_config: Mapping[str, JsonValue]) -> BaseModel:
+    """The config an apply step runs with and the chain stores: bound to the task when needed."""
+    bind = step.block.bind
+    return step.config if bind is None else bind(step.config, shape_config)
+
+
+def _link(
+    step: CheckedStep,
+    inputs: Mapping[str, object],
+    rows: Sequence[Record],
+    shape_config: Mapping[str, JsonValue],
+) -> Table:
     """The table an apply step gives: its rows, and how to build them again."""
     [(table_port, table)] = [(p, v) for p, v in inputs.items() if isinstance(v, Table)]
     models = {p: v for p, v in inputs.items() if isinstance(v, ModelValue)}
     link = ChainStep(
-        step.name, step.block, step.config, table_port, {p: m.name for p, m in models.items()}
+        step.name,
+        step.block,
+        _config(step, shape_config),
+        table_port,
+        {p: m.name for p, m in models.items()},
     )
     recipe = None if table.recipe is None else (*table.recipe, link)
     members = {**table.members, **{model.name: model for model in models.values()}}
     return Table(tuple(rows), recipe, members)
 
 
-def _apply(step: CheckedStep, inputs: Mapping[str, object]) -> dict[str, object]:
+def _apply(
+    step: CheckedStep, inputs: Mapping[str, object], shape_config: Mapping[str, JsonValue]
+) -> dict[str, object]:
     """Call the apply function of the block, and remember it for the chain."""
     block = step.block
     assert block.apply is not None  # noqa: S101 - an apply block has `apply`
     [table] = [v for v in inputs.values() if isinstance(v, Table)]
     outputs = block.apply(
-        step.config,
+        _config(step, shape_config),
         {p: load_predictor(v.directory) for p, v in inputs.items() if isinstance(v, ModelValue)},
         [record.values for record in table.records],
     )
@@ -180,14 +222,14 @@ def _apply(step: CheckedStep, inputs: Mapping[str, object]) -> dict[str, object]
         for record, output in zip(table.records, outputs, strict=True)
     ]
     [port] = block.descriptor.outputs
-    return {port: _link(step, inputs, records)}
+    return {port: _link(step, inputs, records, shape_config)}
 
 
 def _run(
     pipeline: Pipeline, setup: RunSetup, step: CheckedStep, inputs: Mapping[str, object]
 ) -> dict[str, object]:
     if step.block.descriptor.phase == "apply":
-        return _apply(step, inputs)
+        return _apply(step, inputs, setup.shape_config)
     assert step.block.run is not None  # noqa: S101 - every other block has `run`
     return step.block.run(_context(pipeline, setup, step), step.config, inputs)
 
@@ -205,7 +247,9 @@ def _copied(
         if restored is None:
             continue
         outputs = {
-            port: _link(step, inputs, value.records) if isinstance(value, Table) else value
+            port: _link(step, inputs, value.records, setup.shape_config)
+            if isinstance(value, Table)
+            else value
             for port, value in restored.outputs.items()
         }
         if all(digest(value) == record.outputs[port].digest for port, value in outputs.items()):
@@ -223,6 +267,7 @@ def _walk(
     """Take each step in order. With `jobs` None nothing is written, and only the source runs."""
     blocks = [step.block for step in pipeline.steps]
     current = setup.environment is not None and unchanged(blocks)
+    truth = {row.row_id: row.label for row in setup.rows}
     values: dict[tuple[str, str], object] = {}
     keys: dict[str, str | None] = {}
     fresh: set[str] = set()  # steps that run, so every step after them runs too
@@ -231,7 +276,7 @@ def _walk(
     for step in pipeline.steps:
         source = step.block.descriptor.phase == "source"
         ready = all(ref in values for ref in step.inputs.values())
-        inputs = _inputs(step, values) if ready else {}
+        inputs = _inputs(step, values, truth) if ready else {}
         deps = {name for name, _ in step.inputs.values()}
         key, outputs, reused_from = None, None, None
         if current and ready and not source and not deps & fresh:
@@ -259,7 +304,11 @@ def _walk(
         taken.append(StepPlan(step.name, _uses(step), key, reused, reused_from))
         if jobs is None:
             continue
-        stored = {port: store(setup.run_dir, step.name, port, v) for port, v in outputs.items()}
+        kinds = step.block.descriptor.outputs
+        stored = {
+            port: store(setup.run_dir, step.name, port, kinds[port], value)
+            for port, value in outputs.items()
+        }
         write_record(
             setup.run_dir,
             StepRecord(

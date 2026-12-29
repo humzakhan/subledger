@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-01](../01-outcomes.md#out-01), [OUT-02](../01-outcomes.md#out-02), [OUT-03](../01-outcomes.md#out-03)
 - Milestone: M3
-- Built by: S-M3-01, S-M3-02, S-M3-03, S-M3-07
+- Built by: S-M3-01, S-M3-02, S-M3-03, S-M3-04, S-M3-07, S-M3-10, S-M3-11
 
 An outside coding agent writes a pipeline file, checks it and runs it. The result is one frozen chain
 that the locked scorer treats like any other artifact.
@@ -191,8 +191,73 @@ source of a step's state, and the job record points to them. A driver that stops
 rule and the time limit that SPEC-008 uses for a lost worker. A cancelled, failed or lost run cannot be evaluated.
 Running the file again makes a new run that reuses the finished steps.
 
+`pipeline_check` and `pipeline_run` take the pipeline as `file` or as `text`, exactly one of them, so an agent with no file tool can use
+them. The text has the size limit and the reader of a file. Both give the same `plan_hash`. The CLI takes `--file` only.
+
 `train.embedding_head@1` and `train.lora@1` take the ports of `train.tfidf_logreg@1` and give `model@1`. Their config
 names the backend, the base model and the method's own parameters. V9 and V10 apply to them.
+
+### 1.9 Plugin blocks (S-M3-04)
+
+An installed package adds blocks through the entry-point group `subledger.blocks`. The entry name is `name@version` and the
+value is a `Block`. Nothing in the core changes.
+
+- **Names.** A block name is `<prefix>.<rest>`. The prefix may not be one that a built-in block uses. A type that a plugin
+  declares has the same prefix and lists its columns. A plugin may use built-in types.
+- **Faults.** A plugin that does not load, takes a built-in name or prefix, or shares its name and version with another plugin is
+  not registered. `block.list` returns a warning with its entry name. Other blocks still work.
+- **Source.** The core sets `source: plugin`. A block cannot set it. The lock file lists every plugin step with its package name,
+  version and code hash. The run result has the warning `plugin_blocks`.
+- **Code hash.** It covers every file of the installed package, not only the module of the block. When the files cannot be listed,
+  the step has no key and is never reused.
+- **Limits.** A plugin block runs `inline`. Its descriptor has `data_leaves_machine` (default `false`), and V9 applies to it.
+- **Serving.** A chain that serves a plugin step has the predictor `chain-unvetted`. That predictor is not on the built-in list, so
+  the check of SPEC-007 section 1.2b refuses it on a real holdout before the charge. The predictor `chain` refuses to load a
+  chain that holds a plugin step. A plugin that only trains may give a model with a built-in predictor.
+- **Conformance.** `check_block(block, example)` runs the suite. It checks the descriptor, that the config refuses unknown keys,
+  the example step, equal output for equal input, output that fits its declared type, and that no label reached an `apply` port.
+
+A plugin is code that the owner installed, and it runs with the rights of the user. These rules find mistakes. They do not
+contain hostile code, which needs tier T2 (ADR-017).
+
+### 1.10 Chains over two tasks (S-M3-10)
+
+| Block | From, to | What it does |
+|---|---|---|
+| `model.from_task@1` | config `task`, `run` → `model@1` | Copies the served artifact of a finished Classify run in this project, with its members |
+| `apply.label_records@1` | `rows@1`, `model@1` → `labelled_rows@1` | Gives each record of a case a label and a confidence |
+| `rows.keep_labels@1` | `labelled_rows@1` → `rows@1` | Keeps the records with a label in `labels` and a confidence of at least `min_confidence_bp` (default 0) |
+
+A dropped record stays unlinked, and a true link to it counts as missed. No case is dropped. The file's own `task` is the one that is scored.
+
+**Rule V13.** It refuses `model.from_task` unless all of these are true. The message is the same for every date fault and has no date or count.
+
+1. The run succeeded, belongs to a Classify task of this project, is not a replay run, and was made from that task's frozen spec.
+2. Each field that the model reads is a record field of the scored task with the same name and type.
+3. Both tasks have a locked holdout and use a time split.
+4. Every train and dev record of the scored task has a date before the first holdout date of the upstream task.
+   Otherwise the run could write predictions about sealed rows of that task.
+
+SPEC-007 section 1.2b checks the other direction, upstream rows against this holdout. In practice both tasks
+use one cut-off date that falls between cases.
+
+**Training after an upstream model.** V6 counts the rows of the upstream run as rows it cannot name, so a `fit` port may not
+receive output that depends on `model.from_task@1`. A pair model trains on pairs made from the unfiltered cases, and
+scores pairs made from the filtered ones. Both `pairs` steps have the same config.
+
+**Privacy.** The run takes the strictest class of both tasks, in the order `local_only`, `cloud_allowed`, `public`. Two
+`cloud_allowed` tasks keep the destinations that both allow, and with none in common the class is `local_only`. The class and its allow
+list are stored in the run config and the chain. Job submission, `eval.run`, `predict`, CLI output and MCP output
+use the stored class or the task's own class, whichever is stricter. Synthetic rows in either task make the evidence synthetic.
+
+**Binding.** The copied member has `upstream: {task, run_id}` and the exact `manifest_sha256` of that run's artifact. A later
+change of the other task's champion does not change this chain. `pipeline.check` warns `upstream_not_champion`, because promotion will refuse it (REQ-007-54).
+
+### 1.11 Agent session (S-M3-11)
+
+A coding agent that has only the MCP tools of profile `research`, a goal and synthetic data builds, checks, runs and scores
+a pipeline. One scripted test repeats the path with no model. One recorded live session shows that an
+agent finds the path from the tool answers alone. One session is an example, not a measured success rate.
 
 ## 2 Requirements
 
@@ -201,7 +266,7 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **REQ-015-03** `[M3 · S-M3-01]` A pipeline that breaks a rule of section 1.3 MUST be refused with the code that section names before a run is created, with one error item for each fault.
 - **REQ-015-04** `[M3 · S-M3-01]` A block MUST receive no label through an `apply` port, only train rows through a `fit` port and only dev rows through a `tune` port.
 - **REQ-015-05** `[M3 · S-M3-01]` `verify_manifest` MUST check every member of an artifact, and a changed, missing or unlisted member MUST make evaluation (before the quota is charged), promotion and champion prediction refuse.
-- **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger.
+- **REQ-015-06** `[M3 · S-M3-01]` `chain.freeze` MUST refuse a block or a predictor that does not ship with Subledger. S-M3-04 replaces this with REQ-015-42.
 - **REQ-015-07** `[M3 · S-M3-01]` `subledger.pipelines` MUST NOT import `subledger.scoring`, `subledger.data.holdout` or `subledger.storage.protected`, and MUST NOT call `protected()`.
 - **REQ-015-08** `[M3 · S-M3-01]` `pipeline.check` and `pipeline.run` MUST be available through the CLI and MCP, and the output of a `local_only` task MUST hold counts and IDs only.
 
@@ -221,6 +286,19 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **REQ-015-31** `[M3 · S-M3-03]` `pipeline.cancel` MUST stop the current job and start no later step, and a driver that is killed MUST be shown as `lost`.
 - **REQ-015-32** `[M3 · S-M3-03]` After a cancel, running the same file again MUST make a new run that reuses the finished steps and that `eval.run` accepts.
 - **REQ-015-33** `[M3 · S-M3-03]` `train.embedding_head@1` and `train.lora@1` MUST each replace `train.tfidf_logreg@1` by a change to one step.
+- **REQ-015-34** `[M3 · S-M3-03]` `pipeline.check` and `pipeline.run` MUST take a pipeline as text through MCP, MUST give the plan hash of the equal file, and MUST refuse both or neither with `E_VALIDATION`.
+- **REQ-015-40** `[M3 · S-M3-04]` An installed package MUST add a block that `block.list` shows and `pipeline.run` runs, with no change to the core.
+- **REQ-015-41** `[M3 · S-M3-04]` A plugin MUST NOT replace a built-in block, use a built-in prefix or set its own source, and a faulty plugin MUST NOT stop any other block.
+- **REQ-015-42** `[M3 · S-M3-04]` A chain that serves a plugin step, or holds a model with a predictor that does not ship with Subledger, MUST be refused on a real holdout before the quota charge, and MUST be scored on a synthetic one.
+- **REQ-015-43** `[M3 · S-M3-04]` A change to any file of a plugin package MUST change the key of its steps.
+- **REQ-015-44** `[M3 · S-M3-04]` The conformance suite MUST pass every built-in `apply` block and MUST fail a block that breaks any one of its checks.
+- **REQ-015-50** `[M3 · S-M3-10]` A Match pipeline MUST run, score and predict with the model of a Classify run as its first step.
+- **REQ-015-51** `[M3 · S-M3-10]` `model.from_task@1` MUST be refused by V13 before a run is created, with one message for every date fault.
+- **REQ-015-52** `[M3 · S-M3-10]` The combined privacy class MUST follow section 1.10, and each surface named there MUST apply it.
+- **REQ-015-53** `[M3 · S-M3-10]` A `fit` port that depends on `model.from_task@1` MUST be refused, and a pair model trained on the unfiltered cases MUST serve the filtered ones.
+- **REQ-015-54** `[M3 · S-M3-10]` The copied member MUST carry `upstream` and the exact manifest hash, and a change to it or to its own members MUST stop evaluation.
+- **REQ-015-60** `[M3 · S-M3-11]` The MCP tools alone MUST be enough to build and score one Classify and one Match pipeline, and to repair a faulty file from its error.
+- **REQ-015-61** `[M3 · S-M3-11]` No MCP tool MUST let the agent read the holdout, loosen privacy, change a gate or promote.
 
 ## 3 Acceptance
 
@@ -249,6 +327,19 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **AC-015-31** `[REQ-015-31]` `tests/pipelines/test_driver.py::test_req_015_31_cancel_and_lost_driver`
 - **AC-015-32** `[REQ-015-32]` `tests/pipelines/test_driver.py::test_req_015_32_rerun_after_cancel_is_scored`
 - **AC-015-33** `[REQ-015-33]` `tests/pipelines/test_classify_blocks.py::test_req_015_33_one_step_swap`
+- **AC-015-34** `[REQ-015-34]` `tests/surfaces/test_pipeline_text.py::test_req_015_34_text_equals_file`
+- **AC-015-40** `[REQ-015-40]` `tests/pipelines/test_plugins.py::test_req_015_40_installed_package_adds_a_block`
+- **AC-015-41** `[REQ-015-41]` `tests/pipelines/test_plugins.py::test_req_015_41_plugin_cannot_replace_or_break` (parametrised by fault)
+- **AC-015-42** `[REQ-015-42]` `tests/scoring/test_plugin_predictor.py::test_req_015_42_plugin_is_refused_on_real_rows_uncharged`
+- **AC-015-43** `[REQ-015-43]` `tests/pipelines/test_plugins.py::test_req_015_43_any_package_file_changes_the_key`
+- **AC-015-44** `[REQ-015-44]` `tests/pipelines/test_conformance.py::test_req_015_44_suite_passes_and_fails` (parametrised by check)
+- **AC-015-50** `[REQ-015-50]` `tests/pipelines/test_tasks.py::test_req_015_50_two_task_chain_is_scored`
+- **AC-015-51** `[REQ-015-51]` `tests/pipelines/test_tasks.py::test_req_015_51_v13_refuses` (parametrised by fault)
+- **AC-015-52** `[REQ-015-52]` `tests/core/test_privacy.py::test_req_015_52_classes_combine` and `tests/surfaces/test_combined_privacy.py::test_req_015_52_each_surface_applies_it` (parametrised by surface)
+- **AC-015-53** `[REQ-015-53]` `tests/pipelines/test_tasks.py::test_req_015_53_training_uses_unfiltered_cases`
+- **AC-015-54** `[REQ-015-54]` `tests/pipelines/test_tasks.py::test_req_015_54_member_is_bound`
+- **AC-015-60** `[REQ-015-60]` `tests/e2e/test_agent_path.py::test_req_015_60_mcp_tools_are_enough`
+- **AC-015-61** `[REQ-015-61]` `tests/e2e/test_agent_path.py::test_req_015_61_agent_is_refused` (parametrised by attempt)
 
 ## 4 Failure modes
 
@@ -257,7 +348,8 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 
 ## 5 Out of scope
 
-Background runs, plugin blocks and chains over two tasks. Later slices of `plans/match-and-pipelines/PLAN.md` build them.
+Cloud and paid steps, loops, schedules, automatic recipe search, plugin blocks on a real holdout, plugin steps that run as a job, and an
+upstream task of any shape but Classify.
 
 ## 6 Open questions
 

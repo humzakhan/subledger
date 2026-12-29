@@ -17,10 +17,14 @@ from subledger.shapes.enums import Shape
 __all__ = [
     "CHAIN",
     "COMPARATORS",
+    "LINKS",
+    "MATCH_COMPARATORS",
     "MODEL",
     "MODELS",
+    "PAIRS",
     "PREDICTIONS",
     "ROWS",
+    "SCORES",
     "TABLE_TYPES",
     "THRESHOLD",
     "Block",
@@ -31,6 +35,8 @@ __all__ = [
     "ModelSet",
     "ModelValue",
     "NoConfig",
+    "PairRow",
+    "PairRows",
     "Port",
     "Record",
     "Split",
@@ -46,9 +52,15 @@ MODEL: Final = "model@1"
 MODELS: Final = "models@1"
 THRESHOLD: Final = "threshold@1"
 CHAIN: Final = "chain@1"
-TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS})  # the types the core can cut by split
+# Match (SPEC-015 section 1.7). A table holds one record for each case.
+PAIRS: Final = "pairs@1"
+SCORES: Final = "scores@1"
+LINKS: Final = "links@1"
+# the types the core can cut by split
+TABLE_TYPES: Final = frozenset({ROWS, PREDICTIONS, PAIRS, SCORES, LINKS})
 # The comparators of a Classify chain. The scorer loads each from `artifacts/<name>`.
 COMPARATORS: Final = ("majority", "keyword_rules", "payee_lookup")
+MATCH_COMPARATORS: Final = ("no_link", "exact_rule")
 
 type Split = Literal["train", "dev"]
 type Use = Literal["fit", "tune", "apply"]
@@ -149,9 +161,32 @@ class Table:
     members: Mapping[str, ModelValue] = field(default_factory=dict[str, ModelValue])
 
 
+@dataclass(frozen=True, slots=True)
+class PairRow:
+    """One row that a pair model trains or is measured on."""
+
+    row_id: str
+    inputs: Mapping[str, JsonValue]
+    match: str  # "yes" or "no"
+
+
+@dataclass(frozen=True, slots=True)
+class PairRows:
+    """What a pair trainer writes from its own ports: train cases and dev cases."""
+
+    train: tuple[PairRow, ...]
+    dev: tuple[PairRow, ...]
+
+
 class TrainJob(Protocol):
     def __call__(
-        self, step: str, method: str, params: Mapping[str, int], *, folder: str
+        self,
+        step: str,
+        method: str,
+        params: Mapping[str, int | str],
+        *,
+        folder: str,
+        data: PairRows | None = None,
     ) -> ModelValue:
         """Run one training job and leave its artifact in `artifacts/<folder>`."""
         ...
@@ -170,6 +205,8 @@ class BlockContext:
     rows: Table  # the visible train and dev rows; empty for every block but a source
     out_dir: Path  # where a freeze block writes
     train: TrainJob
+    shape: Shape = Shape.CLASSIFY
+    unit_fields: tuple[str, ...] = ()  # of a Match task
 
 
 type RunFunction = Callable[[BlockContext, BaseModel, Mapping[str, object]], dict[str, object]]
@@ -182,6 +219,11 @@ class Block:
     descriptor: BlockDescriptor
     run: RunFunction | None = None
     apply: ApplyFunction | None = None
+    # An apply block whose function needs `shape_config` keys of the task: `bind` adds them to
+    # the config, and the chain stores and reads it as `bound_model`.
+    bind: Callable[[BaseModel, Mapping[str, JsonValue]], BaseModel] | None = None
+    bound_model: type[BaseModel] | None = None
+    loads: tuple[str, ...] = ()  # registry models the block loads without naming them in config
     code: str = field(init=False)  # `source_hash` as the process loaded the block
 
     def __post_init__(self) -> None:

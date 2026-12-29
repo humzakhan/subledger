@@ -376,6 +376,7 @@ def build_job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
     base_model: str,
     params: dict[str, bool | int | str],
     seed: int,
+    task_keys: Mapping[str, bool | int | str] | None = None,  # default: `task_params`
 ) -> JobSpec:
     def relative(path: Path) -> str:
         return path.resolve().relative_to(project.root.resolve()).as_posix()
@@ -390,7 +391,7 @@ def build_job(  # noqa: PLR0913 - the fields of one JobSpec, already validated
         backend=backend,
         base_model=base_model,
         method=method,
-        params={**params, **task_params(spec)},
+        params={**params, **(task_params(spec) if task_keys is None else task_keys)},
         dataset_hash=selection.dataset_hash,
         train_path=relative(sets.train_path),
         dev_path=relative(sets.dev_path),

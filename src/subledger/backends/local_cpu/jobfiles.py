@@ -19,6 +19,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from subledger.backends.threshold import Decision
 from subledger.core import atomic_write_bytes, canonical_json
 
 __all__ = [
@@ -70,6 +71,7 @@ class Done(BaseModel):
     state: Literal["succeeded", "failed"]
     message: str | None = None
     dev: list[tuple[float, bool]] = []
+    decision: Decision | None = None  # of a rung that returns links, which counts units
 
 
 def job_dir(project_root: Path, handle_id: str) -> Path:

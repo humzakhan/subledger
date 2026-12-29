@@ -44,7 +44,11 @@ def test_req_015_09_blocks_describe_themselves(locked: Callable[..., LockedProje
         block.descriptor.config_model.model_validate(step.get("config", {}))
         assert shown["config_schema"] == block.descriptor.config_model.model_json_schema()
     only = project.run("block", "list", "--gives", "model@1").envelope["data"]["blocks"]
-    assert [line["uses"] for line in only] == ["train.tfidf_logreg@1"]
+    assert [line["uses"] for line in only] == [
+        "train.pair_logreg@1",
+        "train.pair_reranker@1",
+        "train.tfidf_logreg@1",
+    ]
     taking = project.run("block", "list", "--accepts", "threshold@1", "--shape", "classify")
     assert [line["uses"] for line in taking.envelope["data"]["blocks"]] == ["chain.freeze@1"]
     unknown = project.run("block", "show", "train.nothing@1")

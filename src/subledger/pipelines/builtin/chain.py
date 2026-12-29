@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from subledger.pipelines.chain import freeze_chain
 from subledger.pipelines.types import (
     CHAIN,
+    LINKS,
     MODELS,
     PREDICTIONS,
     THRESHOLD,
@@ -44,9 +45,9 @@ BLOCKS: Final = (
             name="chain.freeze",
             version=1,
             summary="Freeze the steps that answer a new input, with their threshold, as one chain.",
-            shapes=[Shape.CLASSIFY],
+            shapes=[Shape.CLASSIFY, Shape.MATCH],
             inputs={
-                "output": Port(accepts=[PREDICTIONS], use="apply"),
+                "output": Port(accepts=[PREDICTIONS, LINKS], use="apply"),
                 "threshold": Port(accepts=[THRESHOLD], use="apply"),
                 # Not `required`: rule V8, not V2, reports missing comparators.
                 "baselines": Port(accepts=[MODELS], use="apply", required=False),

@@ -21,7 +21,7 @@ from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 from subledger.taskspec.models import MAX_PARAMS, LimitsSpec
 
-__all__ = ["check_destination", "check_models", "check_quotes", "models_of"]
+__all__ = ["check_destination", "check_models", "check_quotes", "model_uses"]
 
 # A config field of this name holds a model, even one that the registry does not have.
 _MODEL_FIELDS: Final = ("base_model", "model")
@@ -44,14 +44,14 @@ def _strings(value: object, field: str) -> Iterator[tuple[str, str]]:
             yield from _strings(item, field)
 
 
-def models_of(config: BaseModel, registry: Registry) -> tuple[str, ...]:
-    """The models that a step names, in any field of its config."""
+def _models_of(config: BaseModel, loads: Sequence[str], registry: Registry) -> tuple[str, ...]:
+    """The models that a step loads: named in any field of its config, or by its block."""
     known = {entry.id for entry in registry.entries}
     document: dict[str, JsonValue] = config.model_dump(mode="json")
     named = (
         value for field, value in _strings(document, "") if value in known or field in _MODEL_FIELDS
     )
-    return tuple(dict.fromkeys(named))
+    return tuple(dict.fromkeys((*loads, *named)))
 
 
 def check_destination(
@@ -104,6 +104,25 @@ def _precision(entry: ModelEntry, named: object, hardware: HardwareProfile) -> Q
     return "fp16" if entry.kind is ModelKind.GENERATIVE else "fp32"
 
 
+def model_uses(
+    config: BaseModel, loads: Sequence[str], registry: Registry, hardware: HardwareProfile
+) -> dict[str, JsonValue]:
+    """Each model that a step loads, with its revision and precision, for the step key."""
+    entries = {entry.id: entry for entry in registry.entries}
+    named = config.model_dump(mode="json").get("quant")
+    found: dict[str, JsonValue] = {}
+    for model_id in _models_of(config, loads, registry):
+        entry = entries.get(model_id)
+        if entry is None:
+            found[model_id] = None
+            continue
+        found[model_id] = {
+            "revision": entry.revision,
+            "precision": _precision(entry, named, hardware),
+        }
+    return found
+
+
 def _unusable(
     entry: ModelEntry, quant: Quant, limits: LimitsSpec, hardware: HardwareProfile
 ) -> str | None:
@@ -119,18 +138,23 @@ def _unusable(
     return None
 
 
-def check_models(
+def check_models(  # noqa: PLR0913, PLR0917 - what the rule reads
     steps: Sequence[CheckedStep],
     registry: Registry,
     limits: LimitsSpec,
     hardware: HardwareProfile,
     faults: Faults,
+    runs_on: Mapping[str, Sequence[str]],
 ) -> None:
-    """V10: each model that a step names is verified, within the limits and fits this machine."""
+    """V10: each model that a step loads is verified, within the limits and fits this machine.
+
+    `runs_on` gives, for a step whose job has its own backend, the accelerators that backend
+    needs one of.
+    """
     entries = {entry.id: entry for entry in registry.entries}
     for step in steps:
         named = step.config.model_dump(mode="json").get("quant")
-        for model_id in models_of(step.config, registry):
+        for model_id in _models_of(step.config, step.block.loads, registry):
             entry = entries.get(model_id)
             if entry is None:
                 reason = "unknown model"
@@ -139,7 +163,22 @@ def check_models(
             else:
                 quant = _precision(entry, named, hardware)
                 reason = _unusable(entry, quant, limits, hardware)
-            if reason is not None:
+                needed = runs_on.get(step.name)
+                if reason is None and needed is not None and hardware.accelerator not in needed:
+                    reason = "does not fit this machine"
+            if reason is None:
+                continue
+            if model_id in step.block.loads:  # no config field to change: name the block
+                faults.add(
+                    "V10",
+                    ("steps", step.name, "uses"),
+                    f"the block loads {model_id}, which cannot be used.",
+                    expected="a verified model that is within the limits and fits this machine",
+                    actual=reason,
+                    next_tool="block_list",
+                    hint="Use another block with the same output.",
+                )
+            else:
                 faults.add(
                     "V10",
                     ("steps", step.name, "config"),

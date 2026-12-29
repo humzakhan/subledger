@@ -8,16 +8,16 @@ a run with `--plan-hash` refuses when any of it changed (REQ-015-14).
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel
 
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
-from subledger.api.features.jobs import run_job
+from subledger.api.features.jobs import require_weights, run_job
 from subledger.api.models import (
     PipelineCheckResult,
     PipelineRequest,
@@ -25,12 +25,23 @@ from subledger.api.models import (
     RungDev,
     RunStartResult,
 )
+from subledger.api.pipeline_shapes import (
+    ShapeRun,
+    block_backend,
+    job_backend,
+    job_base_model,
+    job_inputs,
+    needs_reranker,
+    read_records,
+    rung_metrics,
+    shape_run,
+)
 from subledger.api.run import (
     build_job,
+    enforce_backend,
     failure_code,
     require_datasets,
     require_dev_rows,
-    require_recipe,
     task_params,
 )
 from subledger.backends.base import BackendProtocol, JobSpec
@@ -62,7 +73,7 @@ from subledger.pipelines.executor import (
     step_states,
 )
 from subledger.pipelines.faults import Faults
-from subledger.pipelines.limits import check_destination, check_models, check_quotes, models_of
+from subledger.pipelines.limits import check_destination, check_models, check_quotes, model_uses
 from subledger.pipelines.registry import BUILTIN_BLOCKS
 from subledger.pipelines.reports import (
     BlockListResult,
@@ -70,9 +81,8 @@ from subledger.pipelines.reports import (
     PipelineShowResult,
 )
 from subledger.pipelines.reuse import environment, plain
-from subledger.pipelines.types import COMPARATORS, Block, ModelValue, Record, Split
+from subledger.pipelines.types import Block, ModelValue, PairRows, Record, Split
 from subledger.registry.loader import load_registry
-from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import DevMetrics
 from subledger.shapes.enums import Shape
 from subledger.storage.parquet import ColumnKind, parquet_bytes
@@ -95,11 +105,10 @@ __all__ = [
     "show_block",
 ]
 
-_BACKEND: Final = "local-cpu"  # every built-in block of this slice runs here
+_BACKEND: Final = "local-cpu"  # every built-in block runs here, the reranker trainer aside
 _CHAIN: Final = "chain"
 _MAX_FILE_BYTES: Final = 1_048_576
 _NO_RUN: Final = "run_0000000000000000"  # a job that is only quoted belongs to no run
-_OBJECT: Final = TypeAdapter(dict[str, JsonValue])
 
 
 class PipelineRunRequest(PipelineRequest):
@@ -151,14 +160,24 @@ class _Ready:
     project: Project
     pipeline: Pipeline
     spec: TaskSpec
+    shape: ShapeRun
     selection: Selection
-    backend: BackendProtocol
+    backends: Callable[[str], BackendProtocol]
     setup: RunSetup  # with no run folder, rows or trainer yet
     quote_micro_usd: int
-    recipe_id: str
 
 
-def _job_for_quote(spec: TaskSpec, method: str, privacy_class: str) -> JobSpec:
+def _backends(project: Project) -> Callable[[str], BackendProtocol]:
+    """Each backend the file needs, loaded once, by name."""
+
+    @cache
+    def load(name: str) -> BackendProtocol:
+        return load_backend(name, project_root=project.root)
+
+    return load
+
+
+def _job_for_quote(spec: TaskSpec, method: str, backend: str, privacy_class: str) -> JobSpec:
     return JobSpec(
         schema_version=1,
         run_id=_NO_RUN,
@@ -166,10 +185,10 @@ def _job_for_quote(spec: TaskSpec, method: str, privacy_class: str) -> JobSpec:
         task_version=spec.version,
         task_spec_hash=spec_hash(spec),
         privacy_class=PrivacyClass(privacy_class),
-        backend=_BACKEND,
+        backend=backend,
         base_model=method,
         method=method,
-        params=task_params(spec),
+        params={},  # no estimate reads them
         dataset_hash="",  # a quote is made before any dataset is opened
         train_path="inputs/train.parquet",
         dev_path="inputs/dev.parquet",
@@ -192,7 +211,7 @@ def _privacy_class(project: Project, spec: TaskSpec) -> str:
 def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
     project: Project,
     spec: TaskSpec,
-    backend: BackendProtocol,
+    backends: Callable[[str], BackendProtocol],
     quotes: dict[str, int],
     blocks: Mapping[str, Block],
     steps: Sequence[CheckedStep],
@@ -201,22 +220,29 @@ def _limits(  # noqa: PLR0913, PLR0917 - what the three rules read
     """Rules V9, V10 and V11. `quotes` gets the quote of each job step in micro-USD."""
     privacy_class = _privacy_class(project, spec)
     policy = PrivacyPolicy.model_validate({"class": privacy_class, "allow": spec.privacy.allow})
-    capabilities = backend.capabilities()
-    jobs = [name for name, block in blocks.items() if block.descriptor.runs_as == "job"]
-    for name in jobs:
-        destination = (_BACKEND, capabilities.data_leaves_machine, capabilities.requires_network)
+    jobs = {
+        name: block_backend(block.descriptor.name)
+        for name, block in blocks.items()
+        if block.descriptor.runs_as == "job"
+    }
+    runs_on: dict[str, Sequence[str]] = {}
+    for name, on in jobs.items():
+        capabilities = backends(on).capabilities()
+        destination = (on, capabilities.data_leaves_machine, capabilities.requires_network)
         check_destination(name, policy, destination, faults)
-    check_models(steps, load_registry(), spec.limits, detect_hardware(), faults)
-    for name in jobs:
-        job = _job_for_quote(spec, blocks[name].descriptor.name, privacy_class)
-        quotes[name] = backend.estimate(job).quote_micro_usd
+        if on != _BACKEND:  # a backend of its own says what hardware it needs
+            runs_on[name] = capabilities.hardware
+    check_models(steps, load_registry(), spec.limits, detect_hardware(), faults, runs_on)
+    for name, on in jobs.items():
+        job = _job_for_quote(spec, blocks[name].descriptor.name, on, privacy_class)
+        quotes[name] = backends(on).estimate(job).quote_micro_usd
     check_quotes(quotes, faults)
 
 
 def _checked(
     request: PipelineRequest,
-) -> tuple[Project, Pipeline, TaskSpec, BackendProtocol, int]:
-    """The project, the checked file, its task, the backend and the quote in micro-USD."""
+) -> tuple[Project, Pipeline, TaskSpec, Callable[[str], BackendProtocol], int]:
+    """The project, the checked file, its task, the backends and the quote in micro-USD."""
     project = open_project(request.project)
     try:
         with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
@@ -227,13 +253,13 @@ def _checked(
         raise SubledgerError(ErrorCode.E_VALIDATION, "The pipeline file is larger than 1 MiB.")
     document = read_document(data)
     spec = None if document.task is None else load_task(project, document.task)
-    backend = load_backend(_BACKEND, project_root=project.root)
+    backends = _backends(project)
     quotes: dict[str, int] = {}
-    limits = None if spec is None else partial(_limits, project, spec, backend, quotes)
+    limits = None if spec is None else partial(_limits, project, spec, backends, quotes)
     shape = None if spec is None else spec.shape
     pipeline = check_pipeline(document, shape, BUILTIN_BLOCKS, limits)
     assert spec is not None  # noqa: S101 - a file with no task is refused above
-    return project, pipeline, spec, backend, sum(quotes.values())
+    return project, pipeline, spec, backends, sum(quotes.values())
 
 
 def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
@@ -246,8 +272,8 @@ def _evidence(project: Project, task: str, dataset_ids: tuple[str, ...]) -> str:
 
 
 def _ready(request: PipelineRequest) -> _Ready:
-    project, pipeline, spec, backend, quote = _checked(request)
-    _, recipe = require_recipe(spec.shape)
+    project, pipeline, spec, backends, quote = _checked(request)
+    shape = shape_run(spec)
     dataset_ids = sorted(
         {
             dataset
@@ -262,15 +288,23 @@ def _ready(request: PipelineRequest) -> _Ready:
     require_dev_rows(selection)
     hardware = detect_hardware()
     registry = load_registry()
-    known = {entry.id: entry.revision for entry in registry.entries}
     revisions: dict[str, JsonValue] = {
-        step.name: {model: known.get(model) for model in models_of(step.config, registry)}
+        step.name: model_uses(step.config, step.block.loads, registry, hardware)
         for step in pipeline.steps
     }
-    params = task_params(spec)
+    step_backends = {
+        step.name: (on, backends(on).capabilities().version)
+        for step in pipeline.steps
+        if (on := block_backend(step.block.descriptor.name)) != _BACKEND
+    }
 
     def no_training(
-        step: str, method: str, params: Mapping[str, int], *, folder: str
+        step: str,
+        method: str,
+        params: Mapping[str, int | str],
+        *,
+        folder: str,
+        data: PairRows | None = None,
     ) -> ModelValue:
         raise AssertionError  # a plan runs no step but the source of rows
 
@@ -278,55 +312,48 @@ def _ready(request: PipelineRequest) -> _Ready:
     setup = RunSetup(
         run_dir=project.root,
         rows=(),
-        label_field=str(params["label_field"]),
-        labels=tuple(str(label) for label in json.loads(str(params["labels_json"]))),
-        max_accepted_error=str(params["max_accepted_error"]),
+        label_field=shape.label_field,
+        labels=shape.labels,
+        max_accepted_error=shape.max_accepted_error,
         dataset_hash=selection.dataset_hash,
         train=no_training,
+        shape=spec.shape,
+        shape_config=spec.shape_config,
         environment=environment(
             _BACKEND,
-            backend.capabilities().version,
+            backends(_BACKEND).capabilities().version,
             f"{hardware.os}/{hardware.arch}/{hardware.accelerator}",
         ),
         earlier=tuple(record.run_dir for record in reversed(records)),
-        task_params=params,
+        task_params={} if spec.shape is Shape.MATCH else task_params(spec),
         revisions=revisions,
+        step_backends=step_backends,
         privacy_class=frozen.privacy_class,
         evidence=_evidence(project, spec.name, selection.dataset_ids),
     )
-    return _Ready(project, pipeline, spec, selection, backend, setup, quote, recipe.recipe_id)
+    return _Ready(project, pipeline, spec, shape, selection, backends, setup, quote)
 
 
 def _records(ready: _Ready) -> tuple[tuple[Record, ...], dict[str, str]]:
-    """The rows of the run by `row_id`, and the hashes of its train and dev files. Writes nothing.
+    """The rows of the run, and the hashes of its train and dev files. Writes nothing.
 
-    `check` and `run` both read the rows here. The files are those `materialize` writes: the hash
-    of each is in the plan hash, so a difference would make `--plan-hash` refuse.
+    `check` and `run` both read the rows here, so they see the same rows. The files are those
+    `materialize` writes: the hash of each is in the plan hash, so a difference would make
+    `--plan-hash` refuse.
     """
-    selection, setup = ready.selection, ready.setup
+    selection = ready.selection
     found = selected_rows(ready.project, selection)
     columns: dict[str, ColumnKind] = dict.fromkeys(("row_id", "input_json", "label_json"), "string")
     parts: tuple[tuple[Split, tuple[str, ...]], ...] = (
         ("train", selection.train_ids),
         ("dev", selection.dev_ids),
     )
-    records: list[Record] = []
-    hashes: dict[str, str] = {}
-    for split, ids in parts:
-        rows = [dict(found[row_id]) for row_id in ids]
-        hashes[split] = sha256_bytes(parquet_bytes(columns, rows, required=True))
-        for row in rows:
-            try:
-                inputs = _OBJECT.validate_json(row["input_json"])
-                label = _OBJECT.validate_json(row["label_json"]).get(setup.label_field)
-            except ValidationError as err:
-                message = "A row is not a JSON object."
-                raise SubledgerError(ErrorCode.E_VALIDATION, message) from err
-            if not isinstance(label, str) or label not in setup.labels:
-                message = "A row label is not in the label set."
-                raise SubledgerError(ErrorCode.E_VALIDATION, message)
-            records.append(Record(row["row_id"], split, inputs, label))
-    return tuple(records), hashes
+    files: dict[Split, bytes] = {
+        split: parquet_bytes(columns, [dict(found[row_id]) for row_id in ids], required=True)
+        for split, ids in parts
+    }
+    records = read_records(ready.spec, ready.shape, files)
+    return records, {split: sha256_bytes(content) for split, content in files.items()}
 
 
 def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
@@ -343,6 +370,7 @@ def _plan(ready: _Ready) -> tuple[list[StepPlan], str]:
         "evidence": ready.setup.evidence,
         "environment": plain(ready.setup.environment),
         "revisions": dict(ready.setup.revisions or {}),
+        "step_backends": plain(ready.setup.step_backends),
         "steps": [[s.step, s.uses, s.key, s.reused, s.reused_from] for s in steps],
         "quote_micro_usd": ready.quote_micro_usd,
     }
@@ -374,6 +402,15 @@ def check(request: PipelineRequest) -> OpResult[BaseModel]:
 def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
     """`pipeline.run`: check again, then run the steps as one new run, in the foreground."""
     ready = _ready(request)
+    reranker = needs_reranker(ready.pipeline)
+    names = [_BACKEND, job_backend("pair_reranker")] if reranker else [_BACKEND]
+    policy = PrivacyPolicy.model_validate(
+        {"class": ready.setup.privacy_class, "allow": ready.spec.privacy.allow}
+    )
+    for name in names:
+        enforce_backend(policy, name, ready.backends(name))
+    if reranker:  # refused before a run exists, with the `model fetch` hint
+        require_weights(job_base_model("pair_reranker"), ready.backends(names[-1]).capabilities())
     if request.plan_hash is not None and _plan(ready)[1] != request.plan_hash:
         raise SubledgerError(
             ErrorCode.E_PLAN_STALE,
@@ -386,21 +423,22 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
         ready.spec,
         ready.selection,
     )
+    shape = ready.shape
     config: dict[str, JsonValue] = {
         "task": spec.name,
         "task_version": spec.version,
         "task_spec_hash": spec_hash(spec),
         "dataset_ids": list(selection.dataset_ids),
         "dataset_hash": selection.dataset_hash,
-        "backend": _BACKEND,
-        "rungs": [*COMPARATORS, _CHAIN],
+        "backend": names[-1],
+        "rungs": [*shape.comparators, _CHAIN],
         "serving_rung": _CHAIN,
         "candidate": _CHAIN,
         "base_model": _CHAIN,
         "privacy_class": ready.setup.privacy_class,
         "params": {},
         "seed": pipeline.seed,
-        "recipe_id": ready.recipe_id,
+        "recipe_id": shape.recipe_id,
         "pipeline_hash": pipeline.pipeline_hash,
     }
     record = RunStore(project).create(spec.name, config, None)
@@ -410,20 +448,32 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
     try:
         sets = materialize(project, selection, record.run_dir / "inputs")
 
-        def train(step: str, method: str, params: Mapping[str, int], *, folder: str) -> ModelValue:
+        def train(
+            step: str,
+            method: str,
+            params: Mapping[str, int | str],
+            *,
+            folder: str,
+            data: PairRows | None = None,
+        ) -> ModelValue:
+            keys, job_sets = job_inputs(
+                spec, shape, method, sets, data, record.run_dir / "steps" / step
+            )
+            name = job_backend(method)
             job = build_job(
                 project,
                 record,
                 spec,
                 selection,
-                sets,
-                backend=_BACKEND,
+                job_sets,
+                backend=name,
                 method=method,
-                base_model=method,
+                base_model=job_base_model(method),
                 params=dict(params),
                 seed=pipeline.seed,
+                task_keys=keys,
             )
-            job_id = run_job(project, job, spec, ready.backend)
+            job_id = run_job(project, job, spec, ready.backends(name))
             jobs.setdefault(step, []).append(job_id)
             job_ids.append(job_id)
             if folder != method:  # the job runner always fetches into `artifacts/<method>`
@@ -438,7 +488,8 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
             jobs=jobs,
         )
         metrics: list[DevMetrics] = [
-            dev_metrics(rung, artifacts / rung, sets.dev_path) for rung in (*COMPARATORS, _CHAIN)
+            rung_metrics(spec, rung, artifacts / rung, sets.dev_path)
+            for rung in (*shape.comparators, _CHAIN)
         ]
         document = {"rungs": [item.model_dump(mode="json") for item in metrics]}
         atomic_write_text(record.run_dir / "dev_metrics.json", json.dumps(document) + "\n")
@@ -450,7 +501,7 @@ def run(request: PipelineRunRequest) -> OpResult[BaseModel]:
     return OpResult[BaseModel](
         data=RunStartResult(
             run_id=record.run_id,
-            backend=_BACKEND,
+            backend=names[-1],
             task=spec.name,
             dataset_ids=list(selection.dataset_ids),
             dataset_hash=selection.dataset_hash,

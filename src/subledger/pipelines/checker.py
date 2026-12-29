@@ -19,6 +19,8 @@ from subledger.pipelines.rules import Node, check_fitted_rows, check_served_step
 from subledger.pipelines.types import (
     CHAIN,
     COMPARATORS,
+    LINKS,
+    MATCH_COMPARATORS,
     MODEL,
     MODELS,
     PREDICTIONS,
@@ -45,7 +47,10 @@ _TASK_KEYS: Final = frozenset({"gate", "metric", "privacy", "limits", "split", "
 _TOP_KEYS: Final = frozenset({"pipeline_version", "name", "task", "seed", "steps"})
 _STEP_KEYS: Final = frozenset({"uses", "in", "config"})
 # A training step leaves its model in `artifacts/<step>`, so it cannot take these folder names.
-_RESERVED: Final = frozenset({*COMPARATORS, "tfidf_logreg", "chain"})
+_RESERVED: Final = frozenset(
+    {*COMPARATORS, *MATCH_COMPARATORS, "tfidf_logreg", "pair_logreg", "pair_reranker", "chain"}
+)
+_ANSWERS: Final = (PREDICTIONS, LINKS)  # what a chain answers with: a Classify or a Match table
 _DEFAULT_SEED: Final = 1337
 # A step name becomes a folder, and Windows keeps these names for devices. Refused everywhere,
 # so that a file that passes on one platform runs on the others.
@@ -513,12 +518,14 @@ def _result(drafts: Mapping[str, _Draft], others: list[_Draft], faults: Faults) 
         _threshold_source(chain, drafts, faults)
 
 
-def _refs(draft: _Draft, kind: str) -> set[tuple[str, str]]:
-    """What is wired to the input ports of `draft` that accept `kind`."""
+def _refs(draft: _Draft, *kinds: str) -> set[tuple[str, str]]:
+    """What is wired to the input ports of `draft` that accept one of `kinds`."""
     assert draft.block is not None  # noqa: S101 - the caller has a block
     ports = draft.block.descriptor.inputs
     return {
-        ref for port, ref in draft.refs.items() if port in ports and kind in ports[port].accepts
+        ref
+        for port, ref in draft.refs.items()
+        if port in ports and not set(kinds).isdisjoint(ports[port].accepts)
     }
 
 
@@ -534,10 +541,10 @@ def _bad_ref(ref: tuple[str, str], drafts: Mapping[str, _Draft], accepts: list[s
 
 
 def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
-    """True when a predictions port of `draft` already has a fault of its own."""
+    """True when an answer port of `draft` already has a fault of its own."""
     assert draft.block is not None  # noqa: S101 - the caller has a block
     for port, spec in draft.block.descriptor.inputs.items():
-        if PREDICTIONS not in spec.accepts:
+        if set(_ANSWERS).isdisjoint(spec.accepts):
             continue
         if port not in draft.wired:
             if spec.required:
@@ -550,7 +557,7 @@ def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
 def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: Faults) -> None:
     """A threshold fitted on other predictions says nothing about the frozen ones."""
     assert chain.block is not None  # noqa: S101 - the caller has a block
-    frozen = {ref for ref in _refs(chain, PREDICTIONS) if not _bad_ref(ref, drafts, [PREDICTIONS])}
+    frozen = {ref for ref in _refs(chain, *_ANSWERS) if not _bad_ref(ref, drafts, list(_ANSWERS))}
     if not frozen:  # an empty or wrong output port is rule V2
         return
     for port, ref in chain.refs.items():
@@ -560,7 +567,7 @@ def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: Fault
             continue
         if _bad_ref(ref, drafts, spec.accepts) or _miswired(source, drafts):
             continue
-        if not frozen & _refs(source, PREDICTIONS):
+        if not frozen & _refs(source, *_ANSWERS):
             text = "this threshold was not fitted on the output that the chain freezes."
             faults.add(
                 "V8",

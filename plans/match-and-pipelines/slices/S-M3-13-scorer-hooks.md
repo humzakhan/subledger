@@ -1,7 +1,7 @@
 # S-M3-13 Scorer hooks for chains
 
 - Milestone: M3
-- Status: waits for its dependencies
+- Status: reviewed, fixes in progress
 - Sensitive: yes (scorer, holdout, promotion)
 
 ## Builds
@@ -12,7 +12,8 @@ REQ-007-52 to REQ-007-55.
 
 - `src/subledger/scoring/**`, `tests/scoring/**`
 - The `upstream` field of `ArtifactMember` in `src/subledger/backends/base.py`
-- One shared list of built-in predictors, moved from `src/subledger/pipelines/chain.py` to `src/subledger/backends/registry.py`
+- One shared list of built-in predictors, moved from `src/subledger/pipelines/chain.py` to `src/subledger/backends/builtin_predictors.py`, with its use in `backends/registry.py`
+- `src/subledger/data/{holdout,split}.py` and `tests/data/**`, only to store `first_record` at the carve
 
 ## Reads
 

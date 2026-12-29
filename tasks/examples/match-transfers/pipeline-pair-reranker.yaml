@@ -1,0 +1,34 @@
+# The same as pipeline-pair-logreg.yaml with one step changed: `model` uses a reranker.
+# It needs an NVIDIA GPU and `subledger model fetch qwen3-reranker-0.6b`, and a task whose
+# `limits.max_memory_mb` is 2273 or more: the example task's 2048 is too low for this model.
+# Put your own dataset ID under `rows`, then: subledger pipeline run --file <this file>
+pipeline_version: 1
+name: match-pair-model
+task: match-transfers
+steps:
+  rows:
+    uses: rows.select@1
+    config: {datasets: [ds_0000000000000000]}
+  baselines:
+    uses: train.match_baselines@1
+    in: {train: rows.rows, dev: rows.rows}
+  pairs:
+    uses: pairs.exact_amount@1
+    config: {window_days: 5}
+    in: {rows: rows.rows}
+  model:
+    uses: train.pair_reranker@1
+    in: {train: pairs.pairs, dev: pairs.pairs}
+  scores:
+    uses: score.pairs@1
+    in: {pairs: pairs.pairs, model: model.model}
+  links:
+    uses: assign.one_to_one@1
+    config: {min_margin_bp: 500}
+    in: {scores: scores.scores}
+  threshold:
+    uses: fit.threshold@1
+    in: {output: links.links, dev: rows.rows}
+  chain:
+    uses: chain.freeze@1
+    in: {output: links.links, threshold: threshold.threshold, baselines: baselines.models}

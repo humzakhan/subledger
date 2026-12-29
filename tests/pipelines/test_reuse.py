@@ -18,9 +18,11 @@ from subledger.pipelines.checker import CheckedStep, Pipeline, check_pipeline, r
 from subledger.pipelines.executor import RunSetup, key_parts
 from subledger.pipelines.registry import BUILTIN_BLOCKS
 from subledger.pipelines.reuse import Code, Environment, KeyParts, step_key, unchanged
-from subledger.pipelines.types import Block, ModelValue, Record, Table
+from subledger.pipelines.types import Block, ModelValue, PairRows, Record, Table
 from subledger.shapes.enums import Shape
+from tests.cli.conftest import Cli
 from tests.pipelines.conftest import TASK, LockedProject, document, write_pipeline
+from tests.pipelines.test_match_run import MATCH_TASK, example, match_project
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
@@ -57,7 +59,14 @@ def _edit(path: Path) -> None:
     path.write_bytes(path.read_bytes() + b" ")
 
 
-def _no_training(step: str, method: str, params: Mapping[str, int], *, folder: str) -> ModelValue:
+def _no_training(
+    step: str,
+    method: str,
+    params: Mapping[str, int | str],
+    *,
+    folder: str,
+    data: PairRows | None = None,
+) -> ModelValue:
     raise AssertionError  # making a key runs nothing
 
 
@@ -130,6 +139,10 @@ def _keys_change_with_each_input() -> None:
         "dev file": parts(files={"train": "t1", "dev": "d2"}),
         "task parameters": on(task_params={"text_fields": "date"}),
         "base model revision": on(revisions={"model": {"a-model": "r2"}}),
+        "base model precision": on(revisions={"model": {"a-model": ["r1", "q4"]}}),
+        "job backend": on(step_backends={"model": ("local-cuda", "1")}),
+        "job backend version": on(step_backends={"model": ("local-cpu", "2")}),
+        "match fields": on(shape_config={"amount_field": "amount"}),
         "seed": parts(pipeline=dataclasses.replace(pipeline, seed=1)),
         "step name": parts(step=dataclasses.replace(step, name="model_2")),
         "label field": on(label_field="other"),
@@ -299,3 +312,43 @@ def test_req_015_13_reuse_takes_current_class(locked: Callable[..., LockedProjec
     assert (lock["privacy_class"], lock["evidence"]) == ("local_only", "smoke")
     config = json.loads((second / "config.json").read_text(encoding="utf-8"))
     assert "local_only" in json.dumps(config)
+
+
+_MATCH_AFTER_SOURCE = ["baselines", "pairs", "model", "scores", "links", "threshold", "chain"]
+
+
+def test_req_015_12_a_match_step_is_reused(cli: Cli, tmp_path: Path) -> None:
+    """REQ-015-12: A finished step MUST be reused only when every field of its step key is equal
+    and its files still match their hashes (a Match pipeline, with its pairs as a table)."""
+    project = match_project(cli, tmp_path)
+    content = example("pipeline-pair-logreg.yaml", project.dataset_id)
+    path = write_pipeline(project.root, content)
+    checked = project.run("pipeline", "check", "--file", str(path))
+    assert checked.code == 0, checked.stdout
+
+    # `check` and `run` read the same rows, so the hash of the check is current for the run.
+    plan_hash = checked.envelope["data"]["plan_hash"]
+    ran = project.run("pipeline", "run", "--file", str(path), "--plan-hash", plan_hash)
+    assert ran.code == 0, ran.stdout
+    fresh = project.root / "runs" / ran.envelope["data"]["run_id"]
+
+    again = _run(project, content)
+    assert _reused(project, again) == _MATCH_AFTER_SOURCE
+    assert _chain(again) == _chain(fresh)
+    assert (again / "dev_metrics.json").read_bytes() == (fresh / "dev_metrics.json").read_bytes()
+    pairs = "steps/pairs/pairs.parquet"
+    assert (again / pairs).read_bytes() == (fresh / pairs).read_bytes()
+    scored = project.run("eval", "run", "--task", MATCH_TASK, "--run", again.name)
+    assert scored.code in (0, 4), scored.stdout
+
+    # The pairs and all that follows from them run again. The baselines do not train again.
+    content["steps"]["pairs"]["config"] = {"window_days": 4}
+    changed = _run(project, content)
+    assert _reused(project, changed) == ["baselines"]
+    lock = json.loads((changed / "pipeline.lock.json").read_text())["steps"]
+    assert (lock["baselines"]["job_ids"], len(lock["model"]["job_ids"])) == ([], 1)
+
+    # The Parquet view of a table is checked too: an edited one is not copied.
+    for copy in (project.root / "runs").glob(f"*/{pairs}"):
+        _edit(copy)
+    assert _reused(project, _run(project, content)) == ["baselines"]

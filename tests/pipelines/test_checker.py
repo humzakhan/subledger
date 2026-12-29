@@ -1,6 +1,6 @@
 """The whole file is checked before anything trains. All data is synthetic."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -459,12 +459,13 @@ def _refused_v9(locked: Callable[..., LockedProject], patch: pytest.MonkeyPatch)
     assert {"V2 /steps/model/in/train", "V9 /steps/model/uses"} <= rules
 
 
-def _limit_faults(
+def _limit_faults(  # noqa: PLR0913, PLR0917 - the machine and the backends a case varies
     config: BaseModel,
     registry: Registry,
     limits: LimitsSpec,
     ram_mb: int = 10**9,
     accelerator: str = "cpu",
+    runs_on: Mapping[str, Sequence[str]] | None = None,
 ) -> list[str]:
     hardware = HardwareProfile(
         os="linux",
@@ -478,7 +479,14 @@ def _limit_faults(
         detected_at="2026-01-01T00:00:00Z",
     )
     faults = Faults()
-    check_models([CheckedStep("model", _DEV_ONLY, config, {})], registry, limits, hardware, faults)
+    check_models(
+        [CheckedStep("model", _DEV_ONLY, config, {})],
+        registry,
+        limits,
+        hardware,
+        faults,
+        runs_on or {},
+    )
     return [item.actual or "" for item in faults.items]
 
 
@@ -520,6 +528,12 @@ def _refused_v10(_locked: Callable[..., LockedProject], _patch: pytest.MonkeyPat
     assert _limit_faults(four_bit, registry, LimitsSpec(), 2667, "cuda") == []
     too_small = _limit_faults(four_bit, registry, LimitsSpec(), 2666, "cuda")
     assert too_small == ["does not fit this machine"]
+    # A job backend of another accelerator cannot run the step here, whatever the model's size.
+    on_cuda = {"model": ("cuda",)}
+    rules = _Named(base_model="classical-rules")
+    assert _limit_faults(rules, registry, LimitsSpec(), 10**9, "cuda", on_cuda) == []
+    found = _limit_faults(rules, registry, LimitsSpec(), 10**9, "cpu", on_cuda)
+    assert found == ["does not fit this machine"]
     # A model in any field of the config is judged, each one of them.
     elsewhere = _Elsewhere(encoder="modernbert-base", members=[{"model_id": "glm-ocr-0.9b"}])
     found = _limit_faults(elsewhere, registry, LimitsSpec())

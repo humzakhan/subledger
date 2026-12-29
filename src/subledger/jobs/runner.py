@@ -48,6 +48,7 @@ _BACKEND_REASONS: Final = frozenset(
         "dataset_hash_mismatch",
         "empty_train_file",
         "injected_failure",
+        "one_class_train",
         "worker_died",
         "MemoryError",
         "OSError",
