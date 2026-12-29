@@ -5,7 +5,6 @@ marked `real` only exercise the evidence stamp. No client data.
 """
 
 import io
-import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -20,6 +19,7 @@ from pydantic import JsonValue
 from subledger.backends.base import ArtifactFile, ArtifactManifest
 from subledger.core.ids import canonical_json, content_id, sha256_file
 from subledger.core.operation import OpResult
+from subledger.data.dataset import make_record
 from subledger.scoring import console
 from subledger.scoring.evaluator import eval_run
 from subledger.scoring.models import RUNGS, Report
@@ -32,6 +32,8 @@ from subledger.testing.project import make_project
 TASK: Final = "classify-expense"
 LABELS: Final = ["meals", "software", "travel"]
 DATASET_ID: Final = "ds_synthetic0001"
+# Cut-offs as a carve stores them, for a bench holdout whose first row is dated `holdout_cut`.
+CUTOFF: Final = {"dev_cut": "2025-12-01", "holdout_cut": "2026-01-01"}
 
 # Prediction of one rung for one row: `(row number, true label) -> (label, confidence)`.
 Guess = Callable[[int, str], tuple[str | None, float]]
@@ -187,12 +189,14 @@ class Bench:
     run_dir: Path
     rows: list[HoldoutRow]
     predictors: dict[str, Stub] = field(default_factory=dict[str, Stub])
+    task: str = TASK
+    dataset_hash: str = ""  # of the run's train and dev files
 
     def evaluate(self, day: int = 2) -> OpResult[Report]:
         clock = datetime(2026, 1, day, tzinfo=UTC)
         return eval_run(
             self.project,
-            TASK,
+            self.task,
             self.run_id,
             clock=lambda: clock,
             load=lambda directory: self.predictors[directory.name],
@@ -214,12 +218,14 @@ class Bench:
         self.task_file().write_text(yaml.safe_dump(task_document(gate)), "utf-8")
 
 
-def write_artifact(
+def write_artifact(  # noqa: PLR0913 - a test builder; each option is one manifest field
     directory: Path,
     rung: str,
     threshold: float | None,
     labels: Sequence[str],
     environment: Mapping[str, object] | None = None,
+    *,
+    dataset_hash: str = "synthetic",
 ) -> ArtifactManifest:
     """Write `decision.json` and a manifest that lists its real digest."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -235,9 +241,9 @@ def write_artifact(
             }
         )
     )
-    manifest = ArtifactManifest.model_validate(
-        {**(environment or {}), **_manifest_fields(decision, rung, labels)}
-    )
+    trained_on = {"dataset_hash": dataset_hash, "n_train": 1, "n_dev": 10, "dev_correct": 10}
+    fields = _manifest_fields(decision, rung, labels) | {"trained_on": trained_on}
+    manifest = ArtifactManifest.model_validate({**(environment or {}), **fields})
     (directory / "manifest.json").write_bytes(canonical_json(manifest.model_dump(mode="json")))
     return manifest
 
@@ -258,7 +264,6 @@ def _manifest_fields(decision: Path, rung: str, labels: Sequence[str]) -> dict[s
         "predictor": "local-cpu",
         "label_field": "category",
         "labels": list(labels),
-        "trained_on": {"dataset_hash": "synthetic", "n_train": 1, "n_dev": 10, "dev_correct": 10},
     }
 
 
@@ -277,6 +282,12 @@ class Setup:
     carved: bool = False  # record a carve, which the lock then completes (tier T1)
     trained_spec_hash: str | None = None  # default: the frozen spec hash
     serving: str | None = None  # `serving_rung` of the run config; None leaves it out
+    task: str = TASK
+    n_real: int = 0  # the first rows that are `real` whatever `provenance` says
+    split_method: str = "time"  # of the frozen split
+    cutoff: str | Mapping[str, str] = "2026-01-01"  # of the frozen split; a chain needs `CUTOFF`
+    train_dates: Sequence[str | None] = ("2025-11-01",) * 20  # None leaves the date out
+    dev_dates: Sequence[str | None] = ("2025-12-01",) * 5
 
 
 DEFAULT_GUESSES: Final[dict[str, Guess]] = {
@@ -287,8 +298,52 @@ DEFAULT_GUESSES: Final[dict[str, Guess]] = {
 }
 
 
-def build_bench(root: Path, setup: Setup) -> Bench:
-    if setup.quota == ProtectedControls().holdout_eval_quota:
+def write_inputs(
+    directory: Path,
+    splits: Mapping[str, Sequence[tuple[dict[str, JsonValue], dict[str, JsonValue]]]],
+) -> str:
+    """Write `<split>.parquet` of `(input, label)` rows, each with the row ID that the import gives,
+    and return their `dataset_hash`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    ids: dict[str, JsonValue] = {}
+    for split, pairs in splits.items():
+        rows = sorted(
+            [
+                make_record(row, label, split=split, group_by=(), source_row=0).row_id,
+                canonical_json(row).decode("utf-8"),
+                canonical_json(label).decode("utf-8"),
+            ]
+            for row, label in pairs
+        )
+        ids[split] = [row[0] for row in rows]
+        with duckdb.connect() as db:
+            db.execute("CREATE TABLE rows(row_id VARCHAR, input_json VARCHAR, label_json VARCHAR)")
+            db.executemany("INSERT INTO rows VALUES (?, ?, ?)", rows)
+            db.execute(f"COPY rows TO '{directory / f'{split}.parquet'}' (FORMAT parquet)")
+    return content_id("dh", ids)
+
+
+def _write_inputs(directory: Path, setup: Setup) -> str:
+    """Write the train and dev files of a Classify bench and return their `dataset_hash`."""
+    splits: dict[str, list[tuple[dict[str, JsonValue], dict[str, JsonValue]]]] = {}
+    for split, dates in (("train", setup.train_dates), ("dev", setup.dev_dates)):
+        splits[split] = [
+            (
+                # `account` keeps the rows of two tasks apart, and so their hashes.
+                {"description": payee_name(i), "account": setup.task}
+                | ({} if day is None else {"date": day}),
+                {"category": LABELS[i % 3]},
+            )
+            for i, day in enumerate(dates)
+        ]
+    return write_inputs(directory, splits)
+
+
+def build_bench(root: Path, setup: Setup, project: Project | None = None) -> Bench:
+    """Build one run of `setup.task`, in `project` when one is given."""
+    if project is not None:
+        pass
+    elif setup.quota == ProtectedControls().holdout_eval_quota:
         project = make_project(root)
     else:
         project = Project.init(
@@ -297,9 +352,10 @@ def build_bench(root: Path, setup: Setup) -> Bench:
             protected_home=root / "protected",
             controls=ProtectedControls(holdout_eval_quota=setup.quota),
         )
-    task_dir = project.paths().task_dir(TASK)
+    task_dir = project.paths().task_dir(setup.task)
     task_dir.mkdir(parents=True, exist_ok=True)
-    (task_dir / "task.yaml").write_text(yaml.safe_dump(task_document(setup.gate)), "utf-8")
+    document = task_document(setup.gate) | {"name": setup.task}
+    (task_dir / "task.yaml").write_text(yaml.safe_dump(document), "utf-8")
     spec = load_task_file(task_dir / "task.yaml")
 
     payees = setup.payees or [payee_name(i % 40) for i in range(len(setup.truths))]
@@ -313,18 +369,24 @@ def build_bench(root: Path, setup: Setup) -> Bench:
                 "description": payees[i],
             },
             label={"category": truth},
-            provenance=setup.provenance,
+            provenance="real" if i < setup.n_real else setup.provenance,
         )
         for i, truth in enumerate(setup.truths)
     ]
     frozen = FrozenControls(
         gate=spec.gate.model_dump(mode="json"),
         metric=spec.metric.model_dump(mode="json"),
-        split={"method": "time", "train": 70, "dev": 15, "holdout": 15, "cutoff": "2026-01-01"},
+        split={
+            "method": setup.split_method,
+            "train": 70,
+            "dev": 15,
+            "holdout": 15,
+            "cutoff": setup.cutoff,
+        },
         spec_hash=spec_hash(spec),
         scorer_hash="synthetic",
         project_id=project.config.project_id,
-        task=TASK,
+        task=setup.task,
         privacy_class="local_only",
         dataset_id=DATASET_ID,
     )
@@ -332,29 +394,32 @@ def build_bench(root: Path, setup: Setup) -> Bench:
         store = project.protected()
         if setup.carved:
             store.begin_carve(
-                TASK,
+                setup.task,
                 source_name="synthetic.csv",
                 source_sha256="0" * 64,
                 ds_id=DATASET_ID,
                 context={},
             )
-        store.holdout_append(TASK, rows)
-        store.holdout_lock(TASK, frozen)
+        store.holdout_append(setup.task, rows)
+        store.holdout_lock(setup.task, frozen)
 
+    dataset_hash = _write_inputs(root / "inputs" / setup.task, setup)
     record = RunStore(project).create(
-        TASK,
+        setup.task,
         {
             "task_version": 1,
             "task_spec_hash": setup.trained_spec_hash or frozen.spec_hash,
             "dataset_ids": [DATASET_ID],
-            "dataset_hash": content_id("dh", DATASET_ID),
+            "dataset_hash": dataset_hash,
             "backend": "local-cpu",
             "recipe_id": "recipe_synthetic",
             **({} if setup.serving is None else {"serving_rung": setup.serving}),
         },
         None,
     )
-    bench = Bench(project, record.run_id, record.run_dir, rows)
+    bench = Bench(
+        project, record.run_id, record.run_dir, rows, task=setup.task, dataset_hash=dataset_hash
+    )
     for rung in RUNGS:
         guess = setup.guesses.get(rung, DEFAULT_GUESSES[rung])
         manifest = write_artifact(
@@ -363,6 +428,7 @@ def build_bench(root: Path, setup: Setup) -> Bench:
             setup.thresholds.get(rung, 0.5),
             LABELS,
             ENVIRONMENT,
+            dataset_hash=dataset_hash,
         )
         bench.predictors[rung] = Stub(
             manifest,
@@ -371,15 +437,7 @@ def build_bench(root: Path, setup: Setup) -> Bench:
                 for i, row in enumerate(rows)
             },
         )
-    inputs = record.run_dir / "inputs"
-    inputs.mkdir(parents=True, exist_ok=True)
-    seen = [json.dumps({"description": payee_name(i)}) for i in range(20)]
-    with duckdb.connect() as db:
-        db.execute("CREATE TABLE train(row_id VARCHAR, input_json VARCHAR)")
-        db.executemany(
-            "INSERT INTO train VALUES (?, ?)", [[f"t_{i}", v] for i, v in enumerate(seen)]
-        )
-        db.execute(f"COPY train TO '{inputs / 'train.parquet'}' (FORMAT parquet)")
+    _write_inputs(record.run_dir / "inputs", setup)
     return bench
 
 
