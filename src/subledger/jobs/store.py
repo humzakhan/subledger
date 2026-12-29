@@ -62,9 +62,11 @@ __all__ = [
     "load_job",
     "move",
     "now",
+    "read_beat",
     "read_record",
     "sync_index",
     "update",
+    "write_beat",
     "write_file",
     "write_heartbeat",
 ]
@@ -273,17 +275,28 @@ def move(job: Job, target: JobState, *, reason: str | None = None, lost: bool = 
     return True
 
 
+def write_beat(directory: Path, pid: int) -> None:
+    """`heartbeat.json` of the detached process that works in `directory`."""
+    write_file(directory / _HEARTBEAT_FILE, {"pid": pid, "ts": utc_now_iso(now)})
+
+
+def read_beat(directory: Path) -> tuple[int, datetime] | None:
+    """The pid and the time of the last report, or None when there is no readable heartbeat."""
+    path = directory / _HEARTBEAT_FILE
+    with contextlib.suppress(FileNotFoundError, ValidationError, json.JSONDecodeError):
+        beat = _Heartbeat.model_validate_json(_retry(path.read_bytes))
+        return beat.pid, datetime.fromisoformat(beat.ts)
+    return None
+
+
 def write_heartbeat(job: Job, pid: int) -> None:
-    write_file(job.directory / _HEARTBEAT_FILE, {"pid": pid, "ts": utc_now_iso(now)})
+    write_beat(job.directory, pid)
 
 
 def heartbeat_time(job: Job) -> datetime | None:
     """Return when the worker last reported, or None when there is no readable heartbeat."""
-    path = job.directory / _HEARTBEAT_FILE
-    with contextlib.suppress(FileNotFoundError, ValidationError, json.JSONDecodeError):
-        beat = _Heartbeat.model_validate_json(_retry(path.read_bytes))
-        return datetime.fromisoformat(beat.ts)
-    return None
+    beat = read_beat(job.directory)
+    return None if beat is None else beat[1]
 
 
 def sync_index(record: JobRecord, project: Project) -> None:

@@ -32,6 +32,7 @@ __all__ = [
     "InlineRunner",
     "JobRunner",
     "SubprocessRunner",
+    "beating",
     "failure_reason",
     "run_worker",
 ]
@@ -105,15 +106,16 @@ def failure_reason(err: Exception) -> str:
 
 
 @contextlib.contextmanager
-def _heartbeat(job: store.Job) -> Generator[None]:
+def beating(directory: Path) -> Generator[None]:
+    """Beat `heartbeat.json` of `directory` from a thread for the length of the block."""
     done = threading.Event()
 
     def beat() -> None:
         while not done.wait(_HEARTBEAT_SECONDS):
             with contextlib.suppress(OSError):  # a missed beat is made up by the next one
-                store.write_heartbeat(job, os.getpid())
+                store.write_beat(directory, os.getpid())
 
-    store.write_heartbeat(job, os.getpid())
+    store.write_beat(directory, os.getpid())
     thread = threading.Thread(target=beat, daemon=True)
     thread.start()
     try:
@@ -297,7 +299,7 @@ def run_worker(
     ) as taken:
         if taken:  # else another worker has this job
             # Beat before asking for the event lock: a reader that polls can hold it a long time.
-            with _heartbeat(job):
+            with beating(job.directory):
                 with job.writer().locked() as log:
                     state = store.read_record(job, log).state
                 if state not in TERMINAL_JOB_STATES:
