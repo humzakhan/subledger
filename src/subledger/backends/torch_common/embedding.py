@@ -103,7 +103,7 @@ def _fit_head(
 def _train(job: TrainJob) -> dict[str, int]:
     torch, safetensors = load_ml("torch"), load_ml("safetensors.numpy")
     torch.manual_seed(job.seed)
-    params = job.settings.params
+    params = job.settings.classify_params()
     present = {row.label for row in job.train}
     classes = [label for label in job.settings.labels if label in present]
     encoder = Encoder(job.weights.directory, job.device)

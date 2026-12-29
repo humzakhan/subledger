@@ -57,6 +57,7 @@ class ModelConfig(BaseModel):
     batch_size: int
     four_bit: bool = False
     dtype: Dtype = "float32"  # of the base model, or of its 4-bit compute
+    instruction: str | None = None  # pair_reranker only
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +89,7 @@ class Method:
     quant: Callable[[ModelEntry, Dtype], Quant]  # the registry `memory_mb` it loads
     train: Callable[[TrainJob], dict[str, int]]  # writes `files` and `model.json`; returns seeds
     load: Callable[[Path, ModelConfig, Weights, str], Classifier]
+    family: str | None = None  # the one model family it can prompt, when the prompt is its own
 
 
 def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str]) -> list[str]:
@@ -96,7 +98,9 @@ def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str
 
 
 def write_config(out_dir: Path, config: ModelConfig) -> None:
-    atomic_write_bytes(out_dir / CONFIG_FILE, canonical_json(config.model_dump(mode="json")))
+    # A setting that another method owns is left out, not written as null.
+    document = config.model_dump(mode="json", exclude_none=True)
+    atomic_write_bytes(out_dir / CONFIG_FILE, canonical_json(document))
 
 
 def read_config(artifact_dir: Path) -> ModelConfig:
