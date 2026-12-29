@@ -212,15 +212,15 @@ class _Two:
         return run_dir / "artifacts" / str(config.get("serving_rung", "candidate"))
 
 
-def _two_tasks(cli: Cli, tmp_path: Path, privacy_class: str = "public") -> _Two:
-    project = match_project(cli, tmp_path, privacy_class, max_error="0.2")
+def _two_tasks(cli: Cli, tmp_path: Path, upstream_class: str = "public") -> _Two:
+    project = match_project(cli, tmp_path, "public", max_error="0.2")
     # YAML holds the odd label in quotes. The train and dev rows (the first 168) are dated before
     # the holdout of the Match task, and the holdout after every Match row (2025).
     write_task(
         Project.open(project.root),
         _UPSTREAM,
         labels=(f'"{_TRANSFER}"', _SPEND),
-        privacy_class=privacy_class,
+        privacy_class=upstream_class,
         split="{method: time, train: 60, dev: 10, holdout: 30, time_field: date}",
     )
     rows = [
@@ -403,7 +403,7 @@ def test_req_015_53_training_uses_unfiltered_cases(cli: Cli, tmp_path: Path) -> 
 def test_req_015_54_member_is_bound(cli: Cli, tmp_path: Path) -> None:
     """REQ-015-54: the copy names its upstream run and manifest hash, and a changed file in it
     or in a member of it stops the evaluation."""
-    two = _two_tasks(cli, tmp_path)
+    two = _two_tasks(cli, tmp_path, upstream_class="local_only")  # the Match task is public
     # Give the upstream artifact a member of its own: a copy of itself, made by hand.
     served = two.served
     inner = verify_manifest(served)
@@ -433,3 +433,15 @@ def test_req_015_54_member_is_bound(cli: Cli, tmp_path: Path) -> None:
         assert _score(two, run_dir) not in _SCORED
         target.write_bytes(content)
     assert _score(two, run_dir) in _SCORED
+
+    # The run and the chain keep the class of both tasks, and the stricter of the two holds.
+    config_file = run_dir / "config.json"
+    config = json.loads(config_file.read_bytes())
+    stored = json.loads((chain / "chain.json").read_bytes())["privacy"]
+    assert config["privacy_class"] == stored["privacy_class"] == "local_only"
+    config_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    looser = {**config, "privacy_class": "public", "privacy_allow": []}
+    config_file.write_text(json.dumps(looser), "utf-8")
+    predicted = _predict(two, run_dir)
+    assert predicted.envelope["data"]["result_ref"]
+    assert "items" not in predicted.envelope["data"]
