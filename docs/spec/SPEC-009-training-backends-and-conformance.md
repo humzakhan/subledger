@@ -251,6 +251,22 @@ arguments `data_leaves_machine: bool = False`, `quote_micro_usd: int = 0`, `cost
 M1 items: HTTP fixture harness (`recorded_http` pytest fixture, fixtures under `tests/fixtures/http/`,
 replay only, no network); first paid backends; `local-mlx`.
 
+### 1.6 The `pair_reranker` method (M3)
+
+A reranker reads two texts and returns the probability that they belong together. The method is on `local-cuda`, for a
+registry entry of kind `reranker` from the Qwen3-Reranker family. It uses the job contract of section 1.1 unchanged:
+
+- A row's input is `{"query": str, "document": str}` and its label is `{"match": "yes"}` or `{"match": "no"}`.
+- `text_fields` is `query,document`, `label_field` is `match` and `labels_json` is `["yes", "no"]`. Any other value is `E_VALIDATION`.
+- The new param `instruction` is a fixed sentence that says what "match" means. It comes from the pipeline author, never from a row.
+- The predictor returns `label` and `confidence`. The score of a pair is `confidence` for `yes` and `1 - confidence` for `no`.
+  `pair_score(output)` in `subledger.backends.pairs` is the only code that makes this conversion.
+
+The prompt is the one on the model page, token for token. The query and the document are data: a special token written in
+them stays plain text, and each is cut to fit `max_length`. The fixed parts are never cut. The score is the softmax of the
+`yes` and `no` logits at the last position. Training is LoRA with binary cross-entropy on the `yes` logit minus the `no`
+logit. Loading, adapters, VRAM limits, lineage and offline rules are those of the `lora` method (REQ-009-34 to REQ-009-36).
+
 ## 2 Requirements
 
 - **REQ-009-01** `[M0 · S-M0-09]` `BackendProtocol` MUST be a runtime-checkable Protocol with exactly the seven methods and signatures in section 1.1, and `LocalCpuBackend` MUST satisfy `isinstance`; `Capabilities` MUST require `data_leaves_machine` with no default, and `load_backend` MUST raise `E_BACKEND_UNAVAILABLE` for an unknown name with the known names in the hint.
@@ -296,6 +312,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-009-38** `[M1 · S-M1-08]` On macOS the `embedding_head` method MUST run with `torch` on MPS, and `mlx_embeddings` MUST NOT be imported or locked.
 - **REQ-009-39** `[M1 · S-M1-11]` The `local-cpu` backend MUST record `library_versions` (at least `python`, `scikit-learn`, `numpy`) and every seed it uses in its artifact manifest (REQ-007-46), so `eval run` can copy them into lineage. Trigger: the first real backend whose artifacts reach a scored report.
 
+- **REQ-009-40** `[M3 · S-M3-08]` The stock model's score MUST equal the score of the model page's own method on fixed pairs, within an absolute difference of 0.001 in the same dtype on the same device.
+- **REQ-009-41** `[M3 · S-M3-08]` `pair_reranker` MUST train an adapter that fits a tiny synthetic pair set, MUST write safetensors only, and MUST give the same scores after the artifact is loaded again.
+- **REQ-009-42** `[M3 · S-M3-08]` Text in a query or document MUST NOT change the fixed part of the prompt, whatever it contains or however long it is.
+- **REQ-009-43** `[M3 · S-M3-08]` `pair_reranker` MUST refuse with `E_VALIDATION` a base model that is not a reranker, and params other than those of section 1.6.
+
 ## 3 Acceptance
 
 - **AC-009-01** `[REQ-009-01]` `tests/backends/test_base.py::test_req_009_01_protocol_shape`
@@ -334,6 +355,11 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-37** `[REQ-009-37]` `tests/backends/test_local_mlx.py::test_req_009_37_lora_offline_lineage`, `tests/backends/test_local_mlx.py::test_req_009_37_metal_oom_is_insufficient_vram`, `tests/backends/test_local_mlx.py::test_req_009_37_cache_limit_set_before_load`
 - **AC-009-38** `[REQ-009-38]` `tests/backends/test_local_mlx.py::test_req_009_38_mps_embeddings`
 - **AC-009-39** `[REQ-009-39]` `tests/backends/test_local_cpu.py::test_req_009_39_manifest_records_versions_and_seeds`
+
+- **AC-009-40** `[REQ-009-40]` `tests/backends/test_reranker_gpu.py::test_req_009_40_stock_score_parity`
+- **AC-009-41** `[REQ-009-41]` `tests/backends/test_reranker_gpu.py::test_req_009_41_overfits_and_reloads`
+- **AC-009-42** `[REQ-009-42]` `tests/backends/test_reranker.py::test_req_009_42_text_stays_data`
+- **AC-009-43** `[REQ-009-43]` `tests/backends/test_reranker.py::test_req_009_43_refusals`
 
 ## 4 Failure modes
 
