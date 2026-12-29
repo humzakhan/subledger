@@ -182,7 +182,7 @@ def _late_comparator(tmp_path: Path, make_bench: Callable[..., Bench]) -> Bench:
 def _check_load_faults(tmp_path: Path, make_bench: Callable[..., Bench], message: str) -> None:
     """With an upstream member, a fault after the check and before the charge reads like a failed
     check. Without one, the fault keeps its own error."""
-    fault = SubledgerError(ErrorCode.E_NOT_IMPLEMENTED, "no such predictor: synthetic")
+    fault = SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, "no such predictor: synthetic")
 
     def missing(directory: Path) -> Stub:
         raise fault
