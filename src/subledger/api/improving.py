@@ -14,6 +14,7 @@ from subledger.backends.rows import read_rows
 from subledger.backends.threshold import decide
 from subledger.core.errors import WARNING_CODES, ErrorCode, SubledgerError, WarningItem
 from subledger.core.operation import OpResult
+from subledger.core.privacy import PrivacyClass
 from subledger.improve.diagnose import RunFacts, diagnose
 from subledger.improve.models import Improve
 from subledger.improve.symptoms import DevRow
@@ -172,12 +173,36 @@ def _check_calls(result: Improve) -> Improve:
     return result
 
 
+def _without_class_names(result: Improve, spec: TaskSpec, record: RunRecord) -> Improve:
+    """Drop every class name for a `local_only` run or task (REQ-013-35, REQ-013-31).
+
+    The stricter class counts: the one the run was trained under, or that of the task now.
+    """
+    classes = (spec.privacy.privacy_class.value, record.config.get("privacy_class"))
+    if PrivacyClass.LOCAL_ONLY.value not in classes:
+        return result
+    symptoms = [
+        item.model_copy(
+            update={
+                "measured": {
+                    name: value
+                    for name, value in item.measured.items()
+                    if not name.startswith("label_")
+                }
+            }
+        )
+        for item in result.symptoms
+    ]
+    return result.model_copy(update={"symptoms": symptoms})
+
+
 def checked_improve(
     project: Project, spec: TaskSpec, record: RunRecord
 ) -> tuple[Improve | None, list[WarningItem]]:
     """The check of a run, or none and a warning when the check itself fails (REQ-018-10)."""
     try:
-        return _check_calls(diagnose(_facts(project, spec, record))), []
+        result = _check_calls(diagnose(_facts(project, spec, record)))
+        return _without_class_names(result, spec, record), []
     except Exception:  # noqa: BLE001 - its text may hold row content, so only a code is kept
         # An unregistered code must not turn this fault into a failed run.
         if _FAILED not in WARNING_CODES:

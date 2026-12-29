@@ -36,7 +36,7 @@ FEATURE = Feature(
             "improve diagnose",
             "improve.diagnose",
             "Say whether a finished run meets the dev target and what to try next. Returns counts, "
-            "rates and label names only. Trains nothing.",
+            "rates. Label names show only for a task that is not local_only. Trains nothing.",
             "improve",
             args=(TASK_OPTION, RUN_OPTION),
             errors=(3, 4),
@@ -50,7 +50,7 @@ FEATURE = Feature(
             "{task, run, project?}",
             "Improve",
             "Say whether a finished run meets the dev target and what to try next. Returns counts, "
-            "rates and label names only. Trains nothing.",
+            "rates. Label names show only for a task that is not local_only. Trains nothing.",
             milestone="M1",
         ),
     ),
