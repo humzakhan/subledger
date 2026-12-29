@@ -13,6 +13,7 @@ from subledger.backends.torch_common.method import (
     Method,
     ModelConfig,
     TrainJob,
+    finite_confidence,
     row_texts,
     write_config,
 )
@@ -103,7 +104,7 @@ def _fit_head(
 def _train(job: TrainJob) -> dict[str, int]:
     torch, safetensors = load_ml("torch"), load_ml("safetensors.numpy")
     torch.manual_seed(job.seed)
-    params = job.settings.params
+    params = job.settings.classify_params()
     present = {row.label for row in job.train}
     classes = [label for label in job.settings.labels if label in present]
     encoder = Encoder(job.weights.directory, job.device)
@@ -154,7 +155,7 @@ class _HeadClassifier:
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))
         probabilities = exp / exp.sum(axis=1, keepdims=True)
         return [
-            (self._config.classes[int(row.argmax())], min(1.0, float(row.max())))
+            (self._config.classes[int(row.argmax())], finite_confidence(float(row.max())))
             for row in probabilities
         ]
 

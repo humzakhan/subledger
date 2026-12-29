@@ -3,7 +3,7 @@
 The state of a job is the directory `.subledger/backends/<backend>/<handle>`, in the files of
 `local_cpu.jobfiles`, so any backend instance, in any process, can use a handle.
 
-Params: the keys of `torch_common.params.Params`.
+Params: the keys of `torch_common.params.Params`, or of `PairParams` for `pair_reranker`.
 """
 
 import contextlib
@@ -125,7 +125,7 @@ class TorchBackend:
             raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown training method.")
         settings = load_settings(job)
         entry = self._source.entry(job.base_model)
-        if entry.kind is not method.kind:
+        if entry.kind is not method.kind or method.family not in (None, entry.family):
             raise SubledgerError(
                 ErrorCode.E_VALIDATION, f"{job.method} cannot train on {entry.id}."
             )
