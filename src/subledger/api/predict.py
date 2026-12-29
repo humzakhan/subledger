@@ -31,6 +31,7 @@ from subledger.core.ids import random_id
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
+from subledger.pipelines.chain import ChainPredictor
 from subledger.scoring.promote import verified_champion
 from subledger.shapes.enums import Shape
 from subledger.taskspec.models import TaskSpec
@@ -230,6 +231,8 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
         _validate(inputs, spec.input_schema)
     artifact_dir = record.run_dir / "artifacts" / rung
     predictor = load_predictor(artifact_dir)
+    if isinstance(predictor, ChainPredictor):  # V9 again, for what the task allows now
+        predictor.check_privacy(spec.privacy)
     threshold = load_decision(artifact_dir).threshold  # the one `eval run` uses
     items = (
         _links(spec, predictor, threshold, inputs, records)

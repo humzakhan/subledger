@@ -61,6 +61,8 @@ blend = "subledger.backends.blend:load_blend"
 local-cuda = "subledger.backends.local_cuda:load_cuda_predictor"
 local-mlx = "subledger.backends.local_mlx:load_mlx_predictor"
 chain = "subledger.pipelines.chain:load_chain_predictor"
+# A chain that serves a plugin step. It stays off the built-in list, so it is never scored on real rows.
+chain-unvetted = "subledger.pipelines.registry:load_unvetted_chain_predictor"
 
 [dependency-groups]
 dev = [

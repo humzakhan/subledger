@@ -17,11 +17,18 @@ from subledger.hardware.fit import fits
 from subledger.hardware.profile import HardwareProfile
 from subledger.pipelines.checker import CheckedStep
 from subledger.pipelines.faults import Faults
+from subledger.pipelines.types import Block
 from subledger.registry.loader import Registry
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 from subledger.taskspec.models import MAX_PARAMS, LimitsSpec
 
-__all__ = ["check_destination", "check_models", "check_quotes", "model_uses"]
+__all__ = [
+    "check_destination",
+    "check_models",
+    "check_plugins",
+    "check_quotes",
+    "model_uses",
+]
 
 # A config field of this name holds a model, even one that the registry does not have.
 _MODEL_FIELDS: Final = ("base_model", "model")
@@ -87,6 +94,13 @@ def check_destination(
             hint="Use a block whose backend runs on this machine.",
             code=ErrorCode.E_PRIVACY_REFUSED,
         )
+
+
+def check_plugins(blocks: Mapping[str, Block], policy: PrivacyPolicy, faults: Faults) -> None:
+    """V9 for a plugin block that says data leaves the machine."""
+    for step, block in blocks.items():
+        if block.package is not None and block.descriptor.data_leaves_machine:
+            check_destination(step, policy, (block.descriptor.name, True, True), faults)
 
 
 def _precision(entry: ModelEntry, named: object, hardware: HardwareProfile) -> Quant:
