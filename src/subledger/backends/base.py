@@ -23,6 +23,7 @@ from subledger.core import (
     PrivacyClass,
     SubledgerError,
     content_id,
+    sha256_bytes,
     sha256_file,
 )
 
@@ -259,7 +260,7 @@ def verify_manifest(artifact_dir: Path) -> ArtifactManifest:
         if target.stat().st_size != entry.bytes or sha256_file(target) != entry.sha256:
             raise _mismatch()
     _verify_members(artifact_dir / MEMBERS_DIR, manifest.members)
-    for sibling in sibling_artifacts(artifact_dir, manifest):
+    for sibling, _ in sibling_artifacts(artifact_dir, manifest):
         verify_manifest(sibling)  # no cycle: each manifest fixes the hashes of those it names
     return manifest
 
@@ -269,21 +270,25 @@ class _Sibling(_Frozen):
     manifest_sha256: str
 
 
-def sibling_artifacts(artifact_dir: Path, manifest: ArtifactManifest) -> list[Path]:
+def sibling_artifacts(artifact_dir: Path, manifest: ArtifactManifest) -> list[tuple[Path, str]]:
     """The sibling artifacts that a `lookup_first` or a `blend` artifact answers with.
 
-    Empty for every other artifact. Raise `artifact_hash_mismatch` when a named one is missing or
-    its manifest changed. Call it only after the listed files of `artifact_dir` are verified.
+    Each comes with the manifest hash that `members.json` lists for it. `members.json` is read
+    once and must hold the bytes that `manifest` lists. Empty for every other artifact. Raise
+    `artifact_hash_mismatch` when a named one is missing or changed.
     """
-    listed = {entry.path for entry in manifest.files}
+    listed = {entry.path: entry.sha256 for entry in manifest.files}
     if manifest.predictor not in _JOINED or _SIBLINGS_FILE not in listed:
         return []  # without the file, the loader of a joined predictor refuses
     try:
-        document = json.loads((artifact_dir / _SIBLINGS_FILE).read_bytes())
+        content = (artifact_dir / _SIBLINGS_FILE).read_bytes()
+        if sha256_bytes(content) != listed[_SIBLINGS_FILE]:
+            raise _mismatch()
+        document = json.loads(content)
         named = [_Sibling.model_validate(v) for v in document.values() if isinstance(v, dict)]
     except (OSError, ValueError, AttributeError) as err:
         raise _mismatch() from err
-    found: list[Path] = []
+    found: list[tuple[Path, str]] = []
     for sibling in named:
         directory = artifact_dir.parent / sibling.rung
         file = directory / MANIFEST_FILE
@@ -291,7 +296,7 @@ def sibling_artifacts(artifact_dir: Path, manifest: ArtifactManifest) -> list[Pa
             raise _mismatch()
         if sha256_file(file) != sibling.manifest_sha256:
             raise _mismatch()
-        found.append(directory)
+        found.append((directory, sibling.manifest_sha256))
     return found
 
 

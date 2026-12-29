@@ -30,6 +30,7 @@ __all__ = [
     "list_backends",
     "load_backend",
     "load_predictor",
+    "read_listed_manifest",
     "read_member_manifest",
     "register_backend",
 ]
@@ -89,16 +90,21 @@ def _changed() -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
 
 
-def read_member_manifest(artifact_dir: Path, member: ArtifactMember) -> ArtifactManifest:
-    """Return the manifest of a member of `artifact_dir`, read once, from bytes that have the hash
-    its parent lists. `E_VALIDATION` for any other bytes."""
+def read_listed_manifest(directory: Path, manifest_sha256: str) -> ArtifactManifest:
+    """Return the manifest in `directory`, read once, from bytes that have the listed hash.
+    `E_VALIDATION` for any other bytes."""
     try:
-        content = (artifact_dir / MEMBERS_DIR / member.name / MANIFEST_FILE).read_bytes()
-        if sha256_bytes(content) != member.manifest_sha256:
+        content = (directory / MANIFEST_FILE).read_bytes()
+        if sha256_bytes(content) != manifest_sha256:
             raise _changed()
         return ArtifactManifest.model_validate_json(content)
     except (OSError, ValidationError) as err:
         raise _changed() from err
+
+
+def read_member_manifest(artifact_dir: Path, member: ArtifactMember) -> ArtifactManifest:
+    """`read_listed_manifest` for a member of `artifact_dir`, against the hash its parent lists."""
+    return read_listed_manifest(artifact_dir / MEMBERS_DIR / member.name, member.manifest_sha256)
 
 
 def load_predictor(artifact_dir: Path, checked: ArtifactManifest | None = None) -> Predictor:

@@ -1,8 +1,9 @@
 """The checks on the served artifacts before the quota charge (SPEC-007 section 1.2b, ADR-028).
 
-They run on the artifact, on both comparators and on every member. They read manifests, the files
-of an upstream run and the dates that the carve stored. They read no holdout row: the evaluator
-passes in the one fact that needs one.
+They run on the artifact, on both comparators and on every member and sibling at any depth. A
+sibling is a model that a `lookup_first` or `blend` artifact names beside itself. The checks read
+manifests, the files of an upstream run and the dates that the carve stored. They read no holdout
+row: the evaluator passes in the one fact that needs one.
 
 No message holds a date, a count or an ID, and no cause is kept: a cause can hold row text.
 """
@@ -20,9 +21,10 @@ from subledger.backends.base import (
     ArtifactManifest,
     ArtifactMember,
     UpstreamRun,
+    sibling_artifacts,
 )
 from subledger.backends.builtin_predictors import is_builtin_predictor
-from subledger.backends.registry import read_member_manifest
+from subledger.backends.registry import read_listed_manifest, read_member_manifest
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.ids import content_id, sha256_file
 from subledger.core.types import JsonValue
@@ -43,6 +45,9 @@ __all__ = ["check_artifacts", "earliest_day"]
 _FOREIGN: Final = "A real holdout needs predictors that ship with Subledger."
 _ROWS: Final = "A model of this run was not trained on the rows that the run names."
 _UPSTREAM: Final = "An upstream model of this chain failed a check."
+_TREE: Final = "An artifact of this run names a model outside the run folder, or itself."
+# A member or a sibling: its member entry if it is one, its manifest and the run of its rows.
+type _Held = tuple["ArtifactMember | None", ArtifactManifest, "UpstreamRun | None"]
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -81,20 +86,33 @@ def _record_days(row_input: dict[str, JsonValue], field: str, *, match: bool) ->
     return days
 
 
-def _members(
-    directory: Path, manifest: ArtifactManifest, holder: UpstreamRun | None
-) -> Iterator[tuple[ArtifactMember, ArtifactManifest, UpstreamRun | None]]:
-    """Every member at any depth, with the run whose rows it was trained on: its own `upstream`,
-    or else that of the member that holds it. None is the run being scored.
+def _held(
+    directory: Path,
+    manifest: ArtifactManifest,
+    holder: UpstreamRun | None,
+    root: Path,
+    above: frozenset[Path],
+) -> Iterator[_Held]:
+    """Every member and sibling at any depth and in any mix, each with the run whose rows it was
+    trained on: its own `upstream`, or else that of what holds it. None is the run being scored.
 
     `verify_manifest` has checked the tree. Each manifest is read again against the hash that its
-    parent lists, so no other manifest can be the one that is checked.
+    parent lists, so no other manifest can be the one that is checked. A directory outside the run
+    folder `root`, or one that holds itself, is refused.
     """
+    real = directory.resolve()
+    if not real.is_relative_to(root) or real in above:
+        raise _refused(_TREE)
+    here = above | {real}
     for member in manifest.members:
         nested = read_member_manifest(directory, member)
         run = member.upstream or holder
         yield member, nested, run
-        yield from _members(directory / MEMBERS_DIR / member.name, nested, run)
+        yield from _held(directory / MEMBERS_DIR / member.name, nested, run, root, here)
+    for sibling, digest in sibling_artifacts(directory, manifest):
+        nested = read_listed_manifest(sibling, digest)
+        yield None, nested, holder
+        yield from _held(sibling, nested, holder, root, here)
 
 
 def _visible_rows(run_dir: Path) -> dict[str, list[tuple[str, str, str]]]:
@@ -160,34 +178,35 @@ def check_artifacts(
     earliest_day: Callable[[], date],
 ) -> list[UpstreamRun]:
     """Refuse a foreign predictor on real rows, a model trained on other rows than its run names,
-    and a failed upstream member (REQ-007-52, REQ-007-53).
+    a failed upstream member and a tree that leaves the run folder (REQ-007-52, REQ-007-53).
 
     `served` holds each verified artifact directory with its manifest, and `dataset_hash` is that
     of the scored run. Each callable is used only when its answer is needed. Return the upstream
     runs, for the champion check of promotion.
     """
-    members: list[tuple[ArtifactMember, ArtifactManifest, UpstreamRun | None]] = []
+    held: list[_Held] = []
     for directory, manifest in served:
-        members += _members(directory, manifest, None)
-    manifests = [manifest for _, manifest in served] + [nested for _, nested, _ in members]
+        run_folder = directory.parents[1].resolve()  # `<run>/artifacts/<rung>`
+        held += _held(directory, manifest, None, run_folder, frozenset())
+    manifests = [manifest for _, manifest in served] + [nested for _, nested, _ in held]
     predictors = sorted({manifest.predictor for manifest in manifests})
     if not all(map(is_builtin_predictor, predictors)) and has_real_row():
         raise _refused(_FOREIGN)
     own = [manifest for _, manifest in served]
-    own += [nested for _, nested, run in members if run is None]
+    own += [nested for _, nested, run in held if run is None]
     if any(manifest.trained_on.get("dataset_hash") != dataset_hash for manifest in own):
         raise _refused(_ROWS)
-    copied = [(member, nested, run) for member, nested, run in members if run is not None]
+    copied = [(member, nested, run) for member, nested, run in held if run is not None]
     if not copied:
         return []
     try:
         before = earliest_day()
         for member, nested, run in copied:  # a holder comes before what it holds
-            if member.upstream is not None:
+            if member is not None and member.upstream is not None:
                 _check_upstream(project, member, run, before)
             trained = RunStore(project).get(run.run_id).config.get("dataset_hash")
             if nested.trained_on.get("dataset_hash") != trained:
                 raise _refused()
     except Exception:  # noqa: BLE001 - every fault gives the same refusal and carries no row text
         raise _refused() from None
-    return [member.upstream for member, _, _ in copied if member.upstream is not None]
+    return [member.upstream for member, _, _ in held if member and member.upstream is not None]

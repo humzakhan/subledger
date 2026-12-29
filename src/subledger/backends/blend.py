@@ -25,7 +25,7 @@ from subledger.backends.predictions import (
     read_dev_predictions,
     write_dev_predictions,
 )
-from subledger.backends.registry import load_predictor
+from subledger.backends.registry import load_predictor, read_listed_manifest
 from subledger.backends.rows import read_rows
 from subledger.backends.threshold import write_decision
 from subledger.core import (
@@ -33,6 +33,7 @@ from subledger.core import (
     SubledgerError,
     atomic_write_bytes,
     canonical_json,
+    sha256_bytes,
     sha256_file,
 )
 
@@ -170,25 +171,24 @@ class _Blend:
         return outputs
 
 
-def _checked(artifacts: Path, member: _Member) -> Path:
-    """The directory of a member whose manifest is still the recorded one."""
+def _checked(artifacts: Path, member: _Member) -> tuple[Path, ArtifactManifest]:
+    """The directory of a member and its manifest, from bytes that have the recorded hash."""
     directory = artifacts / member.rung
-    manifest = directory / MANIFEST_FILE
-    if not manifest.is_file() or sha256_file(manifest) != member.manifest_sha256:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch")
-    return directory
+    return directory, read_listed_manifest(directory, member.manifest_sha256)
 
 
 def load_blend(artifact_dir: Path, manifest: ArtifactManifest) -> Predictor:
     """Load both members. A member that changed since the build raises `E_VALIDATION`."""
-    listed = {entry.path for entry in manifest.files}
+    listed = {entry.path: entry.sha256 for entry in manifest.files}
     try:
         if _MEMBERS_FILE not in listed:
             raise FileNotFoundError
         content = (artifact_dir / _MEMBERS_FILE).read_bytes()
+        if sha256_bytes(content) != listed[_MEMBERS_FILE]:
+            raise FileNotFoundError
         members = _Members.model_validate_json(content)
     except (OSError, ValidationError):
         raise SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch") from None
     first = _checked(artifact_dir.parent, members.first)
     second = _checked(artifact_dir.parent, members.second)
-    return _Blend(manifest, load_predictor(first), load_predictor(second), members.first_percent)
+    return _Blend(manifest, load_predictor(*first), load_predictor(*second), members.first_percent)
