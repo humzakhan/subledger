@@ -16,7 +16,7 @@ Detail: [PLAN.md](PLAN.md). A slice is done only after its tests pass, another a
 | S-M3-08 | Reranker trainer (CUDA) | merged; review [R-20](../../reviews/R-20-s-m3-08.md) | `40c1145` | 406 passed, 15 skipped, with slow and e2e. GPU: score gap 0.000004, overfit 6/12 to 12/12, 2,398 MB |
 | S-M3-02 | Discovery, errors, reuse | building | | |
 | S-M3-03 | Background runs, GPU Classify | waits for 02 | | |
-| S-M3-07 | Match rule, features, reranker blocks | building | | |
+| S-M3-07 | Match rule, features, reranker blocks | built, in review | `15d9dc6` on its branch | 428 tests ran in parts: 2 failed at first, both passed on a second run. No GPU run yet |
 | S-M3-13 | Scorer hooks for chains | building | | |
 | S-M3-04 | Plugin blocks | waits for 02, 13 | | |
 | S-M3-10 | Two-task chains | waits for 03, 07, 13 | | |

@@ -160,8 +160,14 @@ with every line break and run of spaces in a value turned into one space, so a v
 **Assignment.** It works in rounds on the pairs that are left. A pair is chosen when it has the highest score of both its
 records. Its margin is its score less the highest rival score of either record, or its score when there is no rival. With a
 margin of at least `min_margin_bp` (basis points, minimum 1) its confidence is its score. With less, the pair and its
-near rivals are proposed at confidence 0, so a person looks. The records of a chosen pair leave the next round. The result does not
+near rivals are proposed at confidence 0, so a person looks. The records of a chosen pair leave the next round. A record held
+by a near tie is not linked in a later round. When `max_per_record` drops a pair as near as one it keeps, the kept pair goes to a person. The result does not
 depend on the order of the input.
+
+Defaults: `window_days` 5, `max_per_record` 10, `min_margin_bp` 500.
+
+**Methods for blocks only.** `local-cpu` also trains `pair_logreg`, `no_link` and `exact_rule`. Only pipeline blocks use them, so
+`capabilities()` does not list them (REQ-009-07) and `run.start` refuses them.
 
 **`exact_rule`.** Pairs from `pairs.exact_amount@1` with `window_days` 5. A pair that is the only pair of both its records
 is proposed at confidence 1. Every other pair is proposed at confidence 0.
