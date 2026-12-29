@@ -9,7 +9,7 @@ from subledger.core.errors import ErrorCode, SubledgerError
 if TYPE_CHECKING:
     from subledger.storage.protected import ProtectedStore
 
-__all__ = ["Charge", "charge_quota", "record_report_id", "recorded_report_id"]
+__all__ = ["Charge", "Charged", "charge_quota", "record_report_id", "recorded_report_id"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +23,14 @@ class Charge:
     scorer_hash: str
 
 
+@dataclass(frozen=True, slots=True)
+class Charged:
+    """The quota row just written, and how many came before it on this holdout."""
+
+    seq: int
+    n_prior: int
+
+
 def recorded_report_id(store: "ProtectedStore", charge: Charge) -> str | None:
     with closing(store.connect()) as db:
         row = db.execute(
@@ -34,7 +42,7 @@ def recorded_report_id(store: "ProtectedStore", charge: Charge) -> str | None:
     return None if row is None else str(row[0])
 
 
-def charge_quota(store: "ProtectedStore", charge: Charge, ts: str) -> int:
+def charge_quota(store: "ProtectedStore", charge: Charge, ts: str) -> Charged:
     """Check the quota and insert the row in one transaction, before the holdout is read."""
     quota = store.controls().holdout_eval_quota
     with closing(store.connect()) as db:
@@ -64,7 +72,7 @@ def charge_quota(store: "ProtectedStore", charge: Charge, ts: str) -> int:
         db.execute("COMMIT")
     if seq is None:  # pragma: no cover - SQLite always returns the rowid of an insert
         raise SubledgerError(ErrorCode.E_INTERNAL, "The quota row was not written.")
-    return seq
+    return Charged(seq=seq, n_prior=int(used))
 
 
 def record_report_id(store: "ProtectedStore", seq: int, report_id: str) -> None:

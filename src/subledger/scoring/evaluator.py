@@ -166,7 +166,7 @@ def _predict(
 
 
 def _score(
-    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str
+    inputs: _Inputs, rows: "list[HoldoutRow]", generated_at: str, n_prior: int
 ) -> tuple[Report, list[dict[str, JsonValue]]]:
     """Return the report and the per-row predictions, which stay in the protected store."""
     shape, frozen = inputs.shape, inputs.frozen
@@ -228,6 +228,7 @@ def _score(
             "holdout_hash": inputs.charge.holdout_hash,
             "sampling_unit": "payee_key",
             "n_units": n_units,
+            "n_prior_evaluations": n_prior,
             "candidate": candidate,
             "baselines": baselines,
             "increment": increment(
@@ -354,10 +355,10 @@ def eval_run(
         train_keys=_train_payee_keys(record.run_dir, shape.payee_field),
     )
     now = utc_now_iso(clock or (lambda: datetime.now(UTC)))
-    seq = charge_quota(store, charge, now)
+    charged = charge_quota(store, charge, now)
     try:
         rows = sorted(store.holdout_read(task), key=lambda row: row.row_id)
-        report, per_row = _score(inputs, rows, now)
+        report, per_row = _score(inputs, rows, now, charged.n_prior)
     except SubledgerError:
         raise  # a typed error has a message with no row text
     except Exception:  # noqa: BLE001 - an error after the read must not carry row text out
@@ -365,7 +366,7 @@ def eval_run(
         raise SubledgerError(
             ErrorCode.E_INTERNAL, "Scoring failed after the holdout was read."
         ) from None
-    record_report_id(store, seq, report.report_id)
+    record_report_id(store, charged.seq, report.report_id)
     store.holdout_write_predictions(task, run_id, per_row)
     record_receipt(project, report, write_report(record.run_dir, report))
     return _outcome(report)
