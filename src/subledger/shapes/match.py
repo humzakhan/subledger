@@ -29,6 +29,7 @@ __all__ = [
     "RESERVED_PROPERTIES",
     "match_units",
     "schema_issues",
+    "unit_value",
     "validate_config",
 ]
 
@@ -122,6 +123,19 @@ def _value_key(value: JsonValue) -> bytes:
     return canonical_json(value)
 
 
+def unit_value(
+    record: Mapping[str, JsonValue], unit_fields: Sequence[str]
+) -> tuple[bytes, ...] | None:
+    """What a record's `unit_fields` are compared by: equal values put records in one unit.
+
+    Money drops its sign (ADR-027). None when `unit_fields` is empty or the record lacks one.
+    """
+    values = [record.get(name) for name in unit_fields]
+    if not values or any(value is None for value in values):
+        return None
+    return tuple(_value_key(value) for value in values)
+
+
 def _invalid(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
 
@@ -161,10 +175,9 @@ def match_units(
             join(link[0], record_id)
     seen: dict[tuple[bytes, ...], str] = {}
     for record in records:
-        values = [record.get(name) for name in unit_fields]
-        if not values or any(value is None for value in values):
+        key = unit_value(record, unit_fields)
+        if key is None:
             continue
-        key = tuple(_value_key(value) for value in values)
         record_id = str(record["record_id"])
         join(record_id, seen.setdefault(key, record_id))
     units: dict[str, list[str]] = {}

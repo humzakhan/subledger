@@ -10,7 +10,7 @@ from pydantic import JsonValue
 
 from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.shapes.enums import Shape
-from subledger.shapes.match import match_units
+from subledger.shapes.match import match_units, unit_value
 from subledger.shapes.registry import get_descriptor, require_implemented
 from subledger.taskspec.loader import load_task_file, validate_task_file
 
@@ -118,3 +118,10 @@ def test_req_004_27_units() -> None:
     with pytest.raises(SubledgerError) as unknown:
         match_units([_record("A", 1)], [["A", "Z"]], ["amount"])
     assert unknown.value.code is ErrorCode.E_VALIDATION
+
+    # `unit_value` is that comparison, for a caller that counts distinct values (SPEC-007).
+    assert unit_value(_record("A", -500), ["amount"]) == unit_value(_record("B", 500), ["amount"])
+    assert unit_value(_record("C", 500, "EUR"), ["amount"]) != unit_value(
+        _record("B", 500), ["amount"]
+    )
+    assert unit_value({"record_id": "A"}, ["amount"]) is None
