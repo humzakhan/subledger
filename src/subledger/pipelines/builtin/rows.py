@@ -29,8 +29,8 @@ BLOCKS: Final = (
         BlockDescriptor(
             name="rows.select",
             version=1,
-            summary="The visible train and dev rows of the named datasets.",
-            shapes=[Shape.CLASSIFY],
+            summary="The visible train and dev rows or cases of the named datasets.",
+            shapes=[Shape.CLASSIFY, Shape.MATCH],
             inputs={},
             outputs={"rows": ROWS},
             config_model=SelectConfig,

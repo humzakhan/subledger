@@ -20,6 +20,12 @@ from subledger.backends.local_cpu.featurizer import (
     row_text,
     tokenize,
 )
+from subledger.backends.local_cpu.match_baselines import (
+    BASELINE_FILES,
+    LinksPredictor,
+    load_links_predictor,
+)
+from subledger.backends.local_cpu.pair_model import PAIR_MODEL_FILE, PairModel, PairModelFile
 from subledger.backends.local_cpu.train import FEATURIZER_FILE, WEIGHTS_FILE, FeaturizerFile
 from subledger.core import ErrorCode, JsonValue, SubledgerError
 
@@ -40,6 +46,8 @@ MODEL_FILES: Final[dict[str, tuple[str, ...]]] = {
     "keyword_rules": ("rules.json",),
     "payee_lookup": ("payee.json",),
     "tfidf_logreg": (WEIGHTS_FILE, FEATURIZER_FILE),
+    "pair_logreg": (PAIR_MODEL_FILE,),
+    **{method: (name,) for method, name in BASELINE_FILES.items()},
 }
 
 
@@ -152,11 +160,17 @@ def load_model(artifact_dir: Path, method: str) -> Model:
         safetensors = importlib.import_module("safetensors.numpy")
         tensors = safetensors.load_file(artifact_dir / WEIGHTS_FILE)
         return _Tfidf(data, tensors["coef"], tensors["intercept"], tensors["idf"])
+    if method == "pair_logreg":
+        return PairModel(_read(artifact_dir / PAIR_MODEL_FILE, PairModelFile))
     raise SubledgerError(ErrorCode.E_VALIDATION, "Unknown method in the artifact.")
 
 
-def load_local_predictor(artifact_dir: Path, manifest: ArtifactManifest) -> LocalPredictor:
+def load_local_predictor(
+    artifact_dir: Path, manifest: ArtifactManifest
+) -> LocalPredictor | LinksPredictor:
     """Build the predictor for a verified artifact directory."""
+    if manifest.method in BASELINE_FILES:
+        return load_links_predictor(artifact_dir, manifest)
     listed = {entry.path for entry in manifest.files}
     if not set(MODEL_FILES.get(manifest.method, ())) <= listed:
         raise SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch")

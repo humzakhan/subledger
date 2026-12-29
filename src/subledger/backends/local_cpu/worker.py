@@ -20,6 +20,7 @@ from subledger.backends.base import (
     JobSpec,
     resolve_output_dir,
 )
+from subledger.backends.links import parse_link_output
 from subledger.backends.local_cpu import jobfiles
 from subledger.backends.local_cpu.baselines import (
     TrainRow,
@@ -27,8 +28,21 @@ from subledger.backends.local_cpu.baselines import (
     build_majority,
     build_payee_lookup,
 )
-from subledger.backends.local_cpu.params import Settings, load_settings
-from subledger.backends.local_cpu.predictor import MODEL_FILES, load_model
+from subledger.backends.local_cpu.match_baselines import BASELINE_FILES, write_baseline
+from subledger.backends.local_cpu.match_eval import link_case, link_decision, read_case_rows
+from subledger.backends.local_cpu.matching import MatchFields, case_records
+from subledger.backends.local_cpu.pair_model import fit_pair_logreg
+from subledger.backends.local_cpu.params import (
+    Params,
+    Settings,
+    load_match_params,
+    load_settings,
+)
+from subledger.backends.local_cpu.predictor import (
+    MODEL_FILES,
+    load_local_predictor,
+    load_model,
+)
 from subledger.backends.local_cpu.train import TfidfParams, fit_tfidf
 from subledger.backends.predictions import (
     DEV_PREDICTIONS_FILE,
@@ -71,6 +85,8 @@ def _train(project_root: Path, spec: JobSpec, directory: Path) -> jobfiles.Done:
     inputs = ((spec.train_path, spec.train_sha256), (spec.dev_path, spec.dev_sha256))
     if any(sha256_file(project_root / path) != expected for path, expected in inputs):
         return jobfiles.Done(state="failed", message="dataset_hash_mismatch")
+    if spec.method in BASELINE_FILES:
+        return _link_baseline(project_root, spec, directory)
     settings = load_settings(spec)
     label_field = settings.params.label_field
     train = read_rows(project_root / spec.train_path, label_field, settings.labels)
@@ -78,6 +94,8 @@ def _train(project_root: Path, spec: JobSpec, directory: Path) -> jobfiles.Done:
     if not train:
         return jobfiles.Done(state="failed", message="empty_train_file")
     jobfiles.append_log(directory, f"rows n_train={len(train)} n_dev={len(dev)}")
+    if spec.method == "pair_logreg" and len({row.label for row in train}) < len(settings.labels):
+        return jobfiles.Done(state="failed", message="one_class_train")
     out_dir = resolve_output_dir(project_root, spec.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     _fit(spec, settings, [(row.inputs, row.label) for row in train], out_dir)
@@ -131,6 +149,10 @@ def _write_manifest(
 
 def _fit(spec: JobSpec, settings: Settings, rows: list[TrainRow], out_dir: Path) -> None:
     params = settings.params
+    if spec.method == "pair_logreg":
+        fit_pair_logreg(rows, out_dir, spec.seed)
+        return
+    assert isinstance(params, Params)  # noqa: S101 - every other method is a Classify method
     if spec.method == "tfidf_logreg":
         tfidf = TfidfParams(
             params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter
@@ -146,6 +168,73 @@ def _fit(spec: JobSpec, settings: Settings, rows: list[TrainRow], out_dir: Path)
     atomic_write_bytes(
         out_dir / MODEL_FILES[spec.method][0], canonical_json(content.model_dump(mode="json"))
     )
+
+
+def _listed(out_dir: Path, name: str) -> ArtifactFile:
+    path = out_dir / name
+    return ArtifactFile(path=name, sha256=sha256_file(path), bytes=path.stat().st_size)
+
+
+def _link_baseline(project_root: Path, spec: JobSpec, directory: Path) -> jobfiles.Done:
+    """Write `no_link` or `exact_rule` and fit its threshold on the dev cases."""
+    params = load_match_params(spec)
+    fields = MatchFields(
+        amount_field=params.amount_field,
+        date_field=params.date_field,
+        text_fields=params.text_fields.split(","),
+    )
+    unit_fields = params.unit_fields.split(",")
+    train = read_case_rows(project_root / spec.train_path)
+    dev = read_case_rows(project_root / spec.dev_path)
+    jobfiles.append_log(directory, f"cases n_train={len(train)} n_dev={len(dev)}")
+    out_dir = resolve_output_dir(project_root, spec.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    write_baseline(spec.method, fields, out_dir)
+    manifest = ArtifactManifest(
+        format_version=1,
+        files=[_listed(out_dir, BASELINE_FILES[spec.method])],
+        base_model=spec.base_model,
+        method=spec.method,
+        adapter_format="json",
+        predictor=spec.backend,
+        library_versions={"python": platform.python_version()},
+        seeds={"seed": spec.seed},
+        label_field="links",
+        labels=[],
+        trained_on={"dataset_hash": spec.dataset_hash, "n_train": len(train), "n_dev": len(dev)},
+        output_kind="links",
+    )
+    outputs = load_local_predictor(out_dir, manifest).predict([row.inputs for row in dev])
+    scored = [
+        (
+            link_case(row.row_id, row.inputs, row.links, unit_fields),
+            parse_link_output(output, [str(r["record_id"]) for r in case_records(row.inputs)]),
+        )
+        for row, output in zip(dev, outputs, strict=True)
+    ]
+    decision = link_decision(scored, params.max_accepted_error)
+    # The job runner takes no artifact without dev predictions. Here the "label" of a case is
+    # the whole output of the predictor, and the confidence is that of its weakest link.
+    write_dev_predictions(
+        out_dir / DEV_PREDICTIONS_FILE,
+        [
+            DevPrediction(
+                row.row_id,
+                canonical_json(output).decode(),
+                min(parsed.confidences, default=0.0),
+            )
+            for row, output, (_, parsed) in zip(dev, outputs, scored, strict=True)
+        ],
+    )
+    counts = {"dev_correct": decision.dev_accepted - decision.dev_errors}
+    manifest = manifest.model_copy(
+        update={
+            "files": [*manifest.files, _listed(out_dir, DEV_PREDICTIONS_FILE)],
+            "trained_on": {**manifest.trained_on, **counts},
+        }
+    )
+    atomic_write_bytes(out_dir / MANIFEST_FILE, canonical_json(manifest.model_dump(mode="json")))
+    return jobfiles.Done(state="succeeded", decision=decision)
 
 
 if __name__ == "__main__":

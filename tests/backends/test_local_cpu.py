@@ -20,12 +20,14 @@ from subledger.backends import (
     JobSpec,
     job_spec_id,
     load_backend,
+    load_predictor,
     read_dev_predictions,
     verify_manifest,
 )
 from subledger.backends import local_cpu as local_cpu_module
 from subledger.backends.base import wait_for_job
 from subledger.backends.conformance import WORKER_GROUP
+from subledger.backends.local_cpu.matching import FEATURES
 from subledger.backends.proc import spawn_detached, terminate_tree
 from subledger.core import ErrorCode, SubledgerError, sha256_file
 
@@ -238,6 +240,62 @@ def test_req_009_13_no_pickle_in_artifacts(bench, sklearn_extra) -> None:
         "text_fields",
         "classes",
     }
+
+
+def _write_pairs(inputs: Path) -> None:
+    """Replace the split pair with synthetic pair rows of both answers."""
+    for name in ("train", "dev"):
+        rows: list[dict[str, str]] = []
+        for i in range(8):
+            yes = i % 2 == 0
+            features = dict.fromkeys(FEATURES, 1) | {"gap_days": 0 if yes else 3 + i}
+            row_input = {"query": "a", "document": "b", "features": features}
+            rows.append(
+                {
+                    "row_id": f"{name}-{i}",
+                    "input_json": json.dumps(row_input),
+                    "label_json": json.dumps({"match": "yes" if yes else "no"}),
+                }
+            )
+        pq.write_table(pa.Table.from_pylist(rows), inputs / f"{name}.parquet")
+
+
+def test_req_009_13_pair_logreg_artifact_is_plain_json(new_bench, sklearn_extra) -> None:
+    """REQ-009-13: no pickle, joblib or npy in an artifact. The `pair_logreg` model is JSON, has
+    the same bytes for the same seed, and is refused once edited."""
+    params = {
+        "text_fields": "query,document",
+        "label_field": "match",
+        "labels_json": '["yes","no"]',
+        "max_accepted_error": "0.1",
+    }
+    made: list[Path] = []
+    for name in ("first", "second"):
+        bench = new_bench(name)
+        _write_pairs(bench.root / "inputs")
+        backend = load_backend("local-cpu", project_root=bench.root)
+        handle = backend.submit(bench.spec("pair_logreg").model_copy(update={"params": params}))
+        status = wait_for_job(backend, handle, timeout_s=120, poll_s=0.05)
+        assert status.state == "succeeded", status.message
+        dest = bench.root / "artifacts" / "pair_logreg"
+        backend.fetch_artifacts(handle, dest)
+        made.append(dest)
+    one, two = made
+    assert {path.name for path in one.iterdir()} == {
+        "pair_logreg.json",
+        "manifest.json",
+        *COMMON_FILES,
+    }
+    for file in ("pair_logreg.json", "manifest.json"):
+        assert (one / file).read_bytes() == (two / file).read_bytes()
+    model = json.loads((one / "pair_logreg.json").read_bytes())
+    assert load_predictor(one)
+
+    model["intercept"] += 1.0
+    (one / "pair_logreg.json").write_text(json.dumps(model), "utf-8")
+    with pytest.raises(SubledgerError) as caught:
+        load_predictor(one)
+    assert caught.value.message == "artifact_hash_mismatch"
 
 
 def test_req_009_17_cancel_ends_process_group(bench, tmp_path, sklearn_extra) -> None:

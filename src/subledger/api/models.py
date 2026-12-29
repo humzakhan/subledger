@@ -25,6 +25,8 @@ __all__ = [
     "EvalReportRequest",
     "EvalRunRequest",
     "JsonSchemaDocument",
+    "MatchPredictItem",
+    "MatchPredictResult",
     "ModelPromoteRequest",
     "PipelineCheckResult",
     "PipelineRequest",
@@ -194,6 +196,21 @@ class PredictSummary(BaseModel):
     result_ref: str
 
 
+class MatchPredictItem(BaseModel):
+    """One case of a Match task (SPEC-015 section 1.7). Each link is a pair of record IDs."""
+
+    case_id: str
+    links: list[tuple[str, str]]  # accepted
+    review: list[tuple[str, str]]  # for a person to decide
+    needs_review: bool
+
+
+class MatchPredictResult(BaseModel):
+    run_id: str
+    rung: str
+    items: list[MatchPredictItem]
+
+
 class ReportRef(BaseModel):
     report_id: str
     run_id: str
@@ -208,7 +225,7 @@ class EvalOutput(RootModel[Report | ReportRef]):
     """The `data` of `eval.run`: `ReportRef` for a `local_only` task."""
 
 
-class PredictOutput(RootModel[PredictSummary | PredictResult]):
+class PredictOutput(RootModel[PredictSummary | PredictResult | MatchPredictResult]):
     """The `data` of `predict.run`: `PredictSummary` for a `local_only` task."""
 
 
