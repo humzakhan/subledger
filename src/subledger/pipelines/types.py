@@ -214,7 +214,8 @@ class BlockContext:
     train: TrainJob
     shape: Shape = Shape.CLASSIFY
     unit_fields: tuple[str, ...] = ()  # of a Match task
-    plugin_inputs: bool = False  # a plugin block made one of the inputs of this step
+    # of a freeze step: a plugin block is upstream of its threshold or its comparators
+    plugin_inputs: bool = False
 
 
 class Package(Protocol):

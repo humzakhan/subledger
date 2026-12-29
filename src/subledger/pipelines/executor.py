@@ -118,6 +118,27 @@ def _uses(step: CheckedStep) -> str:
     return f"{step.block.descriptor.name}@{step.block.descriptor.version}"
 
 
+def _judged_by_plugin(pipeline: Pipeline, freeze: CheckedStep) -> bool:
+    """True when a plugin block is anywhere upstream of the threshold or the comparators.
+
+    The walk does not go into the chain's own `output`: a plugin that only the candidate model
+    needs does not change what the gate judges the candidate by.
+    """
+    steps = {step.name: step for step in pipeline.steps}
+    candidate = freeze.inputs.get("output")
+    todo = [ref for port, ref in freeze.inputs.items() if port != "output"]
+    seen: set[str] = set()
+    while todo:
+        name, _port = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        if steps[name].block.package is not None:
+            return True
+        todo += [ref for ref in steps[name].inputs.values() if ref != candidate]
+    return False
+
+
 def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockContext:
     source = step.block.descriptor.phase == "source"
     unit_fields = setup.shape_config.get("unit_fields")
@@ -133,11 +154,7 @@ def _context(pipeline: Pipeline, setup: RunSetup, step: CheckedStep) -> BlockCon
         train=setup.train,
         shape=setup.shape,
         unit_fields=tuple(map(str, unit_fields)) if isinstance(unit_fields, list) else (),
-        plugin_inputs=any(
-            other.block.package is not None
-            for other in pipeline.steps
-            if other.name in {name for name, _ in step.inputs.values()}
-        ),
+        plugin_inputs=step.block.descriptor.phase == "freeze" and _judged_by_plugin(pipeline, step),
     )
 
 
