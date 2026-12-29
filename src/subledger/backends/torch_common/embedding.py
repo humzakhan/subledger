@@ -189,7 +189,7 @@ class _NeighboursClassifier:
             or not set(labels) <= set(config.classes)
         ):
             raise SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch")
-        self._vectors = vectors
+        self._vectors = vectors.astype(load_ml("numpy").float64)  # once, not for every query
         self._labels = labels
         self._k = k
         self._config = config

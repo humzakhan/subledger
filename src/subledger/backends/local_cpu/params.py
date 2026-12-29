@@ -43,8 +43,8 @@ class Params(BaseModel):
     @model_validator(mode="after")
     def _char_range(self) -> Self:
         low, high = self.char_ngram_min, self.char_ngram_max
-        if low and not _SHORTEST_PIECE <= low <= high:
-            msg = "char_ngram_min is 0 or 2 to char_ngram_max"
+        if (low or high) and not _SHORTEST_PIECE <= low <= high:
+            msg = "char_ngram_min and char_ngram_max are both 0, or 2 <= min <= max"
             raise ValueError(msg)
         return self
 

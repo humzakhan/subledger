@@ -343,6 +343,9 @@ def prepare_run(request: RunStartRequest) -> Prepared:
                 }
             )
         )
+        if second.models[0].method in COMPARATORS:
+            message = "--blend-rung is a model, not a baseline."
+            raise SubledgerError(ErrorCode.E_VALIDATION, message)
         backends = {**second.backends, **backends}
         steps.append(replace(second.models[0], folder=BLEND_SECOND))
     return Prepared(

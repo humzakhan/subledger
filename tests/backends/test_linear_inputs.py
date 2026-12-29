@@ -9,6 +9,7 @@ from typing import cast
 
 import duckdb
 import pytest
+from pydantic import ValidationError
 
 from subledger.api.input_fields import check_input_fields
 from subledger.backends import JobSpec, load_backend, read_dev_predictions
@@ -21,6 +22,7 @@ from subledger.backends.local_cpu.featurizer import (
     row_tokens,
     tokenize,
 )
+from subledger.backends.local_cpu.params import Params
 from subledger.backends.local_cpu.predictor import load_model
 from subledger.backends.local_cpu.train import TfidfParams, fit_tfidf
 from subledger.core import (
@@ -240,3 +242,19 @@ def test_req_017_04_marks_cannot_be_imitated() -> None:
             check_input_fields(spec, {key: value})
         assert caught.value.code == ErrorCode.E_VALIDATION
         assert value not in str(caught.value)
+
+
+@pytest.mark.parametrize(("low", "high"), [(0, 5), (3, 0), (5, 3), (1, 3)])
+def test_req_017_01_half_a_character_range_is_refused(low: int, high: int) -> None:
+    """A range with one end must not train as if it was never given."""
+    given = {
+        "text_fields": "text",
+        "label_field": "label",
+        "labels_json": '["a","b"]',
+        "payee_field": "text",
+        "max_accepted_error": "0.05",
+        "char_ngram_min": low,
+        "char_ngram_max": high,
+    }
+    with pytest.raises(ValidationError):
+        Params.model_validate(given)

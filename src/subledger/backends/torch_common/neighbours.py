@@ -29,8 +29,12 @@ def vote(
     """
     np = load_ml("numpy")
     # In row-ID order first: the input order then changes neither a tie nor a rounding.
-    order = sorted(range(len(labels)), key=lambda index: row_ids[index])
-    similarity = np.asarray(vectors, dtype=np.float64)[order] @ np.asarray(query, dtype=np.float64)
+    table = np.asarray(vectors, dtype=np.float64)
+    order: Sequence[int] = range(len(labels))
+    if not isinstance(row_ids, range):  # a range is in order: no sort and no copy per query
+        order = sorted(order, key=lambda index: row_ids[index])
+        table = table[order]
+    similarity = table @ np.asarray(query, dtype=np.float64)
     similarity = np.maximum(similarity, 0.0)
     nearest = np.argsort(-similarity, kind="stable")[:k]
     votes: dict[str, list[float]] = {}
