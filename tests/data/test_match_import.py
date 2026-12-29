@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from subledger.core.errors import ErrorCode, SubledgerError
@@ -138,11 +140,18 @@ def test_req_006_29_rows_are_cases(tmp_path: Path) -> None:
             (r.row_id, r.input, r.label) for r in found.records
         ]
 
-    # The mapping covers the record properties only: the label column is never an input.
-    leak = ImportMapping.model_validate({"inputs": {"description": "link_id"}, "labels": {}})
-    with pytest.raises(SubledgerError) as refused:
-        validate_source(spec, read_source(tmp_path / "a.csv"), leak)
-    assert "mapping_target_leak" in refused.value.message
+    # The mapping covers the record properties only: an ID column is never an input.
+    money = {"amount_column": "amount", "currency_column": "record_id"}
+    for inputs in (
+        {"description": "case_id"},
+        {"description": "record_id"},
+        {"description": "link_id"},
+        {"amount": money},
+    ):
+        leak = ImportMapping.model_validate({"inputs": inputs, "labels": {}})
+        with pytest.raises(SubledgerError) as refused:
+            validate_source(spec, read_source(tmp_path / "a.csv"), leak)
+        assert "mapping_target_leak" in refused.value.message, inputs
 
 
 def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
@@ -172,13 +181,20 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
         # Another spelling of `none` is not the word, and not a link either.
         ([line("g", "g1", "None"), line("g", "g2", "None")], 0, "link_invalid", "link_id"),
         ([line("h", "h1", " NONE ")], 0, "link_invalid", "link_id"),
+        # An ID is never trimmed: a blank one is no ID, a padded one is refused.
+        ([line("i", "i1", " "), line("i", "i2", " ")], 0, "unreviewed", "link_id"),
+        ([line("j", "j1", "J1 "), line("j", "j2", "J1 ")], 0, "link_invalid", "link_id"),
+        ([line("k", "k1", "none ")], 0, "link_invalid", "link_id"),
+        ([line("o", "o1 ", "none")], 0, "schema_invalid", "record_id"),
+        ([line("q", " ", "none")], 0, "schema_invalid", "record_id"),
     ]
-    # A line with no `case_id` refuses the whole file: its case would be incomplete.
-    with pytest.raises(SubledgerError) as refused:
-        _carve(project, [*_history(), line("", "z1", "none")])
-    assert refused.value.code is ErrorCode.E_VALIDATION
-    assert mark not in refused.value.message
-    assert "987654" not in refused.value.message
+    # A line with no usable `case_id` refuses the whole file: its case would be incomplete.
+    for case_id in ("", " ", "c01 ", " c01"):
+        with pytest.raises(SubledgerError) as refused:
+            _carve(project, [*_history(), line(case_id, "z1", "none")])
+        assert refused.value.code is ErrorCode.E_VALIDATION, case_id
+        assert mark not in refused.value.message
+        assert "987654" not in refused.value.message
 
     lines = _history()
     expected: list[tuple[int, str, str]] = []
@@ -189,7 +205,7 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
     outcome = _carve(project, lines)
     result = outcome.data
     assert result is not None
-    assert (result.n_source_rows, result.n_accepted, result.n_quarantined) == (len(lines), 10, 13)
+    assert (result.n_source_rows, result.n_accepted, result.n_quarantined) == (len(lines), 10, 18)
     assert set(_visible(project, result.ds_id)) <= {f"c{n:02d}" for n in range(1, 11)}
     folder = project.paths().dataset_dir(TASK, result.ds_id)
     table = read_parquet((folder / "quarantine.parquet").read_bytes())
@@ -199,6 +215,31 @@ def test_req_006_30_bad_case_is_quarantined_whole(tmp_path: Path) -> None:
     said = f"{rejected}{outcome.warnings}{(folder / 'manifest.json').read_text(encoding='utf-8')}"
     assert mark not in said
     assert "987654" not in said
+
+    # A Parquet NaN is no `link_id`, so two of them are not a link.
+    spec = load_task_file(project.paths().task_dir(TASK) / "task.yaml")
+    two = [_line("n", "n1", "", "2026-01-05"), _line("n", "n2", "", "2026-01-05")]
+    columns: dict[str, list[object]] = {name: [row[name] for row in two] for name in two[0]}
+    columns["link_id"] = [float("nan"), float("nan")]
+    pq.write_table(pa.table(columns), tmp_path / "nan.parquet")
+    found = validate_source(spec, read_source(tmp_path / "nan.parquet"), None)
+    assert [(q.source_row, q.reason_code, q.field) for q in found.quarantine] == [
+        (1, "unreviewed", "link_id")
+    ]
+
+    # A value that no row can hold names its own line, not the first line of its case.
+    properties = spec.input_schema["properties"]
+    assert isinstance(properties, dict)
+    with_path = {**spec.input_schema, "properties": {**properties, "file_path": {"type": "string"}}}
+    two = [
+        {**_line("v", "v1", "none", "2026-01-05"), "file_path": "docs/a.pdf"},
+        {**_line("v", "v2", "none", "2026-01-05"), "file_path": "/srv/b.pdf"},
+    ]
+    table = read_source(write_csv(tmp_path / "path.csv", two))
+    found = validate_source(spec.model_copy(update={"input_schema": with_path}), table, None)
+    assert [(q.source_row, q.reason_code, q.field) for q in found.quarantine] == [
+        (2, "schema_invalid", None)
+    ]
 
 
 def test_req_006_31_latest_record_dates_the_case(tmp_path: Path) -> None:

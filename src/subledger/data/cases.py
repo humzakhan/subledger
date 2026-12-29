@@ -3,11 +3,13 @@
 A case is accepted or quarantined whole. No message and no quarantine line holds a row value.
 """
 
+import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.ids import content_id
 from subledger.core.types import JsonValue
 from subledger.data.dataset import DatasetRecord, Quarantined, make_record
 from subledger.data.importer import (
@@ -18,7 +20,7 @@ from subledger.data.importer import (
     input_reader,
     validate_rows,
 )
-from subledger.data.mapping import check_mapping, default_mapping
+from subledger.data.mapping import check_mapping, default_mapping, source_columns
 from subledger.data.models import ImportMapping
 from subledger.shapes.enums import Shape
 from subledger.shapes.match import LINKS_FIELD, RESERVED_PROPERTIES, match_units
@@ -39,7 +41,7 @@ class CaseCounts:
 
 @dataclass(frozen=True, slots=True)
 class _Line:
-    """One source line of a case. None means that the cell is empty."""
+    """One source line of a case. None means a `record_id` or `link_id` with no value."""
 
     number: int
     case_id: str
@@ -59,7 +61,25 @@ class _Fault:
 
 
 def _cell(value: object) -> str | None:
-    return None if value is None or value == "" else str(value)
+    """The ID in a cell as it is written. None for an empty or blank cell and for a NaN."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    text = str(value)
+    return text if text.strip() else None
+
+
+def _padded(text: str) -> bool:
+    """An ID is never trimmed, so one with a space at either end is refused."""
+    return text != text.strip()
+
+
+def _storable(input_obj: dict[str, JsonValue]) -> bool:
+    """False for a NaN or an absolute path under a path key: a row cannot hold them."""
+    try:
+        content_id("in", input_obj)
+    except SubledgerError:
+        return False
+    return True
 
 
 def _records(input_obj: dict[str, JsonValue]) -> list[dict[str, JsonValue]]:
@@ -117,10 +137,14 @@ def _mapping_of(
     if missing:
         message = f"Missing columns: {', '.join(missing)}."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
-    # `link_id` is the label: naming it here refuses a mapping that reads it as an input.
-    with_label = chosen.model_copy(update={"labels": {LINKS_FIELD: _LINK}})
-    unmapped = check_mapping(with_label, spec.input_schema, table.columns)
-    return chosen, [column for column in unmapped if column not in (_CASE, _RECORD)]
+    unmapped = check_mapping(chosen, spec.input_schema, table.columns)
+    used = {column for source in chosen.inputs.values() for column in source_columns(source)}
+    leaked = [name for name in RESERVED_PROPERTIES if name in used]
+    if leaked:
+        # They group and label the cases: none of them is a record property.
+        message = f"mapping_target_leak: mapped as an input: {', '.join(leaked)}."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
+    return chosen, [column for column in unmapped if column not in RESERVED_PROPERTIES]
 
 
 def _shared(uses: Iterable[tuple[str | None, str]]) -> frozenset[str]:
@@ -144,6 +168,8 @@ def _faults(
             found.append(_Fault(line.number, 0, "schema_invalid", _RECORD))
         if line.read.reason is not None:
             found.append(_Fault(line.number, 1, line.read.reason, line.read.field))
+        elif not _storable(line.read.input):
+            found.append(_Fault(line.number, 1, "schema_invalid", None))
         if line.link_id is None:
             found.append(_Fault(line.number, 2, "unreviewed", _LINK))
         if line.record_id is not None:
@@ -151,7 +177,8 @@ def _faults(
                 found.append(_Fault(line.number, 3, "record_id_repeated", _RECORD))
             seen.add(line.record_id)
         if line.link_id not in (None, _NO_MATCH) and (
-            line.link_id.strip().lower() == _NO_MATCH  # `none` misspelt, not a link
+            _padded(line.link_id)
+            or line.link_id.lower() == _NO_MATCH  # `none` misspelt, not a link
             or sizes[line.link_id] != _PAIR
             or line.link_id in shared_links
         ):
@@ -179,14 +206,20 @@ def _case_row(spec: TaskSpec, case_id: str, lines: Sequence[_Line]) -> DatasetRe
 
 
 def _read_lines(table: SourceTable, read: Callable[[dict[str, object]], LineInput]) -> list[_Line]:
-    """The lines of the file. An empty `case_id` refuses the file: a case would be incomplete."""
+    """The lines of the file.
+
+    A `case_id` that is empty, blank or padded refuses the file: a case would be incomplete.
+    """
     lines: list[_Line] = []
     for number, row in enumerate(table.rows, start=1):
         case_id = _cell(row[_CASE])
-        if case_id is None:
-            message = f"case_id is empty on data row {number}."
+        if case_id is None or _padded(case_id):
+            message = f"case_id is empty, blank or padded on data row {number}."
             raise SubledgerError(ErrorCode.E_VALIDATION, message)
-        lines.append(_Line(number, case_id, _cell(row[_RECORD]), _cell(row[_LINK]), read(row)))
+        record_id = _cell(row[_RECORD])
+        if record_id is not None and _padded(record_id):
+            record_id = None
+        lines.append(_Line(number, case_id, record_id, _cell(row[_LINK]), read(row)))
     return lines
 
 
@@ -205,14 +238,11 @@ def validate_cases(spec: TaskSpec, table: SourceTable, mapping: ImportMapping | 
     quarantine: list[Quarantined] = []
     for case_id, members in sorted(cases.items()):
         faults = _faults(members, shared_records, shared_links)
-        if not faults:
-            try:
-                records.append(_case_row(spec, case_id, members))
-                continue
-            except SubledgerError:  # a NaN or an absolute path under a path key
-                faults = [_Fault(members[0].number, 0, "schema_invalid", None)]
-        first = min(faults)
-        quarantine.append(Quarantined(first.number, first.reason, first.field))
+        if faults:
+            first = min(faults)
+            quarantine.append(Quarantined(first.number, first.reason, first.field))
+        else:
+            records.append(_case_row(spec, case_id, members))
     quarantine.sort(key=lambda item: item.source_row)
     return Validated(records, quarantine, unmapped, len(table.rows), 0)
 
