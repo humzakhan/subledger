@@ -153,6 +153,8 @@ The core adds the match flag to pairs, from the case's own links, for `fit` and 
 | `train.match_baselines@1` | `rows@1` → `models@1` | `no_link` and `exact_rule` |
 | `fit.threshold@1` | `links@1`, dev `rows@1` → `threshold@1` | Uses `select_link_threshold` |
 
+A record with no amount, currency or date gets no pair, so it stays unlinked. It never stops a run or an evaluation.
+
 Pair features are integers: the date gap in days, the sign of the gap, the number of rival pairs of each record, the rank of
 this pair among them, and shared words of the text fields in thousandths. The text of a record is one line of `name: value` parts in a fixed field order,
 with every line break and run of spaces in a value turned into one space, so a value cannot imitate the reranker's prompt lines.
@@ -160,8 +162,14 @@ with every line break and run of spaces in a value turned into one space, so a v
 **Assignment.** It works in rounds on the pairs that are left. A pair is chosen when it has the highest score of both its
 records. Its margin is its score less the highest rival score of either record, or its score when there is no rival. With a
 margin of at least `min_margin_bp` (basis points, minimum 1) its confidence is its score. With less, the pair and its
-near rivals are proposed at confidence 0, so a person looks. The records of a chosen pair leave the next round. The result does not
+near rivals are proposed at confidence 0, so a person looks. The records of a chosen pair leave the next round. A record held
+by a near tie is not linked in a later round. When `max_per_record` drops a pair as near as one it keeps, the kept pair goes to a person. The result does not
 depend on the order of the input.
+
+Defaults: `window_days` 5, `max_per_record` 10, `min_margin_bp` 500.
+
+**Methods for blocks only.** `local-cpu` also trains `pair_logreg`, `no_link` and `exact_rule`. Only pipeline blocks use them, so
+`capabilities()` does not list them (REQ-009-07) and `run.start` refuses them.
 
 **`exact_rule`.** Pairs from `pairs.exact_amount@1` with `window_days` 5. A pair that is the only pair of both its records
 is proposed at confidence 1. Every other pair is proposed at confidence 0.
@@ -204,7 +212,7 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **REQ-015-15** `[M3 · S-M3-02]` A block registered by a test MUST run between two built-in steps with no change to the core.
 - **REQ-015-20** `[M3 · S-M3-07]` `assign.one_to_one@1` and `exact_rule` MUST give the same links for any order of cases, records and pairs, and MUST abstain on every tie.
 - **REQ-015-21** `[M3 · S-M3-07]` The Match blocks MUST compose into a chain that `eval.run` scores on synthetic data, once with `score.date_gap@1` and once with `train.pair_logreg@1`.
-- **REQ-015-22** `[M3 · S-M3-07]` A pair MUST compare money as integer minor units in one currency, and MUST join two records of one case.
+- **REQ-015-22** `[M3 · S-M3-07]` A pair MUST compare money as integer minor units in one currency, and MUST join two records of one case. A record with a missing amount, currency or date MUST stay unlinked and MUST NOT stop the run or its evaluation.
 - **REQ-015-23** `[M3 · S-M3-07]` `predict run` on a Match task MUST return links with `needs_review`, and only a reference for a `local_only` task.
 - **REQ-015-24** `[M3 · S-M3-07]` `train.pair_reranker@1` MUST replace `train.pair_logreg@1` by a change to one step, and its training pairs MUST come from train cases only.
 - **REQ-015-30** `[M3 · S-M3-03]` `pipeline.run` with `background` MUST return the run ID before the first step ends, and MUST give the same chain as a foreground run.
@@ -232,9 +240,9 @@ names the backend, the base model and the method's own parameters. V9 and V10 ap
 - **AC-015-15** `[REQ-015-15]` `tests/pipelines/test_discovery.py::test_req_015_15_new_block_needs_no_core_change`
 - **AC-015-20** `[REQ-015-20]` `tests/pipelines/test_match_blocks.py::test_req_015_20_order_free_and_abstains`
 - **AC-015-21** `[REQ-015-21]` `tests/pipelines/test_match_run.py::test_req_015_21_match_chain_is_scored`
-- **AC-015-22** `[REQ-015-22]` `tests/pipelines/test_match_blocks.py::test_req_015_22_pairs_compare_money_exactly`
+- **AC-015-22** `[REQ-015-22]` `tests/pipelines/test_match_blocks.py::test_req_015_22_pairs_compare_money_exactly` and `tests/pipelines/test_match_run.py::test_req_015_22_blank_fields_stay_unlinked`
 - **AC-015-23** `[REQ-015-23]` `tests/pipelines/test_match_run.py::test_req_015_23_predict_returns_links`
-- **AC-015-24** `[REQ-015-24]` `tests/pipelines/test_rerank_block.py::test_req_015_24_one_step_swap_and_train_cases_only`
+- **AC-015-24** `[REQ-015-24]` `tests/pipelines/test_rerank_block.py::test_req_015_24_one_step_swap_and_train_cases_only` and `tests/pipelines/test_match_blocks.py::test_req_015_24_record_text_is_one_line`
 - **AC-015-30** `[REQ-015-30]` `tests/pipelines/test_driver.py::test_req_015_30_background_equals_foreground`
 - **AC-015-31** `[REQ-015-31]` `tests/pipelines/test_driver.py::test_req_015_31_cancel_and_lost_driver`
 - **AC-015-32** `[REQ-015-32]` `tests/pipelines/test_driver.py::test_req_015_32_rerun_after_cancel_is_scored`

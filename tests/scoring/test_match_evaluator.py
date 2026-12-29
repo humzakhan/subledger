@@ -1,7 +1,7 @@
 """`eval.run` on Match runs, and the report counts of an evaluation. All data is synthetic."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import duckdb
@@ -13,13 +13,56 @@ from subledger.core.ids import canonical_json
 from subledger.scoring.match_rows import match_dev_metrics
 from subledger.scoring.models import Report, ScoringFailure
 from subledger.scoring.report import report_id_for
+from subledger.storage.records import HoldoutRow
 from tests.scoring.conftest import Bench
 from tests.scoring.match_bench import (
     CASES,
     SERVING,
+    MatchBench,
     build_match_bench,
+    record_id,
     set_output_kind,
 )
+
+
+def _write_dev_cases(path: Path, rows: Sequence[HoldoutRow]) -> None:
+    """Write `dev.parquet` from synthetic case rows."""
+    with duckdb.connect() as db:
+        db.execute("CREATE TABLE dev(row_id VARCHAR, input_json VARCHAR, label_json VARCHAR)")
+        db.executemany(
+            "INSERT INTO dev VALUES (?, ?, ?)",
+            [
+                [row.row_id, canonical_json(row.input).decode(), json.dumps(row.label)]
+                for row in rows
+            ],
+        )
+        db.execute(f"COPY dev TO '{path}' (FORMAT parquet)")
+
+
+def _check_dev_metrics(tmp_path: Path, bench: MatchBench, report: Report) -> None:
+    # The dev metrics of one rung score dev cases with the same functions.
+    dev_path = tmp_path / "dev.parquet"
+    _write_dev_cases(dev_path, bench.rows)
+    dev = match_dev_metrics(
+        "exact_rule",
+        bench.run_dir / "artifacts" / "exact_rule",
+        dev_path,
+        ["amount"],
+        load=lambda directory: bench.predictors[directory.name],
+    )
+    assert (dev.dev_correct, dev.n_dev, dev.threshold) == (CASES // 2, CASES, 0.5)
+    assert dev.metrics == report.baselines[1].metrics
+    assert dev.automation == report.baselines[1].automation
+    set_output_kind(bench.run_dir / "artifacts" / "no_link", "label")
+    with pytest.raises(SubledgerError) as refused:
+        match_dev_metrics(
+            "no_link",
+            bench.run_dir / "artifacts" / "no_link",
+            dev_path,
+            ["amount"],
+            load=lambda directory: bench.predictors[directory.name],
+        )
+    assert refused.value.code is ErrorCode.E_VALIDATION
 
 
 def test_req_007_49_scores_and_refuses_wrong_kind(
@@ -36,7 +79,7 @@ def test_req_007_49_scores_and_refuses_wrong_kind(
     assert report.candidate.rung == report.gate_inputs.candidate == SERVING
     assert [row.rung for row in report.baselines] == ["no_link", "exact_rule"]
     assert report.gate_inputs.comparators == ["no_link", "exact_rule"]
-    assert (report.n_holdout, report.n_units) == (3 * CASES, CASES)  # records, linked units
+    assert (report.n_holdout, report.n_units) == (4 * CASES, CASES)  # records, linked units
     recall = report.candidate.metrics["unit_recall"]
     assert (recall.num, recall.den) == (CASES - 3, CASES)
     assert report.increment.versus == "exact_rule"
@@ -47,6 +90,20 @@ def test_req_007_49_scores_and_refuses_wrong_kind(
     assert report.n_unscored_classes == 0
     assert "rule_is_candidate" not in [warning.code for warning in result.warnings]
     assert bench.evaluations() == [bench.run_id]
+    # The protected file holds each rung's links as its own threshold splits them.
+    links = [[[record_id(i, "a"), record_id(i, "b")]] for i in range(CASES)]
+    assert [
+        (row["accepted"], row["review"])
+        for row in bench.predictions()
+        if row["rung"] == "exact_rule"
+    ] == [(link, []) if i < CASES // 2 else ([], link) for i, link in enumerate(links)]
+
+    # Too few units with a true link: the Match increment is marked as not enough evidence.
+    few = build_match_bench(tmp_path / "few", min_units=CASES + 1)
+    with pytest.raises(ScoringFailure) as short:
+        few.evaluate()
+    assert isinstance(short.value.data, Report)
+    assert not short.value.data.increment.sufficient
 
     # With the rule as the candidate only `no_link` is left to beat, and the report says so.
     ruled = build_match_bench(tmp_path / "rule", serving="exact_rule")
@@ -77,28 +134,7 @@ def test_req_007_49_scores_and_refuses_wrong_kind(
     assert refused.value.code is ErrorCode.E_VALIDATION
     assert classify.evaluations() == []
 
-    # The dev metrics of one rung score dev cases with the same functions.
-    dev_path = tmp_path / "dev.parquet"
-    with duckdb.connect() as db:
-        db.execute("CREATE TABLE dev(row_id VARCHAR, input_json VARCHAR, label_json VARCHAR)")
-        db.executemany(
-            "INSERT INTO dev VALUES (?, ?, ?)",
-            [
-                [row.row_id, canonical_json(row.input).decode(), json.dumps(row.label)]
-                for row in bench.rows
-            ],
-        )
-        db.execute(f"COPY dev TO '{dev_path}' (FORMAT parquet)")
-    dev = match_dev_metrics(
-        "exact_rule",
-        bench.run_dir / "artifacts" / "exact_rule",
-        dev_path,
-        ["amount"],
-        load=lambda directory: bench.predictors[directory.name],
-    )
-    assert (dev.dev_correct, dev.n_dev, dev.threshold) == (CASES // 2, CASES, 0.5)
-    assert dev.metrics == report.baselines[1].metrics
-    assert dev.automation == report.baselines[1].automation
+    _check_dev_metrics(tmp_path, bench, report)
 
 
 def test_req_007_51_report_counts(tmp_path: Path, make_bench: Callable[..., Bench]) -> None:
