@@ -3,6 +3,7 @@
 import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -44,11 +45,13 @@ class _Label(BaseModel):
     links: list[tuple[str, str]]
 
 
-def read_case_rows(path: Path) -> list[CaseRow]:
+def read_case_rows(source: Path | bytes) -> list[CaseRow]:
     """Return the cases of a train or dev file, ordered by `row_id`."""
     parquet = importlib.import_module("pyarrow.parquet")
     records: list[dict[str, str]] = parquet.read_table(
-        path, columns=["row_id", "input_json", "label_json"], use_threads=False
+        BytesIO(source) if isinstance(source, bytes) else source,
+        columns=["row_id", "input_json", "label_json"],
+        use_threads=False,
     ).to_pylist()
     rows: list[CaseRow] = []
     for record in sorted(records, key=lambda item: item["row_id"]):

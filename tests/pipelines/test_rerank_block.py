@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pyarrow.parquet
 import pytest
+import yaml
 
 from subledger.api import pipelines as pipelines_module
 from subledger.backends.base import (
@@ -20,7 +21,7 @@ from subledger.core.ids import canonical_json, sha256_file
 from subledger.storage.project import Project
 from subledger.taskspec.models import TaskSpec
 from tests.cli.conftest import Cli, cli
-from tests.pipelines.test_match_run import example, match_project, run_pipeline
+from tests.pipelines.test_match_run import MATCH_TASK, example, match_project
 from tests.scoring.conftest import write_artifact
 
 __all__ = ["cli"]
@@ -32,6 +33,13 @@ pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 class _Capabilities:
     data_leaves_machine: bool = False
     requires_network: bool = False
+    version: str = "1"
+    hardware: tuple[str, ...] = ("cpu", "mlx", "cuda")  # the fake runs on any machine
+
+
+@dataclass(frozen=True)
+class _Quote:
+    quote_micro_usd: int = 0
 
 
 @dataclass
@@ -42,6 +50,9 @@ class _FakeCuda:
 
     def capabilities(self) -> _Capabilities:
         return _Capabilities()
+
+    def estimate(self, job: JobSpec) -> _Quote:
+        return _Quote()
 
     def train(self, project: Project, job: JobSpec) -> str:
         self.jobs.append(job)
@@ -93,7 +104,25 @@ def test_req_015_24_one_step_swap_and_train_cases_only(
     monkeypatch.setattr(pipelines_module, "run_job", run_job)
     monkeypatch.setattr(pipelines_module, "require_weights", lambda *_: None)
     project = match_project(cli, tmp_path)
-    run_dir = run_pipeline(project, "pipeline-pair-reranker.yaml")
+    path = project.root / "checked.yaml"
+    document = example("pipeline-pair-reranker.yaml", project.dataset_id)
+    path.write_text(yaml.safe_dump(document, sort_keys=False), "utf-8")
+    # Scoring loads the reranker in float32: 2273 MB, above the 2048 MB of the example task.
+    refused = project.run("pipeline", "check", "--file", str(path))
+    [fault] = refused.envelope["errors"]
+    assert (fault["path"], fault["actual"]) == ("/steps/model/uses", "above the memory limit")
+    task = project.root / "tasks" / MATCH_TASK / "task.yaml"
+    text = task.read_text("utf-8")
+    assert text.count("max_memory_mb: 2048") == 1
+    task.write_text(text.replace("max_memory_mb: 2048", "max_memory_mb: 2304"), "utf-8")
+
+    checked = project.run("pipeline", "check", "--file", str(path))
+    assert checked.code == 0, checked.stdout
+    assert not fake.jobs  # a check trains nothing
+    plan_hash = checked.envelope["data"]["plan_hash"]
+    ran = project.run("pipeline", "run", "--file", str(path), "--plan-hash", plan_hash)
+    assert ran.code == 0, ran.stdout
+    run_dir = project.root / "runs" / ran.envelope["data"]["run_id"]
 
     [job] = fake.jobs
     assert (job.method, job.base_model) == ("pair_reranker", "qwen3-reranker-0.6b")
