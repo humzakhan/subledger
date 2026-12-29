@@ -1,4 +1,7 @@
-"""Operations on models."""
+"""Operations on models.
+
+Warnings are redacted by the stricter of the class the run stored and the class of its task.
+"""
 
 from pathlib import Path
 
@@ -7,8 +10,10 @@ from pydantic import BaseModel, ConfigDict
 from subledger.api.context import load_task, open_project, redacted
 from subledger.api.models import ModelPromoteRequest
 from subledger.core.operation import OpResult
+from subledger.core.privacy import PrivacyClass, stricter_policy
 from subledger.scoring.models import ScoringFailure
 from subledger.scoring.promote import champion, promote
+from subledger.storage.runs import RunStore
 
 __all__ = ["ModelChampionRequest", "promote_model", "show_champion"]
 
@@ -27,17 +32,19 @@ def promote_model(request: ModelPromoteRequest) -> OpResult[BaseModel]:
     project = open_project(request.project)
     spec = load_task(project, request.task)
     frozen = project.protected().holdout_state(spec.name).frozen
-    privacy_class = spec.privacy.privacy_class.value if frozen is None else frozen.privacy_class
     try:
         champion = promote(project, spec.name, request.run)
-    except ScoringFailure as failure:
-        if privacy_class != "local_only":
+    except ScoringFailure as failure:  # `promote` found the run before it could fail this way
+        stored = RunStore(project).get(request.run).config
+        now = stricter_policy(spec.privacy, stored).privacy_class
+        carved = None if frozen is None else frozen.privacy_class
+        if carved != "local_only" and now is not PrivacyClass.LOCAL_ONLY:
             raise
         raise ScoringFailure(
             failure.errors,
             None,
             failure.run_id,
-            redacted(failure.warnings, privacy_class),
+            redacted(failure.warnings, PrivacyClass.LOCAL_ONLY),
         ) from None
     return OpResult[BaseModel](data=champion, run_id=request.run)
 

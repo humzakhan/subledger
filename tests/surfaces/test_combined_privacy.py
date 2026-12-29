@@ -110,6 +110,22 @@ def _cli_output(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]
     assert "metrics" not in data
 
 
+def _model_promote(tmp_path: Path, _serve: Serve, capfd: pytest.CaptureFixture[str]) -> None:
+    root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
+
+    def warnings() -> list[dict[str, str]]:
+        capfd.readouterr()
+        command = ["model", "promote", "--task", TASK, "--run", run_id]
+        assert main([*command, "--project", str(root), "--json"]) != 0  # smoke evidence
+        return json.loads(capfd.readouterr().out)["warnings"]
+
+    assert any(warning["message"] != warning["code"] for warning in warnings())
+    _store_class(root, run_id, privacy_class="local_only")
+    closed = warnings()
+    assert closed
+    assert all(warning["message"] == warning["code"] for warning in closed)
+
+
 def _mcp_report(tmp_path: Path, serve: Serve, _capfd: pytest.CaptureFixture[str]) -> None:
     root, run_id = trained_project(tmp_path, "open", "public", _LABELS)
     server = serve("--profile", "research", cwd=root)
@@ -126,6 +142,7 @@ _SURFACES: dict[str, Callable[[Path, Serve, pytest.CaptureFixture[str]], None]] 
     "eval_run": _eval_run,
     "predict": _predict,
     "cli_output": _cli_output,
+    "model_promote": _model_promote,
     "mcp_report_resource": _mcp_report,
 }
 
@@ -134,5 +151,6 @@ _SURFACES: dict[str, Callable[[Path, Serve, pytest.CaptureFixture[str]], None]] 
 def test_req_015_52_each_surface_applies_it(
     surface: str, tmp_path: Path, serve: Serve, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """REQ-015-52: job submission, eval run, predict, CLI output and the MCP report resource."""
+    """REQ-015-52: job submission, eval run, predict, CLI output, with `model promote`, and
+    the MCP report resource."""
     _SURFACES[surface](tmp_path, serve, capfd)
