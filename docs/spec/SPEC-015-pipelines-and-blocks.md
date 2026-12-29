@@ -183,13 +183,14 @@ is proposed at confidence 1. Every other pair is proposed at confidence 0.
 | Operation | CLI | MCP | What it does |
 |---|---|---|---|
 | `pipeline.run` | adds `--background` | adds `background` | Checks the file, creates the run, starts one driver process and returns the run ID at once |
-| `pipeline.show` | as section 1.6 | as section 1.6 | Also `queued`, `running`, `done`, `failed`, `cancelled` or `lost` for the run and each step |
+| `pipeline.show` | as section 1.6 | as section 1.6 | Also `queued`, `running`, `done`, `failed`, `cancelled` or `lost` for the run and each step. A step that the run never reached is `not_run` |
 | `pipeline.cancel` | `pipeline cancel --run RUN` | `pipeline_cancel` | Cancels the current job and starts no later step |
 
 Without `--background` the run stays in the foreground. The driver runs the same executor. The step files are the only
-source of a step's state, and the job record points to them. A driver that stops reporting is `lost`, by the
+source of a step's state. A training job names the run, and the driver has no job record of its own. A driver that stops reporting is `lost`, by the
 rule and the time limit that SPEC-008 uses for a lost worker. A cancelled, failed or lost run cannot be evaluated.
-Running the file again makes a new run that reuses the finished steps.
+Running the file again makes a new run that reuses the finished steps. A background run copies steps only from the runs that its
+shown plan named, so a run that finishes in between changes nothing. The isolation guard lets the agent user start and cancel one.
 
 `pipeline_check` and `pipeline_run` take the pipeline as `file` or as `text`, exactly one of them, so an agent with no file tool can use
 them. The text has the size limit and the reader of a file. Both give the same `plan_hash`. The CLI takes `--file` only.
