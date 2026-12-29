@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from subledger.api import pipelines as pipelines_module
+from subledger.backends import local_cuda, local_mlx
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.pipelines import reuse
 from subledger.pipelines.builtin.train import TfidfConfig
@@ -23,6 +24,7 @@ from subledger.shapes.enums import Shape
 from tests.cli.conftest import Cli
 from tests.pipelines.conftest import TASK, LockedProject, document, write_pipeline
 from tests.pipelines.test_match_run import MATCH_TASK, example, match_project
+from tests.pipelines.test_rerank_block import use_fake_cuda
 
 pytestmark = pytest.mark.xdist_group(WORKER_GROUP)
 
@@ -352,3 +354,32 @@ def test_req_015_12_a_match_step_is_reused(cli: Cli, tmp_path: Path) -> None:
     for copy in (project.root / "runs").glob(f"*/{pairs}"):
         _edit(copy)
     assert _reused(project, _run(project, content)) == ["baselines"]
+
+
+def test_req_015_12_a_changed_gpu_library_reuses_nothing(
+    cli: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """REQ-015-12: A finished step MUST be reused only when every field of its step key is equal
+    (the library versions, with every library that a GPU backend or one of its methods uses)."""
+    needed = {*local_cuda.MODULES, *local_mlx.MODULES}
+    for methods in (local_cuda.METHODS, local_mlx.METHODS):
+        needed |= {library for method in methods.values() for library in method.libraries}
+    assert {name.replace("_", "-") for name in needed} <= set(reuse.LOADED.libraries)
+
+    use_fake_cuda(monkeypatch)
+    project = match_project(cli, tmp_path)
+    content = example("pipeline-pair-reranker.yaml", project.dataset_id)
+    affected = {"model", "scores", "links", "threshold", "chain"}
+    _run(project, content)
+    assert affected <= set(_reused(project, _run(project, content)))
+
+    installed: Callable[[str], str] = reuse._installed  # pyright: ignore[reportPrivateUsage] - stands for an upgrade
+    for library in ("tokenizers", "accelerate", "bitsandbytes"):
+        with monkeypatch.context() as patch:
+            upgraded: Callable[[str], str] = lambda name, new=library: (  # noqa: E731
+                "999" if name == new else installed(name)
+            )
+            patch.setattr(reuse, "_installed", upgraded)
+            patch.setattr(reuse, "LOADED", reuse.code_on_disk())  # as a new process loads it
+            found = set(_reused(project, _run(project, content)))
+        assert not found & affected, library
