@@ -334,7 +334,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-009-12** `[REQ-009-12]` `tests/backends/test_local_cpu.py::test_req_009_12_deterministic_training`
 - **AC-009-13** `[REQ-009-13]` `tests/backends/test_local_cpu.py::test_req_009_13_no_pickle_in_artifacts`
 - **AC-009-14** `[REQ-009-14]` `tests/backends/test_featurizer.py::test_req_009_14_vectors_and_normalisation`
-- **AC-009-15** `[REQ-009-15]` `tests/backends/test_predictor.py::test_req_009_15_predictor_needs_no_sklearn`, `tests/backends/test_predictor.py::test_req_009_15_probabilities_match_after_reload`, `tests/backends/test_predictor.py::test_req_009_15_idf_train_only_and_missing_class`
+- **AC-009-15** `[REQ-009-15]` `tests/backends/test_predictor.py::test_req_009_15_predictor_needs_no_sklearn`, `tests/backends/test_predictor.py::test_req_009_15_probabilities_match_after_reload`, `tests/backends/test_predictor.py::test_req_009_15_idf_train_only_and_missing_class` and `tests/backends/test_blend.py::test_req_009_15_a_joined_artifact_checks_its_siblings`
 - **AC-009-17** `[REQ-009-17]` `tests/backends/test_local_cpu.py::test_req_009_17_cancel_ends_process_group`, `tests/backends/test_local_cpu.py::test_req_009_17_cancel_before_start_stops_the_job`, `tests/backends/test_base.py::test_req_009_17_wait_for_job_cancels_on_timeout`
 - **AC-009-18** `[REQ-009-18]` `tests/backends/test_local_cpu.py::test_req_009_18_worker_death_reported`, `tests/backends/test_local_cpu.py::test_req_009_18_unreadable_job_spec_fails_the_job`
 - **AC-009-19** `[REQ-009-19]` `tests/backends/test_local_cpu.py::test_req_009_19_works_offline`
