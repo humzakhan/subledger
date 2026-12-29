@@ -24,6 +24,7 @@ __all__ = [
     "open_project",
     "project_start",
     "redacted",
+    "require_normal_run",
     "run_of_task",
 ]
 
@@ -95,6 +96,16 @@ def run_of_task(project: Project, task: str, run_id: str) -> RunRecord:
     if record.task != task:
         raise SubledgerError(ErrorCode.E_VALIDATION, "The run does not belong to this task.")
     return record
+
+
+def require_normal_run(record: RunRecord) -> None:
+    """Refuse a run that only holds jobs, such as a replay (REQ-016-05).
+
+    Every operation that scores, promotes or serves a run calls this before any quota charge.
+    """
+    if record.config.get("purpose") not in (None, "normal"):
+        message = "This run cannot be scored, promoted or used to predict."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
 
 
 def redacted(warnings: Sequence[WarningItem], privacy_class: str) -> list[WarningItem]:

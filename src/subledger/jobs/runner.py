@@ -271,7 +271,11 @@ class _Supervisor:
 
     def _collect(self, handle: JobHandle) -> None:
         """Fetch and verify the artifacts, and copy the dev predictions to the run."""
-        artifacts = self._job.run_dir / "artifacts" / safe_segment(self._job.spec.method)
+        # Fetch into the folder the step declared, not the method: a blend's second member has
+        # folder `blend_second` while its method is a model method, and two members that share a
+        # method would otherwise collide (SPEC-017 section 1.5).
+        folder = Path(self._job.spec.output_dir).name or safe_segment(self._job.spec.method)
+        artifacts = self._job.run_dir / "artifacts" / safe_segment(folder)
         self._backend.fetch_artifacts(handle, artifacts)
         manifest = verify_manifest(artifacts)
         if all(entry.path != DEV_PREDICTIONS_FILE for entry in manifest.files):

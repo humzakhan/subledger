@@ -28,6 +28,7 @@ from subledger.backends.local_cpu.baselines import (
     build_majority,
     build_payee_lookup,
 )
+from subledger.backends.local_cpu.featurizer import InputSettings
 from subledger.backends.local_cpu.match_baselines import BASELINE_FILES, write_baseline
 from subledger.backends.local_cpu.match_eval import link_case, link_decision, read_case_rows
 from subledger.backends.local_cpu.matching import MatchFields, case_records
@@ -154,8 +155,15 @@ def _fit(spec: JobSpec, settings: Settings, rows: list[TrainRow], out_dir: Path)
         return
     assert isinstance(params, Params)  # noqa: S101 - every other method is a Classify method
     if spec.method == "tfidf_logreg":
+        inputs = InputSettings(
+            params.char_ngram_min,
+            params.char_ngram_max,
+            params.keep_accents,
+            params.money_field,
+            params.date_field,
+        )
         tfidf = TfidfParams(
-            params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter
+            params.n_features_log2, params.ngram_max, params.c_milli, params.max_iter, inputs
         )
         fit_tfidf(rows, settings.text_fields, out_dir, tfidf, spec.seed)
         return

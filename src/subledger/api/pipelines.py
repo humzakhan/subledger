@@ -165,20 +165,18 @@ def run(request: PipelineRequest) -> OpResult[BaseModel]:
                 project,
                 record,
                 spec,
-                selection,
                 job_sets,
                 backend=name,
                 method=method,
                 base_model=job_base_model(method),
                 params=dict(params),
                 seed=pipeline.seed,
+                output_dir=artifacts / folder,
                 task_keys=keys,
             )
             job_id = run_job(project, job, spec, backends[name])
             jobs.setdefault(step, []).append(job_id)
             job_ids.append(job_id)
-            if folder != method:  # the job runner always fetches into `artifacts/<method>`
-                (artifacts / method).rename(artifacts / folder)
             return ModelValue(folder, artifacts / folder)
 
         execute(

@@ -6,7 +6,13 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
 
-from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.context import (
+    bound_controls,
+    load_task,
+    open_project,
+    require_normal_run,
+    run_of_task,
+)
 from subledger.api.models import (
     MatchPredictItem,
     MatchPredictResult,
@@ -212,6 +218,7 @@ def run_predict(request: PredictRequest) -> OpResult[BaseModel]:
     else:
         record = run_of_task(project, spec.name, request.run)
         rung = str(record.config["serving_rung"])
+    require_normal_run(record)
     inputs = _parse(request, project.root, project.protected().root)
     match = spec.shape is Shape.MATCH
     records = _validate_cases(inputs, spec.input_schema) if match else []

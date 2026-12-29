@@ -1,5 +1,6 @@
 """`run batch`: the runs of one file, one after another (REQ-013-46)."""
 
+from pathlib import Path
 from typing import Literal
 
 import yaml
@@ -11,12 +12,25 @@ from subledger.api.run import start_run
 from subledger.core.errors import ErrorCode, ErrorItem, OpFailure, SubledgerError
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
+from subledger.improve.models import Improve
+from subledger.storage.project import Project
 
-__all__ = ["RunBatchResult", "run_batch"]
+__all__ = ["BlendEntry", "RunBatchResult", "RunEntry", "entry_request", "read_entries", "run_batch"]
 
 
-class _Entry(BaseModel):
-    """One run. The keys are the options of `run start`."""
+class BlendEntry(BaseModel):
+    """The second model of a blend. `first_percent` is the weight of the first one."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+    rung: str
+    backend: str | None = None
+    params: dict[str, bool | int | str] = {}
+    first_percent: int = Field(default=50, ge=0, le=100)
+
+
+class RunEntry(BaseModel):
+    """One run, or one candidate of a replay. The keys are the options of `run start`."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -25,12 +39,14 @@ class _Entry(BaseModel):
     seed: int = 1337
     params: dict[str, bool | int | str] = {}
     lookup_first: bool = False
+    name: str | None = None  # a label for reports; changes nothing
+    blend: BlendEntry | None = None
 
 
 class _Batch(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    runs: list[_Entry] = Field(min_length=1, max_length=50)
+    runs: list[RunEntry] = Field(min_length=1, max_length=50)
 
 
 class BatchRun(BaseModel):
@@ -40,6 +56,7 @@ class BatchRun(BaseModel):
     run_id: str | None  # none for a failed run
     error_code: str | None
     served: RungDev | None  # the dev result of the serving rung
+    improve: Improve | None = None
 
 
 class RunBatchResult(BaseModel):
@@ -52,46 +69,61 @@ def _param(key: str, value: bool | int | str) -> str:
     return f"{key}={str(value).lower() if isinstance(value, bool) else value}"
 
 
-def _read(request: RunBatchRequest) -> list[_Entry]:
-    """The whole file is checked before the first run starts."""
-    project = open_project(request.project)
-    load_task(project, request.task)
+def entry_request(
+    entry: RunEntry, project: Path | None, task: str, dataset: list[str]
+) -> RunStartRequest:
+    """The `run start` request of one entry."""
+    blend = entry.blend
+    return RunStartRequest(
+        project=project,
+        task=task,
+        dataset=dataset,
+        rung=entry.rung,
+        backend=entry.backend,
+        seed=entry.seed,
+        param=[_param(key, value) for key, value in entry.params.items()],
+        lookup_first=entry.lookup_first,
+        blend_rung=None if blend is None else blend.rung,
+        blend_backend=None if blend is None else blend.backend,
+        blend_param=[]
+        if blend is None
+        else [_param(key, value) for key, value in blend.params.items()],
+        blend_percent=50 if blend is None else blend.first_percent,
+    )
+
+
+def read_entries(project: Project, file: Path) -> list[RunEntry]:
+    """Read a batch file. The whole file is checked before the first run starts."""
     try:
         store = project.protected().root
-        with open_caller_file(request.file, project.root, store=store) as handle:
+        with open_caller_file(file, project.root, store=store) as handle:
             document: object = yaml.safe_load(handle.read().decode("utf-8"))
         return _Batch.model_validate(document).runs
     except (OSError, UnicodeError, yaml.YAMLError, ValidationError):
         raise SubledgerError(
             ErrorCode.E_VALIDATION,
             "The batch file could not be read as a list of 1 to 50 runs.",
-            "Write `runs:` with items of rung, backend, seed, params and lookup_first.",
+            "Write `runs:` with items of rung, backend, seed, params, lookup_first, "
+            "name and blend.",
         ) from None
 
 
 def run_batch(request: RunBatchRequest) -> OpResult[BaseModel]:
     """`run.batch`: returns `RunBatchResult`. A run that fails does not stop the next one."""
+    project = open_project(request.project)
+    load_task(project, request.task)
     runs: list[BatchRun] = []
-    for index, entry in enumerate(_read(request), start=1):
+    for index, entry in enumerate(read_entries(project, request.file), start=1):
         run_id: str | None = None
         served: RungDev | None = None
         code: str | None = None
+        improve: Improve | None = None
         try:
-            result = start_run(
-                RunStartRequest(
-                    project=request.project,
-                    task=request.task,
-                    dataset=request.dataset,
-                    rung=entry.rung,
-                    backend=entry.backend,
-                    seed=entry.seed,
-                    param=[_param(key, value) for key, value in entry.params.items()],
-                    lookup_first=entry.lookup_first,
-                )
-            )
+            result = start_run(entry_request(entry, request.project, request.task, request.dataset))
             run_id = result.run_id
             if isinstance(result.data, RunStartResult):
                 served = result.data.rungs[-1]
+                improve = result.data.improve
         except OpFailure as err:
             code = err.errors[0].code
         except SubledgerError as err:
@@ -106,6 +138,7 @@ def run_batch(request: RunBatchRequest) -> OpResult[BaseModel]:
                 run_id=run_id,
                 error_code=code,
                 served=served,
+                improve=improve,
             )
         )
     failed = [run for run in runs if run.error_code is not None]

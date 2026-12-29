@@ -95,7 +95,7 @@ def test_req_015_06_every_shipped_predictor_is_built_in(tmp_path: Path) -> None:
         and not point.value.startswith("subledger.testing.")
         and point.name != "chain"
     )
-    assert "lookup-first" in shipped
+    assert {"blend", "lookup-first"} <= set(shipped)
     for name in shipped:
         folder = tmp_path / name
         folder.mkdir()

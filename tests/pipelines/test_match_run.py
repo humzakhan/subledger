@@ -98,6 +98,13 @@ def test_req_015_21_match_chain_is_scored(
         dev = json.loads((run_dir / "dev_metrics.json").read_bytes())["rungs"]
         assert [rung["rung"] for rung in dev] == ["no_link", "exact_rule", "chain"]
         assert dev[0]["dev_correct"] == 0 < dev[1]["dev_correct"]  # no_link, exact_rule
+        artifacts = run_dir / "artifacts"  # SPEC-015 section 1.4: a training step, by its name
+        trained = {"model"} if name == "pipeline-pair-logreg.yaml" else set[str]()
+        assert {path.name for path in artifacts.iterdir()} == {"no_link", "exact_rule", "chain"} | (
+            trained
+        )
+        members = artifacts / "chain" / "members"
+        assert {path.name for path in members.glob("*")} == trained
         if name == "pipeline-pair-logreg.yaml":
             assert dev[2]["dev_correct"] > 0
 
@@ -274,3 +281,44 @@ def test_req_007_47_match_task_is_not_compared(cli: Cli, tmp_path: Path) -> None
     )  # fmt: skip
 
     assert result.error_code == "E_SHAPE_NOT_IMPLEMENTED", result.stdout
+
+
+def test_req_016_05_match_replay_record_is_not_scored_or_served(cli: Cli, tmp_path: Path) -> None:
+    """REQ-016-05: the Match paths refuse a run marked as a replay, before any charge."""
+    project = match_project(cli, tmp_path)
+    run_dir = run_pipeline(project, "pipeline-date-gap.yaml")
+    path = run_dir / "config.json"
+    config = json.loads(path.read_bytes())
+    path.write_text(json.dumps({**config, "purpose": "replay"}), "utf-8")
+    on_run = ("--task", MATCH_TASK, "--run", run_dir.name)
+    case = _case("clear", ("a", "2026-03-02", -5000), ("b", "2026-03-02", 5000))
+
+    for command in (
+        ("eval", "run", *on_run),
+        ("eval", "report", "--run", run_dir.name),
+        ("model", "promote", *on_run),
+        ("predict", "run", *on_run, "--input", json.dumps([case])),
+    ):
+        refused = project.run(*command)
+        assert refused.error_code == "E_VALIDATION", refused.stdout
+        assert "cannot be scored, promoted or used to predict" in refused.stdout
+    assert _evaluations(project.root) == []
+
+
+def test_req_004_04_match_task_has_no_replay_improve_or_plan(cli: Cli, tmp_path: Path) -> None:
+    """REQ-004-04: replay, `improve diagnose` and the planner need a recipe, so a Match task is
+    refused by each."""
+    project = match_project(cli, tmp_path)
+    run_id = run_pipeline(project, "pipeline-date-gap.yaml").name
+    batch = tmp_path / "replay.yaml"
+    batch.write_text("runs: [{}]", "utf-8")
+
+    for command in (
+        ("replay", "run", "--task", MATCH_TASK, "--dataset", project.dataset_id,
+         "--file", str(batch)),
+        ("improve", "diagnose", "--task", MATCH_TASK, "--run", run_id),
+        ("task", "plan", "--task", MATCH_TASK),
+    ):  # fmt: skip
+        refused = project.run(*command)
+        assert refused.error_code == "E_SHAPE_NOT_IMPLEMENTED", refused.stdout
+    assert [path.name for path in (project.root / "runs").glob("run_*")] == [run_id]

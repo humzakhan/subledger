@@ -1,7 +1,8 @@
-"""The `embedding_head` method: a linear classifier on frozen embeddings (REQ-009-33).
+"""The `embedding_head` method: a classifier on frozen embeddings (REQ-009-33).
 
-The encoder runs on the job's device. The head is multinomial logistic regression fitted on the
-CPU in float64 from zero weights on the full train set, so the fit uses no randomness.
+The encoder runs on the job's device. The `logreg` head is multinomial logistic regression fitted
+on the CPU in float64 from zero weights on the full train set, so the fit uses no randomness. The
+`neighbours` head (SPEC-017 section 1.5) fits nothing: it keeps the vectors of the train rows.
 """
 
 from collections.abc import Mapping, Sequence
@@ -18,14 +19,16 @@ from subledger.backends.torch_common.method import (
     write_config,
 )
 from subledger.backends.torch_common.ml import Dynamic, load_ml
+from subledger.backends.torch_common.neighbours import vote
 from subledger.backends.torch_common.weights import Weights
-from subledger.core import JsonValue
+from subledger.core import ErrorCode, JsonValue, SubledgerError
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 
 __all__ = ["EMBEDDING_HEAD", "HEAD_WEIGHTS_FILE", "Encoder"]
 
 HEAD_WEIGHTS_FILE: Final = "weights.safetensors"
 _GRADIENT_TOLERANCE: Final = 1e-9
+_VECTORS: Final = "vectors"  # the tensor of the neighbours head
 
 
 class Encoder:
@@ -108,17 +111,21 @@ def _train(job: TrainJob) -> dict[str, int]:
     present = {row.label for row in job.train}
     classes = [label for label in job.settings.labels if label in present]
     encoder = Encoder(job.weights.directory, job.device)
-    texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
+    # Row-ID order: the stored position of a vector is then what breaks a tie between neighbours.
+    train = sorted(job.train, key=lambda row: row.row_id)
+    texts = row_texts([row.inputs for row in train], job.settings.text_fields)
     vectors = encoder.embed(texts, max_length=params.max_length, batch_size=params.batch_size)
     job.log(f"embedded rows={len(texts)}")
-    targets = [classes.index(row.label) for row in job.train]
-    coef, intercept = _fit_head(
-        vectors, targets, len(classes), c_milli=params.c_milli, max_iter=params.max_iter
-    )
-    job.log(f"fitted classes={len(classes)}")
-    safetensors.save_file(
-        {"coef": coef.copy(order="C"), "intercept": intercept}, job.out_dir / HEAD_WEIGHTS_FILE
-    )
+    if params.head == "neighbours":
+        tensors = {_VECTORS: vectors.copy(order="C")}
+    else:
+        targets = [classes.index(row.label) for row in train]
+        coef, intercept = _fit_head(
+            vectors, targets, len(classes), c_milli=params.c_milli, max_iter=params.max_iter
+        )
+        job.log(f"fitted classes={len(classes)}")
+        tensors = {"coef": coef.copy(order="C"), "intercept": intercept}
+    safetensors.save_file(tensors, job.out_dir / HEAD_WEIGHTS_FILE)
     config = ModelConfig(
         base_model=job.weights.entry.id,
         revision=str(job.weights.entry.revision),
@@ -127,6 +134,14 @@ def _train(job: TrainJob) -> dict[str, int]:
         max_length=params.max_length,
         batch_size=params.batch_size,
     )
+    if params.head == "neighbours":
+        config = config.model_copy(
+            update={
+                "head": "neighbours",
+                "neighbours_k": params.neighbours_k,
+                "vector_labels": [row.label for row in train],
+            }
+        )
     write_config(job.out_dir, config)
     return {"torch": job.seed}
 
@@ -160,6 +175,46 @@ class _HeadClassifier:
         ]
 
 
+class _NeighboursClassifier:
+    def __init__(
+        self, artifact_dir: Path, config: ModelConfig, weights: Weights, device: str
+    ) -> None:
+        tensors = load_ml("safetensors.numpy").load_file(artifact_dir / HEAD_WEIGHTS_FILE)
+        vectors, labels, k = tensors.get(_VECTORS), config.vector_labels, config.neighbours_k
+        if (
+            vectors is None
+            or not labels
+            or k is None
+            or k < 1
+            or len(vectors) != len(labels)
+            or not set(labels) <= set(config.classes)
+        ):
+            raise SubledgerError(ErrorCode.E_VALIDATION, "artifact_hash_mismatch")
+        self._vectors = vectors.astype(load_ml("numpy").float64)  # once, not for every query
+        self._labels = labels
+        self._k = k
+        self._config = config
+        self._encoder = Encoder(weights.directory, device)
+
+    def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
+        if not rows:
+            return []
+        queries = self._encoder.embed(
+            row_texts(rows, self._config.text_fields),
+            max_length=self._config.max_length,
+            batch_size=self._config.batch_size,
+        )
+        positions = range(len(self._labels))
+        return [vote(self._vectors, self._labels, positions, query, self._k) for query in queries]
+
+
+def _load(
+    artifact_dir: Path, config: ModelConfig, weights: Weights, device: str
+) -> _HeadClassifier | _NeighboursClassifier:
+    head = _NeighboursClassifier if config.head == "neighbours" else _HeadClassifier
+    return head(artifact_dir, config, weights, device)
+
+
 def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
     return "fp32"  # the encoder is frozen and runs in float32 on every card
 
@@ -170,5 +225,5 @@ EMBEDDING_HEAD: Final = Method(
     libraries=(),
     quant=_quant,
     train=_train,
-    load=_HeadClassifier,
+    load=_load,
 )

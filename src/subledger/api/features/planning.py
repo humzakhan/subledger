@@ -189,6 +189,19 @@ FEATURE = Feature(
                     "--lookup-first",
                     "Serve the payee lookup where it is sure and the rung's model elsewhere.",
                 ),
+                option("--blend-rung", "str", "Join a second model: its method or model id."),
+                option("--blend-backend", "str", "Backend of the second model."),
+                option(
+                    "--blend-param",
+                    "str",
+                    "Parameter of the second model as KEY=VALUE. Repeatable.",
+                    repeatable=True,
+                ),
+                option(
+                    "--blend-percent",
+                    "int",
+                    "Weight of the first model in the blend, 0 to 100. Default: 50.",
+                ),
             ),
             mutating=True,
             errors=(3, 4, 5, 7, 8),
@@ -212,8 +225,8 @@ FEATURE = Feature(
                 option(
                     "--file",
                     "path",
-                    "`runs:`, a list of 1 to 50 items with rung, backend, seed, params (a map) "
-                    "and lookup_first.",
+                    "`runs:`, a list of 1 to 50 items with rung, backend, seed, params (a map), "
+                    "lookup_first, name and blend (rung, backend, params, first_percent).",
                     required=True,
                 ),
             ),
@@ -254,12 +267,14 @@ FEATURE = Feature(
             "task_run",
             "run.start",
             "run start",
-            "{task, datasets, backend?, seed?, rung?, params?, lookup_first?, project?}",
+            "{task, datasets, backend?, seed?, rung?, params?, lookup_first?, blend_rung?, "
+            "blend_backend?, blend_params?, blend_percent?, project?}",
             "RunStartResult",
             "Train the comparators and one rung of a task on one or more datasets. rung is a "
             "method or model id of task_plan, or auto (default tfidf_logreg). params holds "
             "KEY=VALUE strings. lookup_first serves the payee lookup where it is sure and the "
-            "model elsewhere.",
+            "model elsewhere. blend_rung joins a second model by a fixed weight. improve in "
+            "the result says whether the dev target was met and what to try next.",
         ),
         tool(
             "task_batch",
@@ -268,7 +283,8 @@ FEATURE = Feature(
             "{task, datasets, file, project?}",
             "RunBatchResult",
             "Do several task_run calls from one YAML or JSON file inside the project, one after "
-            "another. Its key runs lists items with rung, backend, seed, params and lookup_first.",
+            "another. Its key runs lists items with rung, backend, seed, params, "
+            "lookup_first, name and blend.",
             milestone="M1",
         ),
         tool(

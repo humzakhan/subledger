@@ -1,0 +1,488 @@
+"""`replay run` and `replay show`: a fixed list of candidates over past months (SPEC-016).
+
+The rows are the train and dev rows of `select_rows`. Windows, counts and the choice are the pure
+functions of `subledger.replay`. The result holds counts, names and ids only, never row text.
+"""
+
+import gc
+import json
+import shutil
+import sys
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from fractions import Fraction
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+
+from subledger.api.batch import RunEntry, entry_request, read_entries
+from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.run import Prepared, prepare_run, train_steps
+from subledger.backends.registry import load_predictor
+from subledger.backends.threshold import decide, load_decision
+from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
+from subledger.core.fsio import atomic_write_bytes, atomic_write_text
+from subledger.core.ids import canonical_json, content_id, sha256_bytes
+from subledger.core.inputs import open_caller_file
+from subledger.core.operation import OpResult
+from subledger.core.types import JsonValue
+from subledger.data.materialize import materialize, select_rows, selected_rows
+from subledger.data.models import Selection
+from subledger.replay import (
+    Choice,
+    PassedMonth,
+    PooledCounts,
+    ReplayError,
+    RowRecord,
+    Window,
+    WindowCounts,
+    WindowSettings,
+    build_windows,
+    choose,
+    count_rows,
+    pool_seeds,
+    pooled_counts,
+    settings_hash,
+)
+from subledger.shapes.classify import payee_key
+from subledger.storage.parquet import ColumnKind, parquet_bytes, read_parquet
+from subledger.storage.project import Project
+from subledger.storage.runs import RunRecord, RunStore
+from subledger.taskspec.loader import spec_hash
+from subledger.taskspec.models import TaskSpec
+
+__all__ = [
+    "ReplayCandidate",
+    "ReplayEntry",
+    "ReplayFailure",
+    "ReplayReport",
+    "ReplayRunRequest",
+    "ReplayShowRequest",
+    "run_replay",
+    "show_replay",
+]
+
+_PURPOSE = "replay"
+_LOOKUP = "payee_lookup"
+_COLUMNS: dict[str, ColumnKind] = {
+    "row_id": "string",
+    "entry": "string",
+    "month": "string",
+    "seed": "int64",
+    "label": "string",
+    "confidence": "string",  # `repr` of the float, so that it reads back exactly
+    "filed": "int64",
+    "is_repeat": "int64",
+}
+
+
+class ReplayRunRequest(BaseModel):
+    """`replay.run` input. The file is a batch file, and its entries are the candidates."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    task: str
+    dataset: list[str] = Field(validation_alias=AliasChoices("dataset", "datasets"))
+    file: Path
+    windows: int = Field(default=8, ge=2)
+    tune_months: int = Field(default=2, ge=1)
+    min_test: int = Field(default=50, ge=1)
+    confirm_months: int = Field(default=3, ge=1)
+    reference: str | None = None  # default: the first entry
+    resume: str | None = None  # a run id of an earlier, unfinished replay
+    project: Path | None = None
+
+
+class ReplayShowRequest(BaseModel):
+    """`replay.show` input."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    run: str
+    project: Path | None = None
+
+
+class ReplayEntry(BaseModel):
+    """One entry of the file. `windows` holds the months that were finished."""
+
+    index: int  # the place in the file, from 1
+    name: str
+    rung: str
+    seed: int
+    settings_hash: str
+    state: Literal["succeeded", "failed"]
+    error_code: str | None
+    windows: list[WindowCounts]
+
+
+class ReplayCandidate(BaseModel):
+    """The entries of one name, their seeds pooled."""
+
+    name: str
+    windows: list[WindowCounts]
+    pooled: PooledCounts
+
+
+class ReplayFailure(BaseModel):
+    index: int
+    name: str
+    month: str
+    error_code: str
+
+
+class ReplayReport(BaseModel):
+    run_id: str
+    task: str
+    dataset_ids: list[str]
+    dataset_hash: str
+    file_sha256: str
+    reference: str
+    windows: int
+    tune_months: int
+    min_test: int
+    confirm_months: int
+    months: list[str]
+    passed_over: list[PassedMonth]
+    entries: list[ReplayEntry]
+    candidates: list[ReplayCandidate]
+    failures: list[ReplayFailure]
+    n_settings_tried: int  # different settings ever replayed on this task, these included
+    choice: Choice
+
+
+@dataclass(frozen=True, slots=True)
+class _Row:
+    inputs: dict[str, JsonValue]
+    day: str
+    truth: str
+    key: str  # the normalised group key
+
+
+@dataclass(frozen=True, slots=True)
+class _Candidate:
+    index: int
+    name: str
+    entry: RunEntry
+    ready: Prepared
+    settings: str
+
+
+def _invalid(message: str) -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def _code(err: Exception) -> str:
+    if isinstance(err, OpFailure):
+        return err.errors[0].code
+    return err.code.value if isinstance(err, SubledgerError) else ErrorCode.E_INTERNAL.value
+
+
+def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]:
+    """Read the file and check every entry, so that a bad one stops the replay before training.
+
+    Entries of one name are the seeds of one candidate: only the seed may differ.
+    """
+    found: list[_Candidate] = []
+    named: dict[str, str] = {}
+    seeds: set[tuple[str, int]] = set()
+    for index, entry in enumerate(read_entries(project, request.file), start=1):
+        name = entry.name or f"entry-{index}"
+        settings = settings_hash(entry)
+        if named.setdefault(name, settings) != settings or (name, entry.seed) in seeds:
+            raise _invalid("Entries that share a name must differ in their seed only.")
+        seeds.add((name, entry.seed))
+        ready = prepare_run(entry_request(entry, request.project, request.task, request.dataset))
+        found.append(_Candidate(index, name, entry, ready, settings))
+    return found
+
+
+def _rows(project: Project, spec: TaskSpec, selection: Selection) -> dict[str, _Row]:
+    """The train and dev rows of the selection, and no other row (REQ-016-04)."""
+    time_field = str(spec.split.time_field)
+    label_field = str(spec.shape_config["label_field"])
+    group_field = str(spec.shape_config["payee_field"])
+    found = selected_rows(project, selection)
+    rows: dict[str, _Row] = {}
+    for row_id in (*selection.train_ids, *selection.dev_ids):
+        inputs: dict[str, JsonValue] = json.loads(found[row_id]["input_json"])
+        labels: dict[str, JsonValue] = json.loads(found[row_id]["label_json"])
+        rows[row_id] = _Row(
+            inputs=inputs,
+            day=str(inputs.get(time_field, "")),
+            truth=str(labels[label_field]),
+            key=payee_key(str(inputs.get(group_field, ""))),
+        )
+    return rows
+
+
+def _clear(folder: Path) -> None:
+    """Delete a folder. A file that stays would mix two windows, so the last failure is raised."""
+    for wait_s in (1, 5, 15):  # Windows can hold a new file open for a moment
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(wait_s)
+    shutil.rmtree(folder)
+
+
+def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
+    project: Project,
+    record: RunRecord,
+    selection: Selection,
+    rows: dict[str, _Row],
+    candidate: _Candidate,
+    window: Window,
+) -> list[dict[str, object]]:
+    """Train on one window, predict its test month, then delete its files."""
+    ready = candidate.ready
+    work = record.run_dir / "replay" / "work" / f"e{candidate.index}-{window.month}"
+    part = replace(
+        selection,
+        train_ids=window.train_ids,
+        dev_ids=window.tune_ids,
+        dataset_hash=content_id(
+            "dh", {"train": list(window.train_ids), "dev": list(window.tune_ids)}
+        ),
+    )
+    comparators = ready.steps[: -len(ready.models)]
+    steps = [step for step in comparators if ready.lookup_first and step.folder == _LOOKUP]
+    # The job runner collects into `artifacts/<method>` of the run, so one window at a time.
+    artifacts = record.run_dir / "artifacts"
+    for folder in (work, artifacts):  # what an interrupted replay left
+        _clear(folder)
+    try:
+        sets = materialize(project, part, work / "inputs")
+        train_steps(ready, record, [*steps, *ready.models], sets, artifacts)
+        served = artifacts / ready.served
+        predictor = load_predictor(served)
+        threshold = load_decision(served).threshold
+        outputs = predictor.predict([rows[row_id].inputs for row_id in window.test_ids])
+        del predictor
+        gc.collect()  # one GPU model at a time
+        if "torch" in sys.modules:  # give the memory that torch keeps to the next job
+            sys.modules["torch"].cuda.empty_cache()
+    finally:
+        for folder in (work, artifacts):
+            shutil.rmtree(folder, ignore_errors=True)
+    seen = {rows[row_id].key for row_id in window.train_ids} - {""}
+    found: list[dict[str, object]] = []
+    for row_id, output in zip(window.test_ids, outputs, strict=True):
+        confidence = output["confidence"]
+        assert isinstance(confidence, float | int)  # noqa: S101 - the Predictor contract
+        found.append(
+            {
+                "row_id": row_id,
+                "entry": candidate.name,
+                "month": window.month,
+                "seed": candidate.entry.seed,
+                "label": str(output["label"]),
+                "confidence": repr(float(confidence)),
+                "filed": int(decide(confidence, threshold)),
+                "is_repeat": int(rows[row_id].key in seen),
+            }
+        )
+    return found
+
+
+def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
+    project: Project,
+    record: RunRecord,
+    selection: Selection,
+    rows: dict[str, _Row],
+    candidate: _Candidate,
+    windows: Sequence[Window],
+) -> tuple[list[dict[str, object]], ReplayFailure | None]:
+    """Every window of one entry. It stops at the first one that fails and keeps the earlier."""
+    stored: list[dict[str, object]] = []
+    for window in windows:
+        path = record.run_dir / "replay" / "windows" / f"e{candidate.index}-{window.month}.parquet"
+        try:
+            if path.is_file():  # finished before a resume
+                stored.extend(read_parquet(path, list(_COLUMNS)).rows)
+                continue
+            found = _run_window(project, record, selection, rows, candidate, window)
+            atomic_write_bytes(path, parquet_bytes(_COLUMNS, found, required=True))
+            stored.extend(found)
+        except Exception as err:  # noqa: BLE001 - its text may hold row content
+            failure = ReplayFailure(
+                index=candidate.index,
+                name=candidate.name,
+                month=window.month,
+                error_code=_code(err),
+            )
+            return stored, failure
+    return stored, None
+
+
+def _records(stored: Sequence[dict[str, object]], rows: dict[str, _Row]) -> list[RowRecord]:
+    return [
+        RowRecord(
+            month=str(item["month"]),
+            seed=int(str(item["seed"])),
+            truth=rows[str(item["row_id"])].truth,
+            label=str(item["label"]),
+            confidence=float(str(item["confidence"])),
+            filed=bool(item["filed"]),
+            is_repeat=bool(item["is_repeat"]),
+        )
+        for item in stored
+    ]
+
+
+def _n_settings_tried(project: Project, task: str) -> int:
+    found: set[str] = set()
+    for record in RunStore(project).list(task):
+        hashes = record.config.get("settings_hashes")
+        if record.config.get("purpose") == _PURPOSE and isinstance(hashes, list):
+            found.update(str(item) for item in hashes)
+    return len(found)
+
+
+def _pooled(
+    candidates: Sequence[_Candidate], entries: Sequence[ReplayEntry]
+) -> dict[str, list[WindowCounts]]:
+    """The windows of each name, in file order. A month that a seed lacks is left out."""
+    pooled: dict[str, list[WindowCounts]] = {}
+    for name in dict.fromkeys(item.name for item in candidates):
+        mine = [entry for entry in entries if entry.name == name]
+        months = set[str].intersection(*({w.month for w in entry.windows} for entry in mine))
+        pooled[name] = [w for entry in mine for w in entry.windows if w.month in months]
+    return pooled
+
+
+def _record(
+    project: Project, task: str, config: dict[str, JsonValue], resume: str | None
+) -> RunRecord:
+    """The one run record of a replay: a new one, or the one that `--resume` names."""
+    if resume is None:
+        return RunStore(project).create(task, config, None)
+    record = run_of_task(project, task, resume)
+    if canonical_json(record.config) != canonical_json(config):
+        raise _invalid("--resume needs a replay with the same settings, file and data.")
+    return record
+
+
+def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
+    """`replay.run`: returns `ReplayReport`. A failed entry does not stop the next one."""
+    project = open_project(request.project)
+    spec = load_task(project, request.task)
+    frozen = bound_controls(project, spec, request.dataset)
+    if spec.split.method != "time" or spec.split.time_field is None:
+        raise _invalid("A replay needs a task with a time split.")
+    candidates = _candidates(request, project)
+    names = [item.name for item in candidates]
+    reference = request.reference or names[0]
+    if reference not in names:
+        raise _invalid("--reference is not the name of an entry of the file.")
+    with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
+        file_sha256 = sha256_bytes(handle.read())
+    selection = select_rows(project, spec.name, request.dataset)
+    rows = _rows(project, spec, selection)
+    settings = WindowSettings(
+        windows=request.windows, tune_months=request.tune_months, min_test=request.min_test
+    )
+    try:
+        plan = build_windows([(i, row.day, row.truth) for i, row in rows.items()], settings)
+    except ReplayError as err:
+        raise _invalid(str(err)) from None
+
+    config: dict[str, JsonValue] = {
+        "task": spec.name,
+        "task_version": spec.version,
+        "task_spec_hash": spec_hash(spec),
+        "purpose": _PURPOSE,
+        "serving_rung": _PURPOSE,  # names no artifact folder
+        "privacy_class": frozen.privacy_class,
+        "dataset_ids": list(selection.dataset_ids),
+        "dataset_hash": selection.dataset_hash,
+        "settings": {
+            **settings.model_dump(mode="json"),
+            "confirm_months": request.confirm_months,
+            "reference": reference,
+        },
+        "entries": [item.entry.model_dump(mode="json") for item in candidates],
+        "settings_hashes": [item.settings for item in candidates],
+        "file_sha256": file_sha256,
+    }
+    record = _record(project, spec.name, config, request.resume)
+    folder = record.run_dir / "replay"
+    (folder / "windows").mkdir(parents=True, exist_ok=True)
+
+    entries: list[ReplayEntry] = []
+    failures: list[ReplayFailure] = []
+    predictions: list[dict[str, object]] = []
+    for candidate in candidates:
+        stored, failure = _run_candidate(project, record, selection, rows, candidate, plan.windows)
+        predictions.extend(stored)
+        if failure is not None:
+            failures.append(failure)
+        entries.append(
+            ReplayEntry(
+                index=candidate.index,
+                name=candidate.name,
+                rung=candidate.entry.rung,
+                seed=candidate.entry.seed,
+                settings_hash=candidate.settings,
+                state="succeeded" if failure is None else "failed",
+                error_code=None if failure is None else failure.error_code,
+                windows=count_rows(_records(stored, rows)),
+            )
+        )
+
+    pooled = _pooled(candidates, entries)
+    try:
+        choice = choose(
+            pooled,
+            reference,
+            Fraction(str(spec.gate.max_accepted_error)),
+            request.confirm_months,
+            planned=[window.month for window in plan.windows],
+            wanted=request.windows,
+        )
+    except ReplayError as err:
+        raise _invalid(str(err)) from None
+    report = ReplayReport(
+        run_id=record.run_id,
+        task=spec.name,
+        dataset_ids=list(selection.dataset_ids),
+        dataset_hash=selection.dataset_hash,
+        file_sha256=file_sha256,
+        reference=reference,
+        windows=request.windows,
+        tune_months=request.tune_months,
+        min_test=request.min_test,
+        confirm_months=request.confirm_months,
+        months=[window.month for window in plan.windows],
+        passed_over=list(plan.passed_over),
+        entries=entries,
+        candidates=[
+            ReplayCandidate(name=name, windows=pool_seeds(items), pooled=pooled_counts(items))
+            for name, items in pooled.items()
+        ],
+        failures=failures,
+        n_settings_tried=_n_settings_tried(project, spec.name),
+        choice=choice,
+    )
+    atomic_write_bytes(
+        folder / "predictions.parquet", parquet_bytes(_COLUMNS, predictions, required=True)
+    )
+    atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
+    return OpResult[BaseModel](data=report, run_id=record.run_id)
+
+
+def show_replay(request: ReplayShowRequest) -> OpResult[BaseModel]:
+    """`replay.show`: the stored report of a replay run."""
+    project = open_project(request.project)
+    record = RunStore(project).get(request.run)
+    bound_controls(project, load_task(project, record.task))
+    if record.config.get("purpose") != _PURPOSE:
+        raise _invalid("The run is not a replay.")
+    path = record.run_dir / "replay" / "report.json"
+    if not path.is_file():
+        message = "This replay has no report yet. Finish it with replay run --resume."
+        raise SubledgerError(ErrorCode.E_JOB_NOT_FINISHED, message)
+    return OpResult[BaseModel](
+        data=ReplayReport.model_validate_json(path.read_bytes()), run_id=record.run_id
+    )

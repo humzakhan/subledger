@@ -2,7 +2,7 @@
 #
 # A candidate becomes verified only in a change that fills every field from the model's own page on
 # the day. No size, licence or parameter count is entered from memory. Sources for the verified
-# entries (checked 2026-12-23; qwen3-reranker-0.6b on 2026-12-28): the Hugging Face API of each repository (revision, licence tag,
+# entries (checked 2026-12-23; qwen3-reranker-0.6b and modernbert-base on 2026-12-28): the Hugging Face API of each repository (revision, licence tag,
 # safetensors parameter total) and, for files, the Git LFS SHA-256 or a hash of the downloaded file.
 models:
   - id: classical-tfidf-logreg
@@ -189,15 +189,23 @@ models:
     family: modernbert
     kind: encoder
     shapes: [classify]
-    source: unverified
-    revision: null
-    params_total: null
+    source: "hf:answerdotai/ModernBERT-base"
+    revision: 8949b909ec900327062f0ebf497f51aef5e6f0c8
+    file_sha256:
+      "README.md": "40539466fa1117be4693b8f1fdfdac81fac3c5db472ff57bc05d013d48eafa82"
+      "config.json": "1609d59e627c33eaed524b4f01e546d42e84190a079a5a5ded84b212c41c324f"
+      "model.safetensors": "340ac08b74eef0d7bdec2d7981a6a3d4249bf0e6aab60634b72ad02c2b8023a9"
+      "special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049"
+      "tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1"
+      "tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
+    params_total: 149655232
     params_active: null
-    licence: unverified
-    licence_url: null
-    memory_mb: {}
-    verified: false
-    verified_on: null
+    licence: Apache-2.0
+    licence_url: https://huggingface.co/answerdotai/ModernBERT-base/blob/8949b909ec900327062f0ebf497f51aef5e6f0c8/README.md
+    memory_mb: {fp32: 571, fp16: 286, q8: 143, q4: 72}
+    verified: true
+    verified_on: "2026-12-28"
+    notes: "The repository has no LICENSE file: the model card states Apache 2.0 for the weights and the training code. memory_mb is weights only, computed from params_total; not measured (Q-010-1)."
 
   - id: gte-reranker-modernbert-base
     family: modernbert

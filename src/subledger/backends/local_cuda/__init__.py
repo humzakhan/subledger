@@ -1,5 +1,4 @@
-"""The `local-cuda` backend: `embedding_head`, `lora` and `pair_reranker` jobs on an NVIDIA GPU
-(SPEC-009 1.4 and 1.6).
+"""The `local-cuda` backend: training jobs on an NVIDIA GPU (SPEC-009 1.4 and 1.6).
 
 Nothing leaves the machine: weights come from the hash-checked model cache and the hub stays
 offline. The calling process imports the `cuda` extra only to predict: capabilities and `submit`
@@ -21,6 +20,7 @@ from subledger.backends.base import ArtifactManifest, Predictor
 from subledger.backends.torch_common.backend import TorchBackend
 from subledger.backends.torch_common.device import make_deterministic
 from subledger.backends.torch_common.embedding import EMBEDDING_HEAD
+from subledger.backends.torch_common.encoder import ENCODER_FINETUNE
 from subledger.backends.torch_common.lora import LORA, NEEDS_BF16
 from subledger.backends.torch_common.method import Method, load_method_predictor
 from subledger.backends.torch_common.ml import OFFLINE_ENV
@@ -41,6 +41,7 @@ __all__ = [
 BACKEND_NAME: Final = "local-cuda"
 METHODS: Final[Mapping[str, Method]] = {
     "embedding_head": EMBEDDING_HEAD,
+    "encoder_finetune": ENCODER_FINETUNE,
     "lora": LORA,
     PAIR_METHOD: PAIR_RERANKER,
 }
