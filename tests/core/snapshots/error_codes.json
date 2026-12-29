@@ -37,5 +37,6 @@
   "E_JOB_CANCELLED": {"exit": 7, "retryable": false},
   "E_JOB_TIMEOUT": {"exit": 7, "retryable": true},
   "E_PROJECT_LOCKED": {"exit": 7, "retryable": true},
-  "E_PRIVACY_REFUSED": {"exit": 8, "retryable": false}
+  "E_PRIVACY_REFUSED": {"exit": 8, "retryable": false},
+  "E_PIPELINE_INVALID": {"exit": 4, "retryable": false}
 }

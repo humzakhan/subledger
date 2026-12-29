@@ -28,6 +28,8 @@ _TABLE = {
     ("job", "cancel"): ("job.cancel", True, False),
     ("job", "list"): ("job.list", False, False),
     ("preset", "list"): ("preset.list", False, False),
+    ("pipeline", "check"): ("pipeline.check", False, False),
+    ("pipeline", "run"): ("pipeline.run", True, False),
     ("commands",): ("meta.commands", False, False),
     ("schema",): ("meta.schema", False, False),
     ("doctor",): ("meta.doctor", False, False),

@@ -26,6 +26,9 @@ __all__ = [
     "EvalRunRequest",
     "JsonSchemaDocument",
     "ModelPromoteRequest",
+    "PipelineCheckResult",
+    "PipelineRequest",
+    "PipelineStep",
     "PredictItem",
     "PredictOutput",
     "PredictResult",
@@ -91,6 +94,10 @@ class TaskPlanRequest(_Request):
     )
 
 
+class PipelineRequest(_Request):
+    file: Path  # the pipeline file
+
+
 class EvalReportRequest(_Request):
     run: str
 
@@ -142,6 +149,21 @@ class RunStartResult(BaseModel):
     n_train: int
     n_dev: int
     rungs: list[RungDev]  # dev results only, never the holdout
+
+
+class PipelineStep(BaseModel):
+    step: str
+    uses: str  # "block@version"
+
+
+class PipelineCheckResult(BaseModel):
+    """What the file says, and nothing from the data."""
+
+    name: str
+    task: str
+    pipeline_hash: str
+    n_steps: int
+    steps: list[PipelineStep]  # in run order
 
 
 class TaskNewResult(BaseModel):
