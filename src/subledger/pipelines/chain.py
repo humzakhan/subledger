@@ -111,13 +111,7 @@ def _shipped_block(uses: str) -> Block | None:
 
 def _shipped_predictor(name: str) -> bool:
     """True for a built-in predictor that may be a member."""
-    if name in _CHAINS:
-        return False
-    try:
-        return is_builtin_predictor(name)
-    except Exception:  # noqa: BLE001 - a package with a malformed file fails that lookup
-        found = [point for point in installed(PREDICTOR_GROUP)[0] if point.name == name]
-        return bool(found) and all(point.value.startswith("subledger.") for point in found)
+    return name not in _CHAINS and is_builtin_predictor(name)
 
 
 def _installed_predictor(name: str) -> bool:

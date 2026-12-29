@@ -33,6 +33,7 @@ _SHARED_SCORING_FILES: Final = (
     "backends/threshold.py",
     "backends/links.py",
     "backends/builtin_predictors.py",
+    "backends/installed.py",
     "shapes/classify.py",
     "shapes/match.py",
 )

@@ -11,12 +11,15 @@ from typing import Final
 import pytest
 
 from subledger.backends.base import MEMBERS_DIR, verify_manifest
+from subledger.backends.builtin_predictors import is_builtin_predictor
 from subledger.backends.registry import load_predictor
+from subledger.pipelines import chain as chain_module
+from subledger.scoring import report
 from subledger.storage.project import Project
 from subledger.testing.fake_block import PREDICTOR, install_fake, write_package
 from subledger.testing.project import make_project
 from tests.cli.conftest import TASK, Cli, LockedProject, write_csv, write_task
-from tests.pipelines.conftest import cli, write_pipeline
+from tests.pipelines.conftest import cli, document, write_pipeline
 from tests.pipelines.test_plugins import (
     PREDICTOR_FAILED,
     _call,
@@ -170,3 +173,25 @@ def test_req_015_41_a_broken_entry_does_not_break_the_chain_of_its_neighbours(
     for _ in range(2):
         [served] = load_predictor(chain).predict([{"date": "2025-01-01", "description": "a"}])
         assert served["label"] in _LABELS
+
+
+def test_req_007_52_a_malformed_file_of_entry_points_keeps_the_list_of_shipped_predictors(
+    tmp_path: Path, cli: Cli, site: Path
+) -> None:
+    """REQ-007-52: With one malformed `entry_points.txt`, a built-in chain MUST still be scored
+    and only the predictors on the list MUST count as shipped."""
+    info = site / "zz-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Name: zz\nVersion: 1.0\n", "utf-8")
+    (info / "entry_points.txt").write_text("[subledger.blocks]\nno equals sign\n", "utf-8")
+
+    assert is_builtin_predictor("chain")
+    assert not is_builtin_predictor("fake")
+    assert not chain_module._shipped_predictor("fake")  # pyright: ignore[reportPrivateUsage] - the member rule
+    assert "backends/installed.py" in report._SHARED_SCORING_FILES  # pyright: ignore[reportPrivateUsage] - in scorer_hash
+    project = _carved(cli, tmp_path, "real")
+    path = write_pipeline(project.root, document(project.dataset_id))
+    ran = project.run("pipeline", "run", "--file", str(path))
+    assert ran.code == 0, ran.stdout
+    scored = project.run("eval", "run", "--task", TASK, "--run", ran.envelope["data"]["run_id"])
+    assert scored.code in (0, 4), scored.stdout

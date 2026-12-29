@@ -4,8 +4,9 @@ This is the only list of them. `scorer_hash` covers this file, because the list 
 predictor may be scored on real rows.
 """
 
-from importlib.metadata import entry_points
 from typing import Final
+
+from subledger.backends.installed import installed
 
 __all__ = ["PREDICTOR_GROUP", "is_builtin_predictor"]
 
@@ -21,6 +22,6 @@ _BUILTIN_PREDICTORS: Final = {
 
 def is_builtin_predictor(name: str) -> bool:
     """True when `name` is ours and no installed package has put another loader behind it."""
-    found = entry_points(group=PREDICTOR_GROUP, name=name)
+    found = [point for point in installed(PREDICTOR_GROUP)[0] if point.name == name]
     expected = _BUILTIN_PREDICTORS.get(name)
     return bool(found) and all(point.value == expected for point in found)
