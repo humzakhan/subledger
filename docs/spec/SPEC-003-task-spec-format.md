@@ -19,7 +19,7 @@ Decisions behind this spec: [ADR-002](../adr/ADR-002-pydantic-v2-contracts.md),
 
 M0 loads Classify tasks only. The loader still validates every shape name, so a
 spec for another shape fails with `E_SHAPE_NOT_IMPLEMENTED` and not with a parse
-error. `plugin`, `checks` and `context` are reserved in M0 (REQ-003-02).
+error. `plugin`, `checks` and `context` are reserved in M0 (REQ-003-02). A task file nests at most 32 levels, like a pipeline file (SPEC-015 section 1.8).
 
 ## 1 Contract
 
