@@ -64,6 +64,8 @@ EXIT_FOR_ERROR: Final[dict[ErrorCode, ExitCode]] = {
     ErrorCode.E_PROJECT_LOCKED: ExitCode.BACKEND,
     ErrorCode.E_PRIVACY_REFUSED: ExitCode.PRIVACY,
     ErrorCode.E_PIPELINE_INVALID: ExitCode.GATE_FAILED,  # exit 4 (SPEC-015 section 1.3)
+    ErrorCode.E_BLOCK_UNKNOWN: ExitCode.USAGE,
+    ErrorCode.E_PLAN_STALE: ExitCode.GATE_FAILED,
 }
 
 # Highest precedence first: 8 > 5 > 4 > 3 > 6 > 7 > 2 > 1.
