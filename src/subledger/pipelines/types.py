@@ -164,7 +164,7 @@ class BlockContext:
     labels: tuple[str, ...]
     max_accepted_error: str
     dataset_hash: str
-    rows: Table  # the visible train and dev rows, for a source block
+    rows: Table  # the visible train and dev rows; empty for every block but a source
     out_dir: Path  # where a freeze block writes
     train: TrainJob
 

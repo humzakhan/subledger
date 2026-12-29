@@ -141,7 +141,7 @@ def execute(
                 labels=setup.labels,
                 max_accepted_error=setup.max_accepted_error,
                 dataset_hash=setup.dataset_hash,
-                rows=Table(setup.rows),
+                rows=Table(setup.rows if descriptor.phase == "source" else ()),
                 out_dir=setup.run_dir / "artifacts" / "chain",
                 train=setup.train,
             )

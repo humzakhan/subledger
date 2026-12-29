@@ -41,6 +41,11 @@ _STEP_KEYS: Final = frozenset({"uses", "in", "config"})
 # A training step leaves its model in `artifacts/<step>`, so it cannot take these folder names.
 _RESERVED: Final = frozenset({*COMPARATORS, "tfidf_logreg", "chain"})
 _DEFAULT_SEED: Final = 1337
+# A step name becomes a folder, and Windows keeps these names for devices. Refused everywhere,
+# so that a file that passes on one platform runs on the others.
+_DEVICE_NAMES: Final = frozenset(
+    {"con", "prn", "aux", "nul", *(f"{stem}{n}" for stem in ("com", "lpt") for n in range(1, 10))}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,13 +116,46 @@ def _mapping(value: object) -> Mapping[object, object] | None:
     return found
 
 
+def _has_merge_key(text: str) -> bool:
+    """A `<<` merge would let a later key replace an earlier one without a word.
+
+    Call only after `read_yaml`: it has refused aliases, so no node is visited twice.
+    """
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    nodes: list[yaml.Node] = [] if root is None else [root]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                if key.tag == "tag:yaml.org,2002:merge":
+                    return True
+                nodes += [key, value]
+        elif isinstance(node, yaml.SequenceNode):
+            nodes += node.value
+    return False
+
+
 def read_document(data: bytes) -> Document:
     """Parse the YAML with the task loader's reader. `E_PIPELINE_INVALID` if it cannot be read."""
     faults = _Faults()
+    merged = False
     try:
-        value, duplicates = read_yaml(data.decode("utf-8-sig"))
-    except (ValueError, RecursionError, yaml.YAMLError):
+        text = data.decode("utf-8-sig")
+        value, duplicates = read_yaml(text)
+        merged = _has_merge_key(text)
+    except (
+        yaml.YAMLError,
+        ValueError,
+        RecursionError,
+        # The safe constructor leaks these for a bad value behind an explicit tag.
+        KeyError,
+        IndexError,
+        AttributeError,
+    ):
         value, duplicates = None, []
+    if merged:
+        faults.add("V1", (), "merge keys (<<) are not supported.")
+        faults.stop()
     content = _mapping(value)
     if content is None:
         faults.add("V1", (), "the file is not a readable YAML mapping without aliases.")
@@ -135,6 +173,7 @@ class _Draft:
     config: BaseModel | None
     refs: dict[str, tuple[str, str]]  # well-formed input references
     wired: set[str]  # ports named under `in`
+    read: bool = True  # False when the file may wire something that could not be read
 
 
 def _header(document: Document, faults: _Faults) -> tuple[str, str, int]:
@@ -183,8 +222,10 @@ def _step(name: str, value: object, blocks: Mapping[str, Block], faults: _Faults
     body = _mapping(value)
     if body is None:
         faults.add("V1", at, "a step must be a mapping.")
+        draft.read = False
         return draft
     faults.keys(body, _STEP_KEYS, *at)
+    draft.read = all(key in _STEP_KEYS for key in body)  # an unknown key may be a misspelt `in`
     uses = body.get("uses")
     draft.block = blocks.get(uses) if isinstance(uses, str) else None
     if draft.block is None:
@@ -194,12 +235,14 @@ def _step(name: str, value: object, blocks: Mapping[str, Block], faults: _Faults
     wiring = _mapping(body.get("in", {}))
     if wiring is None:
         faults.add("V1", (*at, "in"), "`in` must be a mapping.")
+        draft.read = False
         return draft
     for port, ref in wiring.items():
         draft.wired.add(str(port))
         parts = ref.split(".") if isinstance(ref, str) else []
         if len(parts) != 2:  # noqa: PLR2004 - "<step>.<output port>"
             faults.add("V1", (*at, "in", port), "an input is <step>.<output port>.")
+            draft.read = False
             continue
         draft.refs[str(port)] = (parts[0], parts[1])
     return draft
@@ -256,16 +299,6 @@ def _order(drafts: Mapping[str, _Draft], faults: _Faults) -> list[str]:
     return order
 
 
-def _outputs_used(drafts: Mapping[str, _Draft], faults: _Faults) -> None:
-    used = {ref for draft in drafts.values() for ref in draft.refs.values()}
-    for name, draft in drafts.items():
-        if draft.block is None:
-            continue
-        for port, kind in draft.block.descriptor.outputs.items():
-            if kind != CHAIN and (name, port) not in used:
-                faults.add("V3", ("steps", name), f"the output {port} is never used.")
-
-
 def _roles(order: list[str], drafts: Mapping[str, _Draft], faults: _Faults) -> None:
     """Rule V5: follow which splits each table holds, and what a port would be left with."""
     wanted: dict[str, frozenset[Split]] = {
@@ -301,23 +334,49 @@ def _roles(order: list[str], drafts: Mapping[str, _Draft], faults: _Faults) -> N
                 holds[name, port] = frozenset(seen) if tables else wanted["apply"]
 
 
-def _result(drafts: Mapping[str, _Draft], faults: _Faults) -> None:
-    """Rule V8: one chain, with its comparators and a threshold fitted on what it freezes."""
-    chains = [
-        draft
-        for draft in drafts.values()
-        if draft.block is not None and CHAIN in draft.block.descriptor.outputs.values()
-    ]
-    if len(chains) != 1:
-        faults.add("V8", ("steps",), "a pipeline ends in exactly one chain.")
+def _wiring_repeated(pointer: str) -> bool:
+    """True when a repeated key has hidden part of the wiring."""
+    parts = pointer.split("/")[1:]
+    return parts[:1] == ["steps"] and (len(parts) <= 2 or parts[2] == "in")  # noqa: PLR2004
+
+
+def _outputs_used(drafts: Mapping[str, _Draft], others: list[_Draft], faults: _Faults) -> None:
+    """Rule V3 for unused outputs. `others` are the steps with a bad name.
+
+    "Never used" is reported only when it is certain. A step of an unknown block still names what
+    it takes under `in`, so its inputs count, and its own outputs are not judged. A step whose
+    wiring cannot be read may take any output, so then nothing is reported.
+    """
+    every = [*drafts.values(), *others]
+    if not all(draft.read for draft in every):
         return
-    [chain] = chains
-    assert chain.block is not None  # noqa: S101 - filtered above
-    ports = chain.block.descriptor.inputs
-    if not any(MODELS in spec.accepts and port in chain.wired for port, spec in ports.items()):
-        text = "the comparators of the shape are missing."
-        faults.add("V8", ("steps", chain.name, "in", "baselines"), text)
-    _threshold_source(chain, drafts, faults)
+    used = {ref for draft in every for ref in draft.refs.values()}
+    for name, draft in drafts.items():
+        if draft.block is None:
+            continue
+        for port, kind in draft.block.descriptor.outputs.items():
+            if kind != CHAIN and (name, port) not in used:
+                faults.add("V3", ("steps", name), f"the output {port} is never used.")
+
+
+def _is_chain(draft: _Draft) -> bool:
+    return draft.block is not None and CHAIN in draft.block.descriptor.outputs.values()
+
+
+def _result(drafts: Mapping[str, _Draft], others: list[_Draft], faults: _Faults) -> None:
+    """Rule V8: one chain, with its comparators and a threshold fitted on what it freezes."""
+    chains = [draft for draft in drafts.values() if _is_chain(draft)]
+    # A step of an unknown block, or one with a bad name, may be the chain that seems missing.
+    maybe = any(d.block is None for d in [*drafts.values(), *others]) or any(map(_is_chain, others))
+    if len(chains) > 1 or not (chains or maybe):
+        faults.add("V8", ("steps",), "a pipeline ends in exactly one chain.")
+    for chain in chains:
+        assert chain.block is not None  # noqa: S101 - `_is_chain`
+        ports = chain.block.descriptor.inputs
+        if not any(MODELS in spec.accepts and port in chain.wired for port, spec in ports.items()):
+            text = "the comparators of the shape are missing."
+            faults.add("V8", ("steps", chain.name, "in", "baselines"), text)
+        _threshold_source(chain, drafts, faults)
 
 
 def _refs(draft: _Draft, kind: str) -> set[tuple[str, str]]:
@@ -329,15 +388,19 @@ def _refs(draft: _Draft, kind: str) -> set[tuple[str, str]]:
     }
 
 
-def _kind(ref: tuple[str, str], drafts: Mapping[str, _Draft]) -> str | None:
+def _bad_ref(ref: tuple[str, str], drafts: Mapping[str, _Draft], accepts: list[str]) -> bool:
+    """True when the reference has a fault of its own (V1 or V2).
+
+    A reference to a step of an unknown block has none: what it gives is not known.
+    """
     source = drafts.get(ref[0])
-    if source is None or source.block is None:
-        return None
-    return source.block.descriptor.outputs.get(ref[1])
+    if source is None:
+        return True
+    return source.block is not None and source.block.descriptor.outputs.get(ref[1]) not in accepts
 
 
 def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
-    """True when a predictions port of `draft` already has a fault of its own (V1 or V2)."""
+    """True when a predictions port of `draft` already has a fault of its own."""
     assert draft.block is not None  # noqa: S101 - the caller has a block
     for port, spec in draft.block.descriptor.inputs.items():
         if PREDICTIONS not in spec.accepts:
@@ -345,7 +408,7 @@ def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
         if port not in draft.wired:
             if spec.required:
                 return True
-        elif port not in draft.refs or _kind(draft.refs[port], drafts) not in spec.accepts:
+        elif port not in draft.refs or _bad_ref(draft.refs[port], drafts, spec.accepts):
             return True
     return False
 
@@ -353,7 +416,7 @@ def _miswired(draft: _Draft, drafts: Mapping[str, _Draft]) -> bool:
 def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: _Faults) -> None:
     """A threshold fitted on other predictions says nothing about the frozen ones."""
     assert chain.block is not None  # noqa: S101 - the caller has a block
-    frozen = {ref for ref in _refs(chain, PREDICTIONS) if _kind(ref, drafts) == PREDICTIONS}
+    frozen = {ref for ref in _refs(chain, PREDICTIONS) if not _bad_ref(ref, drafts, [PREDICTIONS])}
     if not frozen:  # an empty or wrong output port is rule V2
         return
     for port, ref in chain.refs.items():
@@ -361,7 +424,9 @@ def _threshold_source(chain: _Draft, drafts: Mapping[str, _Draft], faults: _Faul
         source = drafts.get(ref[0])
         if spec is None or THRESHOLD not in spec.accepts or source is None or source.block is None:
             continue
-        if not _miswired(source, drafts) and not frozen & _refs(source, PREDICTIONS):
+        if _bad_ref(ref, drafts, spec.accepts) or _miswired(source, drafts):
+            continue
+        if not frozen & _refs(source, PREDICTIONS):
             text = "this threshold was not fitted on the output that the chain freezes."
             faults.add("V8", ("steps", chain.name, "in", port), text)
 
@@ -381,14 +446,18 @@ def check_pipeline(
         faults.stop()
     assert steps is not None  # noqa: S101 - `stop` raised otherwise
     drafts: dict[str, _Draft] = {}
+    others: list[_Draft] = []  # bad names: these never run, and what they wire still counts
     for key, value in steps.items():
         if not isinstance(key, str) or _STEP_NAME.fullmatch(key) is None:
             faults.add("V1", ("steps", key), "a step name matches ^[a-z][a-z0-9_]{0,31}$.")
+            others.append(_step(str(key), value, blocks, _Faults()))  # its own faults can wait
             continue
         drafts[key] = _step(key, value, blocks, faults)
         block = drafts[key].block
         if block is not None and key in _RESERVED and MODEL in block.descriptor.outputs.values():
             faults.add("V1", ("steps", key), "this step name is reserved for a run folder.")
+        if key in _DEVICE_NAMES:
+            faults.add("V1", ("steps", key), "this step name is a device name on Windows.")
     if shape is None:
         faults.stop()
     assert shape is not None  # noqa: S101 - a file with no task has a fault
@@ -396,9 +465,9 @@ def check_pipeline(
         _wiring(draft, drafts, shape, faults)
     order = _order(drafts, faults)
     _roles(order, drafts, faults)
-    if all(draft.block is not None for draft in drafts.values()) and len(drafts) == len(steps):
-        _outputs_used(drafts, faults)
-        _result(drafts, faults)
+    if not any(map(_wiring_repeated, document.duplicates)):
+        _outputs_used(drafts, others, faults)
+    _result(drafts, others, faults)
     faults.stop()
     return _pipeline(name, task, seed, [drafts[step] for step in order])
 

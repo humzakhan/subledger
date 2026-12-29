@@ -1,7 +1,9 @@
 """The `local-cpu` trainers: the three counting baselines and TF-IDF with logistic regression.
 
-A trainer submits one job for each model. The job trains on the run's train file and measures on
-its dev file, which hold exactly the rows of the `fit` and `tune` ports.
+A trainer submits one job for each model. The job does not read the rows on its ports: it trains
+on the run's train file and measures on its dev file. Those hold exactly the rows of the `fit`
+and `tune` ports only while `rows.select` is the only source of rows (rule V5 allows no other).
+A second kind of source needs a trainer that writes its own files from its ports.
 """
 
 from collections.abc import Mapping
@@ -37,7 +39,7 @@ class TfidfConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     n_features_log2: StrictInt | None = Field(default=None, ge=1, le=24)
-    ngram_max: StrictInt | None = Field(default=None, ge=1)
+    ngram_max: StrictInt | None = Field(default=None, ge=1, le=5)
     c_milli: StrictInt | None = Field(default=None, ge=1)
     max_iter: StrictInt | None = Field(default=None, ge=1)
 
