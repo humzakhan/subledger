@@ -8,10 +8,9 @@ Nothing is padded: a batch is split into groups of equal token length, because t
 attention of Qwen3.5 does not ignore padding.
 """
 
-import gc
 import json
 import random
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -29,7 +28,20 @@ from subledger.backends.torch_common.weights import Weights
 from subledger.core import ErrorCode, JsonValue, SubledgerError
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 
-__all__ = ["LORA", "LORA_FILES", "NEEDS_BF16", "Prompt", "group_by_length", "needs_four_bit"]
+__all__ = [
+    "LORA",
+    "LORA_FILES",
+    "NEEDS_BF16",
+    "Prompt",
+    "add_adapter",
+    "fit_adapter",
+    "group_by_length",
+    "load_base",
+    "needs_four_bit",
+    "quant_of",
+    "require_bf16",
+    "save_adapter",
+]
 
 LORA_FILES: Final = ("adapter_config.json", "adapter_model.safetensors")
 # Training in float16 has no loss scaling and AdamW's `eps` rounds to zero in it: untested.
@@ -42,14 +54,14 @@ def needs_four_bit(params_total: int | None) -> bool:
     return params_total is not None and params_total > _FOUR_BIT_ABOVE
 
 
-def _require_bf16(device: str) -> Dtype:
+def require_bf16(device: str) -> Dtype:
     dtype = compute_dtype(device)
     if dtype != "bfloat16":
         raise SubledgerError(ErrorCode.E_BACKEND_UNAVAILABLE, NEEDS_BF16, USE_ANOTHER_METHOD)
     return dtype
 
 
-def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
+def quant_of(entry: ModelEntry, dtype: Dtype) -> Quant:
     if needs_four_bit(entry.params_total):
         return "q4"
     return "fp32" if dtype == "float32" else "fp16"
@@ -65,7 +77,7 @@ def _four_bit_config(dtype: Dtype) -> Dynamic:
     )
 
 
-def _load_base(directory: Path, device: str, dtype: Dtype, *, four_bit: bool) -> Dynamic:
+def load_base(directory: Path, device: str, dtype: Dtype, *, four_bit: bool) -> Dynamic:
     torch, transformers = load_ml("torch"), load_ml("transformers")
     quantised: dict[str, Dynamic] = (
         {"quantization_config": _four_bit_config(dtype), "device_map": {"": 0}} if four_bit else {}
@@ -134,34 +146,35 @@ def _log_likelihoods(
     return log_probs.gather(2, ids[:, -scored:, None]).squeeze(2).sum(1)
 
 
-def _train(job: TrainJob) -> dict[str, int]:
-    torch, peft = load_ml("torch"), load_ml("peft")
-    torch.manual_seed(job.seed)
-    params = job.settings.params
-    entry = job.weights.entry
-    four_bit = needs_four_bit(entry.params_total)
-    dtype = _require_bf16(job.device)
-    # The prompt lists every configured label, so it does not depend on the train rows.
-    prompt = Prompt(job.weights.directory, job.settings.labels, params.max_length)
-    texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
-    sequences: list[tuple[list[int], int]] = []
-    for row, text in zip(job.train, texts, strict=True):
-        target = prompt.labels[job.settings.labels.index(row.label)]
-        sequences.append(([*prompt.context(text), *target], len(target)))
-
-    base = _load_base(job.weights.directory, job.device, dtype, four_bit=four_bit)
+def add_adapter(job: TrainJob, base: Dynamic, *, four_bit: bool) -> Dynamic:
+    """Put a fresh LoRA adapter on every linear layer of a causal model, ready to train."""
+    peft = load_ml("peft")
     if four_bit:
         base = peft.prepare_model_for_kbit_training(base, use_gradient_checkpointing=False)
+    rank = job.settings.params.lora_rank
     config = peft.LoraConfig(
-        r=params.lora_rank,
-        lora_alpha=2 * params.lora_rank,
-        target_modules="all-linear",
-        task_type="CAUSAL_LM",
+        r=rank, lora_alpha=2 * rank, target_modules="all-linear", task_type="CAUSAL_LM"
     )
     model = peft.get_peft_model(base, config)
     model.activation_checkpointing_enable()
     model.enable_input_require_grads()
     model.train()
+    return model
+
+
+def fit_adapter(
+    job: TrainJob,
+    model: Dynamic,
+    sequences: Sequence[tuple[list[int], int]],
+    group_loss: Callable[[Sequence[int]], Dynamic],
+) -> None:
+    """Train for the configured epochs with AdamW, the rows shuffled from the job seed.
+
+    `sequences` holds one `(token ids, scored length)` per train row. `group_loss` returns the
+    summed loss of the rows at the given positions, which all have the same lengths.
+    """
+    torch = load_ml("torch")
+    params = job.settings.params
     optimiser = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad], lr=params.learning_rate_micro / 1e6
     )
@@ -171,20 +184,49 @@ def _train(job: TrainJob) -> dict[str, int]:
         rng.shuffle(order)
         total = 0.0
         for start in range(0, len(order), params.batch_size):
-            batch = [sequences[index] for index in order[start : start + params.batch_size]]
-            for group in group_by_length(batch):
-                loss = -_log_likelihoods(model, [batch[i] for i in group], job.device).sum()
+            batch = order[start : start + params.batch_size]
+            for group in group_by_length([sequences[index] for index in batch]):
+                loss = group_loss([batch[i] for i in group])
                 (loss / len(batch)).backward()
                 total += float(loss.detach())
             optimiser.step()
             optimiser.zero_grad()
         job.log(f"epoch={epoch + 1} mean_row_loss={total / len(order):.4f}")
 
-    # The adapter names the base model by id: no local path goes into an artifact.
+
+def save_adapter(job: TrainJob, model: Dynamic) -> None:
+    """Write the adapter as safetensors. It names the base model by id: no local path goes into
+    an artifact."""
+    entry = job.weights.entry
     model.peft_config["default"].base_model_name_or_path = entry.id
     model.peft_config["default"].revision = entry.revision
     model.save_pretrained(job.out_dir, safe_serialization=True, save_embedding_layers=False)
     (job.out_dir / "README.md").unlink(missing_ok=True)  # peft's model card template
+
+
+def _train(job: TrainJob) -> dict[str, int]:
+    torch = load_ml("torch")
+    torch.manual_seed(job.seed)
+    params = job.settings.params
+    entry = job.weights.entry
+    four_bit = needs_four_bit(entry.params_total)
+    dtype = require_bf16(job.device)
+    # The prompt lists every configured label, so it does not depend on the train rows.
+    prompt = Prompt(job.weights.directory, job.settings.labels, params.max_length)
+    texts = row_texts([row.inputs for row in job.train], job.settings.text_fields)
+    sequences: list[tuple[list[int], int]] = []
+    for row, text in zip(job.train, texts, strict=True):
+        target = prompt.labels[job.settings.labels.index(row.label)]
+        sequences.append(([*prompt.context(text), *target], len(target)))
+
+    base = load_base(job.weights.directory, job.device, dtype, four_bit=four_bit)
+    model = add_adapter(job, base, four_bit=four_bit)
+
+    def group_loss(rows: Sequence[int]) -> Dynamic:
+        return -_log_likelihoods(model, [sequences[i] for i in rows], job.device).sum()
+
+    fit_adapter(job, model, sequences, group_loss)
+    save_adapter(job, model)
     write_config(
         job.out_dir,
         ModelConfig(
@@ -199,8 +241,6 @@ def _train(job: TrainJob) -> dict[str, int]:
         ),
     )
     job.log(f"trained labels={len(job.settings.labels)} four_bit={int(four_bit)} dtype={dtype}")
-    del model, base, optimiser
-    gc.collect()
     return {"torch": job.seed, "shuffle": job.seed}
 
 
@@ -209,8 +249,8 @@ class _AdapterClassifier:
         self, artifact_dir: Path, config: ModelConfig, weights: Weights, device: str
     ) -> None:
         peft = load_ml("peft")
-        _require_bf16(device)  # an adapter from another machine
-        base = _load_base(weights.directory, device, config.dtype, four_bit=config.four_bit)
+        require_bf16(device)  # an adapter from another machine
+        base = load_base(weights.directory, device, config.dtype, four_bit=config.four_bit)
         model = peft.PeftModel.from_pretrained(base, artifact_dir, local_files_only=True)
         self._model = model.eval()
         self._config = config
@@ -249,7 +289,7 @@ LORA: Final = Method(
     kind=ModelKind.GENERATIVE,
     files=LORA_FILES,
     libraries=("peft", "accelerate", "bitsandbytes"),
-    quant=_quant,
+    quant=quant_of,
     train=_train,
     load=_AdapterClassifier,
 )
