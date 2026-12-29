@@ -4,6 +4,7 @@ A method trains from a `TrainJob` and writes its files. `load` builds the classi
 files, and training uses it for the dev rows too, so dev and later predictions share one path.
 """
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ __all__ = [
     "Method",
     "ModelConfig",
     "TrainJob",
+    "finite_confidence",
     "load_method_predictor",
     "read_config",
     "row_texts",
@@ -57,6 +59,7 @@ class ModelConfig(BaseModel):
     batch_size: int
     four_bit: bool = False
     dtype: Dtype = "float32"  # of the base model, or of its 4-bit compute
+    instruction: str | None = None  # pair_reranker only
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +91,7 @@ class Method:
     quant: Callable[[ModelEntry, Dtype], Quant]  # the registry `memory_mb` it loads
     train: Callable[[TrainJob], dict[str, int]]  # writes `files` and `model.json`; returns seeds
     load: Callable[[Path, ModelConfig, Weights, str], Classifier]
+    family: str | None = None  # the one model family it can prompt, when the prompt is its own
 
 
 def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str]) -> list[str]:
@@ -95,8 +99,21 @@ def row_texts(rows: Sequence[Mapping[str, JsonValue]], text_fields: Sequence[str
     return [row_text(row, text_fields) for row in rows]
 
 
+def finite_confidence(score: float) -> float:
+    """A model's score as a confidence: `score`, or 1.0 when rounding put it just above.
+
+    A score that is not a finite number is an error: `min` would turn NaN into 1.0.
+    """
+    if not math.isfinite(score):
+        message = "The model gave a score that is not a finite number."
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, message)
+    return min(1.0, score)
+
+
 def write_config(out_dir: Path, config: ModelConfig) -> None:
-    atomic_write_bytes(out_dir / CONFIG_FILE, canonical_json(config.model_dump(mode="json")))
+    # A setting that another method owns is left out, not written as null.
+    document = config.model_dump(mode="json", exclude_none=True)
+    atomic_write_bytes(out_dir / CONFIG_FILE, canonical_json(document))
 
 
 def read_config(artifact_dir: Path) -> ModelConfig:

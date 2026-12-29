@@ -1,53 +1,96 @@
-"""The `JobSpec.params` of the torch backends, checked by the backend and by the worker."""
+"""The `JobSpec.params` of the torch backends, checked by the backend and by the worker.
+
+`pair_reranker` has its own keys (SPEC-009 1.6). The other methods are Classify methods."""
 
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from subledger.backends.base import JobSpec
+from subledger.backends.pairs import PAIR_LABELS
 from subledger.core import ErrorCode, SubledgerError
 
-__all__ = ["Params", "Settings", "load_settings"]
+__all__ = [
+    "PAIR_METHOD",
+    "PairParams",
+    "Params",
+    "Settings",
+    "TrainingParams",
+    "load_settings",
+]
+
+PAIR_METHOD: Final = "pair_reranker"
 
 _LABELS = TypeAdapter(list[str])
 
 
-class Params(BaseModel):
-    """The task keys of SPEC-009 1.4 plus the training keys. No floats: the learning rate is in
-    millionths and the regularisation in thousandths."""
+class TrainingParams(BaseModel):
+    """The keys every torch method takes. No floats: the learning rate is in millionths."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     text_fields: str = Field(min_length=1)
     label_field: str = Field(min_length=1)
     labels_json: str
-    payee_field: str = Field(min_length=1)  # part of every Classify job; not used here
     max_accepted_error: str
-    max_length: int = Field(default=256, ge=16, le=4096)  # tokens per row
+    max_length: int = Field(default=256, ge=16, le=4096)  # tokens per row, or per text of a pair
     batch_size: int = Field(default=8, ge=1, le=256)
+    epochs: int = Field(default=3, ge=1, le=100)  # lora and pair_reranker
+    learning_rate_micro: int = Field(default=200, ge=1, le=100_000)  # 200 is 2e-4
+    lora_rank: int = Field(default=8, ge=1, le=256)  # alpha is twice the rank
+
+
+class Params(TrainingParams):
+    """The task keys of SPEC-009 1.4 plus the training keys. The regularisation is in
+    thousandths."""
+
+    payee_field: str = Field(min_length=1)  # part of every Classify job; not used here
     c_milli: int = Field(default=10_000, ge=1)  # embedding_head: C = c_milli / 1000
     max_iter: int = Field(default=200, ge=1)  # embedding_head
-    epochs: int = Field(default=3, ge=1, le=100)  # lora
-    learning_rate_micro: int = Field(default=200, ge=1, le=100_000)  # lora: 200 is 2e-4
-    lora_rank: int = Field(default=8, ge=1, le=256)  # lora; alpha is twice the rank
+
+
+class PairParams(TrainingParams):
+    """The keys of SPEC-009 1.6. The pipeline author writes `instruction`, never a row."""
+
+    text_fields: str = Field(pattern="^query,document$")
+    label_field: str = Field(pattern="^match$")
+    instruction: str = Field(min_length=1, max_length=2000)
 
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    params: Params
+    params: TrainingParams
     text_fields: list[str]
     labels: list[str]
+
+    def classify_params(self) -> Params:
+        if not isinstance(self.params, Params):
+            raise _invalid()
+        return self.params
+
+    def pair_params(self) -> PairParams:
+        if not isinstance(self.params, PairParams):
+            raise _invalid()
+        return self.params
+
+
+def _invalid() -> SubledgerError:
+    return SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.")
 
 
 def load_settings(job: JobSpec) -> Settings:
     """Raise `E_VALIDATION` when the params of `job` are not valid."""
+    pair = job.method == PAIR_METHOD
     try:
-        params = Params.model_validate(job.params)
+        params = (PairParams if pair else Params).model_validate(job.params)
         labels = _LABELS.validate_json(params.labels_json)
         limit = Fraction(params.max_accepted_error)
     except (ValidationError, ValueError, ZeroDivisionError) as err:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.") from err
+        raise _invalid() from err
     if not labels or len(set(labels)) != len(labels) or not 0 <= limit <= 1:
-        raise SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.")
+        raise _invalid()
+    if pair and labels != list(PAIR_LABELS):
+        raise _invalid()
     return Settings(params, params.text_fields.split(","), labels)
