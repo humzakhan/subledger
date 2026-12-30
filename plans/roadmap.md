@@ -1,37 +1,29 @@
 # Roadmap
 
-Status: planning. Written 2026-12-21 from `plans/planning-brief.md` section 11 and revised
-the same day for the decisions D1 to D15 in section 14 (reviews R-01 and R-02, ADR-016 to
-ADR-019).
+Subledger is in an **early source preview**. The [synthetic CPU quickstart](../docs/exercises/synthetic-quickstart.md)
+exercises the implemented CLI and the Classify training and evaluation flow.
+The milestone exit criteria below describe the longer-term work. In particular,
+the source preview comes before the full release milestone and its model-pack
+and distribution goals.
 
-Only M0 is planned to slice level. M1 to M7 stay at outcome level and are planned when they
-start. Each milestone names an outcome, exit criteria, the OUT IDs it proves or advances and
-its dependencies. Exit criteria use no invented benchmark numbers. Thresholds are set in the
-task specs and SPECs before the work starts, and recorded then.
+## Current scope
 
-Principle: **prove one task end to end before adding a platform**
-([RISK-06](../docs/risks.md), [ADR-016](../docs/adr/ADR-016-proof-first-m0.md)). M0 therefore
-ends in one real number from the owner's own data, not in a synthetic smoke test.
+| Area | Available in the source preview | Remaining roadmap work |
+|---|---|---|
+| Interfaces | CLI, typed Python API and stdio MCP profiles | Desktop and its localhost API |
+| Tasks | Four Classify presets, custom Classify and Match tasks, transfer-matching examples | More presets, including bank reconciliation and extraction, and additional shapes |
+| Training and use | CPU baselines, optional CUDA and MLX training, batch input to `predict run`, human promotion | Broader platform measurements, supported desktop workflows and a paid cloud backend |
+| Pipelines and evidence | Composable pipelines, Match blocks and CUDA reranking, aggregate holdout reports | Real Match evaluation, MLX reranking and broader real-data validation |
+| Distribution | Source checkout | Model packs, community presets and the full release |
 
-## Overview
+See the [consolidated M1 plan](M1-consolidated/PLAN.md) for its four Classify
+presets and local backends. [ADR-029](../docs/adr/ADR-029-split-m3.md) records
+the split between Match and pipelines and the remaining M3 work.
 
-```
-M0 minimal core        M1 two presets        M2 batch predict       M3 five more presets
- CLI, MCP,        -->   Extract, MLX,    -->  runtime, full    -->   Match, Detect,
- Classify, number       promotion, MCP,       `use` profile,        pipelines, first
- (4-part gate)          T2 isolation,         hot-swap is an        cloud backend,
-                        design partners       experiment            shape set closes
-                              |                                          |
-                              +--------------------+---------------------+
-                                                   v
-                                     M4 desktop v1 (Mac), after the CLI-guided trial
-                                                   |
-                          M5 Windows / NVIDIA / CPU-only (needs M1, M2)
-                                                   |
-                          M6 custom tasks, engineer agent (needs M3, M4)
-                                                   |
-                          M7 open-source release, model packs (needs M3-M6)
-```
+The roadmap starts from the proof-first scope of
+[ADR-016](../docs/adr/ADR-016-proof-first-m0.md). Thresholds are set in the task
+specs and specifications before evaluation. Synthetic runs supply smoke
+evidence and real task outcomes require real holdouts.
 
 ## Outcome by milestone
 
@@ -334,9 +326,10 @@ API key in the app.
 
 ---
 
-## M7 Open-source release, model packs, community presets
+## M7 Full release, model packs, community presets
 
-**Outcome.** A public release. Model-pack import and export. Community presets.
+**Outcome.** A full public release with model-pack import and export and
+community presets.
 
 **Exit criteria.**
 

@@ -1,0 +1,10 @@
+Subledger
+
+Subledger is licensed under the Apache License, Version 2.0. See LICENSE.
+
+Currency codes and minor-unit exponents come from ISO 4217 List One, maintained
+by SIX Financial Information AG. Subledger derived its lookup table from the
+iso4217 Python package by Hong Minhee, version 1.16.20260101.
+
+See THIRD_PARTY_NOTICES.md for the provenance of the table and the locked
+dependency licence inventory.

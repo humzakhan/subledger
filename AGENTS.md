@@ -4,8 +4,9 @@ Permanent rules for every agent (human or AI) that works in this repository.
 These rules apply to every task and every slice. A slice file may add rules for
 its own work. It may not relax these.
 
-Current status: planning only. There is no application code yet. Until slice
-S-M0-01 lands, the work in this repo is writing and reviewing documents.
+Current status: early source preview. The CLI, Python API and MCP server,
+four Classify presets and composable Classify and Match pipelines are built.
+See [the roadmap](plans/roadmap.md) for remaining milestone work.
 
 The full text of sections 4 to 11 lives in `docs/agents/`. This file keeps the
 rules every task needs and says which file to open (section 14). Section

@@ -3,9 +3,12 @@
 Train on your own categorised rows and find out whether the result beats the model you use now, on the same
 rows. The carve, the lock and the tiers are those of the [real export runbook](real-export-runbook.md).
 
-**Who runs this: the owner, on the owner's machine.** No agent runs a step on real rows, and no agent sees the
-export, the comparison file, the project directory or the protected store. Keep them all outside the checkout.
-Clear `SUBLEDGER_AGENT` first: the carve of real rows and `eval compare` refuse an agent session.
+**Run this yourself on your machine.** Follow the
+[real export setup](real-export-runbook.md#train-and-evaluate-on-a-real-export)
+for Bash or PowerShell, including clearing `SUBLEDGER_AGENT` and setting
+`$project`. Keep the export, comparison file, project directory and protected
+store outside the checkout and out of any agent's reach. Run the commands in
+this guide from the checkout.
 
 ## 1. The rows
 
@@ -42,9 +45,12 @@ runs:
 - {rung: tfidf_logreg, params: {c_milli: 4000}, lookup_first: true}
 ```
 
+```sh
+uv run --locked --no-dev --extra train subledger run batch --project "$project" --task classify-expense --dataset "ds_REPLACE_ME" --file "$project/runs.yaml"
 ```
-uv run subledger run batch --project <project> --task <task> --dataset <ds_id> --file runs.yaml
-```
+
+Save the YAML as `runs.yaml` in the project. Replace `ds_REPLACE_ME` with the
+dataset ID from the carve.
 
 With `lookup_first` the payee lookup answers where it is sure and the model answers the other rows. Choose
 between runs on dev only. `n_accepted` and `accepted_errors` of each `served` rung are what to compare.
@@ -58,10 +64,13 @@ The current model must not have learned from the rows you compare on. For dev, t
 `dev_from`; for the holdout, on the days before `holdout_from`. Otherwise it has seen the answers and the
 comparison says nothing.
 
+```sh
+uv run --locked --no-dev --extra train subledger eval compare "$project/answers.jsonl" --project "$project" --task classify-expense --run "run_REPLACE_ME" --split dev --label-column old_category --accepted-column old_accepted --mapping-file "$project/mapping.yaml"
 ```
-uv run subledger eval compare answers.jsonl --project <project> --task <task> --run <run_id> --split dev \
-  --label-column old_category --accepted-column old_accepted --mapping-file mapping.yaml
-```
+
+Replace `run_REPLACE_ME` with the run ID you chose. Save the answers in
+`answers.jsonl` in the project. If the carve used the default column names
+without a mapping file, omit `--mapping-file` and its path here too.
 
 `beats_reference` is true when the run files more rows and is at least as accurate on the rows it files. Read
 `difference` with it: when its interval includes 0, the rows do not settle the question.

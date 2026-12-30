@@ -1,19 +1,20 @@
 # Presets
 
-This directory holds the presets (also called recipes). A preset is a packaged
-common task, so that an accountant can train a useful model without writing a task
-spec. Contract: SPEC-014. Outcomes: OUT-02, OUT-07.
+This directory holds the packaged tasks. They let you start training without
+writing a task spec. See the [preset contract](../docs/spec/SPEC-014-presets-model-packs-desktop.md).
 
 ## Built presets
 
 Four Classify recipes, each in `<id>/preset.yaml` and `<id>/task.yaml`:
 `transaction-categorisation`, `sales-tax-code`, `business-or-personal` and
-`capitalise-or-expense`. None ships a starter model. `subledger preset list` shows them,
-what this machine can train for each, and the offer of a custom recipe.
+`capitalise-or-expense`. Train these presets from labelled rows. The packages
+contain task specs and ship no starter model.
 
-Their data is synthetic: `python -m tools.synth_classify --profile <id> --out <file>`.
-The labels of `sales-tax-code` and `capitalise-or-expense` are example data, not tax or
-accounting advice.
+Run `uv run --locked --no-dev subledger preset list` to see the presets and what
+your machine can train. The [synthetic quickstart](../docs/exercises/synthetic-quickstart.md)
+shows how to install a preset into a project with `task new --recipe` and generate
+matching data. The synthetic tax and capitalisation labels are fictional and
+provide no tax or accounting advice.
 
 ## What a preset contains
 
@@ -32,20 +33,11 @@ checks (declarative where possible).
 
 ## Planned presets
 
-The M3 list predates the Classify recipes above.
-
-| Milestone | Preset | Shape |
-|---|---|---|
-| M1 | Statement to transactions | Extract |
-| M1 | Transaction categorisation | Classify |
-| M3 | Bank reconciliation | Match |
-| M3 | Invoice and receipt extraction | Extract |
-| M3 | Sales tax code (GST, QST, HST, US) | Classify |
-| M3 | Duplicate payments | Detect |
-| M3 | Vendor cleanup | Match |
-
-The brief's milestone table says "four more presets" while its section 10 lists five.
-The roadmap uses the five ([plans/roadmap.md](../plans/roadmap.md)).
+Planned work includes statement, invoice and receipt extraction, bank
+reconciliation, duplicate payment detection, vendor cleanup and jurisdiction-specific
+sales tax coverage. Transfer matching is available as an
+[example task](../tasks/examples/match-transfers/). See the
+[roadmap](../plans/roadmap.md) for milestone criteria.
 
 ## Rules
 

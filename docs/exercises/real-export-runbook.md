@@ -1,13 +1,35 @@
-# Real export runbook
+# Train and evaluate on a real export
 
 Gate part 2 of M0 (REQ-004-22, [SPEC-004](../spec/SPEC-004-shapes-and-recipes.md) section 1.6).
 
-**Who runs this: the owner, on the owner's machine.** No agent runs any step, and no agent sees the export, the
-project directory or the protected store before the carve. Keep the export, the project and both result files
-outside the repository checkout.
+**Run this yourself on your machine.** Keep the export, project and decision
+record outside the checkout. Keep the export and protected store out of any
+agent's reach. Start with the [synthetic quickstart](synthetic-quickstart.md)
+to check your installation.
 
-Run `unset SUBLEDGER_AGENT`, then `uv sync --group dev --extra train --locked` in the checkout. Run every command
-below from the checkout.
+Run these commands from the checkout. Set the three paths to locations outside
+the repository. Use an expendable copy at the export path. The carve moves it
+into the protected store.
+
+**Bash**
+
+```bash
+unset SUBLEDGER_AGENT
+project="$HOME/subledger-books"
+export_file="$HOME/subledger-export-copy.csv"
+decision="$HOME/subledger-decision.json"
+```
+
+**PowerShell**
+
+```powershell
+Remove-Item Env:SUBLEDGER_AGENT -ErrorAction SilentlyContinue
+$project = Join-Path $HOME "subledger-books"
+$export_file = Join-Path $HOME "subledger-export-copy.csv"
+$decision = Join-Path $HOME "subledger-decision.json"
+```
+
+Install the CPU training extra with `uv sync --locked --no-dev --extra train`.
 
 ## 1. Export
 
@@ -33,8 +55,9 @@ Tick every line before you carve. If a line fails, fix the export first.
 
 ## 3. Set up the project and the task
 
-1. `uv run subledger project init /path/outside/checkout/books --name books`
-2. Create `tasks/classify-expense/task.yaml` in that project. Start from `tasks/examples/classify-expense/task.yaml`.
+1. Run `uv run --locked --no-dev subledger project init "$project" --name books`.
+2. Create `tasks/classify-expense/task.yaml` in that project. Start from the
+   [example task file](../../tasks/examples/classify-expense/task.yaml).
 3. Set `shape_config.labels` and the `category` `enum` to your category names. Rows with another category are
    quarantined.
 4. Keep `split.method: time`. The holdout is then your latest period.
@@ -43,30 +66,33 @@ Tick every line before you carve. If a line fails, fix the export first.
 
 ## 4. Carve (human step)
 
-```
-uv run subledger data carve --project /path/outside/checkout/books --task classify-expense \
-  /path/outside/checkout/export.csv --provenance real
+```sh
+uv run --locked --no-dev subledger data carve "$export_file" --project "$project" --task classify-expense --provenance real
 ```
 
 1. Note the dataset ID (`ds_...`) and check that the tier is `T1`.
 2. Check the quarantine counts. A high count means the export does not match the task.
-3. If the command is interrupted, run it again with `--resume` and no file.
+3. If the command is interrupted, run it again with `--resume` and omit the
+   file argument. Keep `--provenance real`.
 
 ## 5. Run
 
-```
-uv run subledger run start --project /path/outside/checkout/books --task classify-expense --dataset <ds_id>
+```sh
+uv run --locked --no-dev --extra train subledger run start --project "$project" --task classify-expense --dataset "ds_REPLACE_ME" --backend local-cpu --rung tfidf_logreg
 ```
 
-Note the run ID (`run_...`).
+Replace `ds_REPLACE_ME` with the dataset ID from step 4. Save the run ID
+(`run_...`) from the output.
 
 ## 6. Evaluate
 
-```
-uv run subledger eval run --project /path/outside/checkout/books --task classify-expense --run <run_id>
+```sh
+uv run --locked --no-dev --extra train subledger eval run --project "$project" --task classify-expense --run "run_REPLACE_ME"
 ```
 
-1. Exit code 4 (`E_GATE_FAILED`) is a result, not a broken run. The report is still written.
+Replace `run_REPLACE_ME` with your run ID here and in step 8.
+
+1. If the gate fails, the command exits 4 (`E_GATE_FAILED`) and writes the report.
 2. Open `runs/<run_id>/report.md` in the project. Read the tier line, the `Gate:` line, the metrics table and the
    incremental-automation block.
 3. The number that decides is the increment over the recurring-payee lookup: reviews saved and accepted errors per
@@ -84,20 +110,37 @@ Choose one:
 | `test_higher_rung` | The result justifies trying a stronger model. |
 | `stop` | Do not invest more in this task. |
 
-Save it as a JSON file outside the checkout. `report_id` is the `report_id` in `runs/<run_id>/report.json`.
+Save it at the decision path you set above. Copy `report_id` from
+`runs/<run_id>/report.json`.
 
 ```json
 {"decision": "test_higher_rung", "report_id": "rep_0123456789abcdef"}
 ```
 
-## 8. Check the two files and hand them back
+## 8. Check the report and decision
 
-```
-SUBLEDGER_REAL_REPORT=/path/outside/checkout/books/runs/<run_id>/report.json \
-SUBLEDGER_REAL_DECISION=/path/outside/checkout/decision.json \
-uv run pytest tests/e2e/test_real_report.py -q -rs
+This check uses the dev dependency group. Run it locally as the owner.
+
+**Bash**
+
+```bash
+SUBLEDGER_REAL_REPORT="$project/runs/run_REPLACE_ME/report.json" \
+SUBLEDGER_REAL_DECISION="$decision" \
+uv run --locked --group dev pytest tests/e2e/test_real_report.py -q -rs
 ```
 
-1. The result must be `1 passed`. `1 skipped` means `SUBLEDGER_REAL_REPORT` was not set.
-2. Attach `report.json` and the decision record to the M0 hand-back. The report holds no class name and no row
-   content. Do not attach the export, the project or anything from the protected store.
+**PowerShell**
+
+```powershell
+$env:SUBLEDGER_REAL_REPORT = Join-Path $project "runs/run_REPLACE_ME/report.json"
+$env:SUBLEDGER_REAL_DECISION = $decision
+try {
+    uv run --locked --group dev pytest tests/e2e/test_real_report.py -q -rs
+} finally {
+    Remove-Item Env:SUBLEDGER_REAL_REPORT, Env:SUBLEDGER_REAL_DECISION
+}
+```
+
+The result must be `1 passed`. If the test skips because
+`SUBLEDGER_REAL_REPORT` is unset, check the path setup in your shell.
+Keep the original files local.
