@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
+from subledger.backends.confidence import RankedPrediction
 from subledger.backends.torch_common.device import Dtype
 from subledger.backends.torch_common.method import (
     Method,
@@ -156,9 +157,7 @@ class _HeadClassifier:
         self._config = config
         self._encoder = Encoder(weights.directory, device)
 
-    def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
-        if not rows:
-            return []
+    def _probabilities(self, rows: Sequence[Mapping[str, JsonValue]]) -> Dynamic:
         np = load_ml("numpy")
         vectors = self._encoder.embed(
             row_texts(rows, self._config.text_fields),
@@ -168,11 +167,33 @@ class _HeadClassifier:
         scores = vectors.astype(np.float64) @ self._coef.astype(np.float64).T
         scores += self._intercept.astype(np.float64)
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))
-        probabilities = exp / exp.sum(axis=1, keepdims=True)
+        return exp / exp.sum(axis=1, keepdims=True)
+
+    def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
+        if not rows:
+            return []
         return [
             (self._config.classes[int(row.argmax())], finite_confidence(float(row.max())))
-            for row in probabilities
+            for row in self._probabilities(rows)
         ]
+
+    def classify_ranked(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[RankedPrediction]:
+        if not rows:
+            return []
+        np = load_ml("numpy")
+        probabilities = self._probabilities(rows)
+        order = np.argsort(-probabilities, axis=1, kind="stable")[:, :5]
+        found: list[RankedPrediction] = []
+        for row, ranked in zip(probabilities, order, strict=True):
+            first, second = float(row[ranked[0]]), float(row[ranked[1]])
+            found.append(
+                RankedPrediction(
+                    labels=tuple(self._config.classes[int(index)] for index in ranked),
+                    confidence=finite_confidence(first),
+                    gap=finite_confidence(first - second),
+                )
+            )
+        return found
 
 
 class _NeighboursClassifier:

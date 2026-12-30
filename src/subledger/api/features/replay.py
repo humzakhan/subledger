@@ -54,7 +54,8 @@ FEATURE = Feature(
                     "--file",
                     "path",
                     "`runs:`, as for `run batch`. Entries of one name are the seeds of one "
-                    "candidate.",
+                    "candidate. A lookup-first logreg embedding head can opt into "
+                    "fallback_confidence: top_gap_logistic_v1.",
                     required=True,
                 ),
                 option("--windows", "int", "Test months, the last usable ones. Default: 8."),

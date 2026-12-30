@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18
+- Built by: S-M3-14, S-M3-18, S-M3-22
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -115,6 +115,41 @@ data/<task>/label_reviews/<review_id>.json    which rows are suspects, and the r
 
 Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_INVALID`, as in SPEC-015.
 
+### 1.8 Replay candidate with a correctness score
+
+The batch-format candidate file accepted by the monthly replay CLI may set
+`fallback_confidence: top_gap_logistic_v1` on an entry. This option requires a local
+`lookup_first: true` Classify candidate with the frozen `embedding_head` method and its
+multinomial `logreg` head, with no blend. The ordinary entry omits the option. The two
+entries can use the same seed and model settings in one replay. The option is part of
+the replay settings hash. Omitting it preserves the existing config, hash and resume format.
+`run batch` refuses the replay-only option.
+
+For each outer window, reserve the latest occupied calendar month of outer train for
+correctness fitting. Use the preceding calendar month as inner tune and all earlier outer
+train rows as the inner training prefix. Train the inner lookup and base on that prefix.
+Tune the inner lookup using inner tune. Score the reserved month through the inner routing
+rule and fit a CPU logistic regression on model-routed rows only. Its inputs are the raw
+top class probability and its difference from the second class probability. The binary
+target is whether the unchanged top label was right. Use an intercept and L2 penalty with
+`C=1`. Use raw confidence if there is no inner tune, the inner train prefix has fewer than two
+labels, or the routed fit rows do not contain both a correct and an incorrect prediction.
+
+Refit the ordinary lookup and base on full outer train. Tune the lookup as usual on outer
+tune. On every outer tuning row keep the ordinary routed label. Use confidence 1.0 for
+lookup answers and apply the fitted correctness score to the base route. Fit one combined
+threshold with the existing task limit and threshold rule on all outer tuning rows.
+Apply the same routing and confidence rule on outer test. The correctness model can change
+only the confidence of a base prediction. With raw fallback, the ordinary combined
+threshold and filing decisions apply.
+
+The local prediction file adds raw confidence, the top-two gap, route, threshold and
+correctness fit status for the opted-in entry. Gaps and rank diagnostics apply to model
+answers. The local `replay/confidence.json` gives counts per entry, month and seed of the
+correct and incorrect fit examples and of top-three and top-five hits among model answers.
+Rank ties keep task label order. The CLI report continues to expose aggregate replay counts.
+The opted-in result is replay evidence only.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -133,6 +168,10 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 - **REQ-016-22** `[M3 · S-M3-18]` `data.review_apply` MUST change a label only through `data.correct`, MUST refuse the whole file before any change when a `decision` is not empty, `ok` or a label of the task, and MUST give the same result when it is run twice.
 - **REQ-016-23** `[M3 · S-M3-18]` `data.review_apply` MUST return the decided and wrong counts for suspects and for random rows, and the output of both review operations MUST hold counts, IDs and the file path only.
 - **REQ-016-24** `[M3 · S-M3-18]` A label review MUST NOT read or name a holdout row, and MUST NOT delete a row.
+- **REQ-016-25** `[M3 · S-M3-22]` The monthly replay MUST validate the replay-only option and distinguish its settings while preserving ordinary replay hashes, configs and resume.
+- **REQ-016-26** `[M3 · S-M3-22]` The correctness fit MUST use only the model-routed predictions of the reserved outer train month from the strictly earlier inner fit and tune of section 1.8.
+- **REQ-016-27** `[M3 · S-M3-22]` The candidate MUST preserve ordinary outer lookup routing and predicted labels while using the combined threshold and test-time confidence rule of section 1.8.
+- **REQ-016-28** `[M3 · S-M3-22]` A paired replay MUST report both arms on the same seeds and windows, persist the local diagnostics of section 1.8, and reproduce them on resume.
 
 ## 3 Acceptance
 
@@ -152,6 +191,10 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 - **AC-016-22** `[REQ-016-22]` `tests/data/test_label_review.py::test_req_016_22_apply_uses_correct`
 - **AC-016-23** `[REQ-016-23]` `tests/data/test_label_review.py::test_req_016_23_outcome_counts`
 - **AC-016-24** `[REQ-016-24]` `tests/data/test_label_review.py::test_req_016_24_visible_rows_only`
+- **AC-016-25** `[REQ-016-25]` `tests/replay/test_confidence.py::test_req_016_25_option_and_legacy_resume`
+- **AC-016-26** `[REQ-016-26]` `tests/replay/test_confidence.py::test_req_016_26_inner_fit_and_raw_fallback`
+- **AC-016-27** `[REQ-016-27]` `tests/replay/test_confidence.py::test_req_016_27_routing_labels_and_threshold`
+- **AC-016-28** `[REQ-016-28]` `tests/replay/test_confidence.py::test_req_016_28_paired_replay_and_resume`
 
 ## 4 Failure modes
 
@@ -163,7 +206,7 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 ## 5 Out of scope
 
 - Replays of Match pipelines. A case is not one row in one month.
-- Fitting a model on the predictions of another model.
+- Fitting a model on the predictions of another model outside the replay-only exception in section 1.8.
 - Automatic label changes and automatic row removal.
 - Background replays. They can use the driver of S-M3-03 later.
 

@@ -8,11 +8,12 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Literal, Protocol
+from typing import Final, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from subledger.backends.base import ArtifactManifest
+from subledger.backends.confidence import RankedPrediction
 from subledger.backends.local_cpu.featurizer import row_text
 from subledger.backends.rows import LabelledRow
 from subledger.backends.torch_common.device import Dtype
@@ -85,6 +86,13 @@ class Classifier(Protocol):
         ...
 
 
+@runtime_checkable
+class _RankedClassifier(Protocol):
+    def classify_ranked(
+        self, rows: Sequence[Mapping[str, JsonValue]]
+    ) -> list[RankedPrediction]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Method:
     """One training method of a torch backend."""
@@ -139,6 +147,12 @@ class ClassifierPredictor:
             {"label": label, "confidence": confidence}
             for label, confidence in self._classifier.classify(inputs)
         ]
+
+    def predict_ranked(self, inputs: Sequence[Mapping[str, JsonValue]]) -> list[RankedPrediction]:
+        """The ranked Classify output used only by replay confidence."""
+        if not isinstance(self._classifier, _RankedClassifier):
+            raise SubledgerError(ErrorCode.E_VALIDATION, "The embedding head cannot rank labels.")
+        return self._classifier.classify_ranked(inputs)
 
 
 def load_method_predictor(

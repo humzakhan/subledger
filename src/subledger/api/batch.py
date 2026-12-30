@@ -30,7 +30,7 @@ class BlendEntry(BaseModel):
 
 
 class RunEntry(BaseModel):
-    """One run, or one candidate of a replay. The keys are the options of `run start`."""
+    """One batch run or monthly replay candidate."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -41,6 +41,7 @@ class RunEntry(BaseModel):
     lookup_first: bool = False
     name: str | None = None  # a label for reports; changes nothing
     blend: BlendEntry | None = None
+    fallback_confidence: Literal["top_gap_logistic_v1"] | None = None  # replay only
 
 
 class _Batch(BaseModel):
@@ -92,13 +93,13 @@ def entry_request(
     )
 
 
-def read_entries(project: Project, file: Path) -> list[RunEntry]:
+def read_entries(project: Project, file: Path, *, replay: bool = False) -> list[RunEntry]:
     """Read a batch file. The whole file is checked before the first run starts."""
     try:
         store = project.protected().root
         with open_caller_file(file, project.root, store=store) as handle:
             document: object = yaml.safe_load(handle.read().decode("utf-8"))
-        return _Batch.model_validate(document).runs
+        entries = _Batch.model_validate(document).runs
     except (OSError, UnicodeError, yaml.YAMLError, ValidationError):
         raise SubledgerError(
             ErrorCode.E_VALIDATION,
@@ -106,6 +107,9 @@ def read_entries(project: Project, file: Path) -> list[RunEntry]:
             "Write `runs:` with items of rung, backend, seed, params, lookup_first, "
             "name and blend.",
         ) from None
+    if not replay and any(entry.fallback_confidence is not None for entry in entries):
+        raise SubledgerError(ErrorCode.E_VALIDATION, "fallback_confidence is only for replay.")
+    return entries
 
 
 def run_batch(request: RunBatchRequest) -> OpResult[BaseModel]:
