@@ -4,9 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-__all__ = ["Improve", "NextOption", "State", "Symptom", "TargetCheck"]
+__all__ = ["Improve", "NextOption", "ReplayEvidence", "State", "Symptom", "TargetCheck"]
 
-State = Literal["meets_target", "below_target", "too_few_rows"]
+# The last two are the states of a replay (SPEC-018 section 1.6): neither is a target claim.
+State = Literal["meets_target", "below_target", "too_few_rows", "development_only", "cannot_tell"]
+
+
+def _unset(value: object) -> bool:
+    """Leave out what a normal run does not have, so that its result keeps its fields."""
+    return value is None
 
 
 class _Frozen(BaseModel):
@@ -26,6 +32,7 @@ class Symptom(_Frozen):
     measured: dict[str, int | float | str]  # a count of 1 to 4 is the text "fewer than 5"
     rows_at_stake: int
     options: list[str]
+    stop: str | None = Field(default=None, exclude_if=_unset)  # fixed text of a replay item
 
 
 class NextOption(_Frozen):
@@ -38,9 +45,25 @@ class NextOption(_Frozen):
     call: dict[str, JsonValue] | None  # {"operation": ..., "arguments": {...}} when available
 
 
+class ReplayEvidence(_Frozen):
+    """Where the counts of replay advice come from (SPEC-018 section 1.6)."""
+
+    run_id: str  # the report is `replay show --run` of this id
+    entry: str
+    n_months: int
+    n_seeds: int
+    n_settings_tried: int
+    current_isolation_tier: str  # at the time of the advice
+    current_scorer_hash: str
+    replay_isolation_tier: Literal["unavailable"] = "unavailable"  # the report records neither
+    replay_scorer_hash: Literal["unavailable"] = "unavailable"
+    withheld: list[str]  # tables with a small count
+
+
 class Improve(_Frozen):
     state: State
     checks: list[TargetCheck]
     symptoms: list[Symptom] = Field(max_length=5)
     options: list[NextOption] = Field(max_length=5)
-    next: str  # one fixed sentence
+    next: str  # fixed text
+    replay: ReplayEvidence | None = Field(default=None, exclude_if=_unset)

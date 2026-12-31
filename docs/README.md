@@ -16,6 +16,7 @@ outside the checkout.
 
 - [Train and evaluate on a real export](exercises/real-export-runbook.md)
 - [Compare with the categoriser you already use](exercises/replace-a-model-runbook.md)
+- [Get next steps from a monthly replay](exercises/replay-advice.md)
 - [Choose a Classify preset](../presets/README.md)
 
 ## Build or integrate

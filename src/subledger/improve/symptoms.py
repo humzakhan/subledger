@@ -60,9 +60,11 @@ def find_symptoms(
         total: tuple[str, int] | None = None,
         labels: Sequence[str] = (),
         *,
-        hidden: bool = False,
+        hidden: bool = False,  # the total would give a small group back
     ) -> None:
-        measured: dict[str, int | float | str] = {"rows": _count(rows)}
+        # With no `total`, `rows` is that total. A count under 5 is not stated exactly anyway.
+        withheld = hidden and total is None and rows >= _SMALL
+        measured: dict[str, int | float | str] = {"rows": "not shown" if withheld else _count(rows)}
         if total is not None:
             word, size = total
             if not (hidden or _small_rest(rows, size) or 0 < size < _SMALL):
@@ -73,7 +75,7 @@ def find_symptoms(
         found[name] = Symptom(
             id=name,
             measured=measured,
-            rows_at_stake=0 if rows < _SMALL else rows,
+            rows_at_stake=0 if withheld or rows < _SMALL else rows,
             options=list(menu.symptoms[name].options),
         )
 
@@ -102,7 +104,7 @@ def find_symptoms(
             add("rare_label", sum(rare.values()), labels=names[:_LABELS_SHOWN])
 
     if plateau and held and "settings_used_up" in menu.symptoms:
-        add("settings_used_up", len(held))
+        add("settings_used_up", len(held), hidden=hide_held)
 
     order = list(menu.symptoms)
     return sorted(found.values(), key=lambda s: (-s.rows_at_stake, order.index(s.id)))[:5]
