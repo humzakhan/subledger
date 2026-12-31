@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -194,6 +194,47 @@ the test rows: ranked (model-routed) rows, lookup rows, right before, right afte
 right, right to wrong, changed labels, top-three and top-five hits, and the fit status and
 fit row counts. The opted-in result is replay evidence only.
 
+### 1.10 Monthly replay diagnostics
+
+The owner runs `python -m tools.replay_diagnostics` on a completed, paired monthly replay.
+The tool verifies its run configuration, task spec hash, dataset IDs and content hash, selected
+seed and entry pair, and the exact test membership and counts of both arms. It rebuilds the
+saved window plan from selected train and dev rows. Each test row uses only its own window's
+earlier train rows for evidence. The tool has no holdout or protected scorer access and
+does no fitting. Reference means the visible stored label. Original means base top one
+on the model route and the saved answer on the lookup route.
+
+Optional context uses only identifiable task inputs: day, amount_minor, direction,
+account_type and currency. The payee key uses the configured payee field. Text uses the
+replay's configured text fields. A supplied cached encoder may run frozen inference locally,
+without network access, to find the top 20 earlier neighbours by cosine. Vote ties use the
+lower anonymous category index.
+
+Pool diagnostics across windows before publication. Suppress cohorts smaller than five and
+complementary counts where totals reveal small groups. The published aggregate carries
+anonymous category indices, counts and fixed descriptors. It carries no row IDs, labels,
+text, context values, masks or paths. Record caller-supplied isolation tier and scorer
+hash provenance. This is descriptive replay evidence.
+
+- Label diagnostics compare description and payee history by frequency (0, 1, 2–4, 5–9, 10+)
+  and category support. Historical training-volume bins are 0, 1–99, 100–499, 500–999, 1000+.
+  Drift compares the last two observed historical months when each has at least two rows
+  and a unique mode. Ambiguity and drift are signals for review.
+- Neighbour diagnostics summarize top-1, 5, 10 and 20 support and agreement, and optional
+  context availability and associations. The neighbour map joins test IDs to earlier
+  train IDs of the same window.
+- Merchant diagnostics compare exact, normalized and fixed fuzzy matching. Count support,
+  collisions, ambiguous matches and replacements on model-routed rows.
+- Count anonymous category confusions and how much error the leading disclosed pairs explain.
+  Count potential-fix intersections using in-memory masks only. State the reference arm.
+- Report rerank fit fallback, corrections among all and shortlist-reachable original errors,
+  and regressions among originally correct rows. Report recorded filing and tie-preserving
+  descriptive coverage curves with Wilson intervals. Mark missing tune scores. If eight
+  months are available, report exploratory cutoffs for fixed coverage targets from the
+  first five months and achieved coverage and accuracy on the last three. All such results
+  describe this replay, and the intervals ignore dependence. No cutoffs are selected
+  from the final three months or used operationally.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -221,6 +262,13 @@ fit row counts. The opted-in result is replay evidence only.
 - **REQ-016-31** `[M3 · S-M3-23]` The candidate MUST keep lookup answers, choose only a category of the base's top five, take evidence from outer train only, and choose its combined threshold on outer tune rows only.
 - **REQ-016-32** `[M3 · S-M3-23]` A paired replay MUST persist the aggregate counts of section 1.9 without row content and reproduce them on resume.
 
+- **REQ-016-33** `[M3 · S-M3-24]` The local tool MUST validate paired replay lineage and exact visible window membership before returning aggregate diagnostics.
+- **REQ-016-34** `[M3 · S-M3-24]` Label and sufficiency diagnostics MUST pool the historical support, ambiguity, drift and volume measures of section 1.10 before suppression.
+- **REQ-016-35** `[M3 · S-M3-24]` Neighbour and context diagnostics MUST use only earlier window train rows, with optional frozen local inference and pooled, suppressed counts.
+- **REQ-016-36** `[M3 · S-M3-24]` The report MUST count historical merchant match support, collisions, ambiguity and replacements as in section 1.10.
+- **REQ-016-37** `[M3 · S-M3-24]` The report MUST aggregate anonymous category confusions and potential-fix intersections without serializing row identifiers.
+- **REQ-016-38** `[M3 · S-M3-24]` The report MUST show recorded filing, reranker fit fallback and tie-preserving descriptive coverage with uncertainty and tuning availability.
+
 ## 3 Acceptance
 
 - **AC-016-01** `[REQ-016-01]` `tests/replay/test_windows.py::test_req_016_01_months_never_train_on_the_future`
@@ -247,6 +295,15 @@ fit row counts. The opted-in result is replay evidence only.
 - **AC-016-30** `[REQ-016-30]` `tests/replay/test_rerank.py::test_req_016_30_earlier_fit_and_fallback`
 - **AC-016-31** `[REQ-016-31]` `tests/replay/test_rerank.py::test_req_016_31_changed_ranking_routes_and_threshold`
 - **AC-016-32** `[REQ-016-32]` `tests/replay/test_rerank.py::test_req_016_32_aggregate_counts_and_resume`
+
+- **AC-016-33** `[REQ-016-33]` `tests/replay/test_diagnostics.py::test_req_016_33_replay_alignment_and_redaction`
+- **AC-016-34** `[REQ-016-34]` `tests/replay/test_diagnostic_labels.py::test_req_016_34_historical_labels_and_training_support`
+- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_neighbours.py::test_req_016_35_uses_only_historical_neighbours`
+- **AC-016-36** `[REQ-016-36]` `tests/replay/test_diagnostics.py::test_req_016_36_merchant_support_and_replacements`
+- **AC-016-37** `[REQ-016-37]` `tests/replay/test_diagnostics.py::test_req_016_37_anonymous_confusions_and_overlaps`
+- **AC-016-38** `[REQ-016-38]` `tests/replay/test_diagnostics.py::test_req_016_38_filing_ties_and_uncertainty`
+
+- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_embeddings.py::test_req_016_35_frozen_embeddings_use_local_window_inputs`
 
 ## 4 Failure modes
 
