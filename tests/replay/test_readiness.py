@@ -80,10 +80,13 @@ def test_req_016_44_every_month_is_listed() -> None:
 
 
 def test_req_016_45_categories_by_earlier_history() -> None:
-    """REQ-016-45: For each month the readiness report MUST count the configured categories by
-    their earlier rows and MUST list the missing and rare ones, using no row of that month or
-    later for those counts."""
-    months = {m["month"]: m for m in _describe(_history())["months"]}
+    """REQ-016-45: For each month whose train part holds no withheld month, the readiness report
+    MUST count the configured categories by their earlier rows and MUST list the missing and rare
+    ones, using no row of that month or later for those counts; for every other month it MUST
+    withhold the audit."""
+    # Without the 3 rows of May no month is withheld.
+    rows = [row for row in _history() if not str(row.day).startswith("2024-05")]
+    months = {m["month"]: m for m in _describe(rows)["months"]}
 
     august = months["2024-08"]  # trains on January to May
     assert august["categories_by_earlier_rows"] == {"0": 1, "1-4": 1, "5-9": 0, "10+": 2}
@@ -95,10 +98,10 @@ def test_req_016_45_categories_by_earlier_history() -> None:
 
 
 def test_req_016_46_small_cells_and_names_are_withheld(tmp_path: Path, cli: Cli) -> None:
-    """REQ-016-46: The readiness report MUST withhold small row counts and every total that gives
-    one back, MUST take no option that changes a threshold, the tuning length or the row
-    selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID,
-    row text or field value."""
+    """REQ-016-46: The readiness report MUST withhold small row counts and every total or
+    statistic that gives one back, MUST take no option that changes a threshold, the tuning
+    length or the row selection, MUST leave out category names for a `local_only` task, and MUST
+    hold no row ID, row text or field value."""
     data = _describe(_history())
     months = {m["month"]: m for m in data["months"]}
 
@@ -130,6 +133,28 @@ def test_req_016_46_small_cells_and_names_are_withheld(tmp_path: Path, cli: Cli)
     assert by_name["2024-01"]["n_rows"] is by_name["2024-02"]["n_rows"] is None
     assert by_name["2024-06"]["n_earlier_rows_at_least"] == 56
     assert by_name["2024-06"]["status"] == "too_few_train"
+
+    # F-33-04: January has 1 row and is withheld. May trains on January and February, so a
+    # "5-9" bin beside the 8 published rows of February would give the 1 back.
+    support = _rows("2024-01", "alpha", 1)
+    support += _rows("2024-02", "alpha", 8) + _rows("2024-03", "alpha", 5)
+    support += _rows("2024-04", "bravo", 8) + _rows("2024-05", "bravo", 9)
+    by_name = {month["month"]: month for month in _describe(support)["months"]}
+    may = by_name["2024-05"]
+    assert by_name["2024-01"]["n_rows"] is by_name["2024-03"]["n_rows"] is None
+    assert (may["train_through"], may["n_earlier_rows_at_least"]) == ("2024-02", 8)
+    for audit in (
+        "categories_by_earlier_rows",
+        "missing_categories",
+        "rare_categories",
+        "n_rows_missing_category",
+        "n_rows_rare_category",
+    ):
+        assert may[audit] is None, audit
+    # A history with no withheld month keeps its audit.
+    assert by_name["2024-03"]["categories_by_earlier_rows"] == {
+        "0": 4, "1-4": 0, "5-9": 0, "10+": 0,
+    }  # fmt: skip
 
     root, _carve = carve_project(cli, tmp_path, ("--json",))
     for option, value in (("--min-test", "4"), ("--tune-months", "1"), ("--dataset", "ds_0")):
