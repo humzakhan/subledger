@@ -336,6 +336,11 @@ The category audit of a month counts the configured categories by their rows in 
 with no row is **missing** and one with 1 to 4 rows is **rare**. The month lists both and counts its own rows in them.
 Categories are zero-based indices in configured order. Their names are added unless the task is `local_only`.
 
+When the train part of a month holds a withheld month, the month has no audit: its bins, both lists and both row counts
+are withheld. They would give the withheld count back beside the published months. They are not counted again from the
+published months alone, because a category of a withheld month would then look missing. So one small early month
+withholds the audit of every month that trains on it.
+
 A positive row count under five is withheld. A count whose complement is under five is withheld too. When any month count is
 withheld, the smallest month count of five or more is withheld as well. The visible, train and dev totals, both counts of
 every field and the count of conflict-dropped rows are then all withheld. The train and dev totals are also withheld when a
@@ -384,8 +389,8 @@ These rules hold within one report. A later import or correction changes the row
 - **REQ-016-42** `[M3 · S-M3-25]` The aggregate comparison MUST use aligned rows and report suppressed anonymous confusion changes and unseen-category counts.
 - **REQ-016-43** `[M3 · S-M3-26]` `data readiness` MUST report the visible train and dev totals, field completeness and provenance of section 1.12 from train and dev rows only, MUST mark unrecorded facts `unknown`, and MUST name the isolation tier and scorer code hash.
 - **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
-- **REQ-016-45** `[M3 · S-M3-26]` For each month the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts.
-- **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
+- **REQ-016-45** `[M3 · S-M3-26]` For each month whose train part holds no withheld month, the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts; for every other month it MUST withhold the audit.
+- **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total or statistic that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
 
 ## 3 Acceptance
 
