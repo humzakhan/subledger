@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from subledger.api.context import load_task, open_project
 from subledger.api.models import RunBatchRequest, RungDev, RunStartRequest, RunStartResult
@@ -15,7 +15,18 @@ from subledger.core.operation import OpResult
 from subledger.improve.models import Improve
 from subledger.storage.project import Project
 
-__all__ = ["BlendEntry", "RunBatchResult", "RunEntry", "entry_request", "read_entries", "run_batch"]
+__all__ = [
+    "REPLAY_ONLY",
+    "BlendEntry",
+    "RunBatchResult",
+    "RunEntry",
+    "entry_request",
+    "read_entries",
+    "run_batch",
+]
+
+# Entry keys that change how a monthly replay answers. A normal run refuses them.
+REPLAY_ONLY = ("fallback_confidence", "category_rerank")
 
 
 class BlendEntry(BaseModel):
@@ -30,7 +41,7 @@ class BlendEntry(BaseModel):
 
 
 class RunEntry(BaseModel):
-    """One run, or one candidate of a replay. The keys are the options of `run start`."""
+    """One batch run or monthly replay candidate."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -41,6 +52,15 @@ class RunEntry(BaseModel):
     lookup_first: bool = False
     name: str | None = None  # a label for reports; changes nothing
     blend: BlendEntry | None = None
+    fallback_confidence: Literal["top_gap_logistic_v1"] | None = None  # replay only
+    category_rerank: Literal["top5_neighbour_logit_v1"] | None = None  # replay only
+
+    @model_validator(mode="after")
+    def _one_mode(self) -> "RunEntry":
+        if self.fallback_confidence is not None and self.category_rerank is not None:
+            msg = "Set fallback_confidence or category_rerank, not both."
+            raise ValueError(msg)
+        return self
 
 
 class _Batch(BaseModel):
@@ -92,13 +112,13 @@ def entry_request(
     )
 
 
-def read_entries(project: Project, file: Path) -> list[RunEntry]:
+def read_entries(project: Project, file: Path, *, replay: bool = False) -> list[RunEntry]:
     """Read a batch file. The whole file is checked before the first run starts."""
     try:
         store = project.protected().root
         with open_caller_file(file, project.root, store=store) as handle:
             document: object = yaml.safe_load(handle.read().decode("utf-8"))
-        return _Batch.model_validate(document).runs
+        entries = _Batch.model_validate(document).runs
     except (OSError, UnicodeError, yaml.YAMLError, ValidationError):
         raise SubledgerError(
             ErrorCode.E_VALIDATION,
@@ -106,6 +126,10 @@ def read_entries(project: Project, file: Path) -> list[RunEntry]:
             "Write `runs:` with items of rung, backend, seed, params, lookup_first, "
             "name and blend.",
         ) from None
+    if not replay and any(entry.model_fields_set.intersection(REPLAY_ONLY) for entry in entries):
+        message = "fallback_confidence and category_rerank are only for replay."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
+    return entries
 
 
 def run_batch(request: RunBatchRequest) -> OpResult[BaseModel]:

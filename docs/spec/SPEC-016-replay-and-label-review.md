@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -115,6 +115,146 @@ data/<task>/label_reviews/<review_id>.json    which rows are suspects, and the r
 
 Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_INVALID`, as in SPEC-015.
 
+### 1.8 Replay candidate with a correctness score
+
+The batch-format candidate file accepted by the monthly replay CLI may set
+`fallback_confidence: top_gap_logistic_v1` on an entry. This option requires a local
+`lookup_first: true` Classify candidate with the frozen `embedding_head` method and its
+multinomial `logreg` head, with no blend. The ordinary entry omits the option. The two
+entries can use the same seed and model settings in one replay. The option is part of
+the replay settings hash. Omitting it preserves the existing config, hash and resume format.
+`run batch` refuses the replay-only option.
+
+For each outer window, reserve the latest occupied calendar month of outer train for
+correctness fitting. Use the preceding calendar month as inner tune and all earlier outer
+train rows as the inner training prefix. Train the inner lookup and base on that prefix.
+Tune the inner lookup using inner tune. Score the reserved month through the inner routing
+rule and fit a CPU logistic regression on model-routed rows only. Its inputs are the raw
+top class probability and its difference from the second class probability. The binary
+target is whether the unchanged top label was right. Use an intercept and L2 penalty with
+`C=1`. Use raw confidence if there is no inner tune, the inner train prefix has fewer than two
+labels, or the routed fit rows do not contain both a correct and an incorrect prediction.
+
+Refit the ordinary lookup and base on full outer train. Tune the lookup as usual on outer
+tune. On every outer tuning row keep the ordinary routed label. Use confidence 1.0 for
+lookup answers and apply the fitted correctness score to the base route. Fit one combined
+threshold with the existing task limit and threshold rule on all outer tuning rows.
+Apply the same routing and confidence rule on outer test. The correctness model can change
+only the confidence of a base prediction. With raw fallback, the ordinary combined
+threshold and filing decisions apply.
+
+The local prediction file adds raw confidence, the top-two gap, route, threshold and
+correctness fit status for the opted-in entry. Gaps and rank diagnostics apply to model
+answers. The local `replay/confidence.json` gives counts per entry, month and seed of the
+correct and incorrect fit examples and of top-three and top-five hits among model answers.
+Rank ties keep task label order. The CLI report continues to expose aggregate replay counts.
+The opted-in result is replay evidence only.
+
+### 1.9 Replay candidate with a top-five category rerank
+
+An entry of the same file may set `category_rerank: top5_neighbour_logit_v1`. It has the
+conditions of section 1.8, is part of the settings hash when set, and `run batch` refuses it.
+An entry must not set it together with `fallback_confidence`. `run batch` refuses both keys
+even when their value is null.
+
+The base answers with its five most probable categories and their probabilities `p_j`. Only
+model-routed rows are reranked. Evidence comes from labelled earlier rows, found on the CPU
+by the cosine of IDF-weighted hashed counts of the task's text fields: words, word pairs and
+pieces of 3 to 5 characters, accents kept, `2^18` features. The IDF is counted on those
+earlier rows only. For category `j` of the shortlist:
+
+- `n_j` is the highest cosine to an earlier row of category `j`, or 0;
+- `s_j` is the part of the summed cosine of the 10 nearest earlier rows, of any category,
+  that rows of category `j` hold, or 0 when the sum is 0. Ties go to the lower row ID.
+
+With `x_j = (ln max(p_j, 1e-12), n_j, s_j)`, `q_j` is the softmax of `w . x_j` over the
+shortlist. The label is the category with the highest `w . x_j`. A tie keeps the base order.
+The confidence is `min(1, sum of p_j over the shortlist) * q_label`, so `w = (1, 0, 0)` gives
+the base probabilities. A category outside the shortlist is never chosen.
+
+The weights use the inner split of section 1.8. The base and the lookup train on the inner
+prefix, the lookup is tuned on inner tune, and the evidence is the inner prefix. The fit rows
+are the model-routed rows of the reserved month. A row whose label is outside its shortlist
+is left out of the weight fit and counted. The weights minimise
+`-sum(ln q_truth) + |w - (1, 0, 0)|^2 / 2`, from `w = (1, 0, 0)`, with no random number.
+The fit needs at least one row where the base's first category is right and one where another
+category of the shortlist is right. Otherwise, and when the inner split is missing, the entry
+keeps the base labels, raw confidence and ordinary combined threshold.
+
+The outer lookup and base are refitted on full outer train, which is also the evidence for
+outer tune and test. Lookup answers keep confidence 1.0 and their labels. When the weights
+were fitted, one combined threshold is chosen on all outer tune rows with the existing task
+limit and rule, from the reranked labels and confidences. Outer tune and test labels never
+enter the evidence or the weights.
+
+The local prediction file adds the route, threshold, fit status, original label, original
+confidence, whether the original and the reranked label are right, and the top-three and
+top-five hits. The local `replay/rerank.json` gives counts only, per entry, month and seed of
+the test rows: ranked (model-routed) rows, lookup rows, right before, right after, wrong to
+right, right to wrong, changed labels, top-three and top-five hits, and the fit status and
+fit row counts. The opted-in result is replay evidence only.
+
+### 1.10 Monthly replay diagnostics
+
+The owner runs `python -m tools.replay_diagnostics` on a completed, paired monthly replay.
+The tool verifies its run configuration, task spec hash, dataset IDs and content hash, selected
+seed and entry pair, and the exact test membership and counts of both arms. It rebuilds the
+saved window plan from selected train and dev rows. Each test row uses only its own window's
+earlier train rows for evidence. The visible project reader checks the public project
+configuration and its binding without opening the protected database. The tool has no
+holdout or protected scorer access and
+does no fitting. Reference means the visible stored label. Original means base top one
+on the model route and the saved answer on the lookup route.
+
+Optional context uses only identifiable task inputs: day, amount_minor, direction,
+account_type and currency. The payee key uses the configured payee field. Text uses the
+replay's configured text fields. A supplied cached encoder may run frozen inference locally,
+without network access, to find the top 20 earlier neighbours by cosine. Vote ties use the
+lower anonymous category index.
+
+Pool diagnostics across windows before publication. Suppress cohorts smaller than five and
+complementary counts where totals reveal small groups. Withhold route-specific results if
+the counts of rows or prediction outcomes in the route partition disclose a small group
+alongside pooled filing. Publish category confusion, merchant probes and potential-fix
+intersections for the model route when available and under explicitly pooled fields
+otherwise. The pooled fallback uses all eligible rows, without any routing totals or
+model-only rerank masks. Publish filing for the pooled population.
+If any paired rerank correctness cell is small, withhold
+reranked prediction margins across the report, including groups, rates, filing and overlap
+signals. Keep original-arm analysis and aggregate fit availability. A rate needs a
+publishable numerator and denominator. Across both arms and target families, consider
+recorded filings and cuts in one disclosure check on actual in-memory row sets. Each new
+point must leave publishable groups of correct and incorrect filings alongside previously
+released points. Prefer recorded original filing, then original target and curve results,
+then reranked results. The published aggregate carries
+anonymous category indices, counts and fixed descriptors. It carries no row IDs, labels,
+text, context values, masks or paths. Record caller-supplied isolation tier and scorer
+hash provenance. This is descriptive replay evidence.
+
+- Label diagnostics compare description and payee history by frequency (0, 1, 2–4, 5–9, 10+)
+  and category support. Historical training-volume bins are 0, 1–99, 100–499, 500–999, 1000+.
+  Drift compares the last two observed historical months when each has at least two rows
+  and a unique mode. Ambiguity and drift are signals for review.
+- Neighbour diagnostics summarize top-1, 5, 10 and 20 support and agreement, and optional
+  context availability and associations. The neighbour map joins test IDs to earlier
+  train IDs of the same window.
+- Merchant diagnostics compare exact, normalized and fixed fuzzy matching. Count support,
+  collisions, ambiguous matches and replacements in the published cohort.
+- Count anonymous category confusions and how much error the leading disclosed pairs explain.
+  Count potential-fix intersections using in-memory masks only. State the reference arm.
+  A replacement count or intersection must also leave a publishable complement within
+  the disclosed correct and incorrect cohorts.
+- Report rerank fit fallback by window count, pooled fit-example exposures by outcome,
+  corrections among all and shortlist-reachable original errors,
+  and regressions among originally correct rows. Report recorded filing and tie-preserving
+  descriptive coverage curves with Wilson intervals. Mark missing tune scores. If eight
+  months are available, report exploratory cutoffs for fixed coverage targets from the
+  first five months and achieved coverage and accuracy on the last three. Coverage targets
+  are 60%, 70%, 80%, 90%, 95%, 99% and 99.6%. Accuracy targets are 98.5%, 99%, 99.5%
+  and 99.6%, taking maximum observed coverage at each target. All such results
+  describe this replay, and the intervals ignore dependence. No cutoffs are selected
+  from the final three months or used operationally.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -133,6 +273,21 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 - **REQ-016-22** `[M3 · S-M3-18]` `data.review_apply` MUST change a label only through `data.correct`, MUST refuse the whole file before any change when a `decision` is not empty, `ok` or a label of the task, and MUST give the same result when it is run twice.
 - **REQ-016-23** `[M3 · S-M3-18]` `data.review_apply` MUST return the decided and wrong counts for suspects and for random rows, and the output of both review operations MUST hold counts, IDs and the file path only.
 - **REQ-016-24** `[M3 · S-M3-18]` A label review MUST NOT read or name a holdout row, and MUST NOT delete a row.
+- **REQ-016-25** `[M3 · S-M3-22]` The monthly replay MUST validate the replay-only option and distinguish its settings while preserving ordinary replay hashes, configs and resume.
+- **REQ-016-26** `[M3 · S-M3-22]` The correctness fit MUST use only the model-routed predictions of the reserved outer train month from the strictly earlier inner fit and tune of section 1.8.
+- **REQ-016-27** `[M3 · S-M3-22]` The candidate MUST preserve ordinary outer lookup routing and predicted labels while using the combined threshold and test-time confidence rule of section 1.8.
+- **REQ-016-28** `[M3 · S-M3-22]` A paired replay MUST report both arms on the same seeds and windows, persist the local diagnostics of section 1.8, and reproduce them on resume.
+- **REQ-016-29** `[M3 · S-M3-23]` The monthly replay MUST validate `category_rerank`, refuse it outside replay and with `fallback_confidence`, and keep the settings hash and config of entries that do not set it.
+- **REQ-016-30** `[M3 · S-M3-23]` The rerank weights MUST be fitted only on model-routed rows of the reserved outer train month with evidence from the inner train prefix, and without a usable fit the candidate MUST keep the base answers.
+- **REQ-016-31** `[M3 · S-M3-23]` The candidate MUST keep lookup answers, choose only a category of the base's top five, take evidence from outer train only, and choose its combined threshold on outer tune rows only.
+- **REQ-016-32** `[M3 · S-M3-23]` A paired replay MUST persist the aggregate counts of section 1.9 without row content and reproduce them on resume.
+
+- **REQ-016-33** `[M3 · S-M3-24]` The local tool MUST validate paired replay lineage and exact visible window membership before returning aggregate diagnostics.
+- **REQ-016-34** `[M3 · S-M3-24]` Label and sufficiency diagnostics MUST pool the historical support, ambiguity, drift and volume measures of section 1.10 before suppression.
+- **REQ-016-35** `[M3 · S-M3-24]` Neighbour and context diagnostics MUST use only earlier window train rows, with optional frozen local inference and pooled, suppressed counts.
+- **REQ-016-36** `[M3 · S-M3-24]` The report MUST count historical merchant match support, collisions, ambiguity and replacements as in section 1.10.
+- **REQ-016-37** `[M3 · S-M3-24]` The report MUST aggregate anonymous category confusions and potential-fix intersections without serializing row identifiers.
+- **REQ-016-38** `[M3 · S-M3-24]` The report MUST show recorded filing, reranker fit fallback and tie-preserving descriptive coverage with uncertainty and tuning availability.
 
 ## 3 Acceptance
 
@@ -152,6 +307,23 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 - **AC-016-22** `[REQ-016-22]` `tests/data/test_label_review.py::test_req_016_22_apply_uses_correct`
 - **AC-016-23** `[REQ-016-23]` `tests/data/test_label_review.py::test_req_016_23_outcome_counts`
 - **AC-016-24** `[REQ-016-24]` `tests/data/test_label_review.py::test_req_016_24_visible_rows_only`
+- **AC-016-25** `[REQ-016-25]` `tests/replay/test_confidence.py::test_req_016_25_option_and_legacy_resume`
+- **AC-016-26** `[REQ-016-26]` `tests/replay/test_confidence.py::test_req_016_26_inner_fit_and_raw_fallback`
+- **AC-016-27** `[REQ-016-27]` `tests/replay/test_confidence.py::test_req_016_27_routing_labels_and_threshold`
+- **AC-016-28** `[REQ-016-28]` `tests/replay/test_confidence.py::test_req_016_28_paired_replay_and_resume`
+- **AC-016-29** `[REQ-016-29]` `tests/replay/test_rerank.py::test_req_016_29_option_identity_and_refusals`
+- **AC-016-30** `[REQ-016-30]` `tests/replay/test_rerank.py::test_req_016_30_earlier_fit_and_fallback`
+- **AC-016-31** `[REQ-016-31]` `tests/replay/test_rerank.py::test_req_016_31_changed_ranking_routes_and_threshold`
+- **AC-016-32** `[REQ-016-32]` `tests/replay/test_rerank.py::test_req_016_32_aggregate_counts_and_resume`
+
+- **AC-016-33** `[REQ-016-33]` `tests/replay/test_diagnostics.py::test_req_016_33_replay_alignment_and_redaction`
+- **AC-016-34** `[REQ-016-34]` `tests/replay/test_diagnostic_labels.py::test_req_016_34_historical_labels_and_training_support`
+- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_neighbours.py::test_req_016_35_uses_only_historical_neighbours`
+- **AC-016-36** `[REQ-016-36]` `tests/replay/test_diagnostics.py::test_req_016_36_merchant_support_and_replacements`
+- **AC-016-37** `[REQ-016-37]` `tests/replay/test_diagnostics.py::test_req_016_37_anonymous_confusions_and_overlaps`
+- **AC-016-38** `[REQ-016-38]` `tests/replay/test_diagnostics.py::test_req_016_38_filing_ties_and_uncertainty`
+
+- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_embeddings.py::test_req_016_35_frozen_embeddings_use_local_window_inputs`
 
 ## 4 Failure modes
 
@@ -163,7 +335,7 @@ Errors use `E_VALIDATION` with a fixed message. A pipeline fault is `E_PIPELINE_
 ## 5 Out of scope
 
 - Replays of Match pipelines. A case is not one row in one month.
-- Fitting a model on the predictions of another model.
+- Fitting a model on the predictions of another model outside the replay-only exception in section 1.8.
 - Automatic label changes and automatic row removal.
 - Background replays. They can use the driver of S-M3-03 later.
 
