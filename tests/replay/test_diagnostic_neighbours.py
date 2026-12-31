@@ -59,12 +59,65 @@ def _window(name: str) -> DiagnosticInputs:
     )
 
 
+def _groups(*groups: tuple[int, dict[str, str], int, int]) -> DiagnosticInputs:
+    """Test rows as `(count, context, neighbours, reference)` over five earlier rows."""
+    history = tuple(
+        HistoryRow(f"h{n}", "private", int(n > 3), {"direction": "in", "currency": "USD"})
+        for n in range(1, 6)
+    )
+    rows: list[EvaluationRow] = []
+    near: dict[str, tuple[Neighbour, ...]] = {}
+    for count, context, neighbours, reference in groups:
+        for _ in range(count):
+            name = f"t{len(rows)}"
+            rows.append(EvaluationRow(name, "private", reference, 0, 0, True, context=context))
+            near[name] = tuple(Neighbour(f"h{n}", 1 - n / 10) for n in range(1, neighbours + 1))
+    return DiagnosticInputs(history, tuple(rows), near)
+
+
+def _published(*groups: tuple[int, dict[str, str], int, int]) -> tuple[dict, dict]:
+    found = analyze(_groups(*groups), min_group=5).aggregates
+    return found["cohorts"]["all"]["all"], found["context"]
+
+
 def _refused(inputs: DiagnosticInputs) -> None:
     with pytest.raises(SubledgerError) as caught:
         analyze(inputs, min_group=2)
     assert caught.value.code is ErrorCode.E_VALIDATION
     assert "private" not in str(caught.value)
     assert "hist-" not in str(caught.value)
+
+
+def _no_small_differences() -> None:
+    """No two figures may differ by a group below the floor."""
+    both = {"direction": "in", "currency": "USD"}
+    hidden = {"evaluation_rows": None, "mean_values": None, "nmi": None, "paired_hit_1": None}
+    # one row lacks the value: its paired table would count the other 49
+    _, context = _published((49, both, 1, 0), (1, {}, 1, 0))
+    assert context["direction"] == hidden
+    # one row has no neighbour: the paired rows would be one short of the covered rows
+    _, context = _published((49, both, 1, 0), (1, both, 0, 0))
+    assert context["direction"]["paired_hit_1"] is None
+    # one of the five rows without the value is wrong: the paired outcomes would show it
+    _, context = _published((45, both, 1, 0), (4, {}, 1, 0), (1, {}, 1, 1))
+    assert context["direction"]["evaluation_rows"] == 45
+    assert context["direction"]["paired_hit_1"] is None
+    # two descriptors that differ by one row are not both shown
+    _, context = _published((44, both, 1, 0), (1, {"direction": "in"}, 1, 0), (5, {}, 1, 0))
+    assert context["currency"]["evaluation_rows"] == 44
+    assert context["direction"] == hidden
+    # one row has fewer than five neighbours: nor may k or the margin count show it
+    every, _ = _published((54, both, 5, 0), (1, both, 1, 0), (5, both, 0, 0))
+    assert every["k_1"]["support"] == 55
+    assert every["k_5"] == {"support": None, "hit": None, "agreement": None, "vote_correct": None}
+    assert every["margin"] is None
+    # the reranker changes one row, so the two arms may not both be split
+    arms = _groups((44, both, 1, 0), (6, both, 1, 1))
+    fixed = replace(arms.evaluation[-1], reranked=1)
+    arms = replace(arms, evaluation=(*arms.evaluation[:-1], fixed))
+    split = analyze(arms, min_group=5).aggregates["cohorts"]
+    assert split["original"]["right"]["rows"] == 44
+    assert split["reranked"] == {"right": None, "wrong": None}
 
 
 def test_req_016_35_uses_only_historical_neighbours() -> None:
@@ -121,3 +174,4 @@ def test_req_016_35_uses_only_historical_neighbours() -> None:
         ),
     ):
         _refused(bad)
+    _no_small_differences()

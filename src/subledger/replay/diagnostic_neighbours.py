@@ -3,12 +3,15 @@
 Every test row is compared with the earlier train rows of its own window only. Rows are pooled
 across windows first and suppressed afterwards. The aggregates hold counts, rates and fixed
 keys: no row ID, text, payee, context value or category. Nothing is fitted.
+
+Two published sets of rows must not differ by a small group. So a figure is withheld when the
+rows in one set and not in another, or their outcomes, fall below the floor.
 """
 
 import math
 from bisect import bisect_right
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -72,6 +75,8 @@ class _Found:
     majority: bool
     top: float | None
     margin: float | None
+    first: str  # of the top neighbour: right, wrong or none
+    described: frozenset[str]  # the descriptors the row has
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,6 +200,7 @@ def _found(
     near: Sequence[tuple[float, int]],
     majority: int | None,
     payees: dict[str, _Payee],
+    described: frozenset[str],
 ) -> _Found:
     at: dict[int, _At] = {}
     for k in _KS:
@@ -220,6 +226,8 @@ def _found(
         majority=majority == row.reference,
         top=near[0][0] if near else None,
         margin=max(mine) - max(others) if mine and others else None,
+        first="none" if not near else "right" if near[0][1] == row.reference else "wrong",
+        described=described,
     )
 
 
@@ -247,6 +255,17 @@ def _histograms(
     }
 
 
+def _apart(
+    rows: Sequence[_Found],
+    first: Callable[[_Found], bool],
+    second: Callable[[_Found], bool],
+    minimum: int,
+) -> bool:
+    """Neither set holds a small group that the other lacks."""
+    pairs = Counter((first(row), second(row)) for row in rows)
+    return all(is_publishable(pairs[pair], minimum) for pair in ((True, False), (False, True)))
+
+
 def _family(cohorts: dict[str, list[_Found]], minimum: int) -> dict[str, object]:
     """One partition of the rows. A figure is published for all of its cohorts or for none.
 
@@ -260,22 +279,38 @@ def _family(cohorts: dict[str, list[_Found]], minimum: int) -> dict[str, object]
         return all(safe_count(counts[n], totals[n], minimum) is not None for n in cohorts)
 
     sizes = {name: len(rows) for name, rows in cohorts.items()}
-    previous: dict[str, tuple[int, int]] = {}  # support and hit at the last published `k`
+
+    def apart(first: Callable[[_Found], bool], second: Callable[[_Found], bool]) -> bool:
+        return all(_apart(rows, first, second, minimum) for rows in cohorts.values())
+
+    supports: list[int] = []  # every `k` whose support is published
+    hit_ks: list[int] = []
     for k in _KS:
         support = {n: sum(r.at[k].support for r in rows) for n, rows in cohorts.items()}
         hit = {n: sum(r.at[k].hit for r in rows) for n, rows in cohorts.items()}
         vote = {n: sum(r.at[k].vote for r in rows) for n, rows in cohorts.items()}
-        supported = safe(support, sizes)
-        # The change from the last published `k` is a group of rows too.
-        stepped = all(
-            is_publishable(abs(support[n] - old_support), minimum)
-            and is_publishable(abs(hit[n] - old_hit), minimum)
-            for n, (old_support, old_hit) in previous.items()
+        # The change from a published `k` is a group of rows too.
+        supported = safe(support, sizes) and all(
+            apart(lambda r: r.at[k].support, lambda r: r.at[old].support)  # noqa: B023 - used now
+            for old in supports
         )
-        hits = supported and stepped and safe(hit, support)
+        hits = (
+            supported
+            and safe(hit, support)
+            and all(
+                apart(lambda r: r.at[k].hit, lambda r: r.at[old].hit)  # noqa: B023 - used now
+                for old in hit_ks
+            )
+        )
+        votes = (
+            supported
+            and safe(vote, support)
+            and (not hits or apart(lambda r: r.at[k].hit, lambda r: r.at[k].vote))  # noqa: B023
+        )
+        if supported:
+            supports.append(k)
         if hits:
-            previous = {n: (support[n], hit[n]) for n in cohorts}
-        votes = supported and safe(vote, support)
+            hit_ks.append(k)
         for name, rows in cohorts.items():
             same = sum(r.at[k].same for r in rows)
             out[name][f"k_{k}"] = {
@@ -293,6 +328,13 @@ def _family(cohorts: dict[str, list[_Found]], minimum: int) -> dict[str, object]
     margin = _histograms(
         {n: [r.margin for r in rows] for n, rows in cohorts.items()}, _MARGIN_EDGES, minimum
     )
+    # The margin rows are a part of the rows with neighbours and of each supported `k`.
+    nested = apart(lambda r: r.margin is not None, lambda r: r.top is not None) and all(
+        apart(lambda r: r.margin is not None, lambda r: r.at[k].support)  # noqa: B023 - used now
+        for k in supports
+    )
+    if not nested:
+        margin = dict.fromkeys(cohorts)
     known = safe(majority, sizes)
     for name in cohorts:
         out[name]["majority_correct"] = majority[name] if known else None
@@ -330,9 +372,75 @@ class _Window:
     tested: dict[str, dict[str, str]]  # test row ID -> descriptors
 
 
-def _context(name: str, windows: Sequence[_Window], minimum: int) -> dict[str, object]:
+def _withhold_nested(
+    found: Sequence[_Found], cohorts: dict[str, dict[str, object]], minimum: int
+) -> None:
+    """Withhold a split with a cohort that holds an earlier one plus only a small group."""
+    kept: list[set[int]] = []
+    for family, figures in cohorts.items():
+        mine = [
+            {i for i, row in enumerate(found) if row.groups[family] == name}
+            for name, value in figures.items()
+            if value is not None
+        ]
+        gaps = (new ^ old for new in mine for old in kept if new <= old or old <= new)
+        if any(
+            not is_publishable(n, minimum)
+            for gap in gaps
+            for n in (len(gap), *Counter(found[i].first for i in gap).values())
+        ):
+            cohorts[family] = dict[str, object](dict.fromkeys(figures))
+        else:
+            kept.extend(mine)
+
+
+def _shown(
+    found: Sequence[_Found], cohorts: dict[str, dict[str, object]], minimum: int
+) -> dict[str, tuple[bool, bool]]:
+    """For each descriptor: may its coverage be shown, and may its paired outcomes?
+
+    It is checked against all rows, every published cohort and the descriptors already shown.
+    """
+    published: list[Callable[[_Found], bool]] = [
+        lambda r, family=family, name=name: r.groups[family] == name
+        for family, names in cohorts.items()
+        for name, figures in names.items()
+        if figures is not None
+    ]
+    kept: list[str] = []
+    out: dict[str, tuple[bool, bool]] = {}
+    for feature in _FEATURES:
+        lacking = [r for r in found if feature not in r.described]
+        # Rows that another published set holds and this one does not, and the reverse.
+        gaps = [lacking, *([r for r in lacking if holds(r)] for holds in published)]
+        for other in kept:
+            gaps.append([r for r in lacking if other in r.described])
+            gaps.append([r for r in found if feature in r.described and other not in r.described])
+        coverage = safe_count(len(found) - len(lacking), len(found), minimum) is not None and all(
+            is_publishable(len(gap), minimum) for gap in gaps
+        )
+        outcomes = coverage and all(
+            is_publishable(n, minimum)
+            for gap in gaps
+            for n in Counter(r.first for r in gap).values()
+        )
+        out[feature] = (coverage, outcomes)
+        if coverage:
+            kept.append(feature)
+    return out
+
+
+def _context(
+    name: str, windows: Sequence[_Window], shown: tuple[bool, bool], minimum: int
+) -> dict[str, object]:
     """One descriptor: its coverage, its association and what preferring its value changes."""
+    coverage, outcomes = shown
+    if not coverage:
+        return dict[str, object](
+            dict.fromkeys(("evaluation_rows", "mean_values", "nmi", "paired_hit_1"))
+        )
     total = available = 0
+    associated = True
     weighted: list[tuple[int, float, int]] = []  # history rows, NMI, distinct values
     paired: Counter[str] = Counter()
     matched = 0
@@ -340,6 +448,7 @@ def _context(name: str, windows: Sequence[_Window], minimum: int) -> dict[str, o
         history = window.history
         known = {row_id: found.get(name) for row_id, found in window.earlier.items()}
         pairs = [(v, history[i].category) for i, v in known.items() if v is not None]
+        associated &= is_publishable(len(history) - len(pairs), minimum)
         if len(pairs) >= minimum:
             weighted.append((len(pairs), _nmi(pairs), len({v for v, _ in pairs})))
         for row in window.inputs.evaluation:
@@ -357,14 +466,18 @@ def _context(name: str, windows: Sequence[_Window], minimum: int) -> dict[str, o
             after = history[(same or near[0]).row_id].category == row.reference
             paired[_PAIRED[(0 if after else 2) if before else (1 if after else 3)]] += 1
     rows = sum(paired.values())
-    safe = safe_count(matched, rows, minimum) is not None and all(
-        is_publishable(paired[cell], minimum) for cell in _PAIRED
+    unchanged = matched - paired["gained"] - paired["lost"]
+    safe = (
+        outcomes
+        and safe_count(rows, available, minimum) is not None
+        and safe_count(matched, rows, minimum) is not None
+        and all(is_publishable(n, minimum) for n in (unchanged, *(paired[c] for c in _PAIRED)))
     )
-    weight = sum(n for n, _, _ in weighted)
+    weight = sum(n for n, _, _ in weighted) if associated else 0
     table: dict[str, int] = {"rows": rows, "matched": matched}
     table.update({cell: paired[cell] for cell in _PAIRED})
     return {
-        "evaluation_rows": safe_count(available, total, minimum),
+        "evaluation_rows": available,
         "mean_values": (
             round(sum(n * values for n, _, values in weighted) / weight, 2) if weight else None
         ),
@@ -400,7 +513,8 @@ def analyze_windows(windows: Sequence[DiagnosticInputs], *, min_group: int) -> D
         for row in window.inputs.evaluation:
             items: Sequence[Neighbour] = (window.inputs.neighbours or {}).get(row.row_id, ())
             near = [(item.score, history[item.row_id].category) for item in items]
-            result = _found(row, near, majority, payees)
+            described = frozenset(window.tested[row.row_id])
+            result = _found(row, near, majority, payees, described)
             found.append(result)
             if not result.at[_MASK_K].support:
                 continue
@@ -409,19 +523,23 @@ def analyze_windows(windows: Sequence[DiagnosticInputs], *, min_group: int) -> D
                 if voted != (label == row.reference):
                     kind = "rescue" if voted else "regression"
                     masks[f"neighbour_{kind}_{arm}"].add(row.row_id)
-    cohorts = {
+    cohorts: dict[str, dict[str, object]] = {
         family: _family(
             {name: [r for r in found if r.groups[family] == name] for name in names}, min_group
         )
         for family, names in _FAMILIES.items()
     }
+    _withhold_nested(found, cohorts, min_group)
+    shown = _shown(found, cohorts, min_group)
     return DiagnosticSection(
         aggregates={
             "min_group": min_group,
             "windows": len(windows),
             "inference": bool(windows) and all(w.neighbours is not None for w in windows),
             "cohorts": cohorts,
-            "context": {name: _context(name, checked, min_group) for name in _FEATURES},
+            "context": {
+                name: _context(name, checked, shown[name], min_group) for name in _FEATURES
+            },
         },
         masks={name: frozenset(ids) for name, ids in masks.items()},
     )
