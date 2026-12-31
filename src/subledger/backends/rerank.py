@@ -20,7 +20,9 @@ if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
 
-__all__ = ["ExampleIndex", "RerankFit", "fit_rerank"]
+__all__ = ["ExampleIndex", "RerankExample", "RerankFit", "fit_rerank"]
+
+type RerankExample = tuple[NDArray[np.float64], int | None]
 
 NEIGHBOURS: Final = 10
 _FEATURES_LOG2: Final = 18
@@ -116,7 +118,9 @@ def _softmax(scores: "NDArray[np.float64]") -> "NDArray[np.float64]":
 @dataclass(frozen=True, slots=True)
 class RerankFit:
     weights: tuple[float, ...] | None  # none keeps the base answers
-    status: Literal["fitted", "insufficient_history", "insufficient_examples", "one_outcome"]
+    status: Literal[
+        "fitted", "insufficient_history", "insufficient_examples", "one_outcome", "not_requested"
+    ]
     top1_right: int = 0
     top1_wrong: int = 0  # the label is lower in the shortlist
     outside: int = 0  # the label is not in the shortlist, so the row teaches no order
@@ -155,7 +159,7 @@ def _loss(
     return value, gradient, hessian
 
 
-def fit_rerank(examples: "Sequence[tuple[NDArray[np.float64], int | None]]") -> RerankFit:
+def fit_rerank(examples: Sequence[RerankExample]) -> RerankFit:
     """Fit the conditional logit. An example is its features and the place of the true label."""
     usable = [(features, truth) for features, truth in examples if truth is not None]
     right = sum(truth == 0 for _, truth in usable)
