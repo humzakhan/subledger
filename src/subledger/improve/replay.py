@@ -45,8 +45,8 @@ class ReplayFacts:
     n_settings_tried: int
     max_accepted_error: Fraction
     coverage: float
-    isolation_tier: str
-    scorer_hash: str
+    current_isolation_tier: str  # now, not at the replay: the report records neither
+    current_scorer_hash: str
 
 
 def _cells(counts: Counts) -> tuple[int, int, int, int]:
@@ -193,8 +193,8 @@ def advise(facts: ReplayFacts, menu: Menu | None = None) -> Improve:
             n_months=facts.n_months,
             n_seeds=facts.n_seeds,
             n_settings_tried=facts.n_settings_tried,
-            isolation_tier=facts.isolation_tier,
-            scorer_hash=facts.scorer_hash,
+            current_isolation_tier=facts.current_isolation_tier,
+            current_scorer_hash=facts.current_scorer_hash,
             withheld=withheld if facts.complete else [],
         ),
     )

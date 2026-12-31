@@ -15,6 +15,11 @@ def test_req_018_06_small_groups_are_not_given_back() -> None:
     found = find_symptoms(load_menu(), dev, frozenset({"old"}), {"a": 100}, plateau=False)
     measured = {item.id: item.measured for item in found}["new_values_held"]
     assert measured == {"rows": 37}
+    # A plateau counts every held row, so it is the total that would give the 3 back.
+    stuck = find_symptoms(load_menu(), dev, frozenset({"old"}), {"a": 100}, plateau=True)
+    plateau = {item.id: item for item in stuck}["settings_used_up"]
+    assert (plateau.measured, plateau.rows_at_stake) == ({"rows": "not shown"}, 0)
+    assert not any(40 in [item.rows_at_stake, *item.measured.values()] for item in stuck)
     few = find_symptoms(load_menu(), dev[37:], frozenset(), {"a": 100}, plateau=True)
     assert [item.measured["rows"] for item in few] == ["fewer than 5"]
 

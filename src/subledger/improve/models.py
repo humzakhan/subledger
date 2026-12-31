@@ -53,8 +53,10 @@ class ReplayEvidence(_Frozen):
     n_months: int
     n_seeds: int
     n_settings_tried: int
-    isolation_tier: str
-    scorer_hash: str
+    current_isolation_tier: str  # at the time of the advice
+    current_scorer_hash: str
+    replay_isolation_tier: Literal["unavailable"] = "unavailable"  # the report records neither
+    replay_scorer_hash: Literal["unavailable"] = "unavailable"
     withheld: list[str]  # tables with a small count
 
 

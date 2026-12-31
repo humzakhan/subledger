@@ -37,7 +37,7 @@ replay:
   new_keys_deferred:
     min_rows: 20
     min_percent: 60
-    option: label_more
+    option: label_new_keys
     stop: >-
       Stop if a later month that no decision has read holds no smaller share of new keys. New
       means that the group key was not in train. It is not the lookup route.
@@ -108,11 +108,29 @@ options:
     who: person
     cost: person_time
   check_filed_errors:
-    summary: A person checks the labels of the filed rows that the replay counts as wrong.
+    summary: >-
+      A person checks the labels of the filed rows that the replay counts as wrong. On the project
+      machine, open runs/RUN_ID/replay/predictions.parquet and keep this entry with filed = 1. Find
+      each row_id in data/TASK/DATASET_ID/rows.parquet, or in data/TASK/corrections.jsonl. A row
+      is wrong when label differs from the label in label_json. Fix a wrong stored label with data
+      correct. Copy no row out of the project.
     who: person
     cost: person_time
   check_deferred:
-    summary: A person reads held rows whose answer was right and notes what they share.
+    summary: >-
+      A person reads held rows whose answer was right and notes what they share. On the project
+      machine, open runs/RUN_ID/replay/predictions.parquet and keep this entry with filed = 0. Find
+      each row_id in data/TASK/DATASET_ID/rows.parquet, or in data/TASK/corrections.jsonl. An
+      answer is right when label equals the label in label_json. Copy no row out of the project.
+    who: person
+    cost: person_time
+  label_new_keys:
+    summary: >-
+      A person labels more rows like the held rows with a new group key and adds them with data
+      import. On the project machine, open runs/RUN_ID/replay/predictions.parquet and keep this
+      entry with filed = 0 and is_repeat = 0. Find each row_id in
+      data/TASK/DATASET_ID/rows.parquet, or in data/TASK/corrections.jsonl. Copy no row out of the
+      project.
     who: person
     cost: person_time
   small_encoder:

@@ -25,7 +25,11 @@ __all__ = ["replay_advice"]
 class _Entry(BaseModel):
     """The fields of a report entry that the advice reads."""
 
+    index: int
     name: str
+    rung: str
+    seed: int
+    settings_hash: str
     state: Literal["succeeded", "failed"]
     windows: list[WindowCounts]
 
@@ -41,8 +45,59 @@ class _Report(BaseModel):
     n_settings_tried: int
 
 
+class _Configured(BaseModel):
+    """One entry as the run config holds it."""
+
+    name: str | None = None
+    rung: str
+    seed: int
+
+
+class _Settings(BaseModel):
+    reference: str
+
+
+class _Config(BaseModel):
+    """The fields of a replay run config that its report must repeat."""
+
+    dataset_hash: str
+    file_sha256: str
+    settings: _Settings
+    entries: list[_Configured]
+    settings_hashes: list[str]
+
+
 def _invalid(message: str) -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, message)
+
+
+def _matches(report: _Report, record: RunRecord) -> bool:
+    """Whether the report is that of this run and its config. Anything unclear is a no."""
+    try:
+        config = _Config.model_validate(record.config)
+    except ValidationError:
+        return False
+    if len(config.entries) != len(config.settings_hashes):
+        return False
+    pairs = zip(config.entries, config.settings_hashes, strict=True)
+    expected = [
+        (index, item.name or f"entry-{index}", item.rung, item.seed, settings)
+        for index, (item, settings) in enumerate(pairs, start=1)
+    ]
+    found = [(e.index, e.name, e.rung, e.seed, e.settings_hash) for e in report.entries]
+    run = (report.run_id, report.task, report.dataset_hash, report.file_sha256, report.reference)
+    return (
+        run
+        == (
+            record.run_id,
+            record.task,
+            config.dataset_hash,
+            config.file_sha256,
+            config.settings.reference,
+        )
+        and found == expected
+        and all(w.seed == e.seed for e in report.entries for w in e.windows)
+    )
 
 
 def _read(record: RunRecord) -> _Report:
@@ -55,17 +110,7 @@ def _read(record: RunRecord) -> _Report:
         report = _Report.model_validate_json(path.read_bytes())
     except ValidationError:
         raise _invalid("The replay report cannot be read.") from None
-    config = record.config
-    configured = config.get("entries")
-    same = (
-        report.run_id == record.run_id
-        and report.task == record.task
-        and report.dataset_hash == config.get("dataset_hash")
-        and report.file_sha256 == config.get("file_sha256")
-        and isinstance(configured, list)
-        and len(report.entries) == len(configured)
-    )
-    if not same:
+    if not _matches(report, record):
         raise _invalid("The replay report does not match its run.")
     return report
 
@@ -101,8 +146,8 @@ def replay_advice(
                 n_settings_tried=report.n_settings_tried,
                 max_accepted_error=Fraction(str(spec.gate.max_accepted_error)),
                 coverage=spec.gate.coverage,
-                isolation_tier=isolation_tier(project, spec.name),
-                scorer_hash=scorer_hash(),
+                current_isolation_tier=isolation_tier(project, spec.name),
+                current_scorer_hash=scorer_hash(),
             )
         )
     except ValueError:

@@ -53,8 +53,8 @@ def _facts(pooled: PooledCounts | None = None) -> ReplayFacts:
         n_settings_tried=3,
         max_accepted_error=Fraction(1, 100),
         coverage=0.8,
-        isolation_tier="T1",
-        scorer_hash="synthetic",
+        current_isolation_tier="T1",
+        current_scorer_hash="synthetic",
     )
 
 
@@ -132,10 +132,19 @@ def test_req_018_12_items_have_a_person_step_and_no_target_claim() -> None:
     assert steps == [
         ("check_filed_errors", "person", "needs_person", None),
         ("check_deferred", "person", "needs_person", None),
-        ("label_more", "person", "needs_person", None),
+        ("label_new_keys", "person", "needs_person", None),
     ]
+    for option in result.options:  # where the rows are, on the machine that holds them
+        assert "replay/predictions.parquet" in option.summary
+        assert "rows.parquet" in option.summary
+        assert "corrections.jsonl" in option.summary
+        assert "out of the project" in option.summary
     assert result.replay is not None
     assert result.replay.withheld == []
+    assert result.replay.current_isolation_tier == "T1"
+    assert result.replay.current_scorer_hash == "synthetic"
+    assert result.replay.replay_isolation_tier == "unavailable"
+    assert result.replay.replay_scorer_hash == "unavailable"
     assert "meets_target" not in result.model_dump_json()
 
     good = advise(_facts(_pooled((600, 590, 0, 590), (400, 390, 0, 390))))
@@ -221,6 +230,16 @@ def test_req_018_14_missing_evidence_fails_closed(months_project: LockedProject)
     assert other.error_code == "E_VALIDATION"
     gone = diagnose(lambda report: report["entries"].pop())
     assert gone.error_code == "E_VALIDATION"
+
+    # The reference, names, seeds and settings are those of the run config.
+    changes: list[Callable[[dict[str, Any]], object]] = [
+        lambda report: report.update(reference="lookup"),
+        lambda report: report["entries"][1].update(name="other"),
+        lambda report: report["entries"][0].update(seed=report["entries"][0]["seed"] + 1),
+        lambda report: report["entries"][0].update(settings_hash="0" * 64),
+    ]
+    assert diagnose(lambda report: None).code == 0
+    assert [diagnose(change).error_code for change in changes] == ["E_VALIDATION"] * 4
 
     def impossible(report: dict[str, Any]) -> None:
         window = report["entries"][0]["windows"][0]

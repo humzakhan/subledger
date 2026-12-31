@@ -34,7 +34,7 @@ The advice, shortened:
     {"id": "new_keys_deferred",
      "measured": {"new_key_held_rows": 300, "held_rows": 400, "share": 0.75}}
   ],
-  "options": ["check_filed_errors", "check_deferred", "label_more"]
+  "options": ["check_filed_errors", "check_deferred", "label_new_keys"]
 }
 ```
 
@@ -51,6 +51,11 @@ summary.
 - `repeat` and `new` say whether the group key was in train. They do not say whether the lookup
   or the model answered.
 - The counts do not say why an answer was wrong or held. The person finds that out.
+- Each option `summary` says how to find its rows. `RUN_ID` is `replay.run_id`, "this entry" is
+  `replay.entry`, and the dataset ids are in `runs/RUN_ID/config.json`. Read the rows on the machine
+  that holds the project, and copy none of them out.
+- `replay.current_isolation_tier` and `current_scorer_hash` are those of today. The report records
+  neither for the replay itself, so both `replay_` fields say `unavailable`.
 - A table with a count under 5 rows for each seed is left out and named in `replay.withheld`.
   A missing item is then not a pass. `replay show` still gives the exact counts.
 
