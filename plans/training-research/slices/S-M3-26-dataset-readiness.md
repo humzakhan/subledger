@@ -17,7 +17,7 @@ REQ-016-43, REQ-016-44, REQ-016-45, REQ-016-46. This is priority P1 of the
 - The excluded list in `src/subledger/surfaces/mcp_manifest.py` and its row in SPEC-013 section 1.9
 - `tests/replay/test_readiness.py`, the command table of `tests/cli/test_command_registry.py` and the new
   command's rows in
-  `tests/cli/test_holdout_isolation.py` and `tests/surfaces/test_mcp_manifest.py`
+  `tests/cli/test_holdout_isolation.py` and `tests/surfaces/test_mcp_manifest.py`, and the count of refused commands in `tests/isolation/test_guard.py`
 
 ## Reads
 

@@ -308,7 +308,8 @@ on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: log
 
 ### 1.12 Dataset readiness
 
-`data readiness` says whether the visible rows of a `classify` task can support a monthly replay. It reads the train and dev
+`data readiness` says whether the visible rows of a `classify` task can support a monthly replay. It has no MCP tool and is
+not on the `subledger-guard` allowlist, so an agent session on an isolated install cannot run it. It reads the train and dev
 rows that `select_rows` returns for every dataset of the task, trains nothing and writes nothing. It never opens the holdout
 and never says how many rows it holds. It takes no option that changes a threshold, the tuning length or the row selection,
 because two reports that differ in one can give a withheld count back.
