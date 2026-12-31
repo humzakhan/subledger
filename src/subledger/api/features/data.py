@@ -116,19 +116,7 @@ FEATURE = Feature(
             "field completeness, month coverage and categories with little earlier history. "
             "Aggregates only; small counts are withheld. Writes nothing.",
             "dataset-readiness",
-            args=(
-                TASK_OPTION,
-                option(
-                    "--dataset",
-                    "str",
-                    "Dataset id (ds_...). Repeatable. Default: every dataset of the task.",
-                    repeatable=True,
-                ),
-                option(
-                    "--tune-months", "int", "Months before each test month to tune on. Default: 2."
-                ),
-                option("--min-test", "int", "Fewest rows of a test month. Default: 50."),
-            ),
+            args=(TASK_OPTION,),
             errors=(3, 6, 7, 8),
         ),
         command(

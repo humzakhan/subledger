@@ -33,6 +33,8 @@ __all__ = [
 _FLOOR = 5  # the smallest row count that is published
 _MANY = 10
 _UNDATED = -1  # a key beside the month numbers
+# Fixed: two reports with different thresholds or tuning lengths give a withheld count back.
+_SETTINGS = WindowSettings(tune_months=2, min_test=50, min_tune=100, min_train=100)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,15 +97,11 @@ def _safe(count: int, total: int) -> bool:
     return all(part == 0 or part >= _FLOOR for part in (count, total - count))
 
 
-def _hidden(counts: dict[int, int]) -> tuple[set[int], bool]:
-    """The withheld counts, and whether the total must be withheld with them."""
+def _hidden(counts: dict[int, int]) -> set[int]:
+    """The keys with a withheld count: each small one, and the smallest of the others."""
     small = {key for key, count in counts.items() if 0 < count < _FLOOR}
-    if not small:
-        return small, False
     others = sorted((count, key) for key, count in counts.items() if count >= _FLOOR)
-    if not others:
-        return small, True
-    return small | {others[0][1]}, False
+    return small | {others[0][1]} if small and others else small
 
 
 def _month_of(day: str | None) -> int:
@@ -120,16 +118,19 @@ def _month(
     by_month: dict[int, list[ReadinessRow]],
     hidden: set[int],
     categories: Sequence[str],
-    settings: WindowSettings,
 ) -> MonthReadiness:
     test = by_month.get(month, [])
-    tune_start = month - settings.tune_months
+    tune_start = month - _SETTINGS.tune_months
     earlier = [m for m in sorted(by_month) if m != _UNDATED and m < tune_start]
     tune_months = range(tune_start, month)
     train = Counter(row.category for m in earlier for row in by_month[m])
-    n_train = sum(train.values())
-    n_tune = sum(len(by_month.get(m, [])) for m in tune_months)
-    reason = unusable_reason(len(test), n_tune, n_train, len(train), settings)
+    published_train = Counter(
+        row.category for m in earlier if m not in hidden for row in by_month[m]
+    )
+    n_train = sum(published_train.values())
+    n_tune = sum(len(by_month.get(m, [])) for m in tune_months if m not in hidden)
+    # A withheld month never counts toward a threshold, so a status cannot give its count back.
+    reason = unusable_reason(len(test), n_tune, n_train, len(published_train), _SETTINGS)
     missing = [i for i, name in enumerate(categories) if train[name] == 0]
     rare = [i for i, name in enumerate(categories) if 0 < train[name] < _FLOOR]
     some = sum(_FLOOR <= train[name] < _MANY for name in categories)
@@ -147,8 +148,8 @@ def _month(
         n_days=calendar.monthrange(year, number + 1)[1],
         train_through=month_name(earlier[-1]) if earlier else None,
         n_earlier_months=len(earlier),
-        n_earlier_rows_at_least=sum(len(by_month[m]) for m in earlier if m not in hidden),
-        n_tune_rows_at_least=sum(len(by_month.get(m, [])) for m in tune_months if m not in hidden),
+        n_earlier_rows_at_least=n_train,
+        n_tune_rows_at_least=n_tune,
         categories_by_earlier_rows={
             "0": len(missing),
             "1-4": len(rare),
@@ -168,20 +169,26 @@ def describe(
     fields: Sequence[str],
     categories: Sequence[str],
     chronological: bool,
-    settings: WindowSettings | None = None,
 ) -> Readiness:
     """Count the rows. With `chronological` false, no month is reported."""
-    used = settings or WindowSettings(min_test=50)
     by_month: dict[int, list[ReadinessRow]] = {}
     for row in rows:
         key = _month_of(row.day) if chronological else _UNDATED
         by_month.setdefault(key, []).append(row)
     counts = {key: len(found) for key, found in by_month.items()}
-    hidden, hide_total = _hidden(counts) if chronological else (set[int](), False)
+    hidden = _hidden(counts) if chronological else set[int]()
     total = len(rows)
-    hide_total = hide_total or 0 < total < _FLOOR
+    # Any total gives a withheld count back by subtraction.
+    hide_total = bool(hidden) or 0 < total < _FLOOR
     n_dev = sum(row.split == "dev" for row in rows)
-    split_shown = not hide_total and _safe(n_dev, total)
+    # A month with few train or dev rows can be worked out from the split totals.
+    split_shown = (
+        not hide_total
+        and _safe(n_dev, total)
+        and all(
+            _safe(sum(r.split == "dev" for r in found), len(found)) for found in by_month.values()
+        )
+    )
     completeness: list[FieldCompleteness] = []
     for name in fields:
         n_missing = sum(name in row.missing for row in rows)
@@ -195,7 +202,7 @@ def describe(
         )
     dated = sorted(key for key in by_month if key != _UNDATED)
     calendar_months = range(dated[0], dated[-1] + 1) if dated else range(0)
-    months = [_month(m, by_month, hidden, categories, used) for m in calendar_months]
+    months = [_month(m, by_month, hidden, categories) for m in calendar_months]
     return Readiness(
         n_visible=None if hide_total else total,
         n_train=total - n_dev if split_shown else None,

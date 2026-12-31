@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue
 
 from subledger.api.context import bound_controls, isolation_tier, load_task, open_project
 from subledger.core.errors import ErrorCode, SubledgerError
@@ -12,7 +12,6 @@ from subledger.core.operation import OpResult
 from subledger.core.privacy import PrivacyClass
 from subledger.data.materialize import select_rows, selected_rows
 from subledger.replay.readiness import Readiness, ReadinessRow, describe, published
-from subledger.replay.windows import WindowSettings
 from subledger.scoring.report import scorer_hash
 from subledger.shapes.configs import strings
 from subledger.shapes.enums import Shape
@@ -22,15 +21,12 @@ __all__ = ["DataReadinessRequest", "DatasetReadiness", "data_readiness"]
 
 
 class DataReadinessRequest(BaseModel):
-    """`data.readiness` input. With no dataset, every dataset of the task is read."""
+    """`data.readiness` input. No option changes a threshold or the rows (REQ-016-46)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     project: Path | None = None
     task: str
-    dataset: list[str] = Field(default_factory=list[str])
-    tune_months: int = Field(default=2, ge=1)
-    min_test: int = Field(default=50, ge=1)
 
 
 class DatasetReadiness(Readiness):
@@ -71,7 +67,7 @@ def data_readiness(request: DataReadinessRequest) -> OpResult[BaseModel]:
     if spec.shape is not Shape.CLASSIFY:
         message = "data readiness is not built for this shape."
         raise SubledgerError(ErrorCode.E_SHAPE_NOT_IMPLEMENTED, message)
-    dataset_ids = request.dataset or _dataset_ids(project, spec.name)
+    dataset_ids = _dataset_ids(project, spec.name)
     bound_controls(project, spec, dataset_ids)
     selection = select_rows(project, spec.name, dataset_ids)
     stored = selected_rows(project, selection)
@@ -103,7 +99,6 @@ def data_readiness(request: DataReadinessRequest) -> OpResult[BaseModel]:
         fields=fields,
         categories=categories,
         chronological=time_field is not None,
-        settings=WindowSettings(tune_months=request.tune_months, min_test=request.min_test),
     )
     private = spec.privacy.privacy_class is PrivacyClass.LOCAL_ONLY
     return OpResult[BaseModel](
@@ -111,7 +106,9 @@ def data_readiness(request: DataReadinessRequest) -> OpResult[BaseModel]:
             **counts.model_dump(),
             task=spec.name,
             dataset_ids=list(selection.dataset_ids),
-            n_conflicts_dropped=published(selection.n_conflicts_dropped),
+            n_conflicts_dropped=None
+            if counts.n_visible is None
+            else published(selection.n_conflicts_dropped),
             category_names=None if private else categories,
             provenance=_provenance(project, spec.name, selection.dataset_ids),
             source_completeness="unknown",
