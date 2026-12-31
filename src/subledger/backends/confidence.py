@@ -23,6 +23,7 @@ class RankedPrediction:
     labels: tuple[str, ...]  # at most five, best first
     confidence: float
     gap: float
+    scores: tuple[float, ...] = ()  # the probability of each of `labels`
 
     @property
     def features(self) -> tuple[float, float]:

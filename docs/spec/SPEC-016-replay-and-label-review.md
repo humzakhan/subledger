@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -150,6 +150,50 @@ correct and incorrect fit examples and of top-three and top-five hits among mode
 Rank ties keep task label order. The CLI report continues to expose aggregate replay counts.
 The opted-in result is replay evidence only.
 
+### 1.9 Replay candidate with a top-five category rerank
+
+An entry of the same file may set `category_rerank: top5_neighbour_logit_v1`. It has the
+conditions of section 1.8, is part of the settings hash when set, and `run batch` refuses it.
+An entry must not set it together with `fallback_confidence`. `run batch` refuses both keys
+even when their value is null.
+
+The base answers with its five most probable categories and their probabilities `p_j`. Only
+model-routed rows are reranked. Evidence comes from labelled earlier rows, found on the CPU
+by the cosine of IDF-weighted hashed counts of the task's text fields: words, word pairs and
+pieces of 3 to 5 characters, accents kept, `2^18` features. The IDF is counted on those
+earlier rows only. For category `j` of the shortlist:
+
+- `n_j` is the highest cosine to an earlier row of category `j`, or 0;
+- `s_j` is the part of the summed cosine of the 10 nearest earlier rows, of any category,
+  that rows of category `j` hold, or 0 when the sum is 0. Ties go to the lower row ID.
+
+With `x_j = (ln max(p_j, 1e-12), n_j, s_j)`, `q_j` is the softmax of `w . x_j` over the
+shortlist. The label is the category with the highest `w . x_j`. A tie keeps the base order.
+The confidence is `min(1, sum of p_j over the shortlist) * q_label`, so `w = (1, 0, 0)` gives
+the base probabilities. A category outside the shortlist is never chosen.
+
+The weights use the inner split of section 1.8. The base and the lookup train on the inner
+prefix, the lookup is tuned on inner tune, and the evidence is the inner prefix. The fit rows
+are the model-routed rows of the reserved month. A row whose label is outside its shortlist
+is left out of the weight fit and counted. The weights minimise
+`-sum(ln q_truth) + |w - (1, 0, 0)|^2 / 2`, from `w = (1, 0, 0)`, with no random number.
+The fit needs at least one row where the base's first category is right and one where another
+category of the shortlist is right. Otherwise, and when the inner split is missing, the entry
+keeps the base labels, raw confidence and ordinary combined threshold.
+
+The outer lookup and base are refitted on full outer train, which is also the evidence for
+outer tune and test. Lookup answers keep confidence 1.0 and their labels. When the weights
+were fitted, one combined threshold is chosen on all outer tune rows with the existing task
+limit and rule, from the reranked labels and confidences. Outer tune and test labels never
+enter the evidence or the weights.
+
+The local prediction file adds the route, threshold, fit status, original label, original
+confidence, whether the original and the reranked label are right, and the top-three and
+top-five hits. The local `replay/rerank.json` gives counts only, per entry, month and seed of
+the test rows: ranked (model-routed) rows, lookup rows, right before, right after, wrong to
+right, right to wrong, changed labels, top-three and top-five hits, and the fit status and
+fit row counts. The opted-in result is replay evidence only.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -172,6 +216,10 @@ The opted-in result is replay evidence only.
 - **REQ-016-26** `[M3 · S-M3-22]` The correctness fit MUST use only the model-routed predictions of the reserved outer train month from the strictly earlier inner fit and tune of section 1.8.
 - **REQ-016-27** `[M3 · S-M3-22]` The candidate MUST preserve ordinary outer lookup routing and predicted labels while using the combined threshold and test-time confidence rule of section 1.8.
 - **REQ-016-28** `[M3 · S-M3-22]` A paired replay MUST report both arms on the same seeds and windows, persist the local diagnostics of section 1.8, and reproduce them on resume.
+- **REQ-016-29** `[M3 · S-M3-23]` The monthly replay MUST validate `category_rerank`, refuse it outside replay and with `fallback_confidence`, and keep the settings hash and config of entries that do not set it.
+- **REQ-016-30** `[M3 · S-M3-23]` The rerank weights MUST be fitted only on model-routed rows of the reserved outer train month with evidence from the inner train prefix, and without a usable fit the candidate MUST keep the base answers.
+- **REQ-016-31** `[M3 · S-M3-23]` The candidate MUST keep lookup answers, choose only a category of the base's top five, take evidence from outer train only, and choose its combined threshold on outer tune rows only.
+- **REQ-016-32** `[M3 · S-M3-23]` A paired replay MUST persist the aggregate counts of section 1.9 without row content and reproduce them on resume.
 
 ## 3 Acceptance
 
@@ -195,6 +243,10 @@ The opted-in result is replay evidence only.
 - **AC-016-26** `[REQ-016-26]` `tests/replay/test_confidence.py::test_req_016_26_inner_fit_and_raw_fallback`
 - **AC-016-27** `[REQ-016-27]` `tests/replay/test_confidence.py::test_req_016_27_routing_labels_and_threshold`
 - **AC-016-28** `[REQ-016-28]` `tests/replay/test_confidence.py::test_req_016_28_paired_replay_and_resume`
+- **AC-016-29** `[REQ-016-29]` `tests/replay/test_rerank.py::test_req_016_29_option_identity_and_refusals`
+- **AC-016-30** `[REQ-016-30]` `tests/replay/test_rerank.py::test_req_016_30_earlier_fit_and_fallback`
+- **AC-016-31** `[REQ-016-31]` `tests/replay/test_rerank.py::test_req_016_31_changed_ranking_routes_and_threshold`
+- **AC-016-32** `[REQ-016-32]` `tests/replay/test_rerank.py::test_req_016_32_aggregate_counts_and_resume`
 
 ## 4 Failure modes
 

@@ -191,6 +191,7 @@ class _HeadClassifier:
                     labels=tuple(self._config.classes[int(index)] for index in ranked),
                     confidence=finite_confidence(first),
                     gap=finite_confidence(first - second),
+                    scores=tuple(finite_confidence(float(row[index])) for index in ranked),
                 )
             )
         return found

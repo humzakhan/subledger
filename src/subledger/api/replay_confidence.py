@@ -28,6 +28,7 @@ __all__ = [
     "confidence_counts",
     "fit_window",
     "predict_window",
+    "rank_fallback",
     "tune_threshold",
 ]
 
@@ -67,9 +68,10 @@ class ConfidencePrediction:
         }
 
 
-def _rank_fallback(
+def rank_fallback(
     artifacts: Path, model: str, inputs: Sequence[Mapping[str, JsonValue]]
 ) -> tuple[list[dict[str, JsonValue]], dict[int, RankedPrediction]]:
+    """Return the lookup answers and, by position, the ranked answer of each base-routed row."""
     lookup = artifacts / PAYEE_LOOKUP
     outputs, rest = route_lookup(inputs, load_predictor(lookup), load_decision(lookup).threshold)
     if not rest:
@@ -82,7 +84,7 @@ def fit_window(
     artifacts: Path, model: str, inputs: Sequence[Mapping[str, JsonValue]], truths: Sequence[str]
 ) -> CorrectnessFit:
     """Fit only on base-routed predictions of the reserved inner month."""
-    _, ranked = _rank_fallback(artifacts, model, inputs)
+    _, ranked = rank_fallback(artifacts, model, inputs)
     examples = [(answer, answer.labels[0] == truths[i]) for i, answer in ranked.items()]
     return fit_correctness(examples)
 
@@ -113,7 +115,7 @@ def tune_threshold(
 def predict_window(
     artifacts: Path, model: str, inputs: Sequence[Mapping[str, JsonValue]], fit: CorrectnessFit
 ) -> list[ConfidencePrediction]:
-    outputs, ranked = _rank_fallback(artifacts, model, inputs)
+    outputs, ranked = rank_fallback(artifacts, model, inputs)
     predictions = [
         ConfidencePrediction(str(output["label"]), LOOKUP_CONFIDENCE, None) for output in outputs
     ]
