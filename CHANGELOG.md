@@ -12,5 +12,7 @@
   for rules, a CPU pair classifier and CUDA reranking.
 - CPU training, optional CUDA and MLX backends, aggregate holdout evaluation,
   batch prediction and human-confirmed promotion.
+- `improve diagnose` also reads a monthly replay and gives steps for a person, as
+  development evidence only.
 - A synthetic CPU quickstart and owner-operated runbooks for Bash and
   PowerShell.

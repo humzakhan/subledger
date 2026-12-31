@@ -8,6 +8,7 @@ from typing import Final
 from pydantic import BaseModel, JsonValue
 
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.improving_replay import replay_advice
 from subledger.api.models import RunStartRequest
 from subledger.backends.predictions import DEV_PREDICTIONS_FILE, read_dev_predictions
 from subledger.backends.rows import read_rows
@@ -41,6 +42,7 @@ class ImproveDiagnoseRequest(BaseModel, extra="forbid", frozen=True):
     project: Path | None = None
     task: str
     run: str
+    entry: str | None = None  # a replay run only; default: its reference entry
 
 
 class _DevDocument(BaseModel):
@@ -212,12 +214,20 @@ def checked_improve(
 
 
 def diagnose_run(request: ImproveDiagnoseRequest) -> OpResult[BaseModel]:
-    """`improve.diagnose`: the same `Improve` for a finished run. Trains nothing."""
+    """`improve.diagnose`: the same `Improve` for a finished run, or advice for a replay.
+
+    Trains nothing.
+    """
     project = open_project(request.project)
     spec = load_task(project, request.task)
     require_implemented(spec.shape)  # a Match run has no label and no ladder to diagnose
     bound_controls(project, spec)
     record = run_of_task(project, spec.name, request.run)
+    if record.config.get("purpose") == "replay":
+        advice = replay_advice(project, spec, record, request.entry)
+        return OpResult[BaseModel](data=advice, run_id=record.run_id)
+    if request.entry is not None:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "--entry is only for a replay run.")
     result, _ = checked_improve(project, spec, record)
     if result is None:
         raise SubledgerError(ErrorCode.E_VALIDATION, "The target check failed for this run.")
