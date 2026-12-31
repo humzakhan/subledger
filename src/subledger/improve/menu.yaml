@@ -19,6 +19,28 @@ symptoms:  # the order here breaks ties of the ranking
     options: [label_rare, merge_label]
   settings_used_up:
     options: [embedding_head, label_more, review_labels]
+# Advice for a replay (SPEC-018 section 1.6). The order here is the order of the items.
+# A step must need a person: nothing here changes a setting or a threshold on read months.
+replay:
+  filed_errors_over_limit:
+    option: check_filed_errors
+    stop: >-
+      Stop if the person finds the stored labels right. These counts do not say why the filed
+      answers are wrong. Change no setting and no threshold on these months.
+  right_but_deferred:
+    min_rows: 20
+    min_percent: 40
+    option: check_deferred
+    stop: >-
+      Stop if the held rows share no pattern. These counts do not say why the rows were held.
+      Change no setting and no threshold on these months.
+  new_keys_deferred:
+    min_rows: 20
+    min_percent: 60
+    option: label_more
+    stop: >-
+      Stop if a later month that no decision has read holds no smaller share of new keys. New
+      means that the group key was not in train. It is not the lookup route.
 # Used when the target is missed and no symptom fires.
 fallback: [add_inputs, lookup_first, try_settings, replay, label_more]
 options:
@@ -83,6 +105,14 @@ options:
     cost: person_time
   review_labels:
     summary: A person checks the labels of rows the model doubts.
+    who: person
+    cost: person_time
+  check_filed_errors:
+    summary: A person checks the labels of the filed rows that the replay counts as wrong.
+    who: person
+    cost: person_time
+  check_deferred:
+    summary: A person reads held rows whose answer was right and notes what they share.
     who: person
     cost: person_time
   small_encoder:
