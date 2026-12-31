@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from subledger.api.context import bound_controls, load_task, open_project
 from subledger.api.features.jobs import require_weights, run_job
@@ -21,6 +21,7 @@ from subledger.backends.base import BackendProtocol, JobSpec
 from subledger.backends.blend import BLEND, BLEND_SECOND, build_blend
 from subledger.backends.lookup_first import LOOKUP_FIRST, build_lookup_first
 from subledger.backends.registry import list_backends, load_backend
+from subledger.backends.torch_common.params import EmbeddingParams
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
 from subledger.core.fsio import atomic_write_text
 from subledger.core.ids import canonical_json
@@ -47,6 +48,7 @@ from subledger.planner import (
     plan,
     serving_rung,
 )
+from subledger.planner.plan import plan_embedding_benchmark
 from subledger.registry.loader import load_registry
 from subledger.scoring.metrics import dev_metrics
 from subledger.scoring.models import COMPARATORS, DevMetrics
@@ -64,6 +66,7 @@ __all__ = [
     "build_job",
     "enforce_backend",
     "failure_code",
+    "is_embedding_benchmark",
     "prepare_run",
     "require_datasets",
     "require_dev_rows",
@@ -78,8 +81,18 @@ _DATASET_ID = re.compile(r"ds_[0-9a-f]{16}")
 _INT = re.compile(r"-?[0-9]+")
 # Keys that the task decides. `--param` must not override them (the gate reads two of them).
 _TASK_PARAMS = frozenset(
-    {"text_fields", "label_field", "labels_json", "payee_field", "max_accepted_error"}
+    {
+        "text_fields",
+        "label_field",
+        "labels_json",
+        "payee_field",
+        "max_accepted_error",
+        "encoder_revision",
+    }
 )
+_EMBEDDING_REFERENCE = "qwen3-embedding-0.6b"
+_EMBEDDING_CHALLENGER = "qwen3-embedding-4b"
+_BENCHMARK_RUNGS = ("embedding_head", _EMBEDDING_REFERENCE, _EMBEDDING_CHALLENGER)
 
 
 class _DevDocument(BaseModel):
@@ -307,7 +320,37 @@ class Prepared:
         return self.models[0].folder if self.blend_percent is None else BLEND
 
 
-def prepare_run(request: RunStartRequest) -> Prepared:
+def is_embedding_benchmark(rung: str, params: Mapping[str, object]) -> bool:
+    return rung == _EMBEDDING_CHALLENGER or "encoder_dtype" in params
+
+
+def _benchmark(
+    request: RunStartRequest, spec: TaskSpec, params: Mapping[str, object], *, replay: bool
+) -> str | None:
+    if not is_embedding_benchmark(request.rung, params):
+        return None
+    if (
+        not replay
+        or spec.shape is not Shape.CLASSIFY
+        or request.rung not in _BENCHMARK_RUNGS
+        or not request.lookup_first
+        or request.blend_rung is not None
+        or request.backend != "local-cuda"
+        or params.get("encoder_dtype") != "float16"
+        or params.get("head", "logreg") != "logreg"
+    ):
+        message = "Use a lookup-first Classify replay on local-cuda with encoder_dtype=float16."
+        raise SubledgerError(ErrorCode.E_VALIDATION, message)
+    try:
+        EmbeddingParams.model_validate({**task_params(spec), **params})
+    except ValidationError:
+        raise SubledgerError(
+            ErrorCode.E_VALIDATION, "Invalid embedding benchmark params."
+        ) from None
+    return _EMBEDDING_REFERENCE if request.rung == "embedding_head" else request.rung
+
+
+def prepare_run(request: RunStartRequest, *, replay: bool = False) -> Prepared:
     """Steps 1 to 7 of section 1.5: every check that needs no row. Trains and writes nothing."""
     params = _params(request.param)
     if not request.dataset:
@@ -315,6 +358,7 @@ def prepare_run(request: RunStartRequest) -> Prepared:
     project = open_project(request.project)
     spec = load_task(project, request.task)  # 1
     descriptor, recipe = require_recipe(spec.shape)  # 2
+    benchmark = _benchmark(request, spec, params, replay=replay)
     frozen = bound_controls(project, spec, request.dataset)  # 3 and 4
     require_datasets(project, spec.name, request.dataset)  # 5
     check_input_fields(spec, params)
@@ -336,8 +380,15 @@ def prepare_run(request: RunStartRequest) -> Prepared:
     backends = _backends(project, methods)  # 6
     data = _data_profile(project, spec.name, request.dataset)
     result = _plan(project, spec, data, backends)
-    served = _plan(project, spec, data, explicit) if explicit else result
-    serving = serving_rung(served, descriptor, request.rung)
+    if benchmark is None:
+        served = _plan(project, spec, data, explicit) if explicit else result
+        serving = serving_rung(served, descriptor, request.rung)
+    else:
+        registry = load_registry()
+        serving = plan_embedding_benchmark(
+            spec, result.hardware, registry, explicit["local-cuda"].capabilities(), benchmark
+        )
+        params["encoder_revision"] = str(registry.get(benchmark).revision)
     model_method = method_of(descriptor, serving.rung)
     if (request.lookup_first or request.blend_rung) and model_method in COMPARATORS:
         message = "--lookup-first and a blend need a --rung that is a model, not a baseline."

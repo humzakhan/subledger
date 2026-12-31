@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from subledger.backends.base import Capabilities
 from subledger.backends.torch_common.lora import needs_four_bit
-from subledger.core.errors import SubledgerError
+from subledger.core.errors import ErrorCode, SubledgerError
 from subledger.core.privacy import Destination, DestinationKind, enforce_privacy
 from subledger.hardware.fit import FitResult, fits
 from subledger.hardware.profile import HardwareProfile
@@ -29,7 +29,7 @@ from subledger.shapes.registry import get_descriptor
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import MAX_PARAMS, TaskSpec
 
-__all__ = ["CLASSIC", "method_of", "plan", "plateaued"]
+__all__ = ["CLASSIC", "method_of", "plan", "plan_embedding_benchmark", "plateaued"]
 
 CLASSIC = "classic"  # the family of the M0 rungs
 _BUILT = ("M0", "M1")
@@ -81,6 +81,8 @@ def _check(  # noqa: PLR0911, PLR0913, PLR0917 - one return per reason; the argu
     registry: Registry,
     backends: Mapping[str, Capabilities],
     family: str,
+    *,
+    precision: Quant | None = None,
 ) -> _Check:
     pinned = family != "auto" and rung.model_ref is not None
     if pinned and _family(descriptor, rung) != family:
@@ -111,13 +113,44 @@ def _check(  # noqa: PLR0911, PLR0913, PLR0917 - one return per reason; the argu
         return _Check(blocked="backend_missing")
     fit = None
     if entry is not None and entry.memory_mb:
-        quant: Quant = "fp32"
-        if entry.kind is ModelKind.GENERATIVE:
+        quant: Quant = precision or "fp32"
+        if precision is None and entry.kind is ModelKind.GENERATIVE:
             quant = "q4" if needs_four_bit(entry.params_total) else "fp16"
         fit = fits(entry, quant, hardware)
-        if not fit.fits:
+        limit = task.limits.max_memory_mb
+        if not fit.fits or (
+            precision is not None and limit is not None and entry.memory_mb[quant] > limit
+        ):
             return _Check(fit=fit, blocked="does_not_fit")
     return _Check(backend=usable[0].name, fit=fit)
+
+
+def plan_embedding_benchmark(
+    task: TaskSpec,
+    hardware: HardwareProfile,
+    registry: Registry,
+    backend: Capabilities,
+    model_id: str,
+) -> PlanRung:
+    """Check the explicit replay encoder without adding it to the ordinary ladder."""
+    entry = registry.resolve_for_job(model_id)
+    if entry.kind is not ModelKind.EMBEDDING or task.shape not in entry.shapes:
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The benchmark needs a Classify encoder.")
+    descriptor = get_descriptor(task.shape, task.plugin)
+    reference = next(rung for rung in descriptor.ladder if rung.kind is RungKind.EMBEDDING_HEAD)
+    rung = reference.model_copy(update={"model_ref": entry.id})
+    checked = _check(
+        task, descriptor, rung, hardware, registry, {backend.name: backend}, "auto",
+        precision="fp16",
+    )  # fmt: skip
+    return PlanRung(
+        rung=rung,
+        backend=checked.backend,
+        est_quote_micro_usd=0 if checked.backend else None,
+        fit=checked.fit,
+        status="blocked" if checked.blocked else "later",
+        reason=checked.blocked or "",
+    )
 
 
 def _meets_gate(task: TaskSpec, latest: RunSummary, comparators: Sequence[RunSummary]) -> bool:

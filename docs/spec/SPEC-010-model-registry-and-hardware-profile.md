@@ -144,6 +144,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **REQ-010-17** `[M1 · S-M1-01]` `ModelEntry` MUST have the field `file_sha256`, a map from a file path at the pinned revision to its SHA-256 (64 lowercase hex characters), empty by default, against which `model fetch` checks each file (REQ-010-14).
 
 - **REQ-010-18** `[M3 · S-M3-08]` `qwen3-reranker-0.6b` MUST be verified in the packaged registry from its model page and its licence statement (the page has no separate licence file), with its pinned revision, file hashes and total parameter count.
+- **REQ-010-19** `[M3 · S-M3-30]` The packaged registry MUST verify the replay candidate `qwen3-embedding-4b` using its published licence, pinned revision, file hashes and total parameter count, and record its weight memory at each listed precision.
 
 ## 3 Acceptance
 
@@ -165,6 +166,7 @@ M1 consolidation (ADR-021, `plans/M1-consolidated/INPUT.md`):
 - **AC-010-17** `[REQ-010-17]` `tests/core/test_contracts.py::test_req_010_17_model_entry_file_hashes`
 
 - **AC-010-18** `[REQ-010-18]` `tests/registry/test_models_yaml.py::test_req_010_18_reranker_verified`
+- **AC-010-19** `[REQ-010-19]` `tests/registry/test_models_yaml.py::test_req_010_19_embedding_benchmark_verified`
 
 ## 4 Failure modes
 

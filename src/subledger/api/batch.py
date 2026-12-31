@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from subledger.api.context import load_task, open_project
 from subledger.api.models import RunBatchRequest, RungDev, RunStartRequest, RunStartResult
-from subledger.api.run import start_run
+from subledger.api.run import is_embedding_benchmark, start_run
 from subledger.core.errors import ErrorCode, ErrorItem, OpFailure, SubledgerError
 from subledger.core.inputs import open_caller_file
 from subledger.core.operation import OpResult
@@ -165,6 +165,13 @@ def read_entries(project: Project, file: Path, *, replay: bool = False) -> list[
             "Write `runs:` with items of rung, backend, seed, params, lookup_first, "
             "name and blend.",
         ) from None
+    if not replay and any(
+        is_embedding_benchmark(item.rung, item.params)
+        for entry in entries
+        for item in (entry, entry.blend, entry.companion)
+        if item is not None
+    ):
+        raise SubledgerError(ErrorCode.E_VALIDATION, "The embedding benchmark is only for replay.")
     if not replay and any(entry.model_fields_set.intersection(REPLAY_ONLY) for entry in entries):
         message = "fallback_confidence and category_rerank are only for replay."
         if any(entry.model_fields_set.intersection(EXPERIMENT_OPTIONS) for entry in entries):

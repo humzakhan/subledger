@@ -45,7 +45,7 @@ from subledger.backends.torch_common.device import (
 from subledger.backends.torch_common.lineage import record_environment
 from subledger.backends.torch_common.method import CONFIG_FILE, Method, TrainJob, read_config
 from subledger.backends.torch_common.ml import load_ml
-from subledger.backends.torch_common.params import load_settings
+from subledger.backends.torch_common.params import EmbeddingParams, Settings, load_settings
 from subledger.backends.torch_common.weights import ModelSource
 from subledger.core import SubledgerError, atomic_write_bytes, canonical_json, sha256_file
 from subledger.registry.models import ModelEntry
@@ -107,13 +107,17 @@ def _release(device: str) -> None:
         load_ml("torch").cuda.empty_cache()
 
 
-def _fits(entry: ModelEntry, method: Method, device: str, directory: Path) -> bool:
+def _fits(
+    entry: ModelEntry, method: Method, device: str, directory: Path, settings: Settings
+) -> bool:
     """Cap the VRAM of a CUDA job, and say whether the weights fit the cap."""
     if device != "cuda":
         return True
     cap_mb = limit_vram() // 2**20
     widest = max(entry.memory_mb.values(), default=0)  # for a column the registry lacks
-    needed_mb = entry.memory_mb.get(method.quant(entry, compute_dtype(device)), widest)
+    params = settings.params
+    dtype = params.encoder_dtype if isinstance(params, EmbeddingParams) else compute_dtype(device)
+    needed_mb = entry.memory_mb.get(method.quant(entry, dtype), widest)
     jobfiles.append_log(directory, f"vram_cap_mb={cap_mb} weights_mb={needed_mb}")
     return needed_mb <= cap_mb
 
@@ -137,9 +141,17 @@ def _train(project_root: Path, spec: JobSpec, directory: Path, runner: _Runner) 
     if not train:
         return jobfiles.Done(state="failed", message="empty_train_file")
     jobfiles.append_log(directory, f"rows n_train={len(train)} n_dev={len(dev)}")
-    weights = source.verified(source.entry(spec.base_model))
+    entry = source.entry(spec.base_model)
+    params = settings.params
+    if (
+        isinstance(params, EmbeddingParams)
+        and params.encoder_revision is not None
+        and params.encoder_revision != entry.revision
+    ):
+        return jobfiles.Done(state="failed", message="encoder_revision_mismatch")
+    weights = source.verified(entry)
     make_deterministic(device)
-    if not _fits(weights.entry, method, device, directory):
+    if not _fits(weights.entry, method, device, directory, settings):
         return jobfiles.Done(state="failed", message=_NO_VRAM)
     out_dir = resolve_output_dir(project_root, spec.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
