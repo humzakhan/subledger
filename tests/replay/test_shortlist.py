@@ -3,6 +3,7 @@
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from weakref import ReferenceType, ref
 
 import pytest
 
@@ -242,11 +243,31 @@ def saved(
         ),
     )
     (folder / "report.json").write_text(report.model_dump_json(), encoding="utf-8")
+    dataset_path = project.paths().dataset_dir(_TASK, dataset) / "rows.parquet"
+    table = read_parquet(dataset_path)
+    dataset_columns: dict[str, ColumnKind] = {
+        column: "int64" if column == "source_row" else "string" for column in table.columns
+    }
+    # Any attempt to decode confirmation truth must fail, even during window planning.
+    for row in table.rows:
+        if json.loads(str(row["input_json"]))["date"][:7] in report.choice.confirm_months:
+            row["label_json"] = "unreadable confirmation truth"
+    dataset_path.write_bytes(parquet_bytes(dataset_columns, table.rows, required=True))
+
+    previous: ReferenceType[_Predictor] | None = None
 
     def load_ranked(_path: Path) -> _Predictor:
-        return _Predictor()
+        nonlocal previous
+        assert previous is None or previous() is None
+        predictor = _Predictor()
+        previous = ref(predictor)
+        return predictor
+
+    def lock_path(_device: str) -> Path:
+        return tmp_path / "device.lock"
 
     monkeypatch.setattr(replay_shortlist, "load_ranked_predictor", load_ranked)
+    monkeypatch.setattr(replay_shortlist, "device_lock_path", lock_path, raising=False)
     args = [
         "--project",
         str(project.root),
@@ -297,10 +318,14 @@ def test_req_016_63_pools_and_suppresses_counts(
 ) -> None:
     """Report the pooled counts and suppress small cells and complements."""
     args, _, _, _ = saved
-    assert replay_shortlist.main(args) == 0
+    assert replay_shortlist.main([*args, "--isolation-tier", "T1"]) == 0
     output = capsys.readouterr().out
     report = json.loads(output)
     assert report["selection_windows"] == 5
+    assert report["isolation_tier"] == "T1"
+    assert report["isolation_tier_source"] == "caller_declared"
+    assert report["scorer_code_hash"] == "unknown"
+    assert report["scorer_code_hash_source"] == "unavailable"
     assert report["counts"] == {
         "all_rows": 35,
         "model_rows": 30,

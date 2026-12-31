@@ -1,6 +1,7 @@
 """Measure retained frozen-head shortlists on five saved replay selection windows."""
 
 import argparse
+import gc
 import json
 import math
 import re
@@ -11,22 +12,27 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import duckdb
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from subledger.api.batch import RunEntry
 from subledger.api.replay import ReplayEntry, ReplayReport
 from subledger.api.run import task_params
-from subledger.backends.base import MANIFEST_FILE, ArtifactManifest, verify_manifest
-from subledger.backends.confidence import load_ranked_predictor
+from subledger.backends.base import DECISION_FILE, MANIFEST_FILE, ArtifactManifest, verify_manifest
+from subledger.backends.confidence import RankedPrediction, load_ranked_predictor
 from subledger.backends.local_cpu.baselines import PayeeFile, build_payee_lookup, payee_of
 from subledger.backends.lookup_first import LOOKUP_CONFIDENCE
+from subledger.backends.predictions import DEV_PREDICTIONS_FILE
+from subledger.backends.proc import hold_lock
 from subledger.backends.rows import LabelledRow
 from subledger.backends.threshold import decide, select_threshold
+from subledger.backends.torch_common.device import device_lock_path
 from subledger.backends.torch_common.embedding import HEAD_WEIGHTS_FILE
 from subledger.backends.torch_common.method import CONFIG_FILE, ModelConfig
 from subledger.backends.torch_common.params import EmbeddingParams
-from subledger.core import JsonValue, content_id
-from subledger.data.materialize import select_rows, selected_rows
+from subledger.core import JsonValue, content_id, sha256_file
+from subledger.data.corrections import read_corrections
+from subledger.data.materialize import select_rows
 from subledger.registry.loader import COMMIT, load_registry
 from subledger.registry.models import ModelKind
 from subledger.replay import (
@@ -52,6 +58,8 @@ _TOP5 = 5
 _MIN_GROUP = 5
 _OBJECT = TypeAdapter(dict[str, JsonValue])
 _STRINGS = TypeAdapter(list[str])
+_PREFIX_ROWS = TypeAdapter(list[tuple[str, str, str]])
+_GLOB_ESCAPES = str.maketrans({"[": "[[]", "*": "[*]", "?": "[?]"})
 
 
 class _Settings(WindowSettings):
@@ -172,11 +180,16 @@ def _candidate(
 
 
 def _rows(
-    project: Project, spec: TaskSpec, config: _Config, candidate: _Candidate
+    project: Project,
+    spec: TaskSpec,
+    config: _Config,
+    candidate: _Candidate,
+    cutoff: str,
 ) -> dict[str, LabelledRow]:
+    paths: dict[str, Path] = {}
     for dataset in config.dataset_ids:
         _require(re.fullmatch(r"ds_[0-9a-f]{16}", dataset) is not None, "A dataset ID is invalid.")
-        _visible_file(
+        paths[dataset] = _visible_file(
             project.paths().dataset_dir(spec.name, dataset) / "rows.parquet", project.root
         )
     corrections = project.root / "data" / spec.name / "corrections.jsonl"
@@ -188,11 +201,44 @@ def _rows(
         and selection.dataset_hash == config.dataset_hash,
         "The visible dataset has changed since the replay.",
     )
-    found = selected_rows(project, selection)
+    ids = set(selection.train_ids) | set(selection.dev_ids)
+    time_field = str(spec.split.time_field)
+    pointer = "/" + time_field.replace("~", "~0").replace("/", "~1")
+    # Apply the date boundary before projecting label JSON into the diagnostic.
+    with duckdb.connect() as connection:
+        connection.execute("SET allowed_paths = ?", [[str(path) for path in paths.values()]])
+        connection.execute("SET enable_external_access = false")
+        found = _PREFIX_ROWS.validate_python(
+            connection.execute(
+                """
+            SELECT row_id, input_json, label_json
+            FROM read_parquet(?, filename = true)
+            WHERE row_id IN (SELECT unnest(?::VARCHAR[])) AND split IN ('train', 'dev')
+              AND left(json_extract_string(input_json, ?), 7) <= ?
+            ORDER BY row_id, filename
+            """,
+                [
+                    [str(path).translate(_GLOB_ESCAPES) for path in paths.values()],
+                    sorted(ids),
+                    pointer,
+                    cutoff,
+                ],
+            ).fetchall()
+        )
+    _require(
+        all(sha256_file(paths[dataset]) == digest for dataset, digest in selection.rows_sha256),
+        "A visible dataset changed while the replay was read.",
+    )
+    prefix = {row_id: (inputs, labels) for row_id, inputs, labels in found}
+    for correction in read_corrections(project, spec.name):
+        if correction.row_id in ids and correction.row_id not in prefix:
+            inputs = _OBJECT.validate_json(correction.input_json)
+            if str(inputs[time_field])[:7] <= cutoff:
+                prefix[correction.row_id] = (correction.input_json, correction.label_json)
     rows: dict[str, LabelledRow] = {}
-    for row_id in (*selection.train_ids, *selection.dev_ids):
-        inputs = _OBJECT.validate_json(found[row_id]["input_json"])
-        labels = _OBJECT.validate_json(found[row_id]["label_json"])
+    for row_id, (input_json, label_json) in prefix.items():
+        inputs = _OBJECT.validate_json(input_json)
+        labels = _OBJECT.validate_json(label_json)
         identity = content_id("row", {"i": content_id("in", inputs), "l": content_id("lb", labels)})
         truth = labels.get(candidate.params.label_field)
         if identity != row_id or not isinstance(truth, str) or truth not in candidate.labels:
@@ -201,20 +247,8 @@ def _rows(
     return rows
 
 
-def _selection_windows(
-    rows: Mapping[str, LabelledRow],
-    spec: TaskSpec,
-    settings: _Settings,
-    report: ReplayReport,
-) -> tuple[Window, ...]:
-    plan = build_windows(
-        [
-            (key, str(row.inputs[str(spec.split.time_field)]), row.label)
-            for key, row in rows.items()
-        ],
-        WindowSettings.model_validate(settings.model_dump(exclude={"confirm_months", "reference"})),
-    )
-    months = tuple(window.month for window in plan.windows)
+def _selection_months(settings: _Settings, report: ReplayReport) -> tuple[str, ...]:
+    months = tuple(report.months)
     _require(
         (
             report.windows,
@@ -232,13 +266,42 @@ def _selection_windows(
         )
         and settings.confirm_months >= 1
         and len(months) == settings.windows == _SELECTION_WINDOWS + settings.confirm_months
-        and list(months) == report.months
-        and list(plan.passed_over) == report.passed_over
+        and tuple(sorted(set(months))) == months
+        and all(re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month) for month in months)
         and report.choice.choose_months == months[:_SELECTION_WINDOWS]
         and report.choice.confirm_months == months[_SELECTION_WINDOWS:],
         "The saved selection does not match the five earlier visible windows.",
     )
-    return plan.windows[:_SELECTION_WINDOWS]
+    return months[:_SELECTION_WINDOWS]
+
+
+def _selection_windows(
+    rows: Mapping[str, LabelledRow],
+    spec: TaskSpec,
+    report: ReplayReport,
+    settings: _Settings,
+    months: tuple[str, ...],
+) -> tuple[Window, ...]:
+    plan = build_windows(
+        [
+            (key, str(row.inputs[str(spec.split.time_field)]), row.label)
+            for key, row in rows.items()
+        ],
+        WindowSettings(
+            windows=_SELECTION_WINDOWS,
+            tune_months=settings.tune_months,
+            min_test=settings.min_test,
+            min_train=settings.min_train,
+            min_tune=settings.min_tune,
+        ),
+    )
+    _require(
+        tuple(window.month for window in plan.windows) == months
+        and list(plan.passed_over)
+        == [month for month in report.passed_over if month.month <= months[-1]],
+        "The visible rows do not match the saved selection windows.",
+    )
+    return plan.windows
 
 
 def _head(
@@ -259,7 +322,7 @@ def _head(
         and not manifest.members
         and len(names) == len(manifest.files)
         and {CONFIG_FILE, HEAD_WEIGHTS_FILE} <= names
-        and names <= {CONFIG_FILE, HEAD_WEIGHTS_FILE, "dev_predictions.parquet", "decision.json"}
+        and names <= {CONFIG_FILE, HEAD_WEIGHTS_FILE, DEV_PREDICTIONS_FILE, DECISION_FILE}
         and manifest.base_model == candidate.encoder.id
         and manifest.labels == candidate.labels
         and manifest.label_field == candidate.params.label_field
@@ -305,6 +368,21 @@ def _aligned(label: str, confidence: float, saved: _SavedPrediction) -> None:
 
 
 type _Cell = Literal["lookup_right", "lookup_wrong", "top1", "top3_only", "top5_only", "outside"]
+
+
+def _rank(head: Path, routed: Sequence[LabelledRow]) -> list[RankedPrediction]:
+    with hold_lock(device_lock_path("cuda")) as taken:
+        _require(taken, "The local CUDA device is in use.")
+        predictor = None
+        try:
+            predictor = load_ranked_predictor(head)
+            return predictor.predict_ranked([row.inputs for row in routed])
+        finally:
+            del predictor
+            gc.collect()
+            torch = sys.modules.get("torch")
+            if torch is not None and torch.cuda.is_initialized():
+                torch.cuda.empty_cache()
 
 
 def _window(
@@ -366,8 +444,7 @@ def _window(
     )
     head, config = _head(folder, window, candidate, {row.label for row in train})
     if routed:
-        predictor = load_ranked_predictor(head)
-        answers = predictor.predict_ranked([row.inputs for row in routed])
+        answers = _rank(head, routed)
         classes = set(config.classes)
         for row, answer in zip(routed, answers, strict=True):
             _require(
@@ -443,9 +520,10 @@ def _read(project: Project, run: str, name: str, seed: int) -> dict[str, int] | 
         "The replay report differs from the saved configuration.",
     )
     candidate = _candidate(config, report, name, seed, spec)
-    rows = _rows(project, spec, config, candidate)
+    months = _selection_months(config.settings, report)
+    rows = _rows(project, spec, config, candidate, months[-1])
     counts: Counter[_Cell] = Counter()
-    for window in _selection_windows(rows, spec, config.settings, report):
+    for window in _selection_windows(rows, spec, report, config.settings, months):
         counts.update(_window(folder, window, candidate, rows))
     return _counts(counts)
 
@@ -480,7 +558,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "schema_version": 1,
                 "evidence": "exploratory_replay_shortlist",
                 "isolation_tier": args.isolation_tier,
+                "isolation_tier_source": "unavailable"
+                if args.isolation_tier == "unknown"
+                else "caller_declared",
                 "scorer_code_hash": args.scorer_hash,
+                "scorer_code_hash_source": "unavailable"
+                if args.scorer_hash == "unknown"
+                else "caller_declared",
                 "selection_windows": _SELECTION_WINDOWS,
                 "counts": counts,
             },
