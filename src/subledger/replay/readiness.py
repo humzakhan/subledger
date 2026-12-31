@@ -58,7 +58,7 @@ class FieldCompleteness(_Model):
 
 
 class MonthReadiness(_Model):
-    """One calendar month. A row count of None is withheld."""
+    """One calendar month. A None count or list is withheld."""
 
     month: str
     status: Literal["usable", "no_rows"] | MonthReason
@@ -69,9 +69,9 @@ class MonthReadiness(_Model):
     n_earlier_months: int  # months with a row in the train part
     n_earlier_rows_at_least: int
     n_tune_rows_at_least: int
-    categories_by_earlier_rows: dict[str, int]  # categories per bin, not rows
-    missing_categories: list[int]
-    rare_categories: list[int]
+    categories_by_earlier_rows: dict[str, int] | None  # categories per bin, not rows
+    missing_categories: list[int] | None
+    rare_categories: list[int] | None
     n_rows_missing_category: int | None
     n_rows_rare_category: int | None
 
@@ -138,7 +138,9 @@ def _month(
     n_rare = sum(row.category in {categories[i] for i in rare} for row in test)
     parts = (n_missing, n_rare, len(test) - n_missing - n_rare)
     shown = month not in hidden
-    audit = shown and all(part == 0 or part >= _FLOOR for part in parts)
+    # An audit over a withheld month gives its count back beside the published months.
+    audit = hidden.isdisjoint(earlier)
+    rows_shown = audit and shown and all(part == 0 or part >= _FLOOR for part in parts)
     year, number = divmod(month, 12)
     return MonthReadiness(
         month=month_name(month),
@@ -155,11 +157,13 @@ def _month(
             "1-4": len(rare),
             "5-9": some,
             "10+": len(categories) - len(missing) - len(rare) - some,
-        },
-        missing_categories=missing,
-        rare_categories=rare,
-        n_rows_missing_category=n_missing if audit else None,
-        n_rows_rare_category=n_rare if audit else None,
+        }
+        if audit
+        else None,
+        missing_categories=missing if audit else None,
+        rare_categories=rare if audit else None,
+        n_rows_missing_category=n_missing if rows_shown else None,
+        n_rows_rare_category=n_rare if rows_shown else None,
     )
 
 
