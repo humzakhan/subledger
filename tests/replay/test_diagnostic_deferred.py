@@ -2,11 +2,19 @@
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
+import tools.replay_diagnostics as tool
+from subledger.api.batch import RunEntry
 from subledger.replay.diagnostic_deferred import deferred_report
-from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow, HistoryRow
+from subledger.replay.diagnostic_types import (
+    Answers,
+    DiagnosticInputs,
+    EvaluationRow,
+    HistoryRow,
+)
 from subledger.replay.errors import ReplayError
 from subledger.storage.project import Project
 from tests.cli.conftest import LockedProject
@@ -14,7 +22,7 @@ from tests.replay.test_experiment import stand_in_backends, write_arms
 from tests.replay.test_rerank import _folder
 from tests.replay.test_rerank import paired as paired_fixture
 from tests.replay.test_run import _replay
-from tools.replay_diagnostics import aligned_window, main
+from tools.replay_diagnostics import aligned_window, main, require_combined_run
 
 paired = paired_fixture
 
@@ -63,7 +71,7 @@ def test_req_016_47_combined_recipe_and_alignment(
 ) -> None:
     """Only the reference and combined pair, aligned and filed as saved, is analysed."""
     stand_in_backends(monkeypatch, paired.root)
-    write_arms(paired.root, ("reference", "category", "combined"))
+    write_arms(paired.root, ("reference", "category", "pooled", "combined"))
     report = _replay(paired, "--windows", "8", "--min-test", "1")
     assert report["failures"] == []
     folder = _folder(paired, report) / "replay"
@@ -76,6 +84,14 @@ def test_req_016_47_combined_recipe_and_alignment(
     monkeypatch.setattr("subledger.storage.project.ProtectedStore.open", protected_access)
     common = ["--project", str(paired.root), "--run", report["run_id"], "--seed", "1337"]
     combined = [*common, "--original", "reference", "--reranked", "combined"]
+    published: list[int] = []
+    report_of = tool.deferred_report
+
+    def spy(windows: Sequence[DiagnosticInputs], *, others: Sequence[Answers]) -> dict[str, object]:
+        published.extend(len(arm) for arm in others)
+        return report_of(windows, others=others)
+
+    monkeypatch.setattr(tool, "deferred_report", spy)
     capfd.readouterr()
     assert main(combined) == 0
     completed = capfd.readouterr()
@@ -84,6 +100,8 @@ def test_req_016_47_combined_recipe_and_alignment(
     assert output["combined_shortlist_hit"] is None
     assert output["deferred"].keys() >= {"totals", "by_score_margin", "by_text_familiarity"}
     assert completed.err == ""
+    # The category only and pooled only arms are public too.
+    assert published == [output["evaluation_rows"]] * 2
     for secret in ("row_id", "alpha", "bravo", "crimson", "regular ", str(paired.root)):
         assert secret not in completed.out
 
@@ -92,9 +110,32 @@ def test_req_016_47_combined_recipe_and_alignment(
         [*common, "--original", "combined", "--reranked", "reference"],
         [*common, "--original", "category", "--reranked", "combined"],
         [*combined, "--encoder", str(paired.root)],
+        [*combined, "--min-group", "6"],
     ):
         assert main(refused) == 2
         assert capfd.readouterr().out == ""
+
+    both = {
+        "category_intelligence": "frozen_cosine_v1",
+        "rerank_history": "rolling_logit_v1",
+        "rung": "embedding_head",
+        "lookup_first": True,
+    }
+    entry = RunEntry.model_validate(both)
+    require_combined_run([entry])
+    for other in (
+        entry,
+        entry.model_copy(update={"seed": entry.seed + 1}),
+        entry.model_copy(
+            update={
+                "category_intelligence": None,
+                "rerank_history": None,
+                "category_rerank": "top5_neighbour_logit_v1",
+            }
+        ),
+    ):
+        with pytest.raises(ReplayError):
+            require_combined_run([entry, other])
 
     # Without weights the category evidence still changes the answer, and the right one
     # is outside the head's top five.
@@ -138,7 +179,7 @@ def test_req_016_48_deferred_tables() -> None:
     second = _window(
         _rows("d", 10, truth=2, reference=2, combined=2, threshold=None, key="", text="")
     )
-    result = deferred_report((first, second), min_group=5)
+    result = deferred_report((first, second))
     deferred = result["deferred"]
 
     def cell(correct: int, wrong: int) -> dict[str, int]:
@@ -163,6 +204,7 @@ def test_req_016_48_deferred_tables() -> None:
         "empty": cell(10, 0),
     }
     assert result["combined_shortlist_hit"] is None
+    assert result["disclosure_check_too_large"] is False
     curves = result["coverage"]
     assert curves["combined"]["recorded"]["n_filed"] == 10
     assert curves["combined"]["curve"]
@@ -179,10 +221,12 @@ def test_req_016_49_small_cells_across_releases() -> None:
         _rows("c", 8, score=0.55),
         _rows("d", 10, score=0.9),
     )
-    result = deferred_report((small,), min_group=5)["deferred"]
+    result = deferred_report((small,))["deferred"]
     assert result["totals"]["correct"] == 16
     margin = result["by_score_margin"]
-    assert margin["-0.05_to_-0.01"] is None
+    # Confidence 0.79 against 0.8 is on the bound, which belongs to the first bin.
+    assert margin["-0.01_to_0"] is None
+    assert margin["-0.05_to_-0.01"] == {"rows": 0, "correct": 0, "wrong": 0}
     assert margin["-0.20_to_-0.10"] is None
     assert margin["-0.50_to_-0.20"] == {"rows": 8, "correct": 8, "wrong": 0}
 
@@ -196,7 +240,7 @@ def test_req_016_49_small_cells_across_releases() -> None:
         )
         for month, regressed in enumerate((1, 6))
     )
-    result = deferred_report(months, min_group=5)["deferred"]
+    result = deferred_report(months)["deferred"]
     assert result["by_label_agreement"] == {
         "agree": {"rows": 40, "correct": None, "wrong": None},
         "disagree": {"rows": 19, "correct": None, "wrong": None},
@@ -208,8 +252,12 @@ def test_req_016_49_small_cells_across_releases() -> None:
         _rows("b", 2, truth=1, combined=1, score=0.9),
         _rows("c", 10),
         _rows("d", 10, score=0.9),
+        _rows("e", 8, truth=1, score=0.9),
+        _rows("f", 8, combined=1, score=0.9),
     )
-    result = deferred_report((transitions,), min_group=5)["deferred"]
+    # A reference that filed nothing keeps the monthly counts from stating the two filed rows.
+    unfiled = tuple(replace(row, original_filed=False) for row in transitions.evaluation)
+    result = deferred_report((replace(transitions, evaluation=unfiled),))["deferred"]
     assert result["totals"]["rows"] == 20
     assert result["by_label_agreement"] is None
 
@@ -220,16 +268,54 @@ def test_req_016_49_small_cells_across_releases() -> None:
         _rows("c", 8, text="new words", key="shop b"),
         _rows("d", 10, score=0.9),
     )
-    result = deferred_report((nested,), min_group=5)["deferred"]
+    result = deferred_report((nested,))["deferred"]
     assert result["by_merchant_familiarity"]["seen"]["rows"] == 12
     assert result["by_text_familiarity"] is None
 
     # A lone wrong deferred row leaves no right and wrong split anywhere.
     lone = _window(_rows("a", 12), _rows("b", 1, truth=1), _rows("c", 10, truth=1, score=0.9))
-    result = deferred_report((lone,), min_group=5)["deferred"]
+    result = deferred_report((lone,))["deferred"]
     assert result["totals"] == {"rows": 13, "correct": None, "wrong": None}
     assert result["by_score_margin"]["-0.20_to_-0.10"] == {
         "rows": 13,
         "correct": None,
         "wrong": None,
     }
+
+    # Three tables of 12 among 32 rows would give the 2 rows that share all three values.
+    second = {"truth": 1, "reference": 1, "combined": 1}
+    three = _window(
+        _rows("a", 2, score=0.76),
+        _rows("b", 10, score=0.76, text="new words", **second),
+        _rows("c", 10, text="new words"),
+        _rows("d", 10, **second),
+        _rows("e", 10, score=0.9),
+    )
+    result = deferred_report((three,))["deferred"]
+    assert result["by_score_margin"]["-0.05_to_-0.01"]["rows"] == 12
+    assert result["by_predicted_category_train_rows"]["10+"]["rows"] == 12
+    assert result["by_text_familiarity"] is None
+
+    # Another arm's published counts hold the 12 seen rows and 2 more.
+    blocks = (
+        _rows("a", 12),
+        _rows("b", 8, text="new words"),
+        _rows("c", 10, score=0.9),
+        _rows("e", 2, score=0.9),
+        _rows("f", 8, score=0.9),
+    )
+
+    def arm(*answers: tuple[int, bool]) -> Answers:
+        return {
+            row.row_id: answer
+            for block, answer in zip(blocks, answers, strict=True)
+            for row in block
+        }
+
+    monthly = arm((0, False), (0, True), (0, True), (0, False), (1, True))
+    confusions = arm((2, False), (1, False), (0, True), (2, False), (1, False))
+    alone = deferred_report((_window(*blocks),))["deferred"]
+    assert alone["by_text_familiarity"]["seen"]["rows"] == 12
+    for other in (monthly, confusions):
+        result = deferred_report((_window(*blocks),), others=(other,))
+        assert result["deferred"]["by_text_familiarity"] is None

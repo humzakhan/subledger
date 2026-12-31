@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+type Answers = Mapping[str, tuple[int, bool]]  # row ID to a saved category and filing
+
 
 @dataclass(frozen=True, slots=True)
 class HistoryRow:
