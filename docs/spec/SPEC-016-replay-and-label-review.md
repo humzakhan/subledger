@@ -387,7 +387,10 @@ The report pools the rows that the combined entry deferred. It counts right and 
 Train means the outer train part of the row's own window. Tune and test rows are never evidence.
 It also gives the recorded filing of both entries and their descriptive coverage at the fixed
 confidence cutoffs 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95 and 0.99. It gives no cutoff
-targets, because no cutoff may be chosen on test rows.
+targets, because no cutoff may be chosen on test rows. Both recorded points are released first,
+then the combined coverage, then the reference coverage. Each coverage point also keeps the check of
+section 1.10: the filed and correct groups of all released points, and their complements, hold 0 or
+at least 5 rows, whatever is already public.
 
 A count is published when it is 0 or at least 5. A value of a table with a smaller right or wrong
 count is null, and more values are withheld until the withheld rest is publishable. A table that
@@ -396,12 +399,16 @@ cannot publish right and wrong counts gives row counts, or null.
 Each release is also checked against all the others at once. A reader is taken to know which
 combinations of the released and public groups are empty. Each published count is then a sum over
 the other combinations. A release is withheld when some set of one to four rows becomes a linear
-combination of published counts that was not one before. The check covers two readers. One has the
-monthly counts by repeat payee that `report.json` states for every entry. The other also has, for
-every other entry than the reference, the transitions, unseen transitions and confusion cells of
-five or more that `experiment.json` can hold. All of these are counted from the aligned predictions.
-The check counts earlier releases of the same report. It withholds a release when its check is too
-large to finish, and the report says that this happened.
+combination of published counts that was not one before. The check counts earlier releases of the
+same report.
+
+Every reader has the monthly counts by repeat payee that `report.json` states for every entry. The
+other readers each also have the counts that one version of section 1.11 writes to
+`experiment.json`, with its own suppression: the current version and the three before it, because an
+older run may hold their counts. A count that a version withholds is not taken as public for its
+reader. The check covers the reader with no `experiment.json` and each of these. All counts are
+computed from the aligned predictions, and the saved file is not read. It withholds a release when
+its check is too large to finish, and the report says that this happened.
 
 The label agreement table gives no right and wrong counts when a monthly paired correctness cell is
 small, as section 1.11 withholds transitions. The check covers linear reconstruction. It does not
