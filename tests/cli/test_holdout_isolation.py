@@ -45,6 +45,7 @@ def test_req_013_21_no_command_prints_holdout_sentinels(
         ("data", "carve"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
         ("data", "import"): [*task, str(tmp_path / "rows.csv"), "--provenance", "synthetic"],
         ("data", "profile"): [*task, "--dataset", project.dataset_id],
+        ("data", "readiness"): task,
         ("data", "correct"): [
             *task, "--row-id", "row_0000000000000000", "--correct-output", '{"category":"meals"}'
         ],

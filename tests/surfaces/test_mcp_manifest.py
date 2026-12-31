@@ -133,6 +133,7 @@ def test_req_013_26_forbidden_words_and_operations() -> None:
         "model.promote",
         "ledger.show",
         "data.import",
+        "data.readiness",
         "eval.compare",
     } == EXCLUDED_OPERATIONS
     assert not {tool.operation for tool in TOOLS} & EXCLUDED_OPERATIONS

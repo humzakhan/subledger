@@ -22,6 +22,7 @@ from subledger.api.pipelines import (
     PipelinePlanResult,
     PipelineStateResult,
 )
+from subledger.api.readiness import DatasetReadiness
 from subledger.api.replay import ReplayReport
 from subledger.backends.base import ArtifactManifest, Capabilities, JobSpec
 from subledger.core.envelope import Envelope
@@ -53,6 +54,7 @@ SCHEMA_MODELS: Final[dict[str, type[BaseModel]]] = {
     "report": Report,
     "import-result": ImportResult,
     "dataset-profile": DatasetProfile,
+    "dataset-readiness": DatasetReadiness,
     "source-profile": SourceProfile,
     "correction-result": CorrectionResult,
     "capabilities": Capabilities,

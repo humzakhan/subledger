@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from subledger.api.context import project_start
+from subledger.api.context import isolation_tier, project_start
 from subledger.api.models import (
     CommandCatalog,
     CommandSpec,
@@ -92,17 +92,6 @@ def _store_problem(project: Project) -> str | None:
     return None
 
 
-def _tier(project: Project, task: str) -> str:
-    store = project.protected()
-    state = store.holdout_state(task).carve_state
-    if state == "pending":
-        return "pending"
-    record = store.carve_record(task)
-    return (
-        "T1" if state == "complete" and record is not None and store.sealed_matches(task) else "T0"
-    )
-
-
 def _project_checks(flag: Path | None) -> list[DoctorCheck]:
     """`project_found`, `protected_store` and `tier`."""
     root = _find_root(flag)
@@ -129,7 +118,7 @@ def _project_checks(flag: Path | None) -> list[DoctorCheck]:
         else _check("protected_store", "fail", problem, "Restore the modes set by project init.")
     )
     tasks = sorted(path.parent.name for path in project.root.glob("tasks/*/task.yaml"))
-    lines = [f"{task}: {_TIERS[_tier(project, task)]}" for task in tasks]
+    lines = [f"{task}: {_TIERS[isolation_tier(project, task)]}" for task in tasks]
     return [found, store, _check("tier", "ok", "; ".join(lines) or "No task yet.")]
 
 

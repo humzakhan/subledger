@@ -194,7 +194,7 @@ tool, except the excluded ones.
 class McpTool(BaseModel):
     name: str; profile: Literal["use", "research"]; operation: str      # key in OPERATIONS
     cli_path: list[str]; input_type: str; output_type: str; milestone: str; description: str
-EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import", "eval.compare"})
+EXCLUDED_OPERATIONS = frozenset({"model.promote", "approval.issue", "ledger.show", "data.import", "data.readiness", "eval.compare"})
 FORBIDDEN_WORDS = ("holdout", "promote", "promotion", "approval", "approve", "token", "budget", "ledger", "secret")
 ```
 
@@ -219,6 +219,7 @@ Excluded operations:
 |---|---|
 | `model.promote` (M0: refusal only) | Model promotion is a human step (ADR-017) |
 | `approval.issue` (never built) | Approval issue (ADR-017) |
+| `data.readiness` | A command for the owner. No tool is specified (SPEC-016 section 1.12) |
 | `ledger.show` (M1) | The budget ledger |
 | Any operation that returns holdout rows or labels (none exists) | The holdout boundary (AGENTS.md section 7) |
 | Any operation that changes a budget or the ledger (none exists in M0) | The budget is a human control (REQ-001-32) |
@@ -320,8 +321,11 @@ privacy, holdout and approval rules apply; approval is a native dialog in the sh
 | `pipeline run` | `pipeline.run` | yes | `pipeline_run` |
 | `pipeline show` | `pipeline.show` | no | `pipeline_show` |
 | `pipeline cancel` | `pipeline.cancel` | yes | `pipeline_cancel` |
+| `data readiness` | `data.readiness` | no | none |
 
-All six tools are in the profile `research`. SPEC-015 defines their input and output.
+The six `block` and `pipeline` tools are in the profile `research`. SPEC-015 defines their input and output.
+
+SPEC-016 section 1.12 defines `data readiness`.
 
 `data correct` and `submit_correction` take a `row_id`. Only a train or dev row ID that the caller can already see is
 applied. Every other ID is queued for a person and not applied. The response is the same in both cases

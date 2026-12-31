@@ -1,8 +1,8 @@
-"""Data: `data carve`, `data import`, `data profile` and `data correct`."""
+"""Data: `data carve`, `data import`, `data profile`, `data readiness` and `data correct`."""
 
 from collections.abc import Sequence
 
-from subledger.api import data
+from subledger.api import data, readiness
 from subledger.api.features.common import (
     TASK_OPTION,
     Feature,
@@ -28,6 +28,12 @@ def _operations(_commands: Sequence[CommandSpec]) -> tuple[tuple[str, Operation]
             "data.import", data.DataImportRequest, ImportResult, data.import_data, mutating=True
         ),
         operation("data.profile", data.DataProfileRequest, data.ProfileResult, data.profile_data),
+        operation(
+            "data.readiness",
+            readiness.DataReadinessRequest,
+            readiness.DatasetReadiness,
+            readiness.data_readiness,
+        ),
         operation(
             "data.correct",
             data.DataCorrectRequest,
@@ -102,6 +108,28 @@ FEATURE = Feature(
                 option("--mapping-file", "path", "YAML or JSON file that maps columns to fields."),
             ),
             errors=(6, 8),
+        ),
+        command(
+            "data readiness",
+            "data.readiness",
+            "Say whether the visible rows of a task can support a monthly replay: totals, "
+            "field completeness, month coverage and categories with little earlier history. "
+            "Aggregates only; small counts are withheld. Writes nothing.",
+            "dataset-readiness",
+            args=(
+                TASK_OPTION,
+                option(
+                    "--dataset",
+                    "str",
+                    "Dataset id (ds_...). Repeatable. Default: every dataset of the task.",
+                    repeatable=True,
+                ),
+                option(
+                    "--tune-months", "int", "Months before each test month to tune on. Default: 2."
+                ),
+                option("--min-test", "int", "Fewest rows of a test month. Default: 50."),
+            ),
+            errors=(3, 6, 7, 8),
         ),
         command(
             "data correct",

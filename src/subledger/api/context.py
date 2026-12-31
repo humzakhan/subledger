@@ -20,6 +20,7 @@ from subledger.taskspec.models import TaskSpec
 
 __all__ = [
     "bound_controls",
+    "isolation_tier",
     "load_task",
     "open_project",
     "project_start",
@@ -42,6 +43,18 @@ def project_start(flag: Path | None) -> Path | None:
 
 def open_project(flag: Path | None) -> Project:
     return Project.open(project_start(flag))
+
+
+def isolation_tier(project: Project, task: str) -> str:
+    """`pending`, `T0` or `T1` for a task (ADR-017)."""
+    store = project.protected()
+    state = store.holdout_state(task).carve_state
+    if state == "pending":
+        return "pending"
+    record = store.carve_record(task)
+    return (
+        "T1" if state == "complete" and record is not None and store.sealed_matches(task) else "T0"
+    )
 
 
 def load_task(project: Project, name: str) -> TaskSpec:
