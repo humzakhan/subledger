@@ -518,6 +518,32 @@ config checked by resume. The worker refuses a revision that differs from the pl
 `improve diagnose` checks the reported benchmark identity against the stored config as
 SPEC-018 section 1.6 requires. Existing entries retain their settings hash and config.
 
+### 1.16 Retained shortlist diagnostic
+
+`python -m tools.replay_shortlist --project PROJECT --run RUN --entry ENTRY --seed SEED`
+reads one ordinary lookup-first frozen encoder benchmark entry with saved encoder ID,
+revision and dtype. The caller supplies a trusted local replay with retained heads.
+The tool checks the saved task, dataset, entry, window settings and head lineage.
+The five selection windows must agree with the rebuilt visible monthly plan.
+The tool opens only their per-window prediction files and retained heads.
+It refuses absent or ambiguous heads, mismatched evidence and stale predictions.
+It verifies the head manifest and uses the existing local ranked predictor, including
+its pinned encoder and saved dtype. No model is fitted or downloaded.
+
+For each window the tool rebuilds the payee lookup from the replay train part and
+recreates its threshold from the replay tune part using the ordinary lookup rule.
+It verifies the saved top label and confidence on every test row using absolute
+tolerance `1e-6`. Only model-routed rows contribute to shortlist accuracy.
+The diagnostic performs no scoring on confirmation or holdout rows.
+
+The JSON report pools the five selection windows and names its isolation tier and
+scorer code hash, with `unknown` for values the caller cannot supply. It reports all
+rows, model-routed rows, model-routed top-one, top-three and top-five correct counts,
+and the number of wrong top-one answers recoverable within the top three and five.
+It withholds the whole count block if any of the disjoint model rank buckets or
+lookup correct and incorrect buckets contains one to four rows. The output and
+refusals contain no row content or labels. The output is exploratory evidence.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -568,6 +594,8 @@ SPEC-018 section 1.6 requires. Existing entries retain their settings hash and c
 - **REQ-016-53** `[M3 · S-M3-28]` `replay run` MUST keep fitted window heads only with `--keep-heads`, inside the run folder, without overwriting, the flag MUST change no config, prediction or count, also when a head cannot be kept, and a head that is not kept MUST be reported as a warning.
 - **REQ-016-60** `[M3 · S-M3-30]` Monthly replay MUST select and check the explicit frozen encoder benchmark entries of section 1.15 before training.
 - **REQ-016-61** `[M3 · S-M3-30]` Benchmark settings and resume MUST bind the encoder ID, revision and dtype while legacy entries keep their config and settings hash.
+- **REQ-016-62** `[M3 · S-M3-31]` The shortlist diagnostic MUST validate the saved replay, reconstructed lookup and retained head against the five selection windows as in section 1.16.
+- **REQ-016-63** `[M3 · S-M3-31]` The shortlist diagnostic MUST report only the pooled exploratory counts and apply the suppression rule in section 1.16.
 
 ## 3 Acceptance
 
@@ -620,6 +648,8 @@ SPEC-018 section 1.6 requires. Existing entries retain their settings hash and c
 - **AC-016-53** `[REQ-016-53]` `tests/replay/test_agreement.py::test_req_016_53_kept_heads`
 - **AC-016-60** `[REQ-016-60]` `tests/replay/test_embedding_benchmark.py::test_req_016_60_selects_only_explicit_local_benchmark`
 - **AC-016-61** `[REQ-016-61]` `tests/replay/test_embedding_benchmark.py::test_req_016_61_binds_encoder_identity_on_resume`
+- **AC-016-62** `[REQ-016-62]` `tests/replay/test_shortlist.py::test_req_016_62_validates_selection_and_retained_predictions`
+- **AC-016-63** `[REQ-016-63]` `tests/replay/test_shortlist.py::test_req_016_63_pools_and_suppresses_counts`
 
 ## 4 Failure modes
 
