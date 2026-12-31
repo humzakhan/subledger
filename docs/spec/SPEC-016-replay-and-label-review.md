@@ -289,8 +289,9 @@ nor the reranker on outer tune or test rows. Neither replay option is gate evide
 For a replay with these options, the local `replay/experiment.json` compares each opted-in
 entry to the selected reference at the same seed, when both have all planned rows
 and matching base settings. Pool across test windows. Publish counts for unseen reference
-categories (configured categories absent from outer train), corrections and regressions,
-and anonymous `(truth, wrong prediction)` confusions removed or introduced. Apply a
+categories (configured categories absent from outer train), corrections and regressions
+overall and among unseen rows, and anonymous `(truth, wrong prediction)` confusions removed
+or introduced. Count distinct unseen test categories only when each has sufficient support. Apply a
 minimum of five to positive cells and complements. Withhold breakdowns that would expose
 small groups. Use zero-based category indices in task configuration order. Record the sealed
 task's isolation tier and scorer hash as provenance. Do not serialize row IDs, category names,

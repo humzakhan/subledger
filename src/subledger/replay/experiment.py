@@ -1,6 +1,6 @@
 """Aligned, pooled category changes for the opt-in monthly replay experiment."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypedDict
@@ -31,6 +31,8 @@ class _Comparison(TypedDict):
     entry_index: int
     corrected: int | None
     regressed: int | None
+    unseen_corrected: int | None
+    unseen_regressed: int | None
     removed_confusions: list[_Confusion]
     introduced_confusions: list[_Confusion]
 
@@ -38,6 +40,7 @@ class _Comparison(TypedDict):
 class _Report(TypedDict):
     n_test_rows: int
     unseen_rows: int | None
+    unseen_categories: int | None
     comparisons: list[_Comparison]
 
 
@@ -92,12 +95,13 @@ def _confusions(
     return found
 
 
-def _compare(
+def _compare(  # noqa: PLR0913, PLR0917 - compare and disclose one matched pair
     index: int,
     truths: Mapping[_Key, int],
     before: Mapping[_Key, int],
     after: Mapping[_Key, int],
     disclosure: _Disclosure,
+    unseen: set[_Key] | None,
 ) -> _Comparison:
     removed: defaultdict[tuple[int, int], set[_Key]] = defaultdict(set)
     added: defaultdict[tuple[int, int], set[_Key]] = defaultdict(set)
@@ -119,6 +123,8 @@ def _compare(
         "entry_index": index,
         "corrected": disclosure.count(fixed),
         "regressed": disclosure.count(broken),
+        "unseen_corrected": None if unseen is None else disclosure.count(fixed & unseen),
+        "unseen_regressed": None if unseen is None else disclosure.count(broken & unseen),
         "removed_confusions": _confusions(removed, disclosure),
         "introduced_confusions": _confusions(added, disclosure),
     }
@@ -157,7 +163,21 @@ def compare_experiment(
     }
     disclosure = _Disclosure(expected, correctness)
     unseen_rows = disclosure.count(unseen)
+    support = Counter(truths[key] for key in unseen)
+    unseen_categories = (
+        len(support)
+        if unseen_rows is not None and all(n >= _MIN_GROUP for n in support.values())
+        else None
+    )
     comparisons = [
-        _compare(index, truths, before, after, disclosure) for index, before, after in aligned
+        _compare(
+            index, truths, before, after, disclosure, unseen if unseen_rows is not None else None
+        )
+        for index, before, after in aligned
     ]
-    return {"n_test_rows": len(expected), "unseen_rows": unseen_rows, "comparisons": comparisons}
+    return {
+        "n_test_rows": len(expected),
+        "unseen_rows": unseen_rows,
+        "unseen_categories": unseen_categories,
+        "comparisons": comparisons,
+    }

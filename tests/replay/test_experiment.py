@@ -5,20 +5,31 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 from pydantic import ValidationError
 
-from subledger.api import replay, replay_experiment
+from subledger.api import replay, replay_experiment, run
 from subledger.api.batch import RunEntry
+from subledger.api.models import RunStartRequest
+from subledger.api.run import Prepared, Step
+from subledger.backends.base import BackendProtocol, JobHandle, JobSpec
 from subledger.backends.category_evidence import CategoryEvidence
 from subledger.backends.confidence import RankedPrediction
+from subledger.backends.local_cpu import LocalCpuBackend, jobfiles, worker
 from subledger.core.ids import canonical_json, sha256_bytes
+from subledger.data.models import MaterializedSets
+from subledger.jobs.runner import InlineRunner
+from subledger.jobs.service import SubmitRequest, submit_job, wait_job
 from subledger.replay.confidence import rolling_splits
 from subledger.replay.experiment import PredictionPair, compare_experiment
 from subledger.replay.windows import Window
+from subledger.scoring.models import DevMetrics
+from subledger.storage.project import Project
+from subledger.storage.runs import RunRecord
+from subledger.taskspec.models import TaskSpec
 from tests.cli.conftest import TASK, LockedProject
 from tests.replay.test_rerank import _folder, _RankedBase, _rows
 from tests.replay.test_rerank import paired as paired_fixture
@@ -35,7 +46,9 @@ _BASE = {
 paired = paired_fixture
 
 
-def test_req_016_39_replay_recipe_identity(paired: LockedProject) -> None:
+def test_req_016_39_replay_recipe_identity(
+    paired: LockedProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
     entries = [
         RunEntry.model_validate(_BASE | mode)
         for mode in ({}, _CATEGORY, _POOLED, _CATEGORY | _POOLED)
@@ -54,6 +67,8 @@ def test_req_016_39_replay_recipe_identity(paired: LockedProject) -> None:
     )
     assert settings[0] == sha256_bytes(canonical_json(legacy))
     assert len(set(settings)) == 4
+    defined = RunEntry.model_validate(_BASE | _CATEGORY | {"category_definitions": {"alpha": "A"}})
+    assert replay.settings_hash(replay._entry_config(defined)) not in settings
     with pytest.raises(ValidationError):
         RunEntry.model_validate(_BASE | _CATEGORY | {"category_rerank": "top5_neighbour_logit_v1"})
     with pytest.raises(ValidationError):
@@ -66,21 +81,33 @@ def test_req_016_39_replay_recipe_identity(paired: LockedProject) -> None:
             "run", "batch", "--task", TASK, "--dataset", paired.dataset_id, "--file", str(file)
         )
         assert result.error_code == "E_VALIDATION"
-    for bad in (
-        _BASE | _CATEGORY | {"category_definitions": {"unconfigured": "definition"}},
-        _BASE | _POOLED | {"lookup_first": False},
+    prepare = replay.prepare_run
+
+    def prepared_qwen(request: RunStartRequest) -> Prepared:
+        ready = prepare(request)
+        model = replace(ready.models[0], base_model="qwen3-embedding-0.6b")
+        return replace(ready, steps=(*ready.steps[:-1], model))
+
+    monkeypatch.setattr(replay, "prepare_run", prepared_qwen)
+    for bad, error_text in (
+        (
+            _BASE | _CATEGORY | {"category_definitions": {"unconfigured": "definition"}},
+            "Category definitions must name configured labels.",
+        ),
+        (_BASE | _POOLED | {"lookup_first": False}, "needs a local lookup-first"),
     ):
         file.write_text(json.dumps({"runs": [bad]}), encoding="utf-8")
         result = paired.run(
             "replay", "run", "--task", TASK, "--dataset", paired.dataset_id, "--file", str(file)
         )
         assert result.error_code == "E_VALIDATION"
+        assert error_text in result.stdout
 
 
 def test_req_016_40_semantic_evidence_uses_config_and_prefix() -> None:
     calls: list[list[str]] = []
 
-    def encode(texts: Sequence[str]) -> np.ndarray[Any, Any]:
+    def encode(texts: Sequence[str]) -> NDArray[np.float64]:
         calls.append(list(texts))
         return np.array([[0.0, 1.0] if "travel" in text else [1.0, 0.0] for text in texts])
 
@@ -130,12 +157,48 @@ def _check_rolling_splits() -> None:
     assert splits[1].train_ids == ("a", "b", "c", "d")
 
 
+def _inline_cpu_jobs(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    """Build the real artifacts while avoiding two subprocesses per synthetic fit."""
+
+    def start(_backend: LocalCpuBackend, _handle: JobHandle, directory: Path, job: JobSpec) -> None:
+        jobfiles.write_done(directory, worker._train(root, job, directory))
+
+    def inline(project: Project, job: JobSpec, spec: TaskSpec, backend: BackendProtocol) -> str:
+        request = SubmitRequest(run_id=job.run_id, job_spec=job)
+        result = submit_job(project, request, spec, backend, InlineRunner(backend))
+        assert result.job_id is not None
+        wait_job(project, result.job_id, timeout_s=1)
+        return result.job_id
+
+    monkeypatch.setattr(LocalCpuBackend, "_start", start)
+    monkeypatch.setattr(run, "run_job", inline)
+
+
+def _check_routes(rows: Sequence[dict[str, object]], names: Sequence[str]) -> None:
+    keys = {
+        name: Counter((r["month"], r["row_id"]) for r in rows if r["entry"] == name)
+        for name in names
+    }
+    assert all(key == keys["reference"] for key in keys.values())
+    reference = {(row["month"], row["row_id"]): row for row in rows if row["entry"] == "reference"}
+    for row in rows:
+        if row["route"] == "lookup":
+            assert row["label"] == reference[row["month"], row["row_id"]]["label"]
+            assert row["confidence"] == "1.0"
+        if row["route"] is not None:
+            threshold = row["threshold"]
+            assert row["filed"] == int(
+                threshold is not None and float(str(row["confidence"])) >= float(str(threshold))
+            )
+
+
 def test_req_016_41_four_arms_eight_windows(
     paired: LockedProject, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _check_rolling_splits()
+    _inline_cpu_jobs(monkeypatch, paired.root)
 
-    def prepare(request: Any) -> Any:
+    def prepare(request: RunStartRequest) -> Prepared:
         assert request.seed == 1337
         assert set(request.param) == {"head=logreg", "c_milli=100000"}
         ready = cpu_prepare(request.model_copy(update={"param": []}))
@@ -146,7 +209,13 @@ def test_req_016_41_four_arms_eight_windows(
         )
         return replace(ready, steps=(*ready.steps[:-1], model))
 
-    def train(ready: Any, record: Any, steps: Any, sets: Any, artifacts: Path) -> Any:
+    def train(
+        ready: Prepared,
+        record: RunRecord,
+        steps: Sequence[Step],
+        sets: MaterializedSets,
+        artifacts: Path,
+    ) -> tuple[list[DevMetrics], str | None]:
         cpu_steps = [
             replace(step, base_model="tfidf_logreg", params={})
             if step.method == "embedding_head"
@@ -158,7 +227,7 @@ def test_req_016_41_four_arms_eight_windows(
     def load(path: Path) -> _RankedBase:
         return _RankedBase(replay.load_predictor(path))
 
-    def encode(_predictor: _RankedBase, texts: Sequence[str]) -> np.ndarray[Any, Any]:
+    def encode(_predictor: _RankedBase, texts: Sequence[str]) -> NDArray[np.float64]:
         return np.array([[1.0, 0.0] if "circle" in text else [0.0, 1.0] for text in texts])
 
     calls: list[int] = []
@@ -198,22 +267,7 @@ def test_req_016_41_four_arms_eight_windows(
     assert len(report["months"]) == 8
     assert calls == [120] * 24  # every two-month outer tuning row, for each opt-in
     assert max(fit_sizes) > 60  # a single inner month has at most 60 rows
-    rows = _rows(paired, report)
-    keys = {
-        name: Counter((r["month"], r["row_id"]) for r in rows if r["entry"] == name)
-        for name in options
-    }
-    assert all(key == keys["reference"] for key in keys.values())
-    reference = {(row["month"], row["row_id"]): row for row in rows if row["entry"] == "reference"}
-    for row in rows:
-        if row["route"] == "lookup":
-            assert row["label"] == reference[row["month"], row["row_id"]]["label"]
-            assert row["confidence"] == "1.0"
-        if row["route"] is not None:
-            threshold = row["threshold"]
-            assert row["filed"] == int(
-                threshold is not None and float(str(row["confidence"])) >= float(str(threshold))
-            )
+    _check_routes(_rows(paired, report), tuple(options))
     folder = _folder(paired, report) / "replay"
     aggregate = (folder / "experiment.json").read_bytes()
     assert len(json.loads(aggregate)["comparisons"]) == 3
@@ -236,8 +290,10 @@ def test_req_016_42_pooled_confusions_and_unseen() -> None:
         windows, labels, ("ordinary", "unseen"), {2: PredictionPair(base, variant)}
     )
     assert result["unseen_rows"] == 6
+    assert result["unseen_categories"] == 1
     (arm,) = result["comparisons"]
     assert arm["corrected"] == arm["regressed"] == 6
+    assert (arm["unseen_corrected"], arm["unseen_regressed"]) == (6, 0)
     assert arm["removed_confusions"] == [{"truth": 1, "prediction": 0, "count": 6}]
     assert arm["introduced_confusions"] == [{"truth": 0, "prediction": 1, "count": 6}]
     assert not any(text in json.dumps(result) for text in ("ordinary", "synthetic-", '"unseen"'))
