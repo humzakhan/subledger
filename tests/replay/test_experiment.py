@@ -64,6 +64,8 @@ def test_req_016_39_replay_recipe_identity(
             "rerank_history",
             "fallback_confidence",
             "category_rerank",
+            "agreement",
+            "companion",
         }
     )
     assert settings[0] == sha256_bytes(canonical_json(legacy))

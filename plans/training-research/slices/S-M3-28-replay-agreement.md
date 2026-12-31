@@ -16,6 +16,8 @@ experiment: the reference files a model answer only when a second local model ag
 - In `src/subledger/api/{replay,batch}.py` and `src/subledger/api/features/replay.py`, the two
   entry keys, `--keep-heads` and their wiring
 - `tests/replay/test_agreement.py`
+- The new option names in the legacy settings check of `tests/replay/test_experiment.py` and in the
+  `replay_run` row of `tests/surfaces/test_mcp_manifest.py`
 - The warning code `head_not_kept` in `src/subledger/core/errors.py` and SPEC-002 section 1.3
 - `reviews/R-35-s-m3-28.md`, the record of the independent review
 

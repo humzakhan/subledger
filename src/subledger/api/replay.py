@@ -215,6 +215,7 @@ class _Candidate:
         default_factory=dict[InnerSplit, list[RerankExample]]
     )
     companion: Step | None = None  # the second model of an agreement entry
+    heads: HeadStore | None = None  # set by `--keep-heads`
 
     @property
     def calibrates(self) -> bool:
@@ -602,7 +603,6 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     rows: dict[str, _Row],
     candidate: _Candidate,
     window: Window,
-    heads: HeadStore | None,
 ) -> list[dict[str, object]]:
     """Train on one window, predict its test month, then delete its files."""
     ready = candidate.ready
@@ -660,8 +660,8 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
             candidate, window, rows, artifacts, sets.dev_path, fit, rank
         )
         _release_model()
-        if heads is not None:
-            heads.keep(artifacts, candidate.head_folders, candidate.index, window.month)
+        if candidate.heads is not None:
+            candidate.heads.keep(artifacts, candidate.head_folders, candidate.index, window.month)
     finally:
         for folder in (work, artifacts):
             shutil.rmtree(folder, ignore_errors=True)
@@ -691,7 +691,6 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
     rows: dict[str, _Row],
     candidate: _Candidate,
     windows: Sequence[Window],
-    heads: HeadStore | None,
 ) -> tuple[list[dict[str, object]], ReplayFailure | None]:
     """Every window of one entry. It stops at the first one that fails and keeps the earlier."""
     stored: list[dict[str, object]] = []
@@ -702,7 +701,7 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
             if path.is_file():  # finished before a resume
                 stored.extend(read_parquet(path, list(columns)).rows)
                 continue
-            found = _run_window(project, record, selection, rows, candidate, window, heads)
+            found = _run_window(project, record, selection, rows, candidate, window)
             atomic_write_bytes(path, parquet_bytes(columns, found, required=columns == _COLUMNS))
             stored.extend(found)
         except Exception as err:  # noqa: BLE001 - its text may hold row content
@@ -828,9 +827,8 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
             record,
             selection,
             rows,
-            candidate,
+            replace(candidate, heads=heads),
             plan.windows,
-            heads,
         )
         predictions.extend(stored)
         if failure is not None:
