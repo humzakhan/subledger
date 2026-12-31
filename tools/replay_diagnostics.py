@@ -5,11 +5,13 @@ import json
 import math
 import re
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
@@ -27,6 +29,7 @@ from subledger.core.types import JsonValue
 from subledger.data.materialize import select_rows, selected_rows
 from subledger.replay import RowRecord, WindowSettings, build_windows, count_rows, settings_hash
 from subledger.replay.diagnostic_embeddings import EmbeddingCache, build_neighbours
+from subledger.replay.diagnostic_filing import coverage
 from subledger.replay.diagnostic_labels import analyze_windows as label_diagnostics
 from subledger.replay.diagnostic_merchant import merchant_diagnostics
 from subledger.replay.diagnostic_neighbours import analyze_windows as neighbour_diagnostics
@@ -36,8 +39,9 @@ from subledger.replay.diagnostic_types import (
     HistoryRow,
     RerankFitCounts,
     is_publishable,
+    safe_count,
 )
-from subledger.replay.diagnostics import confusion, coverage, overlap, rerank_summary
+from subledger.replay.diagnostics import confusion, overlap, rerank_summary
 from subledger.replay.errors import ReplayError
 from subledger.shapes.classify import payee_key
 from subledger.shapes.enums import Shape
@@ -507,15 +511,65 @@ def _read(
     return _windows(project, config, spec, report, pair), params
 
 
+def _prediction_fields(
+    data: Mapping[str, object], *, paired: bool, routes: bool
+) -> dict[str, object]:
+    """Keep original-arm and pooled results when secondary margins are withheld."""
+    result: dict[str, object] = {}
+    for key, value in data.items():
+        if not paired and (key == "reranked" or "reranked_" in key or key.endswith("_reranked")):
+            continue
+        if not routes and key == "route":
+            continue
+        result[key] = (
+            _prediction_fields(cast("dict[str, object]", value), paired=paired, routes=routes)
+            if isinstance(value, dict)
+            else value
+        )
+    return result
+
+
 def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str, object]:
     evaluation = tuple(row for window in windows for row in window.evaluation)
-    merchants = merchant_diagnostics(windows, min_group=minimum)
-    labels = label_diagnostics(windows, min_group=minimum)
-    neighbours = neighbour_diagnostics(windows, min_group=minimum)
     rerank, rerank_masks = rerank_summary(evaluation, min_group=minimum)
-    masks = {**merchants.masks, **labels.masks, **neighbours.masks, **rerank_masks}
+    paired = bool(rerank_masks)
+    route_counts = Counter((row.model_routed, row.original == row.reference) for row in evaluation)
+    routes = all(is_publishable(n, minimum) for n in route_counts.values())
+    if not paired or not routes:
+        # Collaborator sections must not even use the withheld arm to choose
+        # which original metrics to suppress.
+        source = [
+            replace(
+                window,
+                evaluation=tuple(
+                    replace(
+                        row,
+                        reranked=row.reranked if paired else row.original,
+                        reranked_score=row.reranked_score if paired else None,
+                        reranked_filed=paired and row.reranked_filed,
+                        model_routed=not routes or row.model_routed,
+                    )
+                    for row in window.evaluation
+                ),
+            )
+            for window in windows
+        ]
+    else:
+        source = windows
+    merchants = merchant_diagnostics(source, min_group=minimum) if routes else None
+    labels = label_diagnostics(source, min_group=minimum)
+    neighbours = neighbour_diagnostics(source, min_group=minimum)
+    masks = {**labels.masks, **neighbours.masks, **rerank_masks}
+    if merchants is not None:
+        masks.update(merchants.masks)
+    if not paired:
+        masks = {key: value for key, value in masks.items() if not key.endswith("_reranked")}
     model = tuple(row for row in evaluation if row.model_routed)
-    universe = frozenset(row.row_id for row in model)
+    confusion_report = {
+        key: value
+        for key, value in confusion(model if routes else evaluation, min_group=minimum).items()
+        if paired or key == "original"
+    }
     fits = [window.rerank_fit for window in windows if window.rerank_fit is not None]
     fit_outcomes = {
         "shortlisted_top1_right": sum(fit.top1_right for fit in fits),
@@ -531,13 +585,33 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
             "fitted_windows": sum(fit.status == "fitted" for fit in fits),
             "fit_example_exposures": fit_outcomes if safe_fit_outcomes else None,
         },
-        "merchant": merchants.aggregates,
-        "label_and_training_support": labels.aggregates,
-        "neighbours_and_context": neighbours.aggregates,
-        "confusion_model_routed": confusion(model, min_group=minimum),
-        "potential_fix_overlap_model_routed": overlap(universe, masks, min_group=minimum),
-        "rerank": rerank,
-        "filing_all": coverage(windows, min_group=minimum),
+        "merchant": (
+            _prediction_fields(merchants.aggregates, paired=paired, routes=routes)
+            if merchants is not None
+            else None
+        ),
+        "label_and_training_support": _prediction_fields(
+            labels.aggregates,
+            paired=paired,
+            routes=routes,
+        ),
+        "neighbours_and_context": _prediction_fields(
+            neighbours.aggregates,
+            paired=paired,
+            routes=routes,
+        ),
+        "confusion_model_routed": confusion_report if routes else None,
+        "confusion_pooled": confusion_report if not routes else None,
+        "potential_fix_overlap_model_routed": (
+            overlap(frozenset(row.row_id for row in model), masks, min_group=minimum)
+            if routes
+            else None
+        ),
+        "rerank": rerank
+        if routes
+        else {"model_routed": safe_count(len(model), len(evaluation), minimum)},
+        "paired_prediction_margins": "available" if paired else "suppressed",
+        "filing_all": coverage(windows, min_group=minimum, include_reranked=paired),
     }
 
 

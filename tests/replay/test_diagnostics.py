@@ -1,21 +1,23 @@
 """Synthetic acceptance tests for aggregate replay diagnostics."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from subledger.api import replay
+from subledger.replay.diagnostic_filing import coverage
 from subledger.replay.diagnostic_merchant import merchant_diagnostics
 from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow, HistoryRow
-from subledger.replay.diagnostics import confusion, coverage, overlap, rerank_summary
+from subledger.replay.diagnostics import confusion, overlap, rerank_summary
 from subledger.replay.errors import ReplayError
 from subledger.storage.parquet import parquet_bytes, read_parquet
 from subledger.storage.project import Project
 from tests.cli.conftest import LockedProject
 from tests.replay.test_rerank import paired  # noqa: F401 - reuse the synthetic project fixture
 from tests.replay.test_run import _replay
-from tools.replay_diagnostics import aligned_window, main
+from tools.replay_diagnostics import _aggregate, aligned_window, main
 
 
 def test_req_016_33_replay_alignment_and_redaction(
@@ -198,6 +200,54 @@ def test_req_016_37_anonymous_confusions_and_overlaps() -> None:
     assert summary["rescues"] is summary["regressions"] is None
     assert not transitions
 
+    # A model-only count of ten errors and the pooled count of eleven reveal
+    # the outcome of the sole lookup row. Merchant support can expose its count.
+    routed = tuple(
+        EvaluationRow(
+            str(i),
+            "synthetic",
+            0,
+            int(i < 11),
+            int(i < 11),
+            i != 0,
+            0.75,
+            0.75,
+            original_filed=True,
+            reranked_filed=True,
+        )
+        for i in range(50)
+    )
+    aggregates = _aggregate((DiagnosticInputs((), routed),), minimum=5)
+    assert aggregates["evaluation_rows"] == 50
+    assert aggregates["confusion_model_routed"] is None
+    assert aggregates["merchant"] is None
+    assert aggregates["potential_fix_overlap_model_routed"] is None
+    assert aggregates["filing_all"]["original"]["recorded"]["n_errors"] == 11
+
+    # Ten original errors and eleven reranked errors imply a single regression
+    # when no wrong top-one answer was reachable. Removing the transition count
+    # alone would still reveal it through the other sections.
+    changed = tuple(
+        EvaluationRow(
+            str(i),
+            "synthetic",
+            0,
+            int(i < 10),
+            int(i < 11),
+            True,
+            0.75,
+            0.75,
+            original_filed=True,
+            reranked_filed=True,
+            shortlist_hit=i >= 10,
+        )
+        for i in range(50)
+    )
+    hidden = _aggregate((DiagnosticInputs((), changed),), minimum=5)
+    assert hidden["confusion_model_routed"]["original"]["errors"] == 10
+    assert hidden["filing_all"]["original"]["recorded"]["n_errors"] == 10
+    assert "reranked" not in json.dumps(hidden)
+
 
 def test_req_016_38_filing_ties_and_uncertainty() -> None:
     """Equal scores enter as a block and the saved decisions remain distinct."""
@@ -247,3 +297,45 @@ def test_req_016_38_filing_ties_and_uncertainty() -> None:
     assert first["confirmation"]["n_filed"] == 49
     assert targets["coverage_targets"][2]["status"] == "suppressed"
     assert targets["accuracy_targets"][0]["status"] == "suppressed"
+
+    # An individual row between a recorded filing set and a retrospective
+    # filing set is still a small group, even when both original counts are large.
+    recorded_rows = tuple(
+        EvaluationRow(
+            str(i),
+            "",
+            0,
+            i % 2,
+            i % 2,
+            True,
+            0.9 if i < 40 else 0.5,
+            0.9 if i < 40 else 0.5,
+            original_filed=i < 41,
+            reranked_filed=i < 41,
+        )
+        for i in range(81)
+    )
+    compared = coverage((DiagnosticInputs((), recorded_rows),), min_group=5)
+    assert compared["original"]["recorded"]["n_filed"] == 41
+    assert all(point["n_filed"] != 40 for point in compared["original"]["curve"])
+
+    # Across both arms, the second cut adds just one confirmation row.
+    cross_arm = tuple(
+        replace(
+            window,
+            evaluation=tuple(
+                replace(
+                    row,
+                    reranked=row.original,
+                    reranked_score=(0.9 if row.row_id == "7/17" else row.original_score),
+                )
+                for row in window.evaluation
+            ),
+        )
+        for window in windows
+    )
+    compared = coverage(cross_arm, min_group=5)
+    original_target = compared["original"]["targets"]["coverage_targets"][0]
+    reranked_target = compared["reranked"]["targets"]["coverage_targets"][0]
+    assert original_target["confirmation"]["n_filed"] == 49
+    assert reranked_target["status"] == "suppressed"

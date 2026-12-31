@@ -213,13 +213,18 @@ without network access, to find the top 20 earlier neighbours by cosine. Vote ti
 lower anonymous category index.
 
 Pool diagnostics across windows before publication. Suppress cohorts smaller than five and
-complementary counts where totals reveal small groups. Publish category confusion only for
-the model route, and filing only for the pooled population, so the lookup cohort cannot be
-reconstructed by subtracting published cohorts. Suppress the entire paired rerank transition
-family, including overlap signals and rates, if a positive transition cell is below the
-minimum. A rate needs a publishable numerator and denominator. For the two target families
-together, a published confirmation cut must have a publishable difference in both correct
-and incorrect filings from the other published confirmation cuts. The published aggregate carries
+complementary counts where totals reveal small groups. Withhold route-specific results if
+the counts of rows or prediction outcomes in the route partition disclose a small group
+alongside pooled filing. Publish category confusion for the model route when available
+and for the pooled population otherwise. Publish filing for the pooled population.
+If any paired rerank correctness cell is small, withhold
+reranked prediction margins across the report, including groups, rates, filing and overlap
+signals. Keep original-arm analysis and aggregate fit availability. A rate needs a
+publishable numerator and denominator. Across both arms and target families, consider
+recorded filings and cuts in one disclosure check on actual in-memory row sets. Each new
+point must leave publishable groups of correct and incorrect filings alongside previously
+released points. Prefer recorded original filing, then original target and curve results,
+then reranked results. The published aggregate carries
 anonymous category indices, counts and fixed descriptors. It carries no row IDs, labels,
 text, context values, masks or paths. Record caller-supplied isolation tier and scorer
 hash provenance. This is descriptive replay evidence.
