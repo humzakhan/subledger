@@ -18,6 +18,7 @@ from typing import Literal
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from subledger.api.batch import (
+    AGREEMENT_OPTIONS,
     EXPERIMENT_OPTIONS,
     REPLAY_ONLY,
     RunEntry,
@@ -25,6 +26,16 @@ from subledger.api.batch import (
     read_entries,
 )
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.replay_agreement import (
+    AGREEMENT_COLUMNS,
+    AgreementPrediction,
+    HeadStore,
+    agreement_summary,
+    predict_agreement_window,
+    require_linear_heads,
+    require_references,
+    with_companion,
+)
 from subledger.api.replay_confidence import (
     CONFIDENCE_COLUMNS,
     ConfidencePrediction,
@@ -124,6 +135,7 @@ class ReplayRunRequest(BaseModel):
     confirm_months: int = Field(default=3, ge=1)
     reference: str | None = None  # default: the first entry
     resume: str | None = None  # a run id of an earlier, unfinished replay
+    keep_heads: bool = False  # not a setting: it changes no prediction
     project: Path | None = None
 
 
@@ -202,6 +214,8 @@ class _Candidate:
     history: dict[InnerSplit, list[RerankExample]] = field(
         default_factory=dict[InnerSplit, list[RerankExample]]
     )
+    companion: Step | None = None  # the second model of an agreement entry
+    heads: HeadStore | None = None  # set by `--keep-heads`
 
     @property
     def calibrates(self) -> bool:
@@ -212,12 +226,19 @@ class _Candidate:
         return self.entry.category_rerank is not None
 
     @property
+    def head_folders(self) -> list[str]:
+        """The artifact folders of the fitted models that `--keep-heads` copies."""
+        second = [self.companion.folder] if self.companion else []
+        return [self.ready.models[0].folder, *second]
+
+    @property
     def columns(self) -> dict[str, ColumnKind]:
         """The columns of this candidate's prediction rows."""
         return (
             _COLUMNS
             | (CONFIDENCE_COLUMNS if self.calibrates else {})
             | (RERANK_COLUMNS if self.reranks or self.entry.experiments else {})
+            | (AGREEMENT_COLUMNS if self.companion else {})
         )
 
 
@@ -290,7 +311,11 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
             raise _invalid("Entries that share a name must differ in their seed only.")
         seeds.add((name, entry.seed))
         ready = prepare_run(entry_request(entry, request.project, request.task, request.dataset))
-        options = [key for key in REPLAY_ONLY if getattr(entry, key) is not None]
+        options = [
+            key
+            for key in REPLAY_ONLY
+            if key not in AGREEMENT_OPTIONS and getattr(entry, key) is not None
+        ]
         if options:
             model = ready.models[0]
             if (
@@ -313,7 +338,12 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
                 raise _invalid("Category evidence needs the frozen Qwen embedding head.")
             if not (entry.category_definitions or {}).keys() <= set(_categories(ready.spec)):
                 raise _invalid("Category definitions must name configured labels.")
-        found.append(_Candidate(index, name, entry, ready, settings))
+        companion = None
+        if entry.companion is not None:
+            ready, companion = with_companion(
+                entry, ready, request.project, request.task, request.dataset
+            )
+        found.append(_Candidate(index, name, entry, ready, settings, companion=companion))
     return found
 
 
@@ -509,6 +539,63 @@ def _experiment_predictions(  # noqa: PLR0913, PLR0917 - outer experiment predic
     return outputs, threshold, extras
 
 
+def _window_outputs(  # noqa: PLR0913, PLR0917 - the trained parts of one window
+    candidate: _Candidate,
+    window: Window,
+    rows: dict[str, _Row],
+    artifacts: Path,
+    dev_path: Path,
+    fit: CorrectnessFit | None,
+    rank: RerankFit | None,
+) -> tuple[
+    Sequence[ConfidencePrediction | RerankPrediction | AgreementPrediction],
+    float | None,
+    list[dict[str, object]],
+]:
+    """Tune on the tune month and answer the test month."""
+    ready = candidate.ready
+    model = ready.models[0].folder
+    truths = [rows[row_id].truth for row_id in window.test_ids]
+    extras: list[dict[str, object]] = [{} for _ in window.test_ids]
+    outputs: Sequence[ConfidencePrediction | RerankPrediction | AgreementPrediction]
+    inputs = [rows[row_id].inputs for row_id in window.test_ids]
+    limit = str(ready.spec.gate.max_accepted_error)
+    if fit is not None:
+        threshold = tune_threshold(artifacts, model, dev_path, limit, fit)
+        found_confidence = predict_window(artifacts, model, inputs, fit)
+        outputs = found_confidence
+        extras = [
+            output.diagnostics(truth, fit, threshold)
+            for output, truth in zip(found_confidence, truths, strict=True)
+        ]
+    elif candidate.entry.experiments:
+        experiment = _experiment_window(
+            candidate, rows, window.train_ids, (*window.tune_ids, *window.test_ids), artifacts
+        )
+        outputs, threshold, extras = _experiment_predictions(
+            experiment, dev_path, limit, rank, inputs, truths
+        )
+    elif rank is not None:
+        later = (*window.tune_ids, *window.test_ids)
+        index = _evidence(ready.spec, rows, window.train_ids, later)
+        threshold = tune_rerank_threshold(artifacts, model, dev_path, limit, rank, index)
+        found_rank = predict_rerank_window(artifacts, model, inputs, rank, index)
+        outputs = found_rank
+        extras = [
+            output.diagnostics(truth, rank, threshold)
+            for output, truth in zip(found_rank, truths, strict=True)
+        ]
+    elif candidate.companion is not None:
+        gated, threshold = predict_agreement_window(
+            artifacts, model, inputs, dev_path, limit, lookup_first=ready.lookup_first
+        )
+        outputs = gated
+        extras = [output.columns() for output in gated]
+    else:
+        outputs, threshold = _ordinary_predictions(artifacts / ready.served, inputs)
+    return outputs, threshold, extras
+
+
 def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     project: Project,
     record: RunRecord,
@@ -528,14 +615,12 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
             if ready.lookup_first and step.folder == PAYEE_LOOKUP
         ),
         *ready.models,
+        *([candidate.companion] if candidate.companion else []),
     ]
     # The job runner collects into `artifacts/<method>` of the run, so one window at a time.
     artifacts = record.run_dir / "artifacts"
     for folder in (work, artifacts):  # what an interrupted replay left
         _clear(folder)
-    truths = [rows[row_id].truth for row_id in window.test_ids]
-    extras: list[dict[str, object]] = [{} for _ in window.test_ids]
-    outputs: Sequence[ConfidencePrediction | RerankPrediction]
     try:
         fit: CorrectnessFit | None = None
         rank: RerankFit | None = None
@@ -571,36 +656,12 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
             rank = _fit_history(candidate, record, part, rows, steps, work, artifacts)
         sets = materialize(project, part, work / "inputs")
         train_steps(ready, record, steps, sets, artifacts)
-        inputs = [rows[row_id].inputs for row_id in window.test_ids]
-        limit = str(ready.spec.gate.max_accepted_error)
-        if fit is not None:
-            threshold = tune_threshold(artifacts, model, sets.dev_path, limit, fit)
-            found_confidence = predict_window(artifacts, model, inputs, fit)
-            outputs = found_confidence
-            extras = [
-                output.diagnostics(truth, fit, threshold)
-                for output, truth in zip(found_confidence, truths, strict=True)
-            ]
-        elif candidate.entry.experiments:
-            experiment = _experiment_window(
-                candidate, rows, window.train_ids, (*window.tune_ids, *window.test_ids), artifacts
-            )
-            outputs, threshold, extras = _experiment_predictions(
-                experiment, sets.dev_path, limit, rank, inputs, truths
-            )
-        elif rank is not None:
-            later = (*window.tune_ids, *window.test_ids)
-            index = _evidence(ready.spec, rows, window.train_ids, later)
-            threshold = tune_rerank_threshold(artifacts, model, sets.dev_path, limit, rank, index)
-            found_rank = predict_rerank_window(artifacts, model, inputs, rank, index)
-            outputs = found_rank
-            extras = [
-                output.diagnostics(truth, rank, threshold)
-                for output, truth in zip(found_rank, truths, strict=True)
-            ]
-        else:
-            outputs, threshold = _ordinary_predictions(artifacts / ready.served, inputs)
+        outputs, threshold, extras = _window_outputs(
+            candidate, window, rows, artifacts, sets.dev_path, fit, rank
+        )
         _release_model()
+        if candidate.heads is not None:
+            candidate.heads.keep(artifacts, candidate.head_folders, candidate.index, window.month)
     finally:
         for folder in (work, artifacts):
             shutil.rmtree(folder, ignore_errors=True)
@@ -715,6 +776,11 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     reference = request.reference or names[0]
     if reference not in names:
         raise _invalid("--reference is not the name of an entry of the file.")
+    require_references([(item.name, item.entry) for item in candidates], reference)
+    if request.keep_heads:
+        require_linear_heads(
+            [(item.ready, item.companion) for item in candidates],
+        )
     with open_caller_file(request.file, project.root, store=project.protected().root) as handle:
         file_sha256 = sha256_bytes(handle.read())
     selection = select_rows(project, spec.name, request.dataset)
@@ -754,8 +820,16 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     entries: list[ReplayEntry] = []
     failures: list[ReplayFailure] = []
     predictions: list[dict[str, object]] = []
+    heads = HeadStore(folder / "heads") if request.keep_heads else None
     for candidate in candidates:
-        stored, failure = _run_candidate(project, record, selection, rows, candidate, plan.windows)
+        stored, failure = _run_candidate(
+            project,
+            record,
+            selection,
+            rows,
+            replace(candidate, heads=heads),
+            plan.windows,
+        )
         predictions.extend(stored)
         if failure is not None:
             failures.append(failure)
@@ -807,15 +881,47 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         choice=choice,
     )
     _write_predictions(folder, candidates, predictions)
-    if any(candidate.entry.experiments for candidate in candidates):
-        aggregate = {
-            "isolation_tier": "T1",  # the bound, sealed task used by replay
-            "scorer_code_hash": frozen.scorer_hash,
-            **_experiment_summary(candidates, plan.windows, rows, predictions, reference),
-        }
-        atomic_write_text(folder / "experiment.json", json.dumps(aggregate, indent=2) + "\n")
+    _write_aggregates(
+        folder,
+        frozen.scorer_hash,
+        candidates,
+        plan.windows,
+        rows,
+        predictions,
+        reference,
+        choice,
+    )
     atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
-    return OpResult[BaseModel](data=report, run_id=record.run_id)
+    warnings = [] if heads is None else heads.warnings()
+    return OpResult[BaseModel](data=report, warnings=warnings, run_id=record.run_id)
+
+
+def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay
+    folder: Path,
+    scorer_hash: str,
+    candidates: Sequence[_Candidate],
+    windows: Sequence[Window],
+    rows: dict[str, _Row],
+    predictions: Sequence[dict[str, object]],
+    reference: str,
+    choice: Choice,
+) -> None:
+    """The local summaries of the replay-only options, each under the bound, sealed task."""
+    record = {"isolation_tier": "T1", "scorer_code_hash": scorer_hash}
+    if any(candidate.entry.experiments for candidate in candidates):
+        experiment = record | _experiment_summary(candidates, windows, rows, predictions, reference)
+        atomic_write_text(folder / "experiment.json", json.dumps(experiment, indent=2) + "\n")
+    if any(candidate.companion for candidate in candidates):
+        entries = agreement_summary(
+            [(item.name, item.entry) for item in candidates if item.companion],
+            predictions,
+            {row_id: row.truth for row_id, row in rows.items()},
+            Fraction(str(candidates[0].ready.spec.gate.max_accepted_error)),
+            reference,
+            choice,
+        )
+        agreement = record | {"entries": entries}
+        atomic_write_text(folder / "agreement.json", json.dumps(agreement, indent=2) + "\n")
 
 
 def _write_predictions(

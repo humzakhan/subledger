@@ -56,7 +56,8 @@ FEATURE = Feature(
                     "`runs:`, as for `run batch`. Entries of one name are the seeds of one "
                     "candidate. A lookup-first logreg embedding head can opt into one of "
                     "fallback_confidence: top_gap_logistic_v1 or "
-                    "category_rerank: top5_neighbour_logit_v1.",
+                    "category_rerank: top5_neighbour_logit_v1. Or set agreement: top1_v1 with a "
+                    "companion model.",
                     required=True,
                 ),
                 option("--windows", "int", "Test months, the last usable ones. Default: 8."),
@@ -71,6 +72,11 @@ FEATURE = Feature(
                 ),
                 option("--reference", "str", "Name to compare with. Default: the first entry."),
                 option("--resume", "str", "Run id of an unfinished replay with the same inputs."),
+                option(
+                    "--keep-heads",
+                    "bool",
+                    "Keep the fitted linear heads of each window in the run folder. Default: off.",
+                ),
             ),
             mutating=True,
             errors=(3, 4, 5, 7, 8),
@@ -90,7 +96,7 @@ FEATURE = Feature(
             "replay.run",
             "replay run",
             "{task, datasets, file, windows?, tune_months?, min_test?, confirm_months?, "
-            "reference?, resume?, project?}",
+            "reference?, resume?, keep_heads?, project?}",
             "ReplayReport",
             "Train each entry of a batch file inside the project on past months and count what "
             "it would have filed in the month after. Returns counts per month, the failed "

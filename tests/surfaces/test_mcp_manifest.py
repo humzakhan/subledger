@@ -55,7 +55,7 @@ _TABLE = [
         "replay.run",
         "replay run",
         "task datasets file windows? tune_months? min_test? confirm_months? reference? resume? "
-        "project?",
+        "keep_heads? project?",
     ),
     ("replay_show", "research", "replay.show", "replay show", "run project?"),
     ("improve_diagnose", "research", "improve.diagnose", "improve diagnose", "task run project?"),
