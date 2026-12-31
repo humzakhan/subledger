@@ -6,6 +6,7 @@ it, and the nearest earlier rows show it, so a rerank that works changes wrong l
 
 import csv
 import json
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
@@ -187,8 +188,12 @@ def test_req_016_30_earlier_fit_and_fallback(
     # Equal scores keep the base order, with fewer than five categories.
     tied = np.zeros((3, 3))
     assert RerankFit((0.0, 0.0, 1.0), "fitted").rerank(answer, tied)[0] == "c"
-    sure = RankedPrediction(("a", "b"), 1.0, 1.0, (1.0, 1.0))  # a sum that rounding put above 1
-    assert RerankFit((1.0, 0.0, 0.0), "fitted").rerank(sure, np.zeros((2, 3))) == ("a", 1.0)
+    sure = RankedPrediction(("a", "b"), 1.0, 1.0, (1.0, 1.0))  # a mass far above 1
+    assert RerankFit((1.0, 0.0, 0.0), "fitted").rerank(sure, np.zeros((2, 3))) == ("a", 0.5)
+    # A mass that rounding put above 1 is clamped before it is shared out, not after.
+    five = RankedPrediction(("a", "b", "c", "d", "e"), 1.0, 1.0, (1.0, 2**-52, 0.0, 0.0, 0.0))
+    assert math.fsum(five.scores) == 1.0000000000000002
+    assert RerankFit((1.0, 0.0, 0.0), "fitted").rerank(five, np.zeros((5, 3))) == ("a", 0.2)
     taught = np.array([[0.0, 0.0, 0.0], [0.0, 1.0, 1.0]])
     fit = fit_rerank([(taught, 1)] * 6 + [(taught[::-1], 0), (taught, None)])
     assert (fit.status, fit.top1_right, fit.top1_wrong, fit.outside) == ("fitted", 1, 6, 1)

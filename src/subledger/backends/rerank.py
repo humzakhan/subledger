@@ -130,8 +130,8 @@ class RerankFit:
         numpy = importlib.import_module("numpy")
         scores = features @ numpy.array(self.weights)
         best = int(numpy.argmax(scores))  # the first of equal scores
-        confidence = math.fsum(answer.scores) * float(_softmax(scores)[best])
-        return answer.labels[best], finite_confidence(confidence)
+        mass = finite_confidence(math.fsum(answer.scores))  # clamped before it is shared out
+        return answer.labels[best], finite_confidence(mass * float(_softmax(scores)[best]))
 
 
 def _loss(

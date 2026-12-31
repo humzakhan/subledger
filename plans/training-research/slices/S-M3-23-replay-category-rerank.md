@@ -17,7 +17,7 @@ top five categories with evidence from earlier labelled rows. Evaluate on visibl
 ## Owns
 
 - `docs/spec/SPEC-016-replay-and-label-review.md` section 1.9 and its requirements
-- `src/subledger/api/{batch,replay,replay_rerank}.py` and `src/subledger/api/features/replay.py`
+- `src/subledger/api/{batch,replay,replay_confidence,replay_rerank}.py` and `src/subledger/api/features/replay.py`
 - `src/subledger/backends/{rerank,confidence}.py` and `src/subledger/backends/torch_common/embedding.py`
 - `tests/replay/test_rerank.py`
 
