@@ -110,7 +110,7 @@ data/<task>/label_reviews/<review_id>.json    which rows are suspects, and the r
 | `replay.run` | `replay run --file PATH [--mode months\|payees] [--windows N] [--tune-months N] [--folds N] [--min-rows N] [--seeds N]` | `replay_run` | yes |
 | `replay.show` | `replay show --run ID` | `replay_show` | no |
 | `replay.compare` | `replay compare --run ID --against ID` | `replay_compare` | no |
-| `data.readiness` | `data readiness --task T [--dataset ID] [--tune-months N] [--min-test N]` | none | no |
+| `data.readiness` | `data readiness --task T` | none | no |
 | `data.review_labels` | `data review-labels --run ID [--rows N]` | `data_review_labels` | yes |
 | `data.review_apply` | `data review-apply --review ID` | `data_review_apply` | yes |
 
@@ -309,8 +309,9 @@ on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: log
 ### 1.12 Dataset readiness
 
 `data readiness` says whether the visible rows of a `classify` task can support a monthly replay. It reads the train and dev
-rows that `select_rows` returns, trains nothing and writes nothing. It takes every dataset of the task unless `--dataset`
-names some. It never opens the holdout and never says how many rows it holds.
+rows that `select_rows` returns for every dataset of the task, trains nothing and writes nothing. It never opens the holdout
+and never says how many rows it holds. It takes no option that changes a threshold, the tuning length or the row selection,
+because two reports that differ in one can give a withheld count back.
 
 | Part | Content |
 |---|---|
@@ -323,9 +324,11 @@ names some. It never opens the holdout and never says how many rows it holds.
 The project does not record whether a source file holds every transaction of a month, or whether an earlier decision read a
 month. Both are always `unknown`. A task without a `time` split has `unknown` chronology and no months.
 
-A month is judged with the window rule of section 1.2, with `tune_months` (default 2) and `min_test` (default 50) as in
-`replay run`. A tune part and a train part need 100 rows. A month that fails stays in the list with its reason and is left
-out of `decision_months`. Each month also has its days with a row, the last month that its train part reaches, the months
+A month is judged with the window rule of section 1.2 with fixed settings: a tune part of 2 months, at least 50 rows in the
+test month and at least 100 in the tune and in the train part. The tune and train parts, their labels included, are judged on
+published months only, so a withheld month never counts toward a threshold. A month can so be reported unusable when
+`replay run` would use it. A month that fails stays in the list with its reason and is left out of `decision_months`. Each
+month also has its days with a row, the last month that its train part reaches, the months
 with rows in that part, and the rows of its train and tune parts.
 
 The category audit of a month counts the configured categories by their rows in the train part of that month, in the bins
@@ -334,8 +337,13 @@ with no row is **missing** and one with 1 to 4 rows is **rare**. The month lists
 Categories are zero-based indices in configured order. Their names are added unless the task is `local_only`.
 
 A positive row count under five is withheld. A count whose complement is under five is withheld too. When any month count is
-withheld, the smallest month count of five or more is withheld as well, so no total gives it back. With no such month, the
-visible total is withheld. A sum over earlier months adds only published counts, so it is a lower bound.
+withheld, the smallest month count of five or more is withheld as well. The visible, train and dev totals, both counts of
+every field and the count of conflict-dropped rows are then all withheld. The train and dev totals are also withheld when a
+month has from one to four train rows or dev rows. A sum over earlier months adds only published counts, so it is a lower
+bound.
+
+These rules hold within one report. A later import or correction changes the rows, and `data carve`, `data import` and
+`data profile` give exact dataset totals. These rules do not cover what a comparison with those gives.
 
 ## 2 Requirements
 
@@ -375,9 +383,9 @@ visible total is withheld. A sum over earlier months adds only published counts,
 - **REQ-016-41** `[M3 · S-M3-25]` Historical reranking MUST pool each model-routed fit row once from eligible earlier-only splits and use the existing threshold rule on all outer tune rows in the eight-window comparison.
 - **REQ-016-42** `[M3 · S-M3-25]` The aggregate comparison MUST use aligned rows and report suppressed anonymous confusion changes and unseen-category counts.
 - **REQ-016-43** `[M3 · S-M3-26]` `data readiness` MUST report the visible train and dev totals, field completeness and provenance of section 1.12 from train and dev rows only, MUST mark unrecorded facts `unknown`, and MUST name the isolation tier and scorer code hash.
-- **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the window rule of the replay, whether it can be a test month, and MUST keep each month that cannot with its reason.
+- **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
 - **REQ-016-45** `[M3 · S-M3-26]` For each month the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts.
-- **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts as section 1.12 says, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
+- **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
 
 ## 3 Acceptance
 
