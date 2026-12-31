@@ -16,8 +16,10 @@ from subledger.improve.models import Improve
 from subledger.storage.project import Project
 
 __all__ = [
+    "AGREEMENT_OPTIONS",
     "REPLAY_ONLY",
     "BlendEntry",
+    "MemberEntry",
     "RunBatchResult",
     "RunEntry",
     "entry_request",
@@ -27,17 +29,28 @@ __all__ = [
 
 # Entry keys that change how a monthly replay answers. A normal run refuses them.
 EXPERIMENT_OPTIONS = ("category_intelligence", "category_definitions", "rerank_history")
-REPLAY_ONLY = ("fallback_confidence", "category_rerank", *EXPERIMENT_OPTIONS)
+AGREEMENT_OPTIONS = ("agreement", "companion")
+REPLAY_ONLY = (
+    "fallback_confidence",
+    "category_rerank",
+    *EXPERIMENT_OPTIONS,
+    *AGREEMENT_OPTIONS,
+)
 
 
-class BlendEntry(BaseModel):
-    """The second model of a blend. `first_percent` is the weight of the first one."""
+class MemberEntry(BaseModel):
+    """A second model beside the model of an entry."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     rung: str
     backend: str | None = None
     params: dict[str, bool | int | str] = {}
+
+
+class BlendEntry(MemberEntry):
+    """The second model of a blend. `first_percent` is the weight of the first one."""
+
     first_percent: int = Field(default=50, ge=0, le=100)
 
 
@@ -58,6 +71,8 @@ class RunEntry(BaseModel):
     category_intelligence: Literal["frozen_cosine_v1"] | None = None  # replay only
     category_definitions: dict[str, str] | None = None  # replay only
     rerank_history: Literal["rolling_logit_v1"] | None = None  # replay only
+    agreement: Literal["top1_v1"] | None = None  # replay only
+    companion: MemberEntry | None = None  # replay only
 
     @property
     def experiments(self) -> bool:
@@ -76,6 +91,13 @@ class RunEntry(BaseModel):
             or any(not definition.strip() for definition in self.category_definitions.values())
         ):
             msg = "Supply non-empty category definitions with category_intelligence."
+            raise ValueError(msg)
+        if (self.agreement is None) != (self.companion is None):
+            msg = "Set agreement and companion together."
+            raise ValueError(msg)
+        others = (self.blend, self.fallback_confidence, self.category_rerank)
+        if self.agreement and (self.experiments or any(item is not None for item in others)):
+            msg = "agreement cannot use blend or another replay option."
             raise ValueError(msg)
         return self
 
@@ -147,6 +169,8 @@ def read_entries(project: Project, file: Path, *, replay: bool = False) -> list[
         message = "fallback_confidence and category_rerank are only for replay."
         if any(entry.model_fields_set.intersection(EXPERIMENT_OPTIONS) for entry in entries):
             message = "The category evidence and historical rerank options are only for replay."
+        if any(entry.model_fields_set.intersection(AGREEMENT_OPTIONS) for entry in entries):
+            message = "agreement and companion are only for replay."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     return entries
 

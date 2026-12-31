@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25, S-M3-26, S-M3-27
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25, S-M3-26, S-M3-27, S-M3-28
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -74,7 +74,7 @@ runs/<run_id>/replay/report.json
 Each rate is computed from these counts when it is shown. The report also has `n_other_pipelines`: how many different
 pipeline hashes were replayed before on the same task, on any `dataset_hash`. A corrected label changes the hash but not the lesson learned.
 
-Seeds are `seed`, `seed + 1` and so on, for `--seeds N` (default 1, at most 10). Model files are deleted when a window has been counted.
+Seeds are `seed`, `seed + 1` and so on, for `--seeds N` (default 1, at most 10). Model files are deleted when a window has been counted, except the heads that section 1.14 keeps on request.
 
 The job store ties each job to a run. So a replay owns exactly one run record, with `purpose` `"replay"`. The record exists to hold its jobs.
 It has no frozen chain, and every operation that scores, promotes or serves a run refuses it. A run config without `purpose` is a normal run.
@@ -421,6 +421,76 @@ small, as section 1.11 withholds transitions. The check covers linear reconstruc
 cover bounds from a cell being at least one, another replay run, or a comparison with a later
 import. All results are exploratory replay evidence, and a month read here counts as reused.
 
+### 1.14 Replay challenger agreement
+
+A replay entry may set `agreement: top1_v1` with a `companion`. A companion has the member
+keys of a blend (`rung`, `backend`, `params`) and no weight: the two models are never joined.
+Both keys are part of the settings hash when set, and `run batch` refuses them. Both models
+must be local models, not baselines. An agreement entry uses no `blend` and no option of
+sections 1.8, 1.9 or 1.11. The file must also hold the reference entry without these keys,
+with the same seed and the same settings apart from `name`, `agreement` and `companion`.
+
+```yaml
+runs:
+- name: reference
+  rung: embedding_head
+  lookup_first: true
+- name: agree
+  rung: embedding_head
+  lookup_first: true
+  agreement: top1_v1
+  companion:
+    rung: tfidf_logreg
+    params: {char_ngram_min: 3, char_ngram_max: 5, money_field: amount, date_field: date, c_milli: 4000}
+```
+
+For each window the lookup, the entry's model and the companion train on outer train only,
+with the entry's seed. The reference threshold is the ordinary combined threshold of all
+outer tune rows, with the companion ignored.
+
+- The label and confidence of every row are those of the ordinary entry.
+- A lookup answer is filed exactly when the reference threshold files confidence 1.0.
+  Without `lookup_first` there are no lookup answers.
+- A model row whose companion top label differs from the model's top label is not filed.
+- The agreement threshold is `select_threshold` of the task limit on the eligible outer tune
+  rows: the model rows on which both labels agree, and the lookup rows when lookup answers are
+  filed. A model row that agrees is filed when this threshold files its confidence.
+
+No tune or test label enters training, and no test row enters a threshold. The threshold
+can be lower than the reference threshold, so more agreeing rows can be filed. The filed
+errors of a window are not bounded by the tune rule, which holds for every entry.
+
+The prediction file adds `route`, `companion_label` (model rows) and `threshold`, the cut
+that applied to the row. A row is filed when its route is `lookup` or its label is the
+companion label, and its confidence meets `threshold`.
+
+`replay/agreement.json` holds the isolation tier and scorer code hash and, for each
+agreement entry name, these fields, without any count:
+
+- `reference_match`: every test row has the reference's label and, within `1e-6`, its
+  confidence, and every lookup answer is filed as in the reference. A local accelerator may
+  break this. Then the arms differ by more than the gate.
+- `selection` and `confirmation`: the lookup-route cap on the choose months and on the
+  confirm months. It asks whether any filing of model rows that keeps the filed lookup answers
+  could meet the task limit. With `E` wrong and `L` filed lookup rows and `C` model rows whose
+  label is right, the value is `feasible` when `E <= limit * (L + C)` and `infeasible`
+  otherwise. The route is the recorded one. A confidence of 1.0 does not mean a lookup answer.
+
+Each seed is judged alone, and seeds that differ give `unavailable`.
+The value is also `unavailable` without `lookup_first`; when a month is missing; when any of `E`,
+`L - E`, `C` or the other model rows is from 1 to 4; when the choice rule has too few months
+or an incomplete reference; and, for `confirmation`, unless the rule chose this entry. The
+status is not a promise that the entry can win.
+
+`replay run --keep-heads` (off by default) copies the fitted heads of each window it computes
+to `replay/heads/e<entry>-<month>/<step>/` in the run folder. It accepts only entries whose
+models are a logreg `embedding_head` or `tfidf_logreg`, so each head is a linear head and there
+is at most one folder for an entry and month. It never overwrites a folder: a second copy of a
+window takes the next suffix `.2`, `.3`. The flag is not a setting and is not in the run config,
+and a window finished before a resume gets no head. A head stays in the project, holds tune row
+IDs and predicted labels, and nothing serves it. The lookup table and the encoder weights are
+not kept.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -465,6 +535,10 @@ import. All results are exploratory replay evidence, and a month read here count
 - **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST refuse the runs, sidecar files and the other minimum that section 1.13 names, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
 - **REQ-016-48** `[M3 · S-M3-27]` The report MUST count the right and wrong deferred rows of the combined entry by the five tables of section 1.13, using only the train part of each row's window as evidence, and MUST give descriptive coverage without cutoff targets.
 - **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with all public and earlier releases, of every entry, as section 1.13 says, and MUST hold no row ID, label, category name or text.
+- **REQ-016-50** `[M3 · S-M3-28]` The monthly replay MUST accept `agreement: top1_v1` with a companion only as section 1.14 says, MUST refuse it elsewhere before training, and MUST keep the settings hash, config and resume of entries that do not set it.
+- **REQ-016-51** `[M3 · S-M3-28]` An agreement entry MUST keep the ordinary labels, confidences and lookup filing, MUST NOT file a model row whose companion top label differs, and MUST choose its model threshold with the existing rule on eligible outer tune rows only, as section 1.14 says.
+- **REQ-016-52** `[M3 · S-M3-28]` An agreement replay MUST report the lookup-route cap of section 1.14 for the selection and confirmation months from recorded routes, without counts, and MUST say `unavailable` in every case that section 1.14 names.
+- **REQ-016-53** `[M3 · S-M3-28]` `replay run` MUST keep fitted window heads only with `--keep-heads`, inside the run folder, without overwriting, and the flag MUST change no config, prediction or count.
 
 ## 3 Acceptance
 
@@ -511,6 +585,10 @@ import. All results are exploratory replay evidence, and a month read here count
 - **AC-016-47** `[REQ-016-47]` `tests/replay/test_diagnostic_deferred.py::test_req_016_47_combined_recipe_and_alignment`
 - **AC-016-48** `[REQ-016-48]` `tests/replay/test_diagnostic_deferred.py::test_req_016_48_deferred_tables`
 - **AC-016-49** `[REQ-016-49]` `tests/replay/test_diagnostic_deferred.py::test_req_016_49_small_cells_across_releases`
+- **AC-016-50** `[REQ-016-50]` `tests/replay/test_agreement.py::test_req_016_50_option_identity_and_refusals`
+- **AC-016-51** `[REQ-016-51]` `tests/replay/test_agreement.py::test_req_016_51_gate_threshold_and_resume`
+- **AC-016-52** `[REQ-016-52]` `tests/replay/test_agreement.py::test_req_016_52_lookup_cap_status`
+- **AC-016-53** `[REQ-016-53]` `tests/replay/test_agreement.py::test_req_016_53_kept_heads`
 
 ## 4 Failure modes
 
@@ -529,3 +607,6 @@ import. All results are exploratory replay evidence, and a month read here count
 ## 6 Open questions
 
 - **Q-016-1** Are 5 windows, 2 tune months and 100 rows good defaults for the owner's data? Owner: coordinator. Due: after the first real replay.
+- **Q-016-2** Sections 1.2 and 1.7 are stale against the code. The code has no `--mode`, `--seeds` or `--min-rows`, and it
+  defaults to `--windows 8`, `--tune-months 2`, `--min-test 50` and `--confirm-months 3` (5 months choose, 3 confirm). S-M3-28
+  changes no default. A run gives the four flags. Owner: coordinator. Due: M3.
