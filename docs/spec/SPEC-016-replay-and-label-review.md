@@ -364,6 +364,12 @@ This mode fixes the publication minimum at 5, because two outputs with different
 subtracted. It refuses a run that holds more than one seed or more than one entry with both
 options, and a run with an entry of section 1.8 or 1.9, whose sidecar counts it does not account for.
 
+A supported run has no `rerank.json` or `confidence.json` in its replay folder. Code from commit
+d51daea on writes neither for a run that this mode accepts. Code at ae96a88 or 9532beb could put
+entries with category options into `rerank.json`, and the check does not count those figures. This
+mode therefore refuses a replay folder that holds either name, without reading it, and also when it
+cannot tell whether the file is there. Section 1.10 reads `rerank.json` as before.
+
 The membership, report count and label checks of section 1.10 apply, to every entry of the report,
 each over the months that it predicted. Every row of the combined
 entry has a route. A window has one threshold and one fit status, and each saved filing must
@@ -456,7 +462,7 @@ import. All results are exploratory replay evidence, and a month read here count
 - **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
 - **REQ-016-45** `[M3 · S-M3-26]` For each month whose train part holds no withheld month, the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts; for every other month it MUST withhold the audit.
 - **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total or statistic that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
-- **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST refuse the runs and the other minimum that section 1.13 names, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
+- **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST refuse the runs, sidecar files and the other minimum that section 1.13 names, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
 - **REQ-016-48** `[M3 · S-M3-27]` The report MUST count the right and wrong deferred rows of the combined entry by the five tables of section 1.13, using only the train part of each row's window as evidence, and MUST give descriptive coverage without cutoff targets.
 - **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with all public and earlier releases, of every entry, as section 1.13 says, and MUST hold no row ID, label, category name or text.
 
