@@ -293,7 +293,10 @@ categories (configured categories absent from outer train), corrections and regr
 overall and among unseen rows, and anonymous `(truth, wrong prediction)` confusions removed
 or introduced. Count distinct unseen test categories only when each has sufficient support. Apply a
 minimum of five to positive cells and complements. Withhold breakdowns that would expose
-small groups. Use zero-based category indices in task configuration order. Record the sealed
+small groups. If a paired correctness cell is small, withhold experiment transitions and
+their confusion breakdowns because the ordinary report gives the two correctness margins.
+Only legacy entries contribute to `replay/confidence.json` and `replay/rerank.json`.
+Use zero-based category indices in task configuration order. Record the sealed
 task's isolation tier and scorer hash as provenance. Do not serialize row IDs, category names,
 definitions or text into the aggregate.
 

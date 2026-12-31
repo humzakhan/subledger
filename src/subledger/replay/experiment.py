@@ -70,6 +70,15 @@ class _Disclosure:
         self._partitions = refined
         return len(keys)
 
+    def paired_counts(self, first: set[_Key], second: set[_Key]) -> tuple[int | None, int | None]:
+        """Release both transition counts together when the public margins link them."""
+        previous = self._partitions
+        left, right = self.count(first), self.count(second)
+        if left is None or right is None:
+            self._partitions = previous
+            return None, None
+        return left, right
+
 
 def _aligned(
     rows: _Predictions, expected: set[_Key], categories: Mapping[str, int]
@@ -93,6 +102,18 @@ def _confusions(
         if count is not None:
             found.append({"truth": truth, "prediction": prediction, "count": count})
     return found
+
+
+def _hidden(index: int) -> _Comparison:
+    return {
+        "entry_index": index,
+        "corrected": None,
+        "regressed": None,
+        "unseen_corrected": None,
+        "unseen_regressed": None,
+        "removed_confusions": [],
+        "introduced_confusions": [],
+    }
 
 
 def _compare(  # noqa: PLR0913, PLR0917 - compare and disclose one matched pair
@@ -119,12 +140,20 @@ def _compare(  # noqa: PLR0913, PLR0917 - compare and disclose one matched pair
             fixed.add(key)
         if old == truth:
             broken.add(key)
+    corrected, regressed = disclosure.paired_counts(fixed, broken)
+    if corrected is None:
+        return _hidden(index)
+    unseen_corrected, unseen_regressed = (
+        (None, None)
+        if unseen is None
+        else disclosure.paired_counts(fixed & unseen, broken & unseen)
+    )
     return {
         "entry_index": index,
-        "corrected": disclosure.count(fixed),
-        "regressed": disclosure.count(broken),
-        "unseen_corrected": None if unseen is None else disclosure.count(fixed & unseen),
-        "unseen_regressed": None if unseen is None else disclosure.count(broken & unseen),
+        "corrected": corrected,
+        "regressed": regressed,
+        "unseen_corrected": unseen_corrected,
+        "unseen_regressed": unseen_regressed,
         "removed_confusions": _confusions(removed, disclosure),
         "introduced_confusions": _confusions(added, disclosure),
     }
@@ -169,10 +198,23 @@ def compare_experiment(
         if unseen_rows is not None and all(n >= _MIN_GROUP for n in support.values())
         else None
     )
+    # Each pair's correctness margins are already in the ordinary report. A small
+    # cell would be recoverable from another cell, including a confusion breakdown.
+    paired_outcomes = [
+        Counter((before[key] == truth, after[key] == truth) for key, truth in truths.items())
+        for _, before, after in aligned
+    ]
+    safe_changes = all(
+        is_publishable(count, _MIN_GROUP)
+        for outcomes in paired_outcomes
+        for count in outcomes.values()
+    )
     comparisons = [
         _compare(
             index, truths, before, after, disclosure, unseen if unseen_rows is not None else None
         )
+        if safe_changes
+        else _hidden(index)
         for index, before, after in aligned
     ]
     return {

@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -278,7 +279,79 @@ def test_req_016_41_four_arms_eight_windows(
     assert (folder / "experiment.json").read_bytes() == aggregate
 
 
-def test_req_016_42_pooled_confusions_and_unseen() -> None:
+def _check_experiment_sidecars(folder: Path) -> None:
+    experiment = replay._Candidate(2, "experiment", RunEntry.model_validate(_POOLED), Mock(), "exp")
+    legacy_rank = replay._Candidate(
+        3, "legacy-rank", RunEntry(category_rerank="top5_neighbour_logit_v1"), Mock(), "rank"
+    )
+    legacy_confidence = replay._Candidate(
+        4, "legacy-trust", RunEntry(fallback_confidence="top_gap_logistic_v1"), Mock(), "trust"
+    )
+    row: dict[str, object] = {
+        "entry": "experiment",
+        "seed": 1337,
+        "month": "2022-04",
+        "row_id": "synthetic",
+        "route": "model",
+        "label": "unseen",
+        "original_label": "ordinary",
+        "original_correct": 0,
+        "reranked_correct": 1,
+        "top3_correct": 1,
+        "top5_correct": 1,
+        "rerank_status": "fitted",
+        "rerank_top1_right": 5,
+        "rerank_top1_wrong": 5,
+        "rerank_outside": 0,
+    }
+    rank = row | {"entry": "legacy-rank"}
+    confidence = {
+        "entry": "legacy-trust",
+        "seed": 1337,
+        "month": "2022-04",
+        "row_id": "synthetic",
+        "route": "model",
+        "fit_status": "fitted",
+        "fit_correct": 5,
+        "fit_incorrect": 5,
+        "top3_correct": 1,
+        "top5_correct": 1,
+    }
+    legacy = [legacy_rank, legacy_confidence]
+    rank_file, confidence_file = folder / "rerank.json", folder / "confidence.json"
+    replay._write_predictions(folder, legacy, [rank, confidence])
+    expected = (rank_file.read_bytes(), confidence_file.read_bytes())
+    replay._write_predictions(folder, [experiment, *legacy], [row, rank, confidence])
+    assert (rank_file.read_bytes(), confidence_file.read_bytes()) == expected
+    # A resume of an experiment-only run must leave no previously generated legacy sidecar.
+    replay._write_predictions(folder, [experiment], [row])
+    assert not rank_file.exists()
+    assert not confidence_file.exists()
+
+
+def _check_suppressed_complement() -> None:
+    ids = tuple(f"synthetic-complement-{i}" for i in range(30))
+    windows = [Window(month="2022-04", train_ids=("past",), tune_ids=(), test_ids=ids)]
+    labels = dict.fromkeys((*ids, "past"), "ordinary")
+    original = [
+        {"month": "2022-04", "row_id": row_id, "label": "ordinary" if i < 15 else "other"}
+        for i, row_id in enumerate(ids)
+    ]
+    # Six corrections and one regression. Known aggregate margins of 15 and 20
+    # reveal the small regression if the six corrections or their confusion cell escapes.
+    variant = [
+        pred | {"label": "ordinary" if i >= 15 else "other"} if 14 <= i < 21 else pred
+        for i, pred in enumerate(original)
+    ]
+    (arm,) = compare_experiment(
+        windows, labels, ("ordinary", "other"), {2: PredictionPair(original, variant)}
+    )["comparisons"]
+    assert arm["corrected"] is arm["regressed"] is None
+    assert arm["unseen_corrected"] is arm["unseen_regressed"] is None
+    assert arm["removed_confusions"] == arm["introduced_confusions"] == []
+
+
+def test_req_016_42_pooled_confusions_and_unseen(tmp_path: Path) -> None:
     ids = tuple(f"synthetic-{i}" for i in range(24))
     windows = [Window(month="2022-04", train_ids=("past",), tune_ids=(), test_ids=ids)]
     labels = {"past": "ordinary"} | {
@@ -306,3 +379,5 @@ def test_req_016_42_pooled_confusions_and_unseen() -> None:
     (arm,) = tight["comparisons"]
     assert arm["corrected"] is None
     assert arm["removed_confusions"] == []
+    _check_experiment_sidecars(tmp_path)
+    _check_suppressed_complement()

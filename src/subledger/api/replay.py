@@ -748,6 +748,8 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     record = _record(project, spec.name, config, request.resume)
     folder = record.run_dir / "replay"
     (folder / "windows").mkdir(parents=True, exist_ok=True)
+    if any(candidate.entry.experiments for candidate in candidates):
+        _clear_legacy_sidecars(folder)
 
     entries: list[ReplayEntry] = []
     failures: list[ReplayFailure] = []
@@ -826,12 +828,26 @@ def _write_predictions(
         folder / "predictions.parquet",
         parquet_bytes(columns, predictions, required=columns == _COLUMNS),
     )
-    if any(candidate.calibrates for candidate in candidates):
-        counts = confidence_counts(predictions)
+    legacy = [candidate for candidate in candidates if not candidate.entry.experiments]
+    legacy_keys = {(candidate.name, candidate.entry.seed) for candidate in legacy}
+    legacy_rows = [row for row in predictions if (row["entry"], row["seed"]) in legacy_keys]
+    has_experiment = len(legacy) != len(candidates)
+    if any(candidate.calibrates for candidate in legacy):
+        counts = confidence_counts(legacy_rows)
         atomic_write_text(folder / "confidence.json", json.dumps(counts, indent=2) + "\n")
-    if any(candidate.reranks or candidate.entry.experiments for candidate in candidates):
-        reranks = rerank_counts(predictions)
+    elif has_experiment:
+        (folder / "confidence.json").unlink(missing_ok=True)
+    if any(candidate.reranks for candidate in legacy):
+        reranks = rerank_counts(legacy_rows)
         atomic_write_text(folder / "rerank.json", json.dumps(reranks, indent=2) + "\n")
+    elif has_experiment:
+        (folder / "rerank.json").unlink(missing_ok=True)
+
+
+def _clear_legacy_sidecars(folder: Path) -> None:
+    """Remove derived sidecars from older experiment runs before resuming their windows."""
+    for name in ("confidence.json", "rerank.json"):
+        (folder / name).unlink(missing_ok=True)
 
 
 def show_replay(request: ReplayShowRequest) -> OpResult[BaseModel]:
