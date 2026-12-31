@@ -35,7 +35,7 @@ _VECTORS: Final = "vectors"  # the tensor of the neighbours head
 class Encoder:
     """A frozen embedding model: the last token's hidden state, L2-normalised."""
 
-    def __init__(self, directory: Path, device: str) -> None:
+    def __init__(self, directory: Path, device: str, *, dtype: Dtype = "float32") -> None:
         torch, transformers = load_ml("torch"), load_ml("transformers")
         # Special-token text inside a document stays plain text.
         self._tokenizer = transformers.AutoTokenizer.from_pretrained(
@@ -51,10 +51,11 @@ class Encoder:
             trust_remote_code=False,
             use_safetensors=True,
             use_kernels=False,  # no GPU kernel code from the Hub
-            dtype=torch.float32,
+            dtype=getattr(torch, dtype),
         )
         self._model = model.to(device).eval()
         self._device = device
+        self._dtype = dtype
 
     def embed(self, texts: Sequence[str], *, max_length: int, batch_size: int) -> Dynamic:
         """Return one unit vector per text: a float32 numpy array `[len(texts), dimension]`."""
@@ -74,7 +75,10 @@ class Encoder:
             parts.append(torch.nn.functional.normalize(hidden[:, -1].float(), dim=1).cpu())
         if not parts:
             return np.zeros((0, 0), dtype=np.float32)
-        return torch.cat(parts).numpy()
+        vectors = torch.cat(parts).numpy()
+        if self._dtype == "float16" and not np.isfinite(vectors).all():
+            raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The encoder gave a non-finite vector.")
+        return vectors
 
 
 def _fit_head(
@@ -108,10 +112,10 @@ def _fit_head(
 def _train(job: TrainJob) -> dict[str, int]:
     torch, safetensors = load_ml("torch"), load_ml("safetensors.numpy")
     torch.manual_seed(job.seed)
-    params = job.settings.classify_params()
+    params = job.settings.embedding_params()
     present = {row.label for row in job.train}
     classes = [label for label in job.settings.labels if label in present]
-    encoder = Encoder(job.weights.directory, job.device)
+    encoder = Encoder(job.weights.directory, job.device, dtype=params.encoder_dtype)
     # Row-ID order: the stored position of a vector is then what breaks a tie between neighbours.
     train = sorted(job.train, key=lambda row: row.row_id)
     texts = row_texts([row.inputs for row in train], job.settings.text_fields)
@@ -134,6 +138,7 @@ def _train(job: TrainJob) -> dict[str, int]:
         classes=classes,
         max_length=params.max_length,
         batch_size=params.batch_size,
+        dtype=params.encoder_dtype,
     )
     if params.head == "neighbours":
         config = config.model_copy(
@@ -155,7 +160,7 @@ class _HeadClassifier:
         self._coef = tensors["coef"]
         self._intercept = tensors["intercept"]
         self._config = config
-        self._encoder = Encoder(weights.directory, device)
+        self._encoder = Encoder(weights.directory, device, dtype=config.dtype)
 
     def encode_texts(self, texts: Sequence[str]) -> Dynamic:
         return self._encoder.embed(
@@ -219,7 +224,7 @@ class _NeighboursClassifier:
         self._labels = labels
         self._k = k
         self._config = config
-        self._encoder = Encoder(weights.directory, device)
+        self._encoder = Encoder(weights.directory, device, dtype=config.dtype)
 
     def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
         if not rows:
@@ -241,7 +246,7 @@ def _load(
 
 
 def _quant(entry: ModelEntry, dtype: Dtype) -> Quant:
-    return "fp32"  # the encoder is frozen and runs in float32 on every card
+    return "fp16" if dtype == "float16" else "fp32"
 
 
 EMBEDDING_HEAD: Final = Method(

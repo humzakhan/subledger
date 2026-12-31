@@ -53,7 +53,14 @@ from subledger.api.replay_rerank import (
     rerank_counts,
     tune_rerank_threshold,
 )
-from subledger.api.run import Prepared, Step, prepare_run, task_params, train_steps
+from subledger.api.run import (
+    Prepared,
+    Step,
+    is_embedding_benchmark,
+    prepare_run,
+    task_params,
+    train_steps,
+)
 from subledger.backends.category_evidence import CategoryEvidence
 from subledger.backends.confidence import CorrectnessFit
 from subledger.backends.local_cpu.train import require_sklearn
@@ -242,10 +249,17 @@ class _Candidate:
         )
 
 
-def _entry_config(entry: RunEntry) -> dict[str, JsonValue]:
+def _entry_config(entry: RunEntry, model: Step | None = None) -> dict[str, JsonValue]:
     # Old runs recorded all of the other defaults, including their null values.
     excluded = {key for key in REPLAY_ONLY if getattr(entry, key) is None}
-    return entry.model_dump(mode="json", exclude=excluded)
+    config: dict[str, JsonValue] = entry.model_dump(mode="json", exclude=excluded)
+    if model is not None and "encoder_revision" in model.params:
+        config["encoder"] = {
+            "id": model.base_model,
+            "revision": model.params["encoder_revision"],
+            "dtype": model.params["encoder_dtype"],
+        }
+    return config
 
 
 def _experiment_summary(
@@ -306,11 +320,15 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
     seeds: set[tuple[str, int]] = set()
     for index, entry in enumerate(read_entries(project, request.file, replay=True), start=1):
         name = entry.name or f"entry-{index}"
-        settings = settings_hash(_entry_config(entry))
+        ask = entry_request(entry, request.project, request.task, request.dataset)
+        benchmark = is_embedding_benchmark(entry.rung, entry.params)
+        if benchmark and any(getattr(entry, key) is not None for key in REPLAY_ONLY):
+            raise _invalid("The embedding benchmark cannot use another replay option.")
+        ready = prepare_run(ask, replay=True) if benchmark else prepare_run(ask)
+        settings = settings_hash(_entry_config(entry, ready.models[0]))
         if named.setdefault(name, settings) != settings or (name, entry.seed) in seeds:
             raise _invalid("Entries that share a name must differ in their seed only.")
         seeds.add((name, entry.seed))
-        ready = prepare_run(entry_request(entry, request.project, request.task, request.dataset))
         options = [
             key
             for key in REPLAY_ONLY
@@ -807,7 +825,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
             "confirm_months": request.confirm_months,
             "reference": reference,
         },
-        "entries": [_entry_config(item.entry) for item in candidates],
+        "entries": [_entry_config(item.entry, item.ready.models[0]) for item in candidates],
         "settings_hashes": [item.settings for item in candidates],
         "file_sha256": file_sha256,
     }

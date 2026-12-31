@@ -14,6 +14,7 @@ from subledger.core import ErrorCode, SubledgerError
 
 __all__ = [
     "PAIR_METHOD",
+    "EmbeddingParams",
     "PairParams",
     "Params",
     "Settings",
@@ -63,6 +64,13 @@ class PairParams(TrainingParams):
     instruction: str = Field(min_length=1, max_length=2000)
 
 
+class EmbeddingParams(Params):
+    """Explicit benchmark settings, with float32 as the historical default."""
+
+    encoder_dtype: Literal["float32", "float16"] = "float32"
+    encoder_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     params: TrainingParams
@@ -79,6 +87,11 @@ class Settings:
             raise _invalid()
         return self.params
 
+    def embedding_params(self) -> EmbeddingParams:
+        if not isinstance(self.params, EmbeddingParams):
+            raise _invalid()
+        return self.params
+
 
 def _invalid() -> SubledgerError:
     return SubledgerError(ErrorCode.E_VALIDATION, "Job params are not valid.")
@@ -87,8 +100,9 @@ def _invalid() -> SubledgerError:
 def load_settings(job: JobSpec) -> Settings:
     """Raise `E_VALIDATION` when the params of `job` are not valid."""
     pair = job.method == PAIR_METHOD
+    schema = {"embedding_head": EmbeddingParams, PAIR_METHOD: PairParams}.get(job.method, Params)
     try:
-        params = (PairParams if pair else Params).model_validate(job.params)
+        params = schema.model_validate(job.params)
         labels = _LABELS.validate_json(params.labels_json)
         limit = Fraction(params.max_accepted_error)
     except (ValidationError, ValueError, ZeroDivisionError) as err:
@@ -97,4 +111,10 @@ def load_settings(job: JobSpec) -> Settings:
         raise _invalid()
     if pair and labels != list(PAIR_LABELS):
         raise _invalid()
+    if isinstance(params, EmbeddingParams):
+        half = params.encoder_dtype == "float16"
+        if (half and job.backend != "local-cuda") or (
+            job.base_model == "qwen3-embedding-4b" and not half
+        ):
+            raise _invalid()
     return Settings(params, params.text_fields.split(","), labels)

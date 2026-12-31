@@ -498,6 +498,24 @@ A head that cannot be copied or renamed does not fail its window. It changes no 
 count or report. `replay run` then returns the warning `head_not_kept` with the entry number
 and month and no error text. A resume does not try again, because the window is finished.
 
+### 1.15 Frozen encoder benchmark
+
+A monthly Classify replay may compare its lookup-first 0.6B reference with two local CUDA
+entries. Each sets `lookup_first: true`, `backend: local-cuda` and
+`params: {encoder_dtype: float16}`. The precision control names `rung: embedding_head`
+or `rung: qwen3-embedding-0.6b`; the larger candidate names `rung: qwen3-embedding-4b`.
+Both use the same logreg head and accept the existing encoder batch size and length settings.
+These entries use the ordinary lookup-first route and threshold rule. A blend, companion,
+or another replay option is refused on a benchmark entry. The standard reference omits
+`encoder_dtype` and retains the existing 0.6B float32 behavior.
+
+Planning checks the chosen registry entry at `fp16` with the existing hardware headroom
+and task limits. The worker still checks free CUDA memory and verifies cached weights. The
+reported memory is an estimate. The benchmark selector belongs to monthly replay and
+does not add a rung to the Classify ladder or change the pipeline block config.
+The chosen model ID, revision and dtype enter the benchmark settings hash and the stored
+config checked by resume. Existing entries retain their settings hash and config.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -546,6 +564,8 @@ and month and no error text. A resume does not try again, because the window is 
 - **REQ-016-51** `[M3 · S-M3-28]` An agreement entry MUST keep the ordinary labels, confidences and lookup filing, MUST NOT file a model row whose companion top label differs, and MUST choose its model threshold with the existing rule on eligible outer tune rows only, as section 1.14 says.
 - **REQ-016-52** `[M3 · S-M3-28]` An agreement replay MUST report the lookup-route cap of section 1.14 for the selection and confirmation months from recorded routes, without counts, over every configured seed, and MUST say `unavailable` in every case that section 1.14 names.
 - **REQ-016-53** `[M3 · S-M3-28]` `replay run` MUST keep fitted window heads only with `--keep-heads`, inside the run folder, without overwriting, the flag MUST change no config, prediction or count, also when a head cannot be kept, and a head that is not kept MUST be reported as a warning.
+- **REQ-016-60** `[M3 · S-M3-30]` Monthly replay MUST select and check the explicit frozen encoder benchmark entries of section 1.15 before training.
+- **REQ-016-61** `[M3 · S-M3-30]` Benchmark settings and resume MUST bind the encoder ID, revision and dtype while legacy entries keep their config and settings hash.
 
 ## 3 Acceptance
 
@@ -596,6 +616,8 @@ and month and no error text. A resume does not try again, because the window is 
 - **AC-016-51** `[REQ-016-51]` `tests/replay/test_agreement.py::test_req_016_51_gate_threshold_and_resume`
 - **AC-016-52** `[REQ-016-52]` `tests/replay/test_agreement.py::test_req_016_52_lookup_cap_status`
 - **AC-016-53** `[REQ-016-53]` `tests/replay/test_agreement.py::test_req_016_53_kept_heads`
+- **AC-016-60** `[REQ-016-60]` `tests/replay/test_embedding_benchmark.py::test_req_016_60_selects_only_explicit_local_benchmark`
+- **AC-016-61** `[REQ-016-61]` `tests/replay/test_embedding_benchmark.py::test_req_016_61_binds_encoder_identity_on_resume`
 
 ## 4 Failure modes
 

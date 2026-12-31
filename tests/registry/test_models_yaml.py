@@ -7,6 +7,7 @@ _VERIFIED = {
     "classical-tfidf-logreg",
     "classical-rules",
     "qwen3-embedding-0.6b",
+    "qwen3-embedding-4b",  # REQ-010-19
     "qwen3.5-0.8b",
     "qwen3.5-2b",
     "qwen3.5-4b",
@@ -56,3 +57,23 @@ def test_req_010_18_reranker_verified() -> None:
         entry.file_sha256
     )
     assert entry.memory_mb == {"fp32": 2273, "fp16": 1137, "q8": 569, "q4": 285}  # weights only
+
+
+def test_req_010_19_embedding_benchmark_verified() -> None:
+    """Verify the replay candidate and register its memory at each listed precision."""
+    entry = load_registry().resolve_for_job("qwen3-embedding-4b")
+    assert (entry.kind, entry.source) == (ModelKind.EMBEDDING, "hf:Qwen/Qwen3-Embedding-4B")
+    assert entry.revision == "5cf2132abc99cad020ac570b19d031efec650f2b"
+    assert (entry.params_total, entry.licence) == (4_021_774_336, "Apache-2.0")
+    assert entry.licence_url
+    assert entry.revision in entry.licence_url
+    assert {
+        "README.md",
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "model.safetensors.index.json",
+        "model-00001-of-00002.safetensors",
+        "model-00002-of-00002.safetensors",
+    } <= entry.file_sha256.keys()
+    assert entry.memory_mb == {"fp32": 15342, "fp16": 7671, "q8": 3836, "q4": 1918}
