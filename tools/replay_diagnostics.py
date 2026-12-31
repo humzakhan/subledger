@@ -28,6 +28,7 @@ from subledger.core.ids import content_id
 from subledger.core.types import JsonValue
 from subledger.data.materialize import select_rows, selected_rows
 from subledger.replay import RowRecord, WindowSettings, build_windows, count_rows, settings_hash
+from subledger.replay.diagnostic_deferred import deferred_report
 from subledger.replay.diagnostic_embeddings import EmbeddingCache, build_neighbours
 from subledger.replay.diagnostic_filing import coverage
 from subledger.replay.diagnostic_labels import analyze_windows as label_diagnostics
@@ -66,6 +67,8 @@ _PREDICTION_COLUMNS = (
     *RERANK_COLUMNS,
 )
 _STATUSES = {"fitted", "insufficient_history", "insufficient_examples", "one_outcome"}
+_RERANK_RECIPE = "top5_neighbour_logit_v1"
+_COMBINED_RECIPE = ("frozen_cosine_v1", "rolling_logit_v1")
 
 
 class _Settings(WindowSettings):
@@ -94,6 +97,7 @@ class _Pair:
     base: ReplayEntry
     rank: ReplayEntry
     params: dict[str, bool | int | str]
+    combined: bool  # the category evidence replay of section 1.11, not the top-five rerank
 
 
 def _require(condition: bool, message: str) -> None:
@@ -148,6 +152,8 @@ def _evaluation(
     original: Mapping[str, object],
     rank: Mapping[str, object],
     categories: Mapping[str, int],
+    *,
+    combined: bool,
 ) -> EvaluationRow:
     before = _text(original, "label")
     after = _text(rank, "label")
@@ -174,18 +180,22 @@ def _evaluation(
         model or (before == after and base_score == rank_score == 1),
         "A lookup answer differs between the paired arms.",
     )
+    # Category evidence changes answers without weights, and its shortlist is not saved.
     _require(
-        status == "fitted"
+        combined
+        or status == "fitted"
         or (before == after and base_score == rank_score and original_filed == reranked_filed),
         "A fallback answer differs between the paired arms.",
     )
+    _require(not combined or "threshold" in rank, "A saved rerank threshold is missing.")
+    cut = None
     if "threshold" in rank:
         cut = None if rank["threshold"] is None else _score(rank, "threshold")
         _require(
             reranked_filed == decide(rank_score, cut),
             "A saved filing differs from the saved rerank threshold.",
         )
-    hit = _bit(rank, "top5_correct") if model else None
+    hit = _bit(rank, "top5_correct") if model and not combined else None
     _require(
         hit is not False or ref.category not in (original_category, reranked_category),
         "A correct answer is missing from the saved shortlist.",
@@ -206,6 +216,7 @@ def _evaluation(
         reranked_filed,
         hit,
         status == "fitted",
+        cut,
     )
 
 
@@ -214,6 +225,8 @@ def aligned_window(
     original: Predictions,
     reranked: Predictions,
     categories: Mapping[str, int],
+    *,
+    combined: bool = False,
 ) -> tuple[EvaluationRow, ...]:
     """Join both arms only after exact membership has been verified."""
     _require(
@@ -221,7 +234,8 @@ def aligned_window(
         "Saved predictions differ from the visible window membership.",
     )
     return tuple(
-        _evaluation(row, original[key], reranked[key], categories) for key, row in reference.items()
+        _evaluation(row, original[key], reranked[key], categories, combined=combined)
+        for key, row in reference.items()
     )
 
 
@@ -262,17 +276,31 @@ def _pair(config: _Config, report: ReplayReport, base: str, rank: str, seed: int
         saved[name] = entry
     _require(set(by_name) == {base, rank}, "Selected entry and seed are unavailable.")
     ordinary, rerank = saved[base], saved[rank]
-    exclude = {"name", "category_rerank"}
+    combined = rerank.experiments
+    if combined:
+        exclude = {"name", "category_intelligence", "category_definitions", "rerank_history"}
+        matched = (
+            base == config.settings.reference
+            and not ordinary.experiments
+            and (rerank.category_intelligence, rerank.rerank_history) == _COMBINED_RECIPE
+            and ordinary.rung == "embedding_head"
+            and ordinary.params.get("head", "logreg") == "logreg"
+        )
+        message = "The selected entries are not the reference and the combined category recipe."
+    else:
+        exclude = {"name", "category_rerank"}
+        matched = rerank.category_rerank == _RERANK_RECIPE
+        message = "The selected entries are not a matched base and category rerank."
     _require(
-        ordinary.category_rerank is None
+        matched
+        and ordinary.category_rerank is None
         and ordinary.fallback_confidence is None
-        and rerank.category_rerank == "top5_neighbour_logit_v1"
         and ordinary.lookup_first
         and ordinary.blend is None
         and ordinary.model_dump(exclude=exclude) == rerank.model_dump(exclude=exclude),
-        "The selected entries are not a matched base and category rerank.",
+        message,
     )
-    return _Pair(by_name[base], by_name[rank], rerank.params)
+    return _Pair(by_name[base], by_name[rank], rerank.params, combined)
 
 
 def _context(inputs: Mapping[str, JsonValue], spec: TaskSpec, day: str) -> dict[str, str | int]:
@@ -425,12 +453,21 @@ def _windows(
     windows: list[tuple[str, DiagnosticInputs]] = []
     for window in plan.windows:
         test = {key: visible[key] for key in window.test_ids}
-        evaluation = aligned_window(test, base[window.month], rank[window.month], categories)
+        evaluation = aligned_window(
+            test, base[window.month], rank[window.month], categories, combined=pair.combined
+        )
+        _require(
+            not pair.combined
+            or len({row.get("threshold") for row in rank[window.month].values()}) == 1,
+            "A window has inconsistent saved thresholds.",
+        )
         history = tuple(visible[key] for key in window.train_ids)
         fit = _fit_counts(rank[window.month])
         windows.append((window.month, DiagnosticInputs(history, evaluation, rerank_fit=fit)))
     _check_report_counts(windows, base, pair.base, reranked=False)
     _check_report_counts(windows, rank, pair.rank, reranked=True)
+    if pair.combined:  # rerank.json leaves these entries out
+        return [window for _, window in windows]
     saved = _TABLE.validate_json(_safe_path(folder / "rerank.json", project.root).read_bytes())
     selected_rows_rank = [row for part in rank.values() for row in part.values()]
     produced = rerank_counts(selected_rows_rank)
@@ -453,7 +490,7 @@ def _windows(
 
 def _read(
     project: Project, run: str, base: str, rank: str, seed: int
-) -> tuple[list[DiagnosticInputs], TrainingParams]:
+) -> tuple[list[DiagnosticInputs], TrainingParams, bool]:
     _require(re.fullmatch(r"run_[0-9a-f]{16}", run) is not None, "The replay ID is invalid.")
     directory = project.paths().run_dir(run)
     for filename in ("config.json", "record.json"):
@@ -507,7 +544,7 @@ def _read(
             if key in TrainingParams.model_fields
         }
     )
-    return _windows(project, config, spec, report, pair), params
+    return _windows(project, config, spec, report, pair), params, pair.combined
 
 
 def _prediction_fields(
@@ -644,7 +681,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             "The scorer hash must be a SHA-256 digest or unknown.",
         )
         project = Project.open_visible(args.project)
-        windows, params = _read(project, args.run, args.original, args.reranked, args.seed)
+        windows, params, combined = _read(
+            project, args.run, args.original, args.reranked, args.seed
+        )
+        _require(
+            not combined or args.encoder is None,
+            "The category evidence replay takes no encoder.",
+        )
         total = sum(len(window.evaluation) for window in windows)
         model = sum(row.model_routed for window in windows for row in window.evaluation)
         _require(
@@ -674,13 +717,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     for window in windows
                 ]
+        sections = (
+            {
+                "windows": len(windows),
+                "evaluation_rows": total,
+                **deferred_report(windows, min_group=args.min_group),
+            }
+            if combined
+            else _aggregate(windows, minimum=args.min_group)
+        )
         result = {
             "schema_version": 1,
-            "evidence": "descriptive_monthly_replay",
+            "evidence": "exploratory_deferred_replay" if combined else "descriptive_monthly_replay",
             "isolation_tier": args.isolation_tier,
             "scorer_code_hash": args.scorer_hash,
             "min_group": args.min_group,
-            **_aggregate(windows, minimum=args.min_group),
+            **sections,
         }
         payload = json.dumps(result, sort_keys=True, allow_nan=False)
     except ReplayError as err:

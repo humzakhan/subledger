@@ -31,6 +31,7 @@ class EvaluationRow:
     reranked_filed: bool = False
     shortlist_hit: bool | None = None
     rerank_fitted: bool = False
+    reranked_threshold: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

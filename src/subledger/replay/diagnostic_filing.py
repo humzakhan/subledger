@@ -1,6 +1,6 @@
 """Descriptive replay filing curves with joint disclosure control across arms."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from math import sqrt
@@ -10,6 +10,7 @@ from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow
 
 type Arm = Literal["original", "reranked"]
 type RowSet = frozenset[str]
+type Admit = Callable[..., bool]  # a further disclosure check of row sets
 _COVERAGE_TARGETS = (600, 700, 800, 900, 950, 990, 996)
 _ACCURACY_TARGETS = (985, 990, 995, 996)
 _FIRST_WINDOWS = 5
@@ -39,9 +40,10 @@ class _Filing:
 class _Publication:
     """The cumulative partition induced by filed, correct and cohort totals."""
 
-    def __init__(self, universe: RowSet, minimum: int) -> None:
+    def __init__(self, universe: RowSet, minimum: int, also: Admit | None = None) -> None:
         self.parts = (universe,)
         self.minimum = minimum
+        self.also = also
 
     def admit(self, *groups: RowSet) -> bool:
         """Keep a new release only if every nonempty membership atom remains large."""
@@ -52,6 +54,8 @@ class _Publication:
             )
             if any(len(piece) < self.minimum for piece in parts):
                 return False
+        if self.also is not None and not self.also(*groups):
+            return False
         self.parts = parts
         return True
 
@@ -187,11 +191,16 @@ def _targets(
 
 
 def coverage(
-    windows: Sequence[DiagnosticInputs], *, min_group: int, include_reranked: bool = True
+    windows: Sequence[DiagnosticInputs],
+    *,
+    min_group: int,
+    include_reranked: bool = True,
+    targets: bool = True,
+    admit: Admit | None = None,
 ) -> dict[str, object]:
     """Release original filing first, then secondary points when jointly publishable."""
     rows = [row for window in windows for row in window.evaluation]
-    publication = _Publication(frozenset(row.row_id for row in rows), min_group)
+    publication = _Publication(frozenset(row.row_id for row in rows), min_group, admit)
     report: dict[str, object] = {
         "tuning_scores": "unavailable",
         "curve_kind": "descriptive_test_scores",
@@ -200,11 +209,11 @@ def coverage(
     arms: tuple[Arm, ...] = ("original", "reranked") if include_reranked else ("original",)
     for arm in arms:
         recorded = _recorded(rows, arm, publication)
-        targets = _targets(windows, arm, publication)
+        cutoffs = {"targets": _targets(windows, arm, publication)} if targets else {}
         scored = _scored(rows, arm)
         report[arm] = {
             "recorded": recorded,
-            "targets": targets,
+            **cutoffs,
             "curve": None
             if scored is None
             else [
