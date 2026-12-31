@@ -217,11 +217,17 @@ def test_req_016_37_anonymous_confusions_and_overlaps() -> None:
         )
         for i in range(50)
     )
-    aggregates = _aggregate((DiagnosticInputs((), routed),), minimum=5)
+    past = (HistoryRow("historical", "synthetic", 0),)
+    aggregates = _aggregate((DiagnosticInputs(past, routed),), minimum=5)
     assert aggregates["evaluation_rows"] == 50
     assert aggregates["confusion_model_routed"] is None
     assert aggregates["merchant"] is None
     assert aggregates["potential_fix_overlap_model_routed"] is None
+    assert aggregates["merchant_pooled"]["exact"]["rescues_original"] == 11
+    pooled_signals = aggregates["potential_fix_overlap_pooled"]["signal_counts"]
+    assert pooled_signals["exact_rescue_original"] == 11
+    assert "rerank_rescue_original" not in pooled_signals
+    assert aggregates["rerank"] is None
     assert aggregates["filing_all"]["original"]["recorded"]["n_errors"] == 11
 
     # Ten original errors and eleven reranked errors imply a single regression

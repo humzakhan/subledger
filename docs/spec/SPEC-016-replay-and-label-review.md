@@ -215,8 +215,10 @@ lower anonymous category index.
 Pool diagnostics across windows before publication. Suppress cohorts smaller than five and
 complementary counts where totals reveal small groups. Withhold route-specific results if
 the counts of rows or prediction outcomes in the route partition disclose a small group
-alongside pooled filing. Publish category confusion for the model route when available
-and for the pooled population otherwise. Publish filing for the pooled population.
+alongside pooled filing. Publish category confusion, merchant probes and potential-fix
+intersections for the model route when available and under explicitly pooled fields
+otherwise. The pooled fallback uses all eligible rows, without any routing totals or
+model-only rerank masks. Publish filing for the pooled population.
 If any paired rerank correctness cell is small, withhold
 reranked prediction margins across the report, including groups, rates, filing and overlap
 signals. Keep original-arm analysis and aggregate fit availability. A rate needs a
@@ -237,7 +239,7 @@ hash provenance. This is descriptive replay evidence.
   context availability and associations. The neighbour map joins test IDs to earlier
   train IDs of the same window.
 - Merchant diagnostics compare exact, normalized and fixed fuzzy matching. Count support,
-  collisions, ambiguous matches and replacements on model-routed rows.
+  collisions, ambiguous matches and replacements in the published cohort.
 - Count anonymous category confusions and how much error the leading disclosed pairs explain.
   Count potential-fix intersections using in-memory masks only. State the reference arm.
 - Report rerank fit fallback by window count, pooled fit-example exposures by outcome,

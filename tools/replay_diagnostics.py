@@ -39,7 +39,6 @@ from subledger.replay.diagnostic_types import (
     HistoryRow,
     RerankFitCounts,
     is_publishable,
-    safe_count,
 )
 from subledger.replay.diagnostics import confusion, overlap, rerank_summary
 from subledger.replay.errors import ReplayError
@@ -556,18 +555,19 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
         ]
     else:
         source = windows
-    merchants = merchant_diagnostics(source, min_group=minimum) if routes else None
+    merchants = merchant_diagnostics(source, min_group=minimum)
     labels = label_diagnostics(source, min_group=minimum)
     neighbours = neighbour_diagnostics(source, min_group=minimum)
-    masks = {**labels.masks, **neighbours.masks, **rerank_masks}
-    if merchants is not None:
-        masks.update(merchants.masks)
+    masks = {**labels.masks, **neighbours.masks, **merchants.masks}
+    if routes:
+        masks.update(rerank_masks)
     if not paired:
         masks = {key: value for key, value in masks.items() if not key.endswith("_reranked")}
     model = tuple(row for row in evaluation if row.model_routed)
+    scope = model if routes else evaluation
     confusion_report = {
         key: value
-        for key, value in confusion(model if routes else evaluation, min_group=minimum).items()
+        for key, value in confusion(scope, min_group=minimum).items()
         if paired or key == "original"
     }
     fits = [window.rerank_fit for window in windows if window.rerank_fit is not None]
@@ -577,6 +577,8 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
         "outside_shortlist": sum(fit.outside for fit in fits),
     }
     safe_fit_outcomes = all(is_publishable(n, minimum) for n in fit_outcomes.values())
+    merchant_report = _prediction_fields(merchants.aggregates, paired=paired, routes=routes)
+    overlap_report = overlap(frozenset(row.row_id for row in scope), masks, min_group=minimum)
     return {
         "windows": len(windows),
         "evaluation_rows": len(evaluation),
@@ -585,11 +587,8 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
             "fitted_windows": sum(fit.status == "fitted" for fit in fits),
             "fit_example_exposures": fit_outcomes if safe_fit_outcomes else None,
         },
-        "merchant": (
-            _prediction_fields(merchants.aggregates, paired=paired, routes=routes)
-            if merchants is not None
-            else None
-        ),
+        "merchant": merchant_report if routes else None,
+        "merchant_pooled": merchant_report if not routes else None,
         "label_and_training_support": _prediction_fields(
             labels.aggregates,
             paired=paired,
@@ -602,14 +601,9 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
         ),
         "confusion_model_routed": confusion_report if routes else None,
         "confusion_pooled": confusion_report if not routes else None,
-        "potential_fix_overlap_model_routed": (
-            overlap(frozenset(row.row_id for row in model), masks, min_group=minimum)
-            if routes
-            else None
-        ),
-        "rerank": rerank
-        if routes
-        else {"model_routed": safe_count(len(model), len(evaluation), minimum)},
+        "potential_fix_overlap_model_routed": overlap_report if routes else None,
+        "potential_fix_overlap_pooled": overlap_report if not routes else None,
+        "rerank": rerank if routes else None,
         "paired_prediction_margins": "available" if paired else "suppressed",
         "filing_all": coverage(windows, min_group=minimum, include_reranked=paired),
     }
