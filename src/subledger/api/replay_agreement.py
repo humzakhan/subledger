@@ -287,7 +287,7 @@ def _agreement_entry(  # noqa: PLR0913 - one entry of the aggregate
         complete = bool(months) and all(
             {str(row["month"]) for row in part} == set(months) for part in seeds.values()
         )
-        statuses = {
+        statuses: set[CapStatus] = {
             lookup_cap_status(
                 [
                     (row["route"] == "lookup", row["label"] == truths[str(row["row_id"])])
