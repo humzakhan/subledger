@@ -327,6 +327,11 @@ def _check_experiment_sidecars(folder: Path) -> None:
     replay._write_predictions(folder, [experiment], [row])
     assert not rank_file.exists()
     assert not confidence_file.exists()
+    stale = (rank_file, confidence_file, folder / "experiment.json")
+    for path in stale:
+        path.write_text('{"corrected": 6}', encoding="utf-8")
+    replay._clear_experiment_aggregates(folder)
+    assert not any(path.exists() for path in stale)
 
 
 def _check_suppressed_complement() -> None:
@@ -345,6 +350,30 @@ def _check_suppressed_complement() -> None:
     ]
     (arm,) = compare_experiment(
         windows, labels, ("ordinary", "other"), {2: PredictionPair(original, variant)}
+    )["comparisons"]
+    assert arm["corrected"] is arm["regressed"] is None
+    assert arm["unseen_corrected"] is arm["unseen_regressed"] is None
+    assert arm["removed_confusions"] == arm["introduced_confusions"] == []
+
+
+def _check_monthly_complements() -> None:
+    windows: list[Window] = []
+    labels = {"past": "ordinary"}
+    before: list[dict[str, object]] = []
+    after: list[dict[str, object]] = []
+    for month, right_after in (("2022-04", 11), ("2022-05", 15), ("2022-06", 5)):
+        ids = tuple(f"synthetic-{month}-{i}" for i in range(20))
+        windows.append(Window(month=month, train_ids=("past",), tune_ids=(), test_ids=ids))
+        labels.update(dict.fromkeys(ids, "ordinary"))
+        for i, row_id in enumerate(ids):
+            row = {"month": month, "row_id": row_id, "seed": 1337}
+            before.append(row | {"label": "ordinary" if i < 10 else "other"})
+            after.append(row | {"label": "ordinary" if i < right_after else "other"})
+
+    # Exact monthly correct-count changes are +1, +5, -5. Releasing six pooled
+    # corrections and five pooled regressions exposes the singleton in April.
+    (arm,) = compare_experiment(
+        windows, labels, ("ordinary", "other"), {2: PredictionPair(before, after)}
     )["comparisons"]
     assert arm["corrected"] is arm["regressed"] is None
     assert arm["unseen_corrected"] is arm["unseen_regressed"] is None
@@ -381,3 +410,4 @@ def test_req_016_42_pooled_confusions_and_unseen(tmp_path: Path) -> None:
     assert arm["removed_confusions"] == []
     _check_experiment_sidecars(tmp_path)
     _check_suppressed_complement()
+    _check_monthly_complements()

@@ -13,10 +13,13 @@ __all__ = ["PredictionPair", "compare_experiment"]
 _MIN_GROUP = 5
 type _Key = tuple[str, str]  # month, row ID
 type _Predictions = Sequence[Mapping[str, object]]
+type _Partition = tuple[frozenset[_Key], ...]
 
 
 @dataclass(frozen=True, slots=True)
 class PredictionPair:
+    """Predictions of two entries at the same seed."""
+
     original: _Predictions
     variant: _Predictions
 
@@ -47,13 +50,10 @@ class _Report(TypedDict):
 class _Disclosure:
     """Keep positive published intersections and remainders at the minimum size."""
 
-    def __init__(self, keys: set[_Key], correctness: set[frozenset[_Key]]) -> None:
-        # The replay already reports each arm's pooled correct and incorrect totals.
-        # Check each such margin as well as intersections with previously published counts.
-        self._partitions = [
-            [keys],
-            *([set(right), keys - right] for right in sorted(correctness, key=sorted)),
-        ]
+    def __init__(self, keys: set[_Key], margins: Sequence[_Partition]) -> None:
+        # Each arm has exact correct and incorrect totals per month at its seed.
+        # Refine those known groups with every release, as well as the pooled population.
+        self._partitions = [[keys], *([set(group) for group in partition] for partition in margins)]
 
     def count(self, keys: set[_Key]) -> int | None:
         if not is_publishable(len(keys), _MIN_GROUP):
@@ -159,6 +159,13 @@ def _compare(  # noqa: PLR0913, PLR0917 - compare and disclose one matched pair
     }
 
 
+def _monthly_correctness(truths: Mapping[_Key, int], predictions: Mapping[_Key, int]) -> _Partition:
+    groups: defaultdict[tuple[str, bool], set[_Key]] = defaultdict(set)
+    for key, truth in truths.items():
+        groups[key[0], predictions[key] == truth].add(key)
+    return tuple(frozenset(group) for _, group in sorted(groups.items()))
+
+
 def compare_experiment(
     windows: Sequence[Window],
     labels: Mapping[str, str],
@@ -185,12 +192,10 @@ def compare_experiment(
         after = _aligned(pair.variant, expected, codes)
         if before is not None and after is not None:
             aligned.append((index, before, after))
-    correctness = {
-        frozenset(key for key, code in arm.items() if code == truths[key])
-        for _, before, after in aligned
-        for arm in (before, after)
-    }
-    disclosure = _Disclosure(expected, correctness)
+    margins = dict.fromkeys(
+        _monthly_correctness(truths, arm) for _, before, after in aligned for arm in (before, after)
+    )
+    disclosure = _Disclosure(expected, tuple(margins))
     unseen_rows = disclosure.count(unseen)
     support = Counter(truths[key] for key in unseen)
     unseen_categories = (
@@ -198,10 +203,12 @@ def compare_experiment(
         if unseen_rows is not None and all(n >= _MIN_GROUP for n in support.values())
         else None
     )
-    # Each pair's correctness margins are already in the ordinary report. A small
-    # cell would be recoverable from another cell, including a confusion breakdown.
+    # A rare monthly cell can be inferred from pooled transitions and the
+    # ordinary report's exact monthly correctness margins at the matched seed.
     paired_outcomes = [
-        Counter((before[key] == truth, after[key] == truth) for key, truth in truths.items())
+        Counter(
+            (key[0], before[key] == truth, after[key] == truth) for key, truth in truths.items()
+        )
         for _, before, after in aligned
     ]
     safe_changes = all(

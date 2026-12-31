@@ -749,7 +749,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     folder = record.run_dir / "replay"
     (folder / "windows").mkdir(parents=True, exist_ok=True)
     if any(candidate.entry.experiments for candidate in candidates):
-        _clear_legacy_sidecars(folder)
+        _clear_experiment_aggregates(folder)
 
     entries: list[ReplayEntry] = []
     failures: list[ReplayFailure] = []
@@ -844,9 +844,9 @@ def _write_predictions(
         (folder / "rerank.json").unlink(missing_ok=True)
 
 
-def _clear_legacy_sidecars(folder: Path) -> None:
-    """Remove derived sidecars from older experiment runs before resuming their windows."""
-    for name in ("confidence.json", "rerank.json"):
+def _clear_experiment_aggregates(folder: Path) -> None:
+    """Discard previous aggregate exports before recomputing the experiment."""
+    for name in ("confidence.json", "rerank.json", "experiment.json"):
         (folder / name).unlink(missing_ok=True)
 
 
