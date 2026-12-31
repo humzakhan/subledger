@@ -2,8 +2,8 @@
 
 import re
 import unicodedata
-from collections import defaultdict
-from collections.abc import Sequence
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
 from difflib import SequenceMatcher
 from typing import Literal
 
@@ -74,13 +74,23 @@ class _Outcomes:
                 change = "rescue" if correct else "regression"
                 self.masks[f"{change}_{arm}"].add(row.row_id)
 
-    def publish(self, minimum: int) -> dict[str, int | None]:
+    def publish(self, minimum: int, margins: Mapping[str, int]) -> dict[str, int | None]:
         total = sum(self.counts.values())
         supported = total - self.counts["unsupported"]
         proposed = self.counts["correct"] + self.counts["wrong"]
         # Publish individual partition cells together so their complements cannot expose a
         # suppressed cell. Support has its own binary denominator.
         safe_partition = all(is_publishable(count, minimum) for count in self.counts.values())
+        replacements: dict[str, int | None] = {}
+        for name, ids in self.masks.items():
+            change, arm = name.split("_", 1)
+            cohort = "correct" if change == "rescue" else "wrong"
+            numerator = len(ids)
+            replacements[f"{change}s_{arm}"] = (
+                safe_count(numerator, self.counts[cohort], minimum)
+                if safe_partition and safe_count(numerator, margins[name], minimum) is not None
+                else None
+            )
         return {
             "supported": safe_count(supported, total, minimum),
             "collisions": safe_count(self.collisions, supported, minimum),
@@ -88,16 +98,7 @@ class _Outcomes:
             "proposed": proposed if safe_partition else None,
             "correct": self.counts["correct"] if safe_partition else None,
             "wrong": self.counts["wrong"] if safe_partition else None,
-            **{
-                f"{change}s_{arm}": safe_count(len(self.masks[f"{change}_{arm}"]), count, minimum)
-                if safe_partition
-                else None
-                for change, count in (
-                    ("rescue", self.counts["correct"]),
-                    ("regression", self.counts["wrong"]),
-                )
-                for arm in ("original", "reranked")
-            },
+            **replacements,
         }
 
 
@@ -106,6 +107,7 @@ def merchant_diagnostics(
 ) -> DiagnosticSection:
     """Compare the three historical probes on all model-routed rows."""
     outcomes = {mode: _Outcomes() for mode in _MODES}
+    margins: Counter[str] = Counter()
     for window in windows:
         exact: defaultdict[str, set[int]] = defaultdict(set)
         normalized: defaultdict[str, dict[str, set[int]]] = defaultdict(dict)
@@ -121,6 +123,9 @@ def merchant_diagnostics(
         for row in window.evaluation:
             if not row.model_routed:
                 continue
+            for arm, category in (("original", row.original), ("reranked", row.reranked)):
+                change = "regression" if category == row.reference else "rescue"
+                margins[f"{change}_{arm}"] += 1
             raw = row.merchant or row.text
             key = _normalized(raw)
             exact_labels = exact.get(raw)
@@ -131,7 +136,7 @@ def merchant_diagnostics(
             match, near_tie = matched_fuzzy[key]
             outcomes["fuzzy"].add(row, normalized.get(match, {}), near_tie=near_tie)
     return DiagnosticSection(
-        {mode: outcome.publish(min_group) for mode, outcome in outcomes.items()},
+        {mode: outcome.publish(min_group, margins) for mode, outcome in outcomes.items()},
         {
             f"{mode}_{name}": frozenset(ids)
             for mode, outcome in outcomes.items()

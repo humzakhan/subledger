@@ -52,7 +52,11 @@ def confusion(rows: Sequence[EvaluationRow], *, min_group: int) -> dict[str, dic
 
 
 def overlap(
-    universe: frozenset[str], masks: Mapping[str, frozenset[str]], *, min_group: int
+    universe: frozenset[str],
+    masks: Mapping[str, frozenset[str]],
+    *,
+    min_group: int,
+    margins: Sequence[frozenset[str]] = (),
 ) -> dict[str, object]:
     """Withhold summaries that distinguish any row in a tiny joint membership group."""
     groups: Counter[tuple[str, ...]] = Counter(
@@ -65,8 +69,12 @@ def overlap(
         # summaries can reconstruct it. Restrict each side to whole publishable atoms.
         if any(required.issubset(signature) for signature in small):
             return None
-        count = sum(size for signature, size in groups.items() if required.issubset(signature))
-        return safe_count(count, len(universe), min_group)
+        selected = universe.intersection(*(masks[name] for name in required))
+        if any(
+            safe_count(len(selected & group), len(group), min_group) is None for group in margins
+        ):
+            return None
+        return safe_count(len(selected), len(universe), min_group)
 
     def intersection(first: str, second: str) -> int | None:
         left, right = masks[first] & universe, masks[second] & universe

@@ -242,6 +242,8 @@ hash provenance. This is descriptive replay evidence.
   collisions, ambiguous matches and replacements in the published cohort.
 - Count anonymous category confusions and how much error the leading disclosed pairs explain.
   Count potential-fix intersections using in-memory masks only. State the reference arm.
+  A replacement count or intersection must also leave a publishable complement within
+  the disclosed correct and incorrect cohorts.
 - Report rerank fit fallback by window count, pooled fit-example exposures by outcome,
   corrections among all and shortlist-reachable original errors,
   and regressions among originally correct rows. Report recorded filing and tie-preserving

@@ -578,7 +578,13 @@ def _aggregate(windows: Sequence[DiagnosticInputs], *, minimum: int) -> dict[str
     }
     safe_fit_outcomes = all(is_publishable(n, minimum) for n in fit_outcomes.values())
     merchant_report = _prediction_fields(merchants.aggregates, paired=paired, routes=routes)
-    overlap_report = overlap(frozenset(row.row_id for row in scope), masks, min_group=minimum)
+    scope_ids = frozenset(row.row_id for row in scope)
+    original_right = frozenset(row.row_id for row in scope if row.original == row.reference)
+    margins = [original_right, scope_ids - original_right]
+    if paired:
+        reranked_right = frozenset(row.row_id for row in scope if row.reranked == row.reference)
+        margins.extend((reranked_right, scope_ids - reranked_right))
+    overlap_report = overlap(scope_ids, masks, min_group=minimum, margins=margins)
     return {
         "windows": len(windows),
         "evaluation_rows": len(evaluation),

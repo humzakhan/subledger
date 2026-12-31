@@ -254,6 +254,18 @@ def test_req_016_37_anonymous_confusions_and_overlaps() -> None:
     assert hidden["filing_all"]["original"]["recorded"]["n_errors"] == 10
     assert "reranked" not in json.dumps(hidden)
 
+    # The observed rescues would disclose a lone remaining original error
+    # if their count could be subtracted from the confusion margin.
+    model_only = tuple(
+        replace(row, text="unseen" if i >= 9 else "synthetic", reranked=row.original)
+        for i, row in enumerate(changed)
+    )
+    guarded = _aggregate((DiagnosticInputs(past, model_only),), minimum=5)
+    assert guarded["confusion_model_routed"]["original"]["errors"] == 10
+    assert guarded["merchant"]["exact"]["rescues_original"] is None
+    guarded_signals = guarded["potential_fix_overlap_model_routed"]["signal_counts"]
+    assert guarded_signals["exact_rescue_original"] is None
+
 
 def test_req_016_38_filing_ties_and_uncertainty() -> None:
     """Equal scores enter as a block and the saved decisions remain distinct."""
