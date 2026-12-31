@@ -101,6 +101,7 @@ WARNING_CODES: Final[frozenset[str]] = frozenset(
         "improve_check_failed",
         "plugin_blocks",
         "plugin_skipped",
+        "head_not_kept",
     }
 )
 

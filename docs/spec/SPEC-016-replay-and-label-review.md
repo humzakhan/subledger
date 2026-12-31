@@ -467,7 +467,8 @@ companion label, and its confidence meets `threshold`.
 `replay/agreement.json` holds the isolation tier and scorer code hash and, for each
 agreement entry name, these fields, without any count:
 
-- `reference_match`: every test row has the reference's label and, within `1e-6`, its
+- `reference_match`: every configured seed of the entry has every test month of the replay,
+  and every test row has the reference's label and, within `1e-6`, its
   confidence, and every lookup answer is filed as in the reference. A local accelerator may
   break this. Then the arms differ by more than the gate.
 - `selection` and `confirmation`: the lookup-route cap on the choose months and on the
@@ -476,7 +477,9 @@ agreement entry name, these fields, without any count:
   label is right, the value is `feasible` when `E <= limit * (L + C)` and `infeasible`
   otherwise. The route is the recorded one. A confidence of 1.0 does not mean a lookup answer.
 
-Each seed is judged alone, and seeds that differ give `unavailable`.
+Each configured seed of the entry is judged alone, and seeds that differ give `unavailable`.
+So does a configured seed that lacks a month of the split, also one with no finished window at
+all. The other seeds never stand in for it.
 The value is also `unavailable` without `lookup_first`; when a month is missing; when any of `E`,
 `L - E`, `C` or the other model rows is from 1 to 4; when the choice rule has too few months
 or an incomplete reference; and, for `confirmation`, unless the rule chose this entry. The
@@ -490,6 +493,10 @@ window takes the next suffix `.2`, `.3`. The flag is not a setting and is not in
 and a window finished before a resume gets no head. A head stays in the project, holds tune row
 IDs and predicted labels, and nothing serves it. The lookup table and the encoder weights are
 not kept.
+
+A head that cannot be copied or renamed does not fail its window. It changes no prediction,
+count or report. `replay run` then returns the warning `head_not_kept` with the entry number
+and month and no error text. A resume does not try again, because the window is finished.
 
 ## 2 Requirements
 
@@ -537,8 +544,8 @@ not kept.
 - **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with all public and earlier releases, of every entry, as section 1.13 says, and MUST hold no row ID, label, category name or text.
 - **REQ-016-50** `[M3 · S-M3-28]` The monthly replay MUST accept `agreement: top1_v1` with a companion only as section 1.14 says, MUST refuse it elsewhere before training, and MUST keep the settings hash, config and resume of entries that do not set it.
 - **REQ-016-51** `[M3 · S-M3-28]` An agreement entry MUST keep the ordinary labels, confidences and lookup filing, MUST NOT file a model row whose companion top label differs, and MUST choose its model threshold with the existing rule on eligible outer tune rows only, as section 1.14 says.
-- **REQ-016-52** `[M3 · S-M3-28]` An agreement replay MUST report the lookup-route cap of section 1.14 for the selection and confirmation months from recorded routes, without counts, and MUST say `unavailable` in every case that section 1.14 names.
-- **REQ-016-53** `[M3 · S-M3-28]` `replay run` MUST keep fitted window heads only with `--keep-heads`, inside the run folder, without overwriting, and the flag MUST change no config, prediction or count.
+- **REQ-016-52** `[M3 · S-M3-28]` An agreement replay MUST report the lookup-route cap of section 1.14 for the selection and confirmation months from recorded routes, without counts, over every configured seed, and MUST say `unavailable` in every case that section 1.14 names.
+- **REQ-016-53** `[M3 · S-M3-28]` `replay run` MUST keep fitted window heads only with `--keep-heads`, inside the run folder, without overwriting, the flag MUST change no config, prediction or count, also when a head cannot be kept, and a head that is not kept MUST be reported as a warning.
 
 ## 3 Acceptance
 

@@ -29,8 +29,8 @@ from subledger.api.context import bound_controls, load_task, open_project, run_o
 from subledger.api.replay_agreement import (
     AGREEMENT_COLUMNS,
     AgreementPrediction,
+    HeadStore,
     agreement_summary,
-    keep_heads,
     predict_agreement_window,
     require_linear_heads,
     require_references,
@@ -602,7 +602,7 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     rows: dict[str, _Row],
     candidate: _Candidate,
     window: Window,
-    heads: Path | None,
+    heads: HeadStore | None,
 ) -> list[dict[str, object]]:
     """Train on one window, predict its test month, then delete its files."""
     ready = candidate.ready
@@ -661,8 +661,7 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
         )
         _release_model()
         if heads is not None:
-            target = heads / f"e{candidate.index}-{window.month}"
-            keep_heads(artifacts, candidate.head_folders, target)
+            heads.keep(artifacts, candidate.head_folders, candidate.index, window.month)
     finally:
         for folder in (work, artifacts):
             shutil.rmtree(folder, ignore_errors=True)
@@ -692,7 +691,7 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
     rows: dict[str, _Row],
     candidate: _Candidate,
     windows: Sequence[Window],
-    heads: Path | None,
+    heads: HeadStore | None,
 ) -> tuple[list[dict[str, object]], ReplayFailure | None]:
     """Every window of one entry. It stops at the first one that fails and keeps the earlier."""
     stored: list[dict[str, object]] = []
@@ -822,6 +821,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     entries: list[ReplayEntry] = []
     failures: list[ReplayFailure] = []
     predictions: list[dict[str, object]] = []
+    heads = HeadStore(folder / "heads") if request.keep_heads else None
     for candidate in candidates:
         stored, failure = _run_candidate(
             project,
@@ -830,7 +830,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
             rows,
             candidate,
             plan.windows,
-            folder / "heads" if request.keep_heads else None,
+            heads,
         )
         predictions.extend(stored)
         if failure is not None:
@@ -894,7 +894,8 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         choice,
     )
     atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
-    return OpResult[BaseModel](data=report, run_id=record.run_id)
+    warnings = [] if heads is None else heads.warnings()
+    return OpResult[BaseModel](data=report, warnings=warnings, run_id=record.run_id)
 
 
 def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay

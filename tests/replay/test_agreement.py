@@ -13,11 +13,14 @@ from typing import Any
 import pytest
 
 from subledger.api import replay_agreement
+from subledger.api.batch import MemberEntry, RunEntry
+from subledger.api.replay_agreement import agreement_summary
 from subledger.backends.lookup_first import lookup_first_dev
 from subledger.backends.predictions import read_dev_predictions
 from subledger.backends.threshold import select_threshold
 from subledger.core.ids import canonical_json, sha256_bytes
 from subledger.core.types import JsonValue
+from subledger.replay import Choice
 from subledger.replay.agreement import lookup_cap_status
 from subledger.storage.parquet import read_parquet
 from subledger.storage.project import Project
@@ -32,6 +35,7 @@ _COMPANION = (
     "    params: {char_ngram_min: 3, char_ngram_max: 5, c_milli: 4000}\n"
 )
 _AGREE = "- name: agree\n  lookup_first: true\n" + _COMPANION
+_MEMBER = MemberEntry(rung="tfidf_logreg")
 
 
 def _write(project: LockedProject, *entries: str) -> None:
@@ -212,6 +216,8 @@ def test_req_016_52_lookup_cap_status(agreement_project: LockedProject) -> None:
     if report["choice"]["chosen"] != "agree":
         assert entry["confirmation"] == "unavailable"
 
+    _check_every_seed_counts()
+
     _write(agreement_project, _PLAIN.replace("true", "false"), _AGREE.replace("true", "false"))
     bare = _replay(agreement_project)
     saved = json.loads(
@@ -221,7 +227,9 @@ def test_req_016_52_lookup_cap_status(agreement_project: LockedProject) -> None:
     assert saved["entries"][0]["confirmation"] == "unavailable"
 
 
-def test_req_016_53_kept_heads(agreement_project: LockedProject) -> None:
+def test_req_016_53_kept_heads(
+    agreement_project: LockedProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Keep fitted heads only on request, never overwrite, and change nothing else."""
     project = agreement_project
     plain = _replay(project)
@@ -244,4 +252,79 @@ def test_req_016_53_kept_heads(agreement_project: LockedProject) -> None:
     _replay(project, "--keep-heads", "--resume", kept["run_id"])
     assert marker.read_text(encoding="utf-8") == "first copy"
     assert (folder / "heads" / f"e2-{month}.2" / "companion").is_dir()
-    shutil.rmtree(folder / "heads")
+
+    _check_lost_heads(project, plain, monkeypatch)
+
+
+def _check_every_seed_counts() -> None:
+    """A configured seed that lost a month, or every month, withholds the cap and the match."""
+    months = ("2025-01", "2025-02")
+    rows: list[dict[str, object]] = [
+        {
+            "entry": entry, "seed": seed, "month": month, "row_id": f"{month}-{i}",
+            "label": "alpha", "confidence": "1.0", "filed": 1, "route": "lookup",
+        }
+        for entry in ("reference", "agree")
+        for seed in (1, 2)
+        for month in months
+        for i in range(6)
+    ]  # fmt: skip
+    truths = {str(row["row_id"]): "alpha" for row in rows}
+    challengers = [
+        ("agree", RunEntry(seed=seed, lookup_first=True, agreement="top1_v1", companion=_MEMBER))
+        for seed in (1, 2)
+    ]
+    choice = Choice(
+        reason="winner",
+        chosen="agree",
+        choose_months=months[:1],
+        confirm_months=months[1:],
+        verdicts=(),
+    )
+
+    def summary(found: list[dict[str, object]]) -> tuple[object, object, object]:
+        (entry,) = agreement_summary(
+            challengers, found, truths, Fraction(1, 10), "reference", choice
+        )
+        return entry["selection"], entry["confirmation"], entry["reference_match"]
+
+    assert summary(rows) == ("feasible", "feasible", True)
+    lost = [row for row in rows if row["seed"] == 1]  # seed 2 failed in its first window
+    assert summary(lost) == ("unavailable", "unavailable", False)
+    late = [row for row in rows if (row["seed"], row["month"]) != (2, months[1])]
+    assert summary(late) == ("feasible", "unavailable", False)
+
+
+def _check_lost_heads(
+    project: LockedProject, plain: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A head that cannot be copied or renamed is a warning, and no window or count changes."""
+    copytree, rename = shutil.copytree, Path.rename
+
+    def no_copy(source: Path, target: Path) -> Path:
+        if target.parent.name.startswith("e1-"):
+            raise OSError("private path text")
+        return copytree(source, target)
+
+    def no_rename(path: Path, target: Path) -> Path:
+        if path.name.startswith("e2-") and path.name.endswith(".partial"):
+            raise PermissionError("private path text")
+        return rename(path, target)
+
+    monkeypatch.setattr(shutil, "copytree", no_copy)
+    monkeypatch.setattr(Path, "rename", no_rename)
+    result = project.run(
+        "replay", "run", "--task", TASK, "--dataset", project.dataset_id,
+        "--file", str(project.root / "candidates.yaml"), "--windows", "3",
+        "--confirm-months", "1", "--keep-heads",
+    )  # fmt: skip
+    assert result.code == 0, result.stdout
+    assert "private path text" not in result.stdout
+    report = result.envelope["data"]
+    assert {**report, "run_id": plain["run_id"]} == plain
+    codes = [warning["code"] for warning in result.envelope["warnings"]]
+    assert codes == ["head_not_kept"] * 6  # two entries, three months
+    folder = _folder(project, report) / "replay"
+    assert list((folder / "heads").iterdir()) == []
+    expected = _folder(project, plain) / "replay" / "predictions.parquet"
+    assert read_parquet(folder / "predictions.parquet").rows == read_parquet(expected).rows

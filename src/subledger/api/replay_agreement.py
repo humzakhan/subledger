@@ -6,7 +6,7 @@ The two models are never joined. The label and confidence stay those of the entr
 import math
 import shutil
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -23,7 +23,7 @@ from subledger.backends.predictions import DEV_PREDICTIONS_FILE, read_dev_predic
 from subledger.backends.registry import load_predictor
 from subledger.backends.rows import read_rows
 from subledger.backends.threshold import decide, load_decision, select_threshold
-from subledger.core.errors import ErrorCode, SubledgerError
+from subledger.core.errors import ErrorCode, SubledgerError, WarningItem
 from subledger.core.types import JsonValue
 from subledger.replay import Choice
 from subledger.replay.agreement import CapStatus, lookup_cap_status
@@ -34,8 +34,8 @@ __all__ = [
     "AGREEMENT_COLUMNS",
     "COMPANION",
     "AgreementPrediction",
+    "HeadStore",
     "agreement_summary",
-    "keep_heads",
     "predict_agreement_window",
     "require_linear_heads",
     "require_references",
@@ -236,6 +236,8 @@ def agreement_summary(  # noqa: PLR0913, PLR0917 - the parts of one aggregate
                 [r for r in predictions if r["entry"] == reference and r["seed"] in seeds],
                 truths,
                 limit,
+                seeds=seeds,
+                months=(*choice.choose_months, *choice.confirm_months),
                 selection=choice.choose_months if opened and lookup_first else (),
                 confirmation=choice.confirm_months
                 if opened and lookup_first and choice.chosen == name
@@ -264,6 +266,8 @@ def _agreement_entry(  # noqa: PLR0913 - one entry of the aggregate
     truths: Mapping[str, str],
     limit: Fraction,
     *,
+    seeds: set[int],
+    months: Sequence[str],
     selection: Sequence[str],
     confirmation: Sequence[str],
 ) -> dict[str, object]:
@@ -278,44 +282,66 @@ def _agreement_entry(  # noqa: PLR0913 - one entry of the aggregate
     base = {key(row): row for row in reference}
     matched = bool(mine) and {key(row) for row in mine} == base.keys()
 
-    def cap(months: Sequence[str]) -> CapStatus:
+    def part(seed: int, wanted: Sequence[str]) -> list[Mapping[str, object]] | None:
+        """The rows of one configured seed, or None when one of the months has none."""
+        found = [row for row in mine if row["seed"] == seed and row["month"] in wanted]
+        return found if {str(row["month"]) for row in found} == set(wanted) else None
+
+    def cap(wanted: Sequence[str]) -> CapStatus:
         # Each seed is judged alone: pooled seeds would count one row more than once.
-        found = [row for row in mine if row["month"] in months]
-        seeds: dict[object, list[Mapping[str, object]]] = {}
-        for row in found:
-            seeds.setdefault(row["seed"], []).append(row)
-        complete = bool(months) and all(
-            {str(row["month"]) for row in part} == set(months) for part in seeds.values()
-        )
-        statuses: set[CapStatus] = {
-            lookup_cap_status(
-                [
-                    (row["route"] == "lookup", row["label"] == truths[str(row["row_id"])])
-                    for row in part
-                    if row["route"] == "model" or row["filed"]
-                ],
-                limit,
-            )
-            for part in seeds.values()
-        }
-        return statuses.pop() if complete and len(statuses) == 1 else "unavailable"
+        statuses: set[CapStatus] = set()
+        for seed in sorted(seeds):
+            rows = part(seed, wanted) if wanted else None
+            if rows is None:
+                return "unavailable"
+            decided = [
+                (row["route"] == "lookup", row["label"] == truths[str(row["row_id"])])
+                for row in rows
+                if row["route"] == "model" or row["filed"]
+            ]
+            statuses.add(lookup_cap_status(decided, limit))
+        return statuses.pop() if len(statuses) == 1 else "unavailable"
 
     return {
         "name": name,
-        "reference_match": matched and all(_matches(row, base[key(row)]) for row in mine),
+        "reference_match": matched
+        and all(part(seed, months) is not None for seed in seeds)
+        and all(_matches(row, base[key(row)]) for row in mine),
         "selection": cap(selection),
         "confirmation": cap(confirmation),
     }
 
 
-def keep_heads(artifacts: Path, folders: Sequence[str], target: Path) -> None:
-    """Copy the fitted heads of one window to `target`, or to the next free suffix of it."""
-    partial = target.with_name(f"{target.name}.partial")
-    shutil.rmtree(partial, ignore_errors=True)  # what a stopped copy left
-    for folder in folders:
-        shutil.copytree(artifacts / folder, partial / folder)
-    free, place = target, 1
-    while free.exists():
-        place += 1
-        free = target.with_name(f"{target.name}.{place}")
-    partial.rename(free)
+@dataclass(frozen=True, slots=True)
+class HeadStore:
+    """Where `--keep-heads` copies the fitted heads, and the windows that it could not keep."""
+
+    folder: Path
+    lost: list[tuple[int, str]] = field(default_factory=list[tuple[int, str]])
+
+    def keep(self, artifacts: Path, folders: Sequence[str], index: int, month: str) -> None:
+        """Copy the heads of one window to their folder, or to the next free suffix of it.
+
+        A head that cannot be kept is recorded and fails nothing (REQ-016-53).
+        """
+        target = self.folder / f"e{index}-{month}"
+        partial = target.with_name(f"{target.name}.partial")
+        try:
+            shutil.rmtree(partial, ignore_errors=True)  # what a stopped copy left
+            for folder in folders:
+                shutil.copytree(artifacts / folder, partial / folder)
+            free, place = target, 1
+            while free.exists():
+                place += 1
+                free = target.with_name(f"{target.name}.{place}")
+            partial.rename(free)
+        except OSError:  # its text may hold a path
+            shutil.rmtree(partial, ignore_errors=True)
+            self.lost.append((index, month))
+
+    def warnings(self) -> list[WarningItem]:
+        message = "The head of entry {}, month {} was not kept. The replay counts stand."
+        return [
+            WarningItem(code="head_not_kept", message=message.format(index, month))
+            for index, month in self.lost
+        ]
