@@ -4,7 +4,6 @@ import importlib
 import json
 import shutil
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -67,7 +66,7 @@ def test_req_009_53_loads_and_sizes_saved_half_precision(
     loaded: list[tuple[object, object]] = []
     from_pretrained = transformers.AutoModel.from_pretrained
 
-    def from_local(directory: Path, **kwargs: Any) -> Any:
+    def from_local(directory: Path, **kwargs: object) -> object:
         assert kwargs["local_files_only"]
         assert not kwargs["trust_remote_code"]
         model = from_pretrained(directory, **kwargs)

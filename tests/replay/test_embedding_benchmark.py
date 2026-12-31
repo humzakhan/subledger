@@ -1,15 +1,17 @@
 """Synthetic replay selection and resume checks, with no accelerator work."""
 
 from dataclasses import replace
-from typing import Any
 
 import pytest
 
 from subledger.api import replay, run
+from subledger.api.replay import _Candidate, _Row  # pyright: ignore[reportPrivateUsage] - the window test double uses the real argument types
 from subledger.backends.local_cuda import LocalCudaBackend
+from subledger.data.models import Selection
 from subledger.hardware.profile import HardwareProfile
+from subledger.replay import Window
 from subledger.storage.project import Project
-from subledger.storage.runs import RunStore
+from subledger.storage.runs import RunRecord, RunStore
 from tests.cli.conftest import TASK, LockedProject
 from tests.replay.test_run import _replay  # pyright: ignore[reportPrivateUsage]
 
@@ -87,8 +89,14 @@ def test_req_016_61_binds_encoder_identity_on_resume(
     project = benchmark_project
     computed: list[int] = []
 
-    def window(*args: Any) -> list[dict[str, object]]:
-        rows, candidate, window = args[-3:]
+    def window(
+        _project: Project,
+        _record: RunRecord,
+        _selection: Selection,
+        rows: dict[str, _Row],
+        candidate: _Candidate,
+        window: Window,
+    ) -> list[dict[str, object]]:
         computed.append(candidate.index)
         return [
             {
@@ -111,7 +119,10 @@ def test_req_016_61_binds_encoder_identity_on_resume(
     hashes = [entry["settings_hash"] for entry in benchmark["entries"]]
     assert len(set(hashes)) == 3
     assert hashes[0] == plain["entries"][0]["settings_hash"]
-    assert config["entries"][0] == legacy["entries"][0]  # type: ignore[index]
+    entries, legacy_entries = config["entries"], legacy["entries"]
+    assert isinstance(entries, list)
+    assert isinstance(legacy_entries, list)
+    assert entries[0] == legacy_entries[0]
     advice = project.run(
         "improve", "diagnose", "--task", TASK, "--run", benchmark["run_id"],
         "--entry", "challenger",

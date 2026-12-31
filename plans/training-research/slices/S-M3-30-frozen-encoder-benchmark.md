@@ -41,6 +41,6 @@ One builder. The coordinator arranges independent review and owner-operated vali
 
 ## Done when
 
-- [ ] The acceptance tests pass with synthetic fixtures and no downloads.
-- [ ] The replay checks and legacy hash and resume tests pass.
-- [ ] The full check runs and the hand-back names any failures or skips.
+- [x] The acceptance tests pass with synthetic fixtures and no downloads.
+- [x] The replay checks and legacy hash and resume tests pass.
+- [x] The full check runs and the hand-back names any failures or skips.
