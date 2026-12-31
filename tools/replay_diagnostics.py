@@ -266,6 +266,16 @@ def _safe_path(path: Path, root: Path) -> Path:
     return path
 
 
+def _refuse_sidecars(folder: Path) -> None:
+    """Refuse a sidecar that the deferred check does not count, without a read of it."""
+    for name in ("rerank.json", "confidence.json"):
+        try:
+            (folder / name).lstat()
+        except FileNotFoundError:  # any other error refuses the run
+            continue
+        raise ReplayError("The replay folder holds a sidecar that this mode does not support.")
+
+
 def require_combined_run(entries: Sequence[RunEntry]) -> None:
     """Refuse a run with releases that the deferred disclosure check does not count."""
     _require(len({entry.seed for entry in entries}) == 1, "The replay holds more than one seed.")
@@ -662,6 +672,8 @@ def _read(
         "The replay report and saved configuration do not agree.",
     )
     pair = _pair(config, report, base, rank, seed)
+    if pair.combined:
+        _refuse_sidecars(folder)
     params = TrainingParams.model_validate(
         {
             key: value

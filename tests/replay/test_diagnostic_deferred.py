@@ -3,6 +3,8 @@
 import json
 from collections.abc import Sequence
 from dataclasses import replace
+from os import stat_result
+from pathlib import Path
 
 import pytest
 
@@ -95,6 +97,35 @@ def _sidecars(windows: Sequence[DiagnosticInputs], *others: Answers) -> list[lis
     return sidecar_readers(months, labels, ("0", "1", "2", "3"), pairs)
 
 
+def _check_sidecar_refusal(
+    folder: Path,
+    combined: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    # Older code could count these entries in either sidecar, so its presence is enough.
+    for name in ("rerank.json", "confidence.json"):
+        (folder / name).write_text("not read", encoding="utf-8")
+        assert main(combined) == 2
+        refusal = capfd.readouterr()
+        assert refusal.out == ""
+        assert "sidecar" in refusal.err
+        (folder / name).unlink()
+    lstat = Path.lstat
+
+    def denied(path: Path) -> stat_result:
+        if path.name == "confidence.json":
+            raise PermissionError("private detail")
+        return lstat(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "lstat", denied)
+        assert main(combined) == 2
+        refusal = capfd.readouterr()
+        assert refusal.out == ""
+        assert "private detail" not in refusal.err
+
+
 def test_req_016_47_combined_recipe_and_alignment(
     paired: LockedProject, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -151,6 +182,8 @@ def test_req_016_47_combined_recipe_and_alignment(
     ):
         assert main(refused) == 2
         assert capfd.readouterr().out == ""
+
+    _check_sidecar_refusal(folder, combined, monkeypatch, capfd)
 
     both = {
         "category_intelligence": "frozen_cosine_v1",
