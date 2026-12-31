@@ -360,12 +360,19 @@ entries must match in everything else. Any other recipe and `--encoder` are refu
 reads neither `rerank.json`, which leaves these entries out, nor `experiment.json`, which an
 older run may hold with counts that section 1.11 now suppresses.
 
-The membership, report count and label checks of section 1.10 apply. Every row of the combined
+This mode fixes the publication minimum at 5, because two outputs with different minimums can be
+subtracted. It refuses a run that holds more than one seed or more than one entry with both
+options, and a run with an entry of section 1.8 or 1.9, whose sidecar counts it does not account for.
+
+The membership, report count and label checks of section 1.10 apply, to every entry of the report,
+each over the months that it predicted. Every row of the combined
 entry has a route. A window has one threshold and one fit status, and each saved filing must
 follow from its confidence and threshold. Unlike section 1.10, a combined answer may differ from
 the reference answer without usable weights. A right answer may be outside the saved top five,
 which belongs to the head alone and not to the combined shortlist. Combined shortlist membership
 is therefore null.
+
+The score margin is the difference of the saved decimal values, so 0.79 against 0.8 is -0.01.
 
 The report pools the rows that the combined entry deferred. It counts right and wrong answers by:
 
@@ -378,20 +385,28 @@ The report pools the rows that the combined entry deferred. It counts right and 
 | text familiarity | exact text, case and spacing folded, seen in train, unseen, empty |
 
 Train means the outer train part of the row's own window. Tune and test rows are never evidence.
-It also gives the recorded filing and the descriptive coverage curve of both entries, as in
-section 1.10. It gives no cutoff targets, because no cutoff may be chosen on test rows.
+It also gives the recorded filing of both entries and their descriptive coverage at the fixed
+confidence cutoffs 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95 and 0.99. It gives no cutoff
+targets, because no cutoff may be chosen on test rows.
 
 A count is published when it is 0 or at least 5. A value of a table with a smaller right or wrong
-count is null, and more values are withheld until the withheld rest is publishable. Each release
-is then compared with what is already public: the monthly counts of both entries by repeat payee
-in `report.json`, the transitions and confusion cells that `experiment.json` can hold, and the
-earlier releases of this report. A release is withheld when, together with one of these, it gives
-a group of one to four rows back, for a reader who knows which combinations are empty. A table
-that cannot publish right and wrong counts gives row counts, or null. The label agreement table
-gives no right and wrong counts when a monthly paired correctness cell is small, as section 1.11
-withholds transitions. These comparisons take two releases at a time. They do not cover a
-combination of three or more, or a comparison with a later import. All results are exploratory
-replay evidence, and a month read here counts as reused.
+count is null, and more values are withheld until the withheld rest is publishable. A table that
+cannot publish right and wrong counts gives row counts, or null.
+
+Each release is also checked against all the others at once. A reader is taken to know which
+combinations of the released and public groups are empty. Each published count is then a sum over
+the other combinations. A release is withheld when some set of one to four rows becomes a linear
+combination of published counts that was not one before. The check covers two readers. One has the
+monthly counts by repeat payee that `report.json` states for every entry. The other also has, for
+every other entry than the reference, the transitions, unseen transitions and confusion cells of
+five or more that `experiment.json` can hold. All of these are counted from the aligned predictions.
+The check counts earlier releases of the same report. It withholds a release when its check is too
+large to finish, and the report says that this happened.
+
+The label agreement table gives no right and wrong counts when a monthly paired correctness cell is
+small, as section 1.11 withholds transitions. The check covers linear reconstruction. It does not
+cover bounds from a cell being at least one, another replay run, or a comparison with a later
+import. All results are exploratory replay evidence, and a month read here counts as reused.
 
 ## 2 Requirements
 
@@ -434,9 +449,9 @@ replay evidence, and a month read here counts as reused.
 - **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
 - **REQ-016-45** `[M3 · S-M3-26]` For each month whose train part holds no withheld month, the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts; for every other month it MUST withhold the audit.
 - **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total or statistic that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
-- **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
+- **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST refuse the runs and the other minimum that section 1.13 names, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
 - **REQ-016-48** `[M3 · S-M3-27]` The report MUST count the right and wrong deferred rows of the combined entry by the five tables of section 1.13, using only the train part of each row's window as evidence, and MUST give descriptive coverage without cutoff targets.
-- **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with a monthly, transition or earlier release, as section 1.13 says, and MUST hold no row ID, label, category name or text.
+- **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with all public and earlier releases, of every entry, as section 1.13 says, and MUST hold no row ID, label, category name or text.
 
 ## 3 Acceptance
 

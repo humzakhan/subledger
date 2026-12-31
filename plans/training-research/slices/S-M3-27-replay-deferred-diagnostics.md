@@ -13,7 +13,8 @@ REQ-016-47, REQ-016-48, REQ-016-49. This is the deferred-row part of priority P2
 
 - This slice, SPEC-016 section 1.13 with its requirements and acceptance tests
 - `tools/replay_diagnostics.py`
-- `src/subledger/replay/{diagnostic_deferred,diagnostic_filing,diagnostic_types}.py`
+- `src/subledger/replay/{diagnostic_deferred,diagnostic_disclosure,diagnostic_filing,diagnostic_types}.py`
+- `reviews/R-34-s-m3-27.md`, the record of the independent review
 - `tests/replay/test_diagnostic_deferred.py`, and in `tests/replay/test_experiment.py` only the
   shared synthetic replay setup
 
