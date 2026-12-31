@@ -524,11 +524,16 @@ SPEC-018 section 1.6 requires. Existing entries retain their settings hash and c
 reads one ordinary lookup-first frozen encoder benchmark entry with saved encoder ID,
 revision and dtype. The caller supplies a trusted local replay with retained heads.
 The tool checks the saved task, dataset, entry, window settings and head lineage.
-The five selection windows must agree with the rebuilt visible monthly plan.
-The tool opens only their per-window prediction files and retained heads.
+The replay must have five selection windows followed by one or more confirmation
+windows. The five selection windows must agree with the monthly plan rebuilt through the
+saved selection cutoff. Visible dataset identity checks cover train and dev.
+The tool loads row content only through the cutoff and opens only the five
+selection windows' prediction files and retained heads.
 It refuses absent or ambiguous heads, mismatched evidence and stale predictions.
 It verifies the head manifest and uses the existing local ranked predictor, including
-its pinned encoder and saved dtype. No model is fitted or downloaded.
+its pinned encoder and saved dtype. Ranked prediction uses the local CUDA device
+lock and releases the encoder and unused CUDA allocations before the next window.
+No model is fitted or downloaded.
 
 For each window the tool rebuilds the payee lookup from the replay train part and
 recreates its threshold from the replay tune part using the ordinary lookup rule.
@@ -537,7 +542,8 @@ tolerance `1e-6`. Only model-routed rows contribute to shortlist accuracy.
 The diagnostic performs no scoring on confirmation or holdout rows.
 
 The JSON report pools the five selection windows and names its isolation tier and
-scorer code hash, with `unknown` for values the caller cannot supply. It reports all
+scorer code hash. Each value has a source of `caller_declared`, or `unavailable`
+when the value is `unknown`. The tool does not attest to either value. It reports all
 rows, model-routed rows, model-routed top-one, top-three and top-five correct counts,
 and the number of wrong top-one answers recoverable within the top three and five.
 It withholds the whole count block if any of the disjoint model rank buckets or

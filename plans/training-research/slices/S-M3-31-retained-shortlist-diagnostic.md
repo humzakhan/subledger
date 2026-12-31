@@ -14,6 +14,7 @@ REQ-016-62 and REQ-016-63.
 - This slice and its contract, requirements and acceptance lines in SPEC-016
 - `tools/replay_shortlist.py`
 - `tests/replay/test_shortlist.py`
+- Builder responses in [R-38](../../../reviews/R-38-s-m3-31.md)
 
 ## Reads
 
