@@ -112,6 +112,12 @@ def test_req_016_61_binds_encoder_identity_on_resume(
     assert len(set(hashes)) == 3
     assert hashes[0] == plain["entries"][0]["settings_hash"]
     assert config["entries"][0] == legacy["entries"][0]  # type: ignore[index]
+    advice = project.run(
+        "improve", "diagnose", "--task", TASK, "--run", benchmark["run_id"],
+        "--entry", "challenger",
+    )  # fmt: skip
+    assert advice.code == 0, advice.stdout
+    assert advice.envelope["data"]["replay"]["entry"] == "challenger"
     computed.clear()
     assert _replay(project, "--resume", benchmark["run_id"]) == benchmark
     assert not computed

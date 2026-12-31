@@ -503,7 +503,7 @@ and month and no error text. A resume does not try again, because the window is 
 A monthly Classify replay may compare its lookup-first 0.6B reference with two local CUDA
 entries. Each sets `lookup_first: true`, `backend: local-cuda` and
 `params: {encoder_dtype: float16}`. The precision control names `rung: embedding_head`
-or `rung: qwen3-embedding-0.6b`; the larger candidate names `rung: qwen3-embedding-4b`.
+or `rung: qwen3-embedding-0.6b`. The larger candidate names `rung: qwen3-embedding-4b`.
 Both use the same logreg head and accept the existing encoder batch size and length settings.
 These entries use the ordinary lookup-first route and threshold rule. A blend, companion,
 or another replay option is refused on a benchmark entry. The standard reference omits
@@ -514,7 +514,9 @@ and task limits. The worker still checks free CUDA memory and verifies cached we
 reported memory is an estimate. The benchmark selector belongs to monthly replay and
 does not add a rung to the Classify ladder or change the pipeline block config.
 The chosen model ID, revision and dtype enter the benchmark settings hash and the stored
-config checked by resume. Existing entries retain their settings hash and config.
+config checked by resume. The worker refuses a revision that differs from the plan.
+`improve diagnose` checks the reported benchmark identity against the stored config as
+SPEC-018 section 1.6 requires. Existing entries retain their settings hash and config.
 
 ## 2 Requirements
 

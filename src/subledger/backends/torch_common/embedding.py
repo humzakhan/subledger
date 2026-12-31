@@ -35,7 +35,7 @@ _VECTORS: Final = "vectors"  # the tensor of the neighbours head
 class Encoder:
     """A frozen embedding model: the last token's hidden state, L2-normalised."""
 
-    def __init__(self, directory: Path, device: str, *, dtype: Dtype = "float32") -> None:
+    def __init__(self, directory: Path, device: str, dtype: Dtype = "float32") -> None:
         torch, transformers = load_ml("torch"), load_ml("transformers")
         # Special-token text inside a document stays plain text.
         self._tokenizer = transformers.AutoTokenizer.from_pretrained(
@@ -115,7 +115,7 @@ def _train(job: TrainJob) -> dict[str, int]:
     params = job.settings.embedding_params()
     present = {row.label for row in job.train}
     classes = [label for label in job.settings.labels if label in present]
-    encoder = Encoder(job.weights.directory, job.device, dtype=params.encoder_dtype)
+    encoder = Encoder(job.weights.directory, job.device, params.encoder_dtype)
     # Row-ID order: the stored position of a vector is then what breaks a tie between neighbours.
     train = sorted(job.train, key=lambda row: row.row_id)
     texts = row_texts([row.inputs for row in train], job.settings.text_fields)
@@ -160,7 +160,7 @@ class _HeadClassifier:
         self._coef = tensors["coef"]
         self._intercept = tensors["intercept"]
         self._config = config
-        self._encoder = Encoder(weights.directory, device, dtype=config.dtype)
+        self._encoder = Encoder(weights.directory, device, config.dtype)
 
     def encode_texts(self, texts: Sequence[str]) -> Dynamic:
         return self._encoder.embed(
@@ -224,7 +224,7 @@ class _NeighboursClassifier:
         self._labels = labels
         self._k = k
         self._config = config
-        self._encoder = Encoder(weights.directory, device, dtype=config.dtype)
+        self._encoder = Encoder(weights.directory, device, config.dtype)
 
     def classify(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[tuple[str, float]]:
         if not rows:
