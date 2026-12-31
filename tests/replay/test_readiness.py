@@ -95,8 +95,10 @@ def test_req_016_45_categories_by_earlier_history() -> None:
 
 
 def test_req_016_46_small_cells_and_names_are_withheld(tmp_path: Path, cli: Cli) -> None:
-    """REQ-016-46: The readiness report MUST withhold small row counts, MUST leave out category
-    names for a `local_only` task, and MUST hold no row ID, row text or field value."""
+    """REQ-016-46: The readiness report MUST withhold small row counts and every total that gives
+    one back, MUST take no option that changes a threshold, the tuning length or the row
+    selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID,
+    row text or field value."""
     data = _describe(_history())
     months = {m["month"]: m for m in data["months"]}
 
@@ -108,7 +110,33 @@ def test_req_016_46_small_cells_and_names_are_withheld(tmp_path: Path, cli: Cli)
         month["n_rows"] or 0 for name, month in months.items() if name < "2024-06"
     )
 
+    # F-33-02: months of 1, 5 and 40 rows. No total may give the 1 and the 5 back.
+    few = [*_rows("2024-01", "alpha", 1), *_rows("2024-02", "alpha", 5)]
+    report = _describe([*few, *_rows("2024-03", "alpha", 40)])
+    assert [month["n_rows"] for month in report["months"]] == [None, None, 40]
+    assert report["n_visible"] is report["n_train"] is report["n_dev"] is None
+    assert report["fields"] == [{"field": "date", "n_present": None, "n_missing": None}]
+
+    # A month with 3 train rows: the split totals would give them back.
+    split = [*_rows("2024-01", "alpha", 40), *_rows("2024-02", "alpha", 3)]
+    report = _describe([*split, *_rows("2024-02", "alpha", 20, "dev")])
+    assert (report["n_visible"], report["n_train"], report["n_dev"]) == (63, None, None)
+
+    # A withheld month never counts toward a threshold: 96 published rows and 4 withheld ones.
+    edge = [*_rows("2024-01", "alpha", 4), *_rows("2024-02", "alpha", 40)]
+    edge += _rows("2024-03", "bravo", 56) + _rows("2024-04", "alpha", 40)
+    edge += _rows("2024-05", "alpha", 60) + _rows("2024-06", "alpha", 60)
+    by_name = {month["month"]: month for month in _describe(edge)["months"]}
+    assert by_name["2024-01"]["n_rows"] is by_name["2024-02"]["n_rows"] is None
+    assert by_name["2024-06"]["n_earlier_rows_at_least"] == 56
+    assert by_name["2024-06"]["status"] == "too_few_train"
+
     root, _carve = carve_project(cli, tmp_path, ("--json",))
+    for option, value in (("--min-test", "4"), ("--tune-months", "1"), ("--dataset", "ds_0")):
+        refused = cli(
+            "data", "readiness", "--task", TASK, option, value, "--project", str(root), "--json"
+        )
+        assert refused.code == 2, option  # F-33-01, F-33-03
     result = cli("data", "readiness", "--task", TASK, "--project", str(root), "--json")
     assert result.code == 0, result.stdout
     assert result.envelope["data"]["category_names"] is None
