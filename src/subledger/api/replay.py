@@ -10,14 +10,20 @@ import shutil
 import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from subledger.api.batch import REPLAY_ONLY, RunEntry, entry_request, read_entries
+from subledger.api.batch import (
+    EXPERIMENT_OPTIONS,
+    REPLAY_ONLY,
+    RunEntry,
+    entry_request,
+    read_entries,
+)
 from subledger.api.context import bound_controls, load_task, open_project, run_of_task
 from subledger.api.replay_confidence import (
     CONFIDENCE_COLUMNS,
@@ -27,6 +33,7 @@ from subledger.api.replay_confidence import (
     predict_window,
     tune_threshold,
 )
+from subledger.api.replay_experiment import ExperimentWindow
 from subledger.api.replay_rerank import (
     RERANK_COLUMNS,
     RerankPrediction,
@@ -36,11 +43,12 @@ from subledger.api.replay_rerank import (
     tune_rerank_threshold,
 )
 from subledger.api.run import Prepared, Step, prepare_run, task_params, train_steps
+from subledger.backends.category_evidence import CategoryEvidence
 from subledger.backends.confidence import CorrectnessFit
 from subledger.backends.local_cpu.train import require_sklearn
 from subledger.backends.lookup_first import PAYEE_LOOKUP
 from subledger.backends.registry import load_predictor
-from subledger.backends.rerank import ExampleIndex, RerankFit
+from subledger.backends.rerank import ExampleIndex, RerankExample, RerankFit, fit_rerank
 from subledger.backends.threshold import decide, load_decision
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
 from subledger.core.fsio import atomic_write_bytes, atomic_write_text
@@ -66,8 +74,10 @@ from subledger.replay import (
     pooled_counts,
     settings_hash,
 )
-from subledger.replay.confidence import InnerSplit, inner_split
+from subledger.replay.confidence import InnerSplit, inner_split, rolling_splits
+from subledger.replay.experiment import PredictionPair, compare_experiment
 from subledger.shapes.classify import payee_key
+from subledger.shapes.configs import strings
 from subledger.shapes.enums import Shape
 from subledger.shapes.registry import require_implemented
 from subledger.storage.parquet import ColumnKind, parquet_bytes, read_parquet
@@ -189,6 +199,9 @@ class _Candidate:
     entry: RunEntry
     ready: Prepared
     settings: str
+    history: dict[InnerSplit, list[RerankExample]] = field(
+        default_factory=dict[InnerSplit, list[RerankExample]]
+    )
 
     @property
     def calibrates(self) -> bool:
@@ -204,7 +217,7 @@ class _Candidate:
         return (
             _COLUMNS
             | (CONFIDENCE_COLUMNS if self.calibrates else {})
-            | (RERANK_COLUMNS if self.reranks else {})
+            | (RERANK_COLUMNS if self.reranks or self.entry.experiments else {})
         )
 
 
@@ -212,6 +225,44 @@ def _entry_config(entry: RunEntry) -> dict[str, JsonValue]:
     # Old runs recorded all of the other defaults, including their null values.
     excluded = {key for key in REPLAY_ONLY if getattr(entry, key) is None}
     return entry.model_dump(mode="json", exclude=excluded)
+
+
+def _experiment_summary(
+    candidates: Sequence[_Candidate],
+    windows: Sequence[Window],
+    rows: dict[str, _Row],
+    predictions: Sequence[dict[str, object]],
+    reference: str,
+) -> dict[str, object]:
+    predictions_by_entry: dict[tuple[object, object], list[dict[str, object]]] = {}
+    for item in predictions:
+        predictions_by_entry.setdefault((item["entry"], item["seed"]), []).append(item)
+    references = {
+        candidate.entry.seed: candidate.entry
+        for candidate in candidates
+        if candidate.name == reference and not candidate.entry.experiments
+    }
+    omit = {"name", *EXPERIMENT_OPTIONS}
+    pairs: dict[int, PredictionPair] = {}
+    for candidate in candidates:
+        entry = candidate.entry
+        base = references.get(entry.seed)
+        if (
+            entry.experiments
+            and base is not None
+            and base.model_dump(exclude=omit) == entry.model_dump(exclude=omit)
+        ):
+            pairs[candidate.index] = PredictionPair(
+                predictions_by_entry.get((reference, entry.seed), []),
+                predictions_by_entry.get((candidate.name, entry.seed), []),
+            )
+    aggregate = compare_experiment(
+        windows,
+        {row_id: row.truth for row_id, row in rows.items()},
+        _categories(candidates[0].ready.spec),
+        pairs,
+    )
+    return dict(aggregate)
 
 
 def _invalid(message: str) -> SubledgerError:
@@ -257,6 +308,11 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
                 message = f"{options[0]} needs a local lookup-first logreg embedding head."
                 raise _invalid(message)
             require_sklearn()
+        if entry.category_intelligence is not None:
+            if ready.models[0].base_model != "qwen3-embedding-0.6b":
+                raise _invalid("Category evidence needs the frozen Qwen embedding head.")
+            if not (entry.category_definitions or {}).keys() <= set(_categories(ready.spec)):
+                raise _invalid("Category definitions must name configured labels.")
         found.append(_Candidate(index, name, entry, ready, settings))
     return found
 
@@ -321,7 +377,19 @@ def _inner_fit[Fit](  # noqa: PLR0913, PLR0917 - one inner replay fit
     )
     if inner is None:
         return None
-    ready = candidate.ready
+    return _train_inner(candidate.ready, record, outer, steps, work, artifacts, inner, fit)
+
+
+def _train_inner[Fit](  # noqa: PLR0913, PLR0917 - one chronological fit
+    ready: Prepared,
+    record: RunRecord,
+    outer: Selection,
+    steps: Sequence[Step],
+    work: Path,
+    artifacts: Path,
+    inner: InnerSplit,
+    fit: Callable[[InnerSplit], Fit],
+) -> Fit:
     part = _partition(outer, inner.train_ids, inner.tune_ids)
     sets = materialize(ready.project, part, work / "inner")
     # The inner lookup needs its own decision. There is no inner combined threshold to fit.
@@ -330,6 +398,10 @@ def _inner_fit[Fit](  # noqa: PLR0913, PLR0917 - one inner replay fit
     _release_model()
     _clear(artifacts)
     return found
+
+
+def _categories(spec: TaskSpec) -> tuple[str, ...]:
+    return tuple(strings(spec.shape_config["labels"]) or ())
 
 
 def _evidence(
@@ -346,6 +418,65 @@ def _evidence(
     )
 
 
+def _experiment_window(
+    candidate: _Candidate,
+    rows: dict[str, _Row],
+    earlier: Sequence[str],
+    later: Sequence[str],
+    artifacts: Path,
+) -> ExperimentWindow:
+    spec = candidate.ready.spec
+    lexical = _evidence(spec, rows, earlier, later) if candidate.entry.rerank_history else None
+    semantic = None
+    if candidate.entry.category_intelligence:
+        if not set(earlier).isdisjoint(later):
+            raise SubledgerError(ErrorCode.E_INTERNAL, "A query is in its own category evidence.")
+        ordered = sorted(earlier)
+        semantic = CategoryEvidence(
+            _categories(spec),
+            candidate.entry.category_definitions or {},
+            str(task_params(spec)["text_fields"]).split(","),
+            [rows[row_id].inputs for row_id in ordered],
+            [rows[row_id].truth for row_id in ordered],
+        )
+    return ExperimentWindow(artifacts, candidate.ready.models[0].folder, semantic, lexical)
+
+
+def _fit_history(  # noqa: PLR0913, PLR0917 - one chronological stack
+    candidate: _Candidate,
+    record: RunRecord,
+    outer: Selection,
+    rows: dict[str, _Row],
+    steps: Sequence[Step],
+    work: Path,
+    artifacts: Path,
+) -> RerankFit:
+    splits = rolling_splits(
+        [(row_id, rows[row_id].day, rows[row_id].truth) for row_id in outer.train_ids]
+    )
+    if not splits:
+        return RerankFit(None, "insufficient_history")
+
+    def collect(inner: InnerSplit) -> list[RerankExample]:
+        return _experiment_window(
+            candidate, rows, inner.train_ids, inner.fit_ids, artifacts
+        ).examples(
+            [rows[row_id].inputs for row_id in inner.fit_ids],
+            [rows[row_id].truth for row_id in inner.fit_ids],
+        )
+
+    # Adjacent outer windows share inner splits. A recipe may reuse their predictions
+    # within this replay invocation. The weights are always fitted on this outer prefix.
+    examples: list[RerankExample] = []
+    for split in splits:
+        if split not in candidate.history:
+            candidate.history[split] = _train_inner(
+                candidate.ready, record, outer, steps, work, artifacts, split, collect
+            )
+        examples.extend(candidate.history[split])
+    return fit_rerank(examples)
+
+
 def _ordinary_predictions(
     served: Path, inputs: Sequence[dict[str, JsonValue]]
 ) -> tuple[list[ConfidencePrediction], float | None]:
@@ -360,6 +491,24 @@ def _ordinary_predictions(
     return found, threshold
 
 
+def _experiment_predictions(  # noqa: PLR0913, PLR0917 - outer experiment prediction and tuning
+    experiment: ExperimentWindow,
+    dev_path: Path,
+    limit: str,
+    rank: RerankFit | None,
+    inputs: Sequence[dict[str, JsonValue]],
+    truths: Sequence[str],
+) -> tuple[list[RerankPrediction], float | None, list[dict[str, object]]]:
+    fit = rank or RerankFit(None, "not_requested")
+    threshold = experiment.tune(dev_path, limit, fit)
+    outputs = experiment.predict(inputs, fit)
+    extras = [
+        output.diagnostics(truth, fit, threshold)
+        for output, truth in zip(outputs, truths, strict=True)
+    ]
+    return outputs, threshold, extras
+
+
 def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     project: Project,
     record: RunRecord,
@@ -372,9 +521,12 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
     ready = candidate.ready
     work = record.run_dir / "replay" / "work" / f"e{candidate.index}-{window.month}"
     part = _partition(selection, window.train_ids, window.tune_ids)
-    comparators = ready.steps[: -len(ready.models)]
     steps = [
-        *(step for step in comparators if ready.lookup_first and step.folder == PAYEE_LOOKUP),
+        *(
+            step
+            for step in ready.steps[: -len(ready.models)]
+            if ready.lookup_first and step.folder == PAYEE_LOOKUP
+        ),
         *ready.models,
     ]
     # The job runner collects into `artifacts/<method>` of the run, so one window at a time.
@@ -415,6 +567,8 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
             rank = _inner_fit(
                 candidate, record, part, rows, steps, work, artifacts, order
             ) or RerankFit(None, "insufficient_history")
+        if candidate.entry.rerank_history:
+            rank = _fit_history(candidate, record, part, rows, steps, work, artifacts)
         sets = materialize(project, part, work / "inputs")
         train_steps(ready, record, steps, sets, artifacts)
         inputs = [rows[row_id].inputs for row_id in window.test_ids]
@@ -427,6 +581,13 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
                 output.diagnostics(truth, fit, threshold)
                 for output, truth in zip(found_confidence, truths, strict=True)
             ]
+        elif candidate.entry.experiments:
+            experiment = _experiment_window(
+                candidate, rows, window.train_ids, (*window.tune_ids, *window.test_ids), artifacts
+            )
+            outputs, threshold, extras = _experiment_predictions(
+                experiment, sets.dev_path, limit, rank, inputs, truths
+            )
         elif rank is not None:
             later = (*window.tune_ids, *window.test_ids)
             index = _evidence(ready.spec, rows, window.train_ids, later)
@@ -587,6 +748,8 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     record = _record(project, spec.name, config, request.resume)
     folder = record.run_dir / "replay"
     (folder / "windows").mkdir(parents=True, exist_ok=True)
+    if any(candidate.entry.experiments for candidate in candidates):
+        _clear_experiment_aggregates(folder)
 
     entries: list[ReplayEntry] = []
     failures: list[ReplayFailure] = []
@@ -643,6 +806,21 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         n_settings_tried=_n_settings_tried(project, spec.name),
         choice=choice,
     )
+    _write_predictions(folder, candidates, predictions)
+    if any(candidate.entry.experiments for candidate in candidates):
+        aggregate = {
+            "isolation_tier": "T1",  # the bound, sealed task used by replay
+            "scorer_code_hash": frozen.scorer_hash,
+            **_experiment_summary(candidates, plan.windows, rows, predictions, reference),
+        }
+        atomic_write_text(folder / "experiment.json", json.dumps(aggregate, indent=2) + "\n")
+    atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
+    return OpResult[BaseModel](data=report, run_id=record.run_id)
+
+
+def _write_predictions(
+    folder: Path, candidates: Sequence[_Candidate], predictions: Sequence[dict[str, object]]
+) -> None:
     columns = dict(_COLUMNS)
     for candidate in candidates:
         columns |= candidate.columns
@@ -650,14 +828,26 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         folder / "predictions.parquet",
         parquet_bytes(columns, predictions, required=columns == _COLUMNS),
     )
-    if any(candidate.calibrates for candidate in candidates):
-        counts = confidence_counts(predictions)
+    legacy = [candidate for candidate in candidates if not candidate.entry.experiments]
+    legacy_keys = {(candidate.name, candidate.entry.seed) for candidate in legacy}
+    legacy_rows = [row for row in predictions if (row["entry"], row["seed"]) in legacy_keys]
+    has_experiment = len(legacy) != len(candidates)
+    if any(candidate.calibrates for candidate in legacy):
+        counts = confidence_counts(legacy_rows)
         atomic_write_text(folder / "confidence.json", json.dumps(counts, indent=2) + "\n")
-    if any(candidate.reranks for candidate in candidates):
-        reranks = rerank_counts(predictions)
+    elif has_experiment:
+        (folder / "confidence.json").unlink(missing_ok=True)
+    if any(candidate.reranks for candidate in legacy):
+        reranks = rerank_counts(legacy_rows)
         atomic_write_text(folder / "rerank.json", json.dumps(reranks, indent=2) + "\n")
-    atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
-    return OpResult[BaseModel](data=report, run_id=record.run_id)
+    elif has_experiment:
+        (folder / "rerank.json").unlink(missing_ok=True)
+
+
+def _clear_experiment_aggregates(folder: Path) -> None:
+    """Discard previous aggregate exports before recomputing the experiment."""
+    for name in ("confidence.json", "rerank.json", "experiment.json"):
+        (folder / name).unlink(missing_ok=True)
 
 
 def show_replay(request: ReplayShowRequest) -> OpResult[BaseModel]:

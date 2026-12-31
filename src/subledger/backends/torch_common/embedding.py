@@ -157,13 +157,16 @@ class _HeadClassifier:
         self._config = config
         self._encoder = Encoder(weights.directory, device)
 
-    def _probabilities(self, rows: Sequence[Mapping[str, JsonValue]]) -> Dynamic:
-        np = load_ml("numpy")
-        vectors = self._encoder.embed(
-            row_texts(rows, self._config.text_fields),
+    def encode_texts(self, texts: Sequence[str]) -> Dynamic:
+        return self._encoder.embed(
+            texts,
             max_length=self._config.max_length,
             batch_size=self._config.batch_size,
         )
+
+    def _probabilities(self, rows: Sequence[Mapping[str, JsonValue]]) -> Dynamic:
+        np = load_ml("numpy")
+        vectors = self.encode_texts(row_texts(rows, self._config.text_fields))
         scores = vectors.astype(np.float64) @ self._coef.astype(np.float64).T
         scores += self._intercept.astype(np.float64)
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))

@@ -26,7 +26,8 @@ __all__ = [
 ]
 
 # Entry keys that change how a monthly replay answers. A normal run refuses them.
-REPLAY_ONLY = ("fallback_confidence", "category_rerank")
+EXPERIMENT_OPTIONS = ("category_intelligence", "category_definitions", "rerank_history")
+REPLAY_ONLY = ("fallback_confidence", "category_rerank", *EXPERIMENT_OPTIONS)
 
 
 class BlendEntry(BaseModel):
@@ -54,11 +55,27 @@ class RunEntry(BaseModel):
     blend: BlendEntry | None = None
     fallback_confidence: Literal["top_gap_logistic_v1"] | None = None  # replay only
     category_rerank: Literal["top5_neighbour_logit_v1"] | None = None  # replay only
+    category_intelligence: Literal["frozen_cosine_v1"] | None = None  # replay only
+    category_definitions: dict[str, str] | None = None  # replay only
+    rerank_history: Literal["rolling_logit_v1"] | None = None  # replay only
+
+    @property
+    def experiments(self) -> bool:
+        return self.category_intelligence is not None or self.rerank_history is not None
 
     @model_validator(mode="after")
     def _one_mode(self) -> "RunEntry":
         if self.fallback_confidence is not None and self.category_rerank is not None:
             msg = "Set fallback_confidence or category_rerank, not both."
+            raise ValueError(msg)
+        if self.experiments and (self.fallback_confidence or self.category_rerank):
+            msg = "The replay experiment options cannot use fallback_confidence or category_rerank."
+            raise ValueError(msg)
+        if self.category_definitions is not None and (
+            self.category_intelligence is None
+            or any(not definition.strip() for definition in self.category_definitions.values())
+        ):
+            msg = "Supply non-empty category definitions with category_intelligence."
             raise ValueError(msg)
         return self
 
@@ -128,6 +145,8 @@ def read_entries(project: Project, file: Path, *, replay: bool = False) -> list[
         ) from None
     if not replay and any(entry.model_fields_set.intersection(REPLAY_ONLY) for entry in entries):
         message = "fallback_confidence and category_rerank are only for replay."
+        if any(entry.model_fields_set.intersection(EXPERIMENT_OPTIONS) for entry in entries):
+            message = "The category evidence and historical rerank options are only for replay."
         raise SubledgerError(ErrorCode.E_VALIDATION, message)
     return entries
 

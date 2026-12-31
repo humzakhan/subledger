@@ -17,6 +17,7 @@ from subledger.backends.confidence import RankedPrediction
 from subledger.backends.local_cpu.featurizer import row_text
 from subledger.backends.rows import LabelledRow
 from subledger.backends.torch_common.device import Dtype
+from subledger.backends.torch_common.ml import Dynamic
 from subledger.backends.torch_common.params import Settings
 from subledger.backends.torch_common.weights import ModelSource, Weights
 from subledger.core import (
@@ -93,6 +94,11 @@ class _RankedClassifier(Protocol):
     ) -> list[RankedPrediction]: ...
 
 
+@runtime_checkable
+class _FrozenTextClassifier(Protocol):
+    def encode_texts(self, texts: Sequence[str]) -> Dynamic: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Method:
     """One training method of a torch backend."""
@@ -153,6 +159,12 @@ class ClassifierPredictor:
         if not isinstance(self._classifier, _RankedClassifier):
             raise SubledgerError(ErrorCode.E_VALIDATION, "The embedding head cannot rank labels.")
         return self._classifier.classify_ranked(inputs)
+
+    def encode_texts(self, texts: Sequence[str]) -> Dynamic:
+        """Reuse the loaded, verified frozen encoder for replay category evidence."""
+        if not isinstance(self._classifier, _FrozenTextClassifier):
+            raise SubledgerError(ErrorCode.E_VALIDATION, "The classifier has no frozen encoder.")
+        return self._classifier.encode_texts(texts)
 
 
 def load_method_predictor(

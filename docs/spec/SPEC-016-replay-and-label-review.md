@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -255,6 +255,56 @@ hash provenance. This is descriptive replay evidence.
   describe this replay, and the intervals ignore dependence. No cutoffs are selected
   from the final three months or used operationally.
 
+### 1.11 Replay category evidence and historical pooling
+
+Two independent replay-only options extend the local lookup-first logreg embedding head
+of section 1.8. Neither option combines with the options in sections 1.8 or 1.9.
+Each option and any explicit definitions enter the settings hash when present. The recipes
+and their constants are versioned. Entries without the options retain their config and hash.
+
+- `category_intelligence: frozen_cosine_v1` uses the same frozen local Qwen encoder as the
+  head. Each configured category has a prototype formed by its name and optional definition
+  (`category_definitions`, a map keyed by configured category name). Definitions are supplied
+  with the recipe and must come from knowledge available before the replay. The encoder reads
+  them as text data. For each category the score is the cosine to the prototype, averaged
+  with the maximum cosine to an earlier labelled example of that category if one exists.
+  Only training-prefix examples are eligible. Include every configured class, even when it
+  has no example. The head's top-five probabilities (zero for other classes) and the softmax
+  of the semantic scores at temperature 0.10 are mixed with equal weights. Keep the top five
+  of the mix, with ties in configured order.
+- `rerank_history: rolling_logit_v1` uses the conditional logit and lexical evidence of
+  section 1.9. Use at most the latest four eligible fit months within outer train. For
+  each fit month, train the lookup and head only on rows before the preceding calendar
+  month, tune the lookup on that preceding month, and build the evidence on that
+  training prefix. A fit month is eligible when it and its tune month have rows and the
+  prefix has at least two labels. Pool each model-routed fit row once. Fit the weights
+  once per outer window, then apply them with full outer train evidence. With both
+  options, the semantic shortlist feeds the reranker in every inner and outer prediction.
+  Without usable weights, keep the answer and confidence of the input shortlist.
+
+Lookup routing, labels and confidence stay as in the reference. Choose one threshold on
+all outer tune rows with the existing threshold rule. Fit neither the semantic evidence
+nor the reranker on outer tune or test rows. Neither replay option is gate evidence.
+
+For a replay with these options, the local `replay/experiment.json` compares each opted-in
+entry to the selected reference at the same seed, when both have all planned rows
+and matching base settings. Pool across test windows. Publish counts for unseen reference
+categories (configured categories absent from outer train), corrections and regressions
+overall and among unseen rows, and anonymous `(truth, wrong prediction)` confusions removed
+or introduced. Count distinct unseen test categories only when each has sufficient support. Apply a
+minimum of five to positive cells and complements. Withhold breakdowns that would expose
+small groups. Apply the check within each month for the matched seed. If a monthly paired
+correctness cell is small, withhold all experiment transitions and their confusion breakdowns
+because the ordinary report gives the exact monthly correctness margins.
+Only legacy entries contribute to `replay/confidence.json` and `replay/rerank.json`.
+Use zero-based category indices in task configuration order. Record the sealed
+task's isolation tier and scorer hash as provenance. Do not serialize row IDs, category names,
+definitions or text into the aggregate.
+
+The experiment compares reference, category evidence only, pooling only and both together
+on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: logreg`,
+`c_milli: 100000` and `lookup_first: true` in all arms.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -288,6 +338,10 @@ hash provenance. This is descriptive replay evidence.
 - **REQ-016-36** `[M3 · S-M3-24]` The report MUST count historical merchant match support, collisions, ambiguity and replacements as in section 1.10.
 - **REQ-016-37** `[M3 · S-M3-24]` The report MUST aggregate anonymous category confusions and potential-fix intersections without serializing row identifiers.
 - **REQ-016-38** `[M3 · S-M3-24]` The report MUST show recorded filing, reranker fit fallback and tie-preserving descriptive coverage with uncertainty and tuning availability.
+- **REQ-016-39** `[M3 · S-M3-25]` Replay MUST accept the two independent versioned options and their combination, reject incompatible entries, and preserve ordinary and legacy option settings hashes.
+- **REQ-016-40** `[M3 · S-M3-25]` Category evidence MUST use only configured prototypes and training-prefix examples, and score configured categories without examples.
+- **REQ-016-41** `[M3 · S-M3-25]` Historical reranking MUST pool each model-routed fit row once from eligible earlier-only splits and use the existing threshold rule on all outer tune rows in the eight-window comparison.
+- **REQ-016-42** `[M3 · S-M3-25]` The aggregate comparison MUST use aligned rows and report suppressed anonymous confusion changes and unseen-category counts.
 
 ## 3 Acceptance
 
@@ -318,12 +372,15 @@ hash provenance. This is descriptive replay evidence.
 
 - **AC-016-33** `[REQ-016-33]` `tests/replay/test_diagnostics.py::test_req_016_33_replay_alignment_and_redaction`
 - **AC-016-34** `[REQ-016-34]` `tests/replay/test_diagnostic_labels.py::test_req_016_34_historical_labels_and_training_support`
-- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_neighbours.py::test_req_016_35_uses_only_historical_neighbours`
+- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_neighbours.py::test_req_016_35_uses_only_historical_neighbours`, `tests/replay/test_diagnostic_embeddings.py::test_req_016_35_frozen_embeddings_use_local_window_inputs`
 - **AC-016-36** `[REQ-016-36]` `tests/replay/test_diagnostics.py::test_req_016_36_merchant_support_and_replacements`
 - **AC-016-37** `[REQ-016-37]` `tests/replay/test_diagnostics.py::test_req_016_37_anonymous_confusions_and_overlaps`
 - **AC-016-38** `[REQ-016-38]` `tests/replay/test_diagnostics.py::test_req_016_38_filing_ties_and_uncertainty`
 
-- **AC-016-35** `[REQ-016-35]` `tests/replay/test_diagnostic_embeddings.py::test_req_016_35_frozen_embeddings_use_local_window_inputs`
+- **AC-016-39** `[REQ-016-39]` `tests/replay/test_experiment.py::test_req_016_39_replay_recipe_identity`
+- **AC-016-40** `[REQ-016-40]` `tests/replay/test_experiment.py::test_req_016_40_semantic_evidence_uses_config_and_prefix`
+- **AC-016-41** `[REQ-016-41]` `tests/replay/test_experiment.py::test_req_016_41_four_arms_eight_windows`
+- **AC-016-42** `[REQ-016-42]` `tests/replay/test_experiment.py::test_req_016_42_pooled_confusions_and_unseen`
 
 ## 4 Failure modes
 
