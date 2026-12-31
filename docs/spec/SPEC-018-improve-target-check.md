@@ -35,14 +35,16 @@ when not.
 
 The result holds the state, the checks, at most 5 symptoms, at most 5 options and one fixed sentence `next`. The options of
 the first symptom come first. Within a symptom an available option comes before one that needs a person, is not built, is
-blocked or was tried. An available option holds the call to make. Without a symptom, a run below the target gets the
-fallback options of the menu. A run with `too_few_rows` gets `label_more`.
+blocked or was tried. An available option holds the call to make. Symptoms are found only for a run below the target.
+Without a symptom, that run gets the fallback options of the menu. A run that meets the target has no symptoms and no
+options. A run with `too_few_rows` has no symptoms, and its one option is `label_more`.
 
 ### 1.3 Symptoms of dev rows
 
 A symptom is a count over the dev rows: new group keys held, right answers held, a confused pair, a rare label, or a
 plateau of the runs so far. A count from 1 to 4 is the text `fewer than 5`. A total or a share is left out when it gives a
-small group back by subtraction.
+small group back by subtraction. The plateau item counts every held row, so it is such a total: it then states
+`not shown`.
 
 ### 1.4 Menu
 
@@ -71,11 +73,15 @@ The state is one of:
 | `cannot_tell` | the report lacks the evidence: see below. There are no symptoms and no options |
 
 `checks` is always empty. The result also holds `replay`: the run ID, the entry, the number of months and seeds, the number
-of settings tried on the task, the isolation tier, the scorer code hash and the names of withheld tables.
+of settings tried on the task, the current isolation tier and scorer code hash, and the names of withheld tables.
+
+The current tier and hash are those at the time of the advice. `report.json` records neither for the replay, so
+`replay_isolation_tier` and `replay_scorer_hash` are always `unavailable`. The advice reads no protected data to rebuild them.
 
 The state is `cannot_tell` when a seed of the entry failed or lacks a month of the replay, or when the counts of filed and
 held rows cannot be shown. A missing report is `E_JOB_NOT_FINISHED`. A report that does not match its run, or whose counts
-do not add up, is `E_VALIDATION`.
+do not add up, is `E_VALIDATION`. It matches when the run ID, task, `dataset_hash`, file hash and reference are those of the
+run, and each entry has the place, name, rung, seed and settings hash that the run config gives it.
 
 Counts are summed over every month and every seed of the entry. Each item of `symptoms` has its counts, exactly one option
 that needs a person, and a fixed stop rule. The rules, in this order:
@@ -84,12 +90,16 @@ that needs a person, and a fixed stop rule. The rules, in this order:
 |---|---|---|
 | `filed_errors_over_limit` | wrong filed rows are more than `max_accepted_error` of filed rows | `check_filed_errors` |
 | `right_but_deferred` | filing is under the gate coverage, at least 20 rows and 40% of held rows have the right answer | `check_deferred` |
-| `new_keys_deferred` | filing is under the gate coverage, at least 20 rows and 60% of held rows have a new group key | `label_more` |
+| `new_keys_deferred` | filing is under the gate coverage, at least 20 rows and 60% of held rows have a new group key | `label_new_keys` |
 
 The numbers of the last two rules are those of section 1.3. They are starting values and were not measured.
 
 A **repeat** row has a group key that is in the train part of its window. A **new** row has one that is not. This is not the
 route that answered the row: the report does not say whether the lookup or the model answered.
+
+Each step says how to find its rows on the project machine: the rows of the entry in `replay/predictions.parquet` of the
+run, matched by `row_id` to the visible rows of the dataset or to `corrections.jsonl`. The advice itself opens none of these.
+A step names only commands that exist.
 
 The advice states counts. It does not say why a count is as it is, and it never asks for a change of a setting or a
 threshold on these months.
@@ -123,9 +133,9 @@ is withheld too.
 - **REQ-018-09** `[M3]` The menu loader MUST refuse an unknown parameter, every offered call MUST be accepted by its request model, and a run without a ladder model MUST NOT be offered the lookup.
 - **REQ-018-10** `[M3]` A fault of the check MUST NOT fail `run start`: the result is left out and a warning with fixed text is added.
 - **REQ-018-11** `[M3 · S-M3-29]` `improve diagnose` MUST accept a replay run on the CLI and MCP with the reference entry or the one `--entry` names, MUST refuse `--entry` for another run or an unknown name, and MUST leave the result of a normal run unchanged.
-- **REQ-018-12** `[M3 · S-M3-29]` Replay advice MUST hold for each item the counts, one person step of the menu and a stop rule, MUST label repeat and new rows as group keys and not as the lookup route, and MUST NOT claim that the target is met.
+- **REQ-018-12** `[M3 · S-M3-29]` Replay advice MUST hold for each item the counts, a stop rule and one person step of the menu that says how to find its rows in local files, MUST label repeat and new rows as group keys and not as the lookup route, MUST give the tier and scorer hash as current and those of the replay as `unavailable`, and MUST NOT claim that the target is met.
 - **REQ-018-13** `[M3 · S-M3-29]` Replay advice MUST withhold the tables of section 1.6 under the floor of 5 rows for each seed, with their complements, and no rule MUST fire on a withheld table.
-- **REQ-018-14** `[M3 · S-M3-29]` Replay advice MUST give `cannot_tell` with no item when a seed lacks a month or failed, and MUST refuse a missing, mismatched or inconsistent report.
+- **REQ-018-14** `[M3 · S-M3-29]` Replay advice MUST give `cannot_tell` with no item when a seed lacks a month or failed, and MUST refuse a missing or inconsistent report, or one whose run, data, reference, entry names, seeds or settings hashes differ from the run config.
 
 ## 3 Acceptance
 

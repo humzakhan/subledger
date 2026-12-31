@@ -20,6 +20,7 @@ of REQ-018-06 and REQ-018-07.
 - `tests/improve/test_replay_advice.py`, `tests/improve/test_symptoms.py`, `tests/improve/conftest.py`
 - The `improve_diagnose` row of `tests/surfaces/test_mcp_manifest.py`
 - `docs/exercises/replay-advice.md`, the link to it in `docs/README.md`, and one line of `CHANGELOG.md`
+- [R-36](../../../reviews/R-36-s-m3-29.md), the review record
 
 ## Reads
 
