@@ -10,7 +10,7 @@ from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow
 
 type Arm = Literal["original", "reranked"]
 type RowSet = frozenset[str]
-type Admit = Callable[..., bool]  # a caller's disclosure check of row sets, used instead
+type Admit = Callable[..., bool]  # a further disclosure check of row sets
 _COVERAGE_TARGETS = (600, 700, 800, 900, 950, 990, 996)
 _ACCURACY_TARGETS = (985, 990, 995, 996)
 _FIRST_WINDOWS = 5
@@ -47,8 +47,6 @@ class _Publication:
 
     def admit(self, *groups: RowSet) -> bool:
         """Keep a new release only if every nonempty membership atom remains large."""
-        if self.also is not None:  # the caller's check covers these groups and many others
-            return self.also(*groups)
         parts = self.parts
         for group in groups:
             parts = tuple(
@@ -56,6 +54,8 @@ class _Publication:
             )
             if any(len(piece) < self.minimum for piece in parts):
                 return False
+        if self.also is not None and not self.also(*groups):
+            return False
         self.parts = parts
         return True
 
@@ -209,8 +209,8 @@ def coverage(
 ) -> dict[str, object]:
     """Release original filing first, then secondary points when jointly publishable.
 
-    `admit` replaces the check between the points of this report. With fixed `cutoffs` there
-    are no cutoff targets.
+    `admit` adds a check against releases outside this report. With fixed `cutoffs` there are
+    no cutoff targets, and both recorded points precede the curves, the reranked curve first.
     """
     rows = [row for window in windows for row in window.evaluation]
     publication = _Publication(frozenset(row.row_id for row in rows), min_group, admit)
@@ -220,8 +220,10 @@ def coverage(
         "intervals": "wilson_95_binomial_row_summary",
     }
     arms: tuple[Arm, ...] = ("original", "reranked") if include_reranked else ("original",)
-    for arm in arms:
-        recorded = _recorded(rows, arm, publication)
+    # Fixed cutoffs: both recorded points come before either curve can narrow what is safe.
+    early = {} if cutoffs is None else {arm: _recorded(rows, arm, publication) for arm in arms}
+    for arm in arms if cutoffs is None else arms[::-1]:
+        recorded = early[arm] if arm in early else _recorded(rows, arm, publication)
         chosen = {"targets": _targets(windows, arm, publication)} if cutoffs is None else {}
         scored = _scored(rows, arm)
         report[arm] = {

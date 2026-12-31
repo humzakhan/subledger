@@ -5,7 +5,7 @@ import json
 import math
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
@@ -15,7 +15,7 @@ from typing import cast
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from subledger.api.batch import RunEntry
+from subledger.api.batch import EXPERIMENT_OPTIONS, RunEntry
 from subledger.api.replay import ReplayEntry, ReplayReport
 from subledger.api.replay_rerank import RERANK_COLUMNS, rerank_counts
 from subledger.api.run import task_params
@@ -27,13 +27,21 @@ from subledger.backends.torch_common.params import TrainingParams
 from subledger.core.ids import content_id
 from subledger.core.types import JsonValue
 from subledger.data.materialize import select_rows, selected_rows
-from subledger.replay import RowRecord, WindowSettings, build_windows, count_rows, settings_hash
+from subledger.replay import (
+    RowRecord,
+    Window,
+    WindowSettings,
+    build_windows,
+    count_rows,
+    settings_hash,
+)
 from subledger.replay.diagnostic_deferred import deferred_report
 from subledger.replay.diagnostic_embeddings import EmbeddingCache, build_neighbours
 from subledger.replay.diagnostic_filing import coverage
 from subledger.replay.diagnostic_labels import analyze_windows as label_diagnostics
 from subledger.replay.diagnostic_merchant import merchant_diagnostics
 from subledger.replay.diagnostic_neighbours import analyze_windows as neighbour_diagnostics
+from subledger.replay.diagnostic_sidecar import sidecar_readers
 from subledger.replay.diagnostic_types import (
     Answers,
     DiagnosticInputs,
@@ -44,6 +52,7 @@ from subledger.replay.diagnostic_types import (
 )
 from subledger.replay.diagnostics import confusion, overlap, rerank_summary
 from subledger.replay.errors import ReplayError
+from subledger.replay.experiment import PredictionPair
 from subledger.shapes.classify import payee_key
 from subledger.shapes.enums import Shape
 from subledger.storage.parquet import read_parquet
@@ -99,6 +108,14 @@ class _Pair:
     rank: ReplayEntry
     params: dict[str, bool | int | str]
     combined: bool  # the category evidence replay of section 1.11, not the top-five rerank
+
+
+@dataclass(frozen=True, slots=True)
+class _Public:
+    """What others can already know about a category evidence replay."""
+
+    others: list[Answers]  # the saved answers of the entries outside the selected pair
+    sidecars: list[list[frozenset[str]]]  # the row groups of each possible experiment.json
 
 
 def _require(condition: bool, message: str) -> None:
@@ -480,13 +497,65 @@ def _other_answers(
     return answers
 
 
+def _experiment_pairs(
+    config: _Config, rows: Sequence[Mapping[str, object]]
+) -> dict[int, PredictionPair]:
+    """The pairs that the replay compares in experiment.json, by entry number."""
+    entries = [RunEntry.model_validate(raw) for raw in config.entries]
+    names = [entry.name or f"entry-{place}" for place, entry in enumerate(entries, start=1)]
+    saved: defaultdict[tuple[object, object], list[Mapping[str, object]]] = defaultdict(list)
+    for row in rows:
+        saved[row["entry"], row["seed"]].append(row)
+    reference = config.settings.reference
+    references = {
+        entry.seed: entry
+        for name, entry in zip(names, entries, strict=True)
+        if name == reference and not entry.experiments
+    }
+    omit = {"name", *EXPERIMENT_OPTIONS}
+    pairs: dict[int, PredictionPair] = {}
+    for index, (name, entry) in enumerate(zip(names, entries, strict=True), start=1):
+        base = references.get(entry.seed)
+        if (
+            entry.experiments
+            and base is not None
+            and base.model_dump(exclude=omit) == entry.model_dump(exclude=omit)
+        ):
+            pairs[index] = PredictionPair(saved[reference, entry.seed], saved[name, entry.seed])
+    return pairs
+
+
+def _public(  # noqa: PLR0913, PLR0917 - everything that the other releases are computed from
+    config: _Config,
+    report: ReplayReport,
+    pair: _Pair,
+    rows: Sequence[Mapping[str, object]],
+    plan: Sequence[Window],
+    records: Sequence[tuple[str, DiagnosticInputs]],
+    visible: Mapping[str, HistoryRow],
+    labels: Sequence[str],
+) -> _Public:
+    ordered = sorted(labels)
+    categories = {label: index for index, label in enumerate(ordered)}
+    selected = {(pair.base.name, pair.base.seed), (pair.rank.name, pair.rank.seed)}
+    others = [
+        _other_answers(rows, entry, records, categories)
+        for entry in report.entries
+        if (entry.name, entry.seed) not in selected
+    ]
+    truths = {row_id: ordered[row.category] for row_id, row in visible.items()}
+    # The configured order, as in the replay: its checks take the confusion cells in that order.
+    sidecars = sidecar_readers(plan, truths, tuple(labels), _experiment_pairs(config, rows))
+    return _Public(others, sidecars)
+
+
 def _windows(
     project: Project,
     config: _Config,
     spec: TaskSpec,
     report: ReplayReport,
     pair: _Pair,
-) -> tuple[list[DiagnosticInputs], list[Answers]]:
+) -> tuple[list[DiagnosticInputs], _Public | None]:
     folder = project.paths().run_dir(report.run_id) / "replay"
     labels = _STRINGS.validate_python(spec.shape_config.get("labels"))
     categories = {label: index for index, label in enumerate(sorted(labels))}
@@ -522,13 +591,8 @@ def _windows(
     _check_report_counts(windows, base, pair.base, reranked=False)
     _check_report_counts(windows, rank, pair.rank, reranked=True)
     if pair.combined:  # rerank.json leaves these entries out
-        selected = {(pair.base.name, pair.base.seed), (pair.rank.name, pair.rank.seed)}
-        others = [
-            _other_answers(rows, entry, windows, categories)
-            for entry in report.entries
-            if (entry.name, entry.seed) not in selected
-        ]
-        return [window for _, window in windows], others
+        public = _public(config, report, pair, rows, plan.windows, windows, visible, labels)
+        return [window for _, window in windows], public
     saved = _TABLE.validate_json(_safe_path(folder / "rerank.json", project.root).read_bytes())
     selected_rows_rank = [row for part in rank.values() for row in part.values()]
     produced = rerank_counts(selected_rows_rank)
@@ -546,12 +610,12 @@ def _windows(
             _require(
                 filtered == produced[key], "Paired predictions disagree with saved rerank counts."
             )
-    return [window for _, window in windows], []
+    return [window for _, window in windows], None
 
 
 def _read(
     project: Project, run: str, base: str, rank: str, seed: int
-) -> tuple[list[DiagnosticInputs], TrainingParams, list[Answers] | None]:
+) -> tuple[list[DiagnosticInputs], TrainingParams, _Public | None]:
     _require(re.fullmatch(r"run_[0-9a-f]{16}", run) is not None, "The replay ID is invalid.")
     directory = project.paths().run_dir(run)
     for filename in ("config.json", "record.json"):
@@ -605,8 +669,8 @@ def _read(
             if key in TrainingParams.model_fields
         }
     )
-    windows, others = _windows(project, config, spec, report, pair)
-    return windows, params, others if pair.combined else None
+    windows, public = _windows(project, config, spec, report, pair)
+    return windows, params, public
 
 
 def _prediction_fields(
@@ -743,8 +807,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "The scorer hash must be a SHA-256 digest or unknown.",
         )
         project = Project.open_visible(args.project)
-        windows, params, others = _read(project, args.run, args.original, args.reranked, args.seed)
-        combined = others is not None
+        windows, params, public = _read(project, args.run, args.original, args.reranked, args.seed)
+        combined = public is not None
         _require(
             not combined or args.encoder is None,
             "The category evidence replay takes no encoder.",
@@ -786,9 +850,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             {
                 "windows": len(windows),
                 "evaluation_rows": total,
-                **deferred_report(windows, others=others),
+                **deferred_report(windows, others=public.others, sidecars=public.sidecars),
             }
-            if others is not None
+            if public is not None
             else _aggregate(windows, minimum=args.min_group)
         )
         result = {

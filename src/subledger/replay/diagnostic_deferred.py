@@ -48,50 +48,24 @@ def _groups(values: Sequence[Hashable]) -> list[Group]:
     return [frozenset(rows) for rows in found.values()]
 
 
-def _readers(windows: Sequence[DiagnosticInputs], others: Sequence[Answers]) -> list[list[Group]]:
-    """What `report.json` states, then that with what `experiment.json` can also state."""
-    rows: list[tuple[int, bool, bool, EvaluationRow]] = []
+def _monthly(windows: Sequence[DiagnosticInputs], others: Sequence[Answers]) -> list[Group]:
+    """What `report.json` states for every entry."""
+    rows: list[tuple[int, bool, EvaluationRow]] = []
     for index, window in enumerate(windows):
         keys = {row.key for row in window.history if row.key}
-        trained = {row.category for row in window.history}
-        rows.extend(
-            (index, row.key in keys, row.reference not in trained, row) for row in window.evaluation
-        )
+        rows.extend((index, row.key in keys, row) for row in window.evaluation)
     reference: Answers = {r.row_id: (r.original, r.original_filed) for *_, r in rows}
     combined: Answers = {r.row_id: (r.reranked, r.reranked_filed) for *_, r in rows}
-    monthly: list[Group] = []
-    paired: list[Group] = _groups([True if unseen else None for _, _, unseen, _ in rows])
+    groups: list[Group] = []
     for arm in (reference, combined, *others):
         answers = [arm.get(row.row_id) for *_, row in rows]
-        monthly += _groups(
+        groups += _groups(
             [
                 None if answer is None else (index, repeat, answer[1], answer[0] == row.reference)
-                for (index, repeat, _, row), answer in zip(rows, answers, strict=True)
+                for (index, repeat, row), answer in zip(rows, answers, strict=True)
             ]
         )
-        present = [answer for answer in answers if answer is not None]
-        if arm is reference or len(present) != len(rows):
-            continue  # the experiment compares only an entry with every planned row
-        moved: list[str | None] = []
-        removed: list[tuple[int, int] | None] = []
-        added: list[tuple[int, int] | None] = []
-        for (*_, row), (category, _) in zip(rows, present, strict=True):
-            before, after = row.original == row.reference, category == row.reference
-            change = "corrected" if after and not before else None
-            moved.append("regressed" if before and not after else change)
-            changed = row.original != category
-            removed.append((row.reference, row.original) if changed and not before else None)
-            added.append((row.reference, category) if changed and not after else None)
-        paired += _groups(moved)
-        paired += _groups(
-            [
-                (found, row[2]) if found and row[2] else None
-                for found, row in zip(moved, rows, strict=True)
-            ]
-        )
-        for cells in (removed, added):
-            paired += [group for group in _groups(cells) if len(group) >= _MIN_GROUP]
-    return [monthly, monthly + paired]
+    return groups
 
 
 def _attempt(
@@ -237,19 +211,29 @@ def _deferred(windows: Sequence[DiagnosticInputs], disclosure: Disclosure) -> di
 
 
 def deferred_report(
-    windows: Sequence[DiagnosticInputs], *, others: Sequence[Answers] = ()
+    windows: Sequence[DiagnosticInputs],
+    *,
+    others: Sequence[Answers] = (),
+    sidecars: Sequence[Sequence[frozenset[str]]] = (),
 ) -> dict[str, object]:
     """Pool the deferred tables first, then the coverage points that are still safe.
 
     `others` are the saved answers of the replay's other entries, whose counts are public.
+    `sidecars` are the row groups of each `experiment.json` that may exist.
     """
     order = [row.row_id for window in windows for row in window.evaluation]
     position = {row_id: place for place, row_id in enumerate(order)}
-    disclosure = Disclosure(len(order), _readers(windows, others))
+
+    def places(group: frozenset[str]) -> Group:
+        return frozenset(position[key] for key in group)
+
+    monthly = _monthly(windows, others)
+    readers = [monthly, *([*monthly, *map(places, written)] for written in sidecars)]
+    disclosure = Disclosure(len(order), readers)
     deferred = _deferred(windows, disclosure)
 
     def admit(*groups: frozenset[str]) -> bool:
-        return disclosure.admit(*(frozenset(position[key] for key in group) for group in groups))
+        return disclosure.admit(*map(places, groups))
 
     curves = coverage(windows, min_group=_MIN_GROUP, admit=admit, cutoffs=_CUTOFFS)
     curves["reference"] = curves.pop("original")

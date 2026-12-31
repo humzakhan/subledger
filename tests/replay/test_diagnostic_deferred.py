@@ -9,6 +9,7 @@ import pytest
 import tools.replay_diagnostics as tool
 from subledger.api.batch import RunEntry
 from subledger.replay.diagnostic_deferred import deferred_report
+from subledger.replay.diagnostic_sidecar import sidecar_readers
 from subledger.replay.diagnostic_types import (
     Answers,
     DiagnosticInputs,
@@ -16,6 +17,8 @@ from subledger.replay.diagnostic_types import (
     HistoryRow,
 )
 from subledger.replay.errors import ReplayError
+from subledger.replay.experiment import PredictionPair
+from subledger.replay.windows import Window
 from subledger.storage.project import Project
 from tests.cli.conftest import LockedProject
 from tests.replay.test_experiment import stand_in_backends, write_arms
@@ -66,6 +69,32 @@ def _window(*blocks: Sequence[EvaluationRow]) -> DiagnosticInputs:
     return DiagnosticInputs(history, tuple(row for block in blocks for row in block))
 
 
+def _sidecars(windows: Sequence[DiagnosticInputs], *others: Answers) -> list[list[frozenset[str]]]:
+    """What the experiment file of the combined entry and any other one can hold."""
+    labels: dict[str, str] = {}
+    months: list[Window] = []
+    for index, window in enumerate(windows):
+        history = {f"{index}-{row.row_id}": row.category for row in window.history}
+        test = {row.row_id: row.reference for row in window.evaluation}
+        labels |= {key: str(category) for key, category in (history | test).items()}
+        months.append(
+            Window(month=f"m{index}", train_ids=tuple(history), tune_ids=(), test_ids=tuple(test))
+        )
+    rows = [(f"m{i}", row) for i, window in enumerate(windows) for row in window.evaluation]
+
+    def saved(categories: Sequence[int]) -> list[dict[str, object]]:
+        return [
+            {"month": month, "row_id": row.row_id, "label": str(category)}
+            for (month, row), category in zip(rows, categories, strict=True)
+        ]
+
+    reference = saved([row.original for _, row in rows])
+    arms = [saved([row.reranked for _, row in rows])]
+    arms.extend(saved([other[row.row_id][0] for _, row in rows]) for other in others)
+    pairs = {place: PredictionPair(reference, arm) for place, arm in enumerate(arms)}
+    return sidecar_readers(months, labels, ("0", "1", "2", "3"), pairs)
+
+
 def test_req_016_47_combined_recipe_and_alignment(
     paired: LockedProject, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -85,11 +114,18 @@ def test_req_016_47_combined_recipe_and_alignment(
     common = ["--project", str(paired.root), "--run", report["run_id"], "--seed", "1337"]
     combined = [*common, "--original", "reference", "--reranked", "combined"]
     published: list[int] = []
+    readers: list[int] = []
     report_of = tool.deferred_report
 
-    def spy(windows: Sequence[DiagnosticInputs], *, others: Sequence[Answers]) -> dict[str, object]:
+    def spy(
+        windows: Sequence[DiagnosticInputs],
+        *,
+        others: Sequence[Answers],
+        sidecars: Sequence[Sequence[frozenset[str]]],
+    ) -> dict[str, object]:
         published.extend(len(arm) for arm in others)
-        return report_of(windows, others=others)
+        readers.append(len(sidecars))
+        return report_of(windows, others=others, sidecars=sidecars)
 
     monkeypatch.setattr(tool, "deferred_report", spy)
     capfd.readouterr()
@@ -102,6 +138,7 @@ def test_req_016_47_combined_recipe_and_alignment(
     assert completed.err == ""
     # The category only and pooled only arms are public too.
     assert published == [output["evaluation_rows"]] * 2
+    assert readers[0] >= 1
     for secret in ("row_id", "alpha", "bravo", "crimson", "regular ", str(paired.root)):
         assert secret not in completed.out
 
@@ -212,6 +249,38 @@ def test_req_016_48_deferred_tables() -> None:
     assert "private-" not in json.dumps(result)
 
 
+def _check_written_counts(months: Sequence[DiagnosticInputs]) -> None:
+    """Only the counts that experiment.json can hold are public, and no small one is printed."""
+    # The regressions among unseen categories are too few to be written, so they stay
+    # protected: the regressed count of 10 less 8 seen wrong rows would give those 2.
+    # One history category for every answer, so that no other table holds the sum back.
+    history = tuple(
+        HistoryRow(f"past-{i}", "regular a", (0, 1, 3)[i % 3], key="shop a") for i in range(36)
+    )
+    hidden = _window(
+        _rows("a", 8, combined=1),
+        _rows("b", 2, truth=2, reference=2, text="new words"),
+        _rows("c", 5, reference=1),
+        _rows("d", 8, reference=1, combined=3, text="new words"),
+        _rows("e", 2, reference=1, combined=1, text="new words"),
+        _rows("f", 10),
+    )
+    hidden = replace(hidden, history=history)
+    assert deferred_report((hidden,))["deferred"]["by_text_familiarity"] is not None
+    result = deferred_report((hidden,), sidecars=_sidecars((hidden,)))["deferred"]
+    assert result["by_text_familiarity"] is None
+
+    # A version before the monthly fix wrote the 7 regressions that the current one hides.
+    assert any(7 in map(len, reader) for reader in _sidecars(months))
+
+    # The monthly counts state the 2 filed rows, but no coverage point repeats them.
+    filed = _window(_rows("a", 20), _rows("b", 2, score=0.9))
+    curves = deferred_report((filed,))["coverage"]
+    for arm_name in ("reference", "combined"):
+        assert curves[arm_name]["recorded"] is None
+        assert all(point["n_filed"] in {0, 22} for point in curves[arm_name]["curve"])
+
+
 def test_req_016_49_small_cells_across_releases() -> None:
     """Small cells, their complements and differences with earlier releases are withheld."""
     # Two rows in one margin bin withhold a second value with them.
@@ -257,7 +326,8 @@ def test_req_016_49_small_cells_across_releases() -> None:
     )
     # A reference that filed nothing keeps the monthly counts from stating the two filed rows.
     unfiled = tuple(replace(row, original_filed=False) for row in transitions.evaluation)
-    result = deferred_report((replace(transitions, evaluation=unfiled),))["deferred"]
+    window = replace(transitions, evaluation=unfiled)
+    result = deferred_report((window,), sidecars=_sidecars((window,)))["deferred"]
     assert result["totals"]["rows"] == 20
     assert result["by_label_agreement"] is None
 
@@ -314,8 +384,13 @@ def test_req_016_49_small_cells_across_releases() -> None:
 
     monthly = arm((0, False), (0, True), (0, True), (0, False), (1, True))
     confusions = arm((2, False), (1, False), (0, True), (2, False), (1, False))
-    alone = deferred_report((_window(*blocks),))["deferred"]
+    window = _window(*blocks)
+    alone = deferred_report((window,))["deferred"]
     assert alone["by_text_familiarity"]["seen"]["rows"] == 12
-    for other in (monthly, confusions):
-        result = deferred_report((_window(*blocks),), others=(other,))
-        assert result["deferred"]["by_text_familiarity"] is None
+    result = deferred_report((window,), others=(monthly,))["deferred"]
+    assert result["by_text_familiarity"] is None
+    result = deferred_report(
+        (window,), others=(confusions,), sidecars=_sidecars((window,), confusions)
+    )["deferred"]
+    assert result["by_text_familiarity"] is None
+    _check_written_counts(months)
