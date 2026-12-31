@@ -5,7 +5,7 @@ import json
 import math
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
@@ -15,7 +15,7 @@ from typing import cast
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from subledger.api.batch import RunEntry
+from subledger.api.batch import EXPERIMENT_OPTIONS, RunEntry
 from subledger.api.replay import ReplayEntry, ReplayReport
 from subledger.api.replay_rerank import RERANK_COLUMNS, rerank_counts
 from subledger.api.run import task_params
@@ -27,13 +27,23 @@ from subledger.backends.torch_common.params import TrainingParams
 from subledger.core.ids import content_id
 from subledger.core.types import JsonValue
 from subledger.data.materialize import select_rows, selected_rows
-from subledger.replay import RowRecord, WindowSettings, build_windows, count_rows, settings_hash
+from subledger.replay import (
+    RowRecord,
+    Window,
+    WindowSettings,
+    build_windows,
+    count_rows,
+    settings_hash,
+)
+from subledger.replay.diagnostic_deferred import deferred_report
 from subledger.replay.diagnostic_embeddings import EmbeddingCache, build_neighbours
 from subledger.replay.diagnostic_filing import coverage
 from subledger.replay.diagnostic_labels import analyze_windows as label_diagnostics
 from subledger.replay.diagnostic_merchant import merchant_diagnostics
 from subledger.replay.diagnostic_neighbours import analyze_windows as neighbour_diagnostics
+from subledger.replay.diagnostic_sidecar import sidecar_readers
 from subledger.replay.diagnostic_types import (
+    Answers,
     DiagnosticInputs,
     EvaluationRow,
     HistoryRow,
@@ -42,6 +52,7 @@ from subledger.replay.diagnostic_types import (
 )
 from subledger.replay.diagnostics import confusion, overlap, rerank_summary
 from subledger.replay.errors import ReplayError
+from subledger.replay.experiment import PredictionPair
 from subledger.shapes.classify import payee_key
 from subledger.shapes.enums import Shape
 from subledger.storage.parquet import read_parquet
@@ -66,6 +77,8 @@ _PREDICTION_COLUMNS = (
     *RERANK_COLUMNS,
 )
 _STATUSES = {"fitted", "insufficient_history", "insufficient_examples", "one_outcome"}
+_RERANK_RECIPE = "top5_neighbour_logit_v1"
+_COMBINED_RECIPE = ("frozen_cosine_v1", "rolling_logit_v1")
 
 
 class _Settings(WindowSettings):
@@ -94,6 +107,15 @@ class _Pair:
     base: ReplayEntry
     rank: ReplayEntry
     params: dict[str, bool | int | str]
+    combined: bool  # the category evidence replay of section 1.11, not the top-five rerank
+
+
+@dataclass(frozen=True, slots=True)
+class _Public:
+    """What others can already know about a category evidence replay."""
+
+    others: list[Answers]  # the saved answers of the entries outside the selected pair
+    sidecars: list[list[frozenset[str]]]  # the row groups of each possible experiment.json
 
 
 def _require(condition: bool, message: str) -> None:
@@ -148,6 +170,8 @@ def _evaluation(
     original: Mapping[str, object],
     rank: Mapping[str, object],
     categories: Mapping[str, int],
+    *,
+    combined: bool,
 ) -> EvaluationRow:
     before = _text(original, "label")
     after = _text(rank, "label")
@@ -174,18 +198,22 @@ def _evaluation(
         model or (before == after and base_score == rank_score == 1),
         "A lookup answer differs between the paired arms.",
     )
+    # Category evidence changes answers without weights, and its shortlist is not saved.
     _require(
-        status == "fitted"
+        combined
+        or status == "fitted"
         or (before == after and base_score == rank_score and original_filed == reranked_filed),
         "A fallback answer differs between the paired arms.",
     )
+    _require(not combined or "threshold" in rank, "A saved rerank threshold is missing.")
+    cut = None
     if "threshold" in rank:
         cut = None if rank["threshold"] is None else _score(rank, "threshold")
         _require(
             reranked_filed == decide(rank_score, cut),
             "A saved filing differs from the saved rerank threshold.",
         )
-    hit = _bit(rank, "top5_correct") if model else None
+    hit = _bit(rank, "top5_correct") if model and not combined else None
     _require(
         hit is not False or ref.category not in (original_category, reranked_category),
         "A correct answer is missing from the saved shortlist.",
@@ -206,6 +234,7 @@ def _evaluation(
         reranked_filed,
         hit,
         status == "fitted",
+        cut,
     )
 
 
@@ -214,6 +243,8 @@ def aligned_window(
     original: Predictions,
     reranked: Predictions,
     categories: Mapping[str, int],
+    *,
+    combined: bool = False,
 ) -> tuple[EvaluationRow, ...]:
     """Join both arms only after exact membership has been verified."""
     _require(
@@ -221,7 +252,8 @@ def aligned_window(
         "Saved predictions differ from the visible window membership.",
     )
     return tuple(
-        _evaluation(row, original[key], reranked[key], categories) for key, row in reference.items()
+        _evaluation(row, original[key], reranked[key], categories, combined=combined)
+        for key, row in reference.items()
     )
 
 
@@ -232,6 +264,29 @@ def _safe_path(path: Path, root: Path) -> Path:
         "An input artifact is outside the visible project layout.",
     )
     return path
+
+
+def _refuse_sidecars(folder: Path) -> None:
+    """Refuse a sidecar that the deferred check does not count, without a read of it."""
+    for name in ("rerank.json", "confidence.json"):
+        try:
+            (folder / name).lstat()
+        except FileNotFoundError:  # any other error refuses the run
+            continue
+        raise ReplayError("The replay folder holds a sidecar that this mode does not support.")
+
+
+def require_combined_run(entries: Sequence[RunEntry]) -> None:
+    """Refuse a run with releases that the deferred disclosure check does not count."""
+    _require(len({entry.seed for entry in entries}) == 1, "The replay holds more than one seed.")
+    _require(
+        sum(bool(e.category_intelligence and e.rerank_history) for e in entries) == 1,
+        "The replay needs exactly one entry with both category options.",
+    )
+    _require(
+        all(e.category_rerank is None and e.fallback_confidence is None for e in entries),
+        "The replay holds an entry whose sidecar counts are not accounted for.",
+    )
 
 
 def _pair(config: _Config, report: ReplayReport, base: str, rank: str, seed: int) -> _Pair:
@@ -262,17 +317,32 @@ def _pair(config: _Config, report: ReplayReport, base: str, rank: str, seed: int
         saved[name] = entry
     _require(set(by_name) == {base, rank}, "Selected entry and seed are unavailable.")
     ordinary, rerank = saved[base], saved[rank]
-    exclude = {"name", "category_rerank"}
+    combined = rerank.experiments
+    if combined:
+        exclude = {"name", "category_intelligence", "category_definitions", "rerank_history"}
+        matched = (
+            base == config.settings.reference
+            and not ordinary.experiments
+            and (rerank.category_intelligence, rerank.rerank_history) == _COMBINED_RECIPE
+            and ordinary.rung == "embedding_head"
+            and ordinary.params.get("head", "logreg") == "logreg"
+        )
+        message = "The selected entries are not the reference and the combined category recipe."
+        require_combined_run([RunEntry.model_validate(raw) for raw in config.entries])
+    else:
+        exclude = {"name", "category_rerank"}
+        matched = rerank.category_rerank == _RERANK_RECIPE
+        message = "The selected entries are not a matched base and category rerank."
     _require(
-        ordinary.category_rerank is None
+        matched
+        and ordinary.category_rerank is None
         and ordinary.fallback_confidence is None
-        and rerank.category_rerank == "top5_neighbour_logit_v1"
         and ordinary.lookup_first
         and ordinary.blend is None
         and ordinary.model_dump(exclude=exclude) == rerank.model_dump(exclude=exclude),
-        "The selected entries are not a matched base and category rerank.",
+        message,
     )
-    return _Pair(by_name[base], by_name[rank], rerank.params)
+    return _Pair(by_name[base], by_name[rank], rerank.params, combined)
 
 
 def _context(inputs: Mapping[str, JsonValue], spec: TaskSpec, day: str) -> dict[str, str | int]:
@@ -397,13 +467,105 @@ def _check_report_counts(
     )
 
 
+def _other_answers(
+    rows: Sequence[Mapping[str, object]],
+    entry: ReplayEntry,
+    records: Sequence[tuple[str, DiagnosticInputs]],
+    categories: Mapping[str, int],
+) -> Answers:
+    """The saved answers of another entry, checked against its counts in the report."""
+    tests = {month: {row.row_id: row for row in window.evaluation} for month, window in records}
+    keys = {month: {row.key for row in window.history if row.key} for month, window in records}
+    answers: dict[str, tuple[int, bool]] = {}
+    counts: list[RowRecord] = []
+    for row in rows:
+        if _text(row, "entry") != entry.name or row["seed"] != entry.seed:
+            continue
+        month, row_id, label = _text(row, "month"), _text(row, "row_id"), _text(row, "label")
+        _require(
+            row_id in tests.get(month, {}) and row_id not in answers and label in categories,
+            "Another entry has an unexpected prediction.",
+        )
+        test = tests[month][row_id]
+        repeat = test.key in keys[month]
+        _require(_bit(row, "is_repeat") == repeat, "Saved repeat-payee membership differs.")
+        answers[row_id] = categories[label], _bit(row, "filed")
+        counts.append(
+            RowRecord(
+                month=month,
+                seed=entry.seed,
+                truth=str(test.reference),
+                label=str(categories[label]),
+                confidence=_score(row, "confidence"),
+                filed=_bit(row, "filed"),
+                is_repeat=repeat,
+            )
+        )
+    _require(
+        count_rows(counts) == entry.windows, "Another entry's predictions disagree with the report."
+    )
+    return answers
+
+
+def _experiment_pairs(
+    config: _Config, rows: Sequence[Mapping[str, object]]
+) -> dict[int, PredictionPair]:
+    """The pairs that the replay compares in experiment.json, by entry number."""
+    entries = [RunEntry.model_validate(raw) for raw in config.entries]
+    names = [entry.name or f"entry-{place}" for place, entry in enumerate(entries, start=1)]
+    saved: defaultdict[tuple[object, object], list[Mapping[str, object]]] = defaultdict(list)
+    for row in rows:
+        saved[row["entry"], row["seed"]].append(row)
+    reference = config.settings.reference
+    references = {
+        entry.seed: entry
+        for name, entry in zip(names, entries, strict=True)
+        if name == reference and not entry.experiments
+    }
+    omit = {"name", *EXPERIMENT_OPTIONS}
+    pairs: dict[int, PredictionPair] = {}
+    for index, (name, entry) in enumerate(zip(names, entries, strict=True), start=1):
+        base = references.get(entry.seed)
+        if (
+            entry.experiments
+            and base is not None
+            and base.model_dump(exclude=omit) == entry.model_dump(exclude=omit)
+        ):
+            pairs[index] = PredictionPair(saved[reference, entry.seed], saved[name, entry.seed])
+    return pairs
+
+
+def _public(  # noqa: PLR0913, PLR0917 - everything that the other releases are computed from
+    config: _Config,
+    report: ReplayReport,
+    pair: _Pair,
+    rows: Sequence[Mapping[str, object]],
+    plan: Sequence[Window],
+    records: Sequence[tuple[str, DiagnosticInputs]],
+    visible: Mapping[str, HistoryRow],
+    labels: Sequence[str],
+) -> _Public:
+    ordered = sorted(labels)
+    categories = {label: index for index, label in enumerate(ordered)}
+    selected = {(pair.base.name, pair.base.seed), (pair.rank.name, pair.rank.seed)}
+    others = [
+        _other_answers(rows, entry, records, categories)
+        for entry in report.entries
+        if (entry.name, entry.seed) not in selected
+    ]
+    truths = {row_id: ordered[row.category] for row_id, row in visible.items()}
+    # The configured order, as in the replay: its checks take the confusion cells in that order.
+    sidecars = sidecar_readers(plan, truths, tuple(labels), _experiment_pairs(config, rows))
+    return _Public(others, sidecars)
+
+
 def _windows(
     project: Project,
     config: _Config,
     spec: TaskSpec,
     report: ReplayReport,
     pair: _Pair,
-) -> list[DiagnosticInputs]:
+) -> tuple[list[DiagnosticInputs], _Public | None]:
     folder = project.paths().run_dir(report.run_id) / "replay"
     labels = _STRINGS.validate_python(spec.shape_config.get("labels"))
     categories = {label: index for index, label in enumerate(sorted(labels))}
@@ -425,12 +587,22 @@ def _windows(
     windows: list[tuple[str, DiagnosticInputs]] = []
     for window in plan.windows:
         test = {key: visible[key] for key in window.test_ids}
-        evaluation = aligned_window(test, base[window.month], rank[window.month], categories)
+        evaluation = aligned_window(
+            test, base[window.month], rank[window.month], categories, combined=pair.combined
+        )
+        _require(
+            not pair.combined
+            or len({row.get("threshold") for row in rank[window.month].values()}) == 1,
+            "A window has inconsistent saved thresholds.",
+        )
         history = tuple(visible[key] for key in window.train_ids)
         fit = _fit_counts(rank[window.month])
         windows.append((window.month, DiagnosticInputs(history, evaluation, rerank_fit=fit)))
     _check_report_counts(windows, base, pair.base, reranked=False)
     _check_report_counts(windows, rank, pair.rank, reranked=True)
+    if pair.combined:  # rerank.json leaves these entries out
+        public = _public(config, report, pair, rows, plan.windows, windows, visible, labels)
+        return [window for _, window in windows], public
     saved = _TABLE.validate_json(_safe_path(folder / "rerank.json", project.root).read_bytes())
     selected_rows_rank = [row for part in rank.values() for row in part.values()]
     produced = rerank_counts(selected_rows_rank)
@@ -448,12 +620,12 @@ def _windows(
             _require(
                 filtered == produced[key], "Paired predictions disagree with saved rerank counts."
             )
-    return [window for _, window in windows]
+    return [window for _, window in windows], None
 
 
 def _read(
     project: Project, run: str, base: str, rank: str, seed: int
-) -> tuple[list[DiagnosticInputs], TrainingParams]:
+) -> tuple[list[DiagnosticInputs], TrainingParams, _Public | None]:
     _require(re.fullmatch(r"run_[0-9a-f]{16}", run) is not None, "The replay ID is invalid.")
     directory = project.paths().run_dir(run)
     for filename in ("config.json", "record.json"):
@@ -500,6 +672,8 @@ def _read(
         "The replay report and saved configuration do not agree.",
     )
     pair = _pair(config, report, base, rank, seed)
+    if pair.combined:
+        _refuse_sidecars(folder)
     params = TrainingParams.model_validate(
         {
             key: value
@@ -507,7 +681,8 @@ def _read(
             if key in TrainingParams.model_fields
         }
     )
-    return _windows(project, config, spec, report, pair), params
+    windows, public = _windows(project, config, spec, report, pair)
+    return windows, params, public
 
 
 def _prediction_fields(
@@ -644,7 +819,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             "The scorer hash must be a SHA-256 digest or unknown.",
         )
         project = Project.open_visible(args.project)
-        windows, params = _read(project, args.run, args.original, args.reranked, args.seed)
+        windows, params, public = _read(project, args.run, args.original, args.reranked, args.seed)
+        combined = public is not None
+        _require(
+            not combined or args.encoder is None,
+            "The category evidence replay takes no encoder.",
+        )
+        _require(
+            not combined or args.min_group == _MIN_GROUP,
+            "The category evidence replay has a fixed publication minimum of five rows.",
+        )
         total = sum(len(window.evaluation) for window in windows)
         model = sum(row.model_routed for window in windows for row in window.evaluation)
         _require(
@@ -674,13 +858,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     for window in windows
                 ]
+        sections = (
+            {
+                "windows": len(windows),
+                "evaluation_rows": total,
+                **deferred_report(windows, others=public.others, sidecars=public.sidecars),
+            }
+            if public is not None
+            else _aggregate(windows, minimum=args.min_group)
+        )
         result = {
             "schema_version": 1,
-            "evidence": "descriptive_monthly_replay",
+            "evidence": "exploratory_deferred_replay" if combined else "descriptive_monthly_replay",
             "isolation_tier": args.isolation_tier,
             "scorer_code_hash": args.scorer_hash,
             "min_group": args.min_group,
-            **_aggregate(windows, minimum=args.min_group),
+            **sections,
         }
         payload = json.dumps(result, sort_keys=True, allow_nan=False)
     except ReplayError as err:

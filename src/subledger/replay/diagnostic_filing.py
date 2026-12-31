@@ -1,6 +1,6 @@
 """Descriptive replay filing curves with joint disclosure control across arms."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from math import sqrt
@@ -10,6 +10,7 @@ from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow
 
 type Arm = Literal["original", "reranked"]
 type RowSet = frozenset[str]
+type Admit = Callable[..., bool]  # a further disclosure check of row sets
 _COVERAGE_TARGETS = (600, 700, 800, 900, 950, 990, 996)
 _ACCURACY_TARGETS = (985, 990, 995, 996)
 _FIRST_WINDOWS = 5
@@ -39,9 +40,10 @@ class _Filing:
 class _Publication:
     """The cumulative partition induced by filed, correct and cohort totals."""
 
-    def __init__(self, universe: RowSet, minimum: int) -> None:
+    def __init__(self, universe: RowSet, minimum: int, also: Admit | None = None) -> None:
         self.parts = (universe,)
         self.minimum = minimum
+        self.also = also
 
     def admit(self, *groups: RowSet) -> bool:
         """Keep a new release only if every nonempty membership atom remains large."""
@@ -52,6 +54,8 @@ class _Publication:
             )
             if any(len(piece) < self.minimum for piece in parts):
                 return False
+        if self.also is not None and not self.also(*groups):
+            return False
         self.parts = parts
         return True
 
@@ -110,6 +114,15 @@ def _curve(scored: Sequence[tuple[float, EvaluationRow]], arm: Arm) -> list[tupl
                 right.add(row.row_id)
         curve.append((score, _Filing(frozenset(filed), frozenset(right))))
     return curve
+
+
+def _fixed(
+    scored: Sequence[tuple[float, EvaluationRow]], arm: Arm, cutoffs: Sequence[float]
+) -> list[tuple[float, _Filing]]:
+    return [
+        (cutoff, _from_rows((row for score, row in scored if score >= cutoff), arm))
+        for cutoff in cutoffs
+    ]
 
 
 def _targets(
@@ -187,29 +200,43 @@ def _targets(
 
 
 def coverage(
-    windows: Sequence[DiagnosticInputs], *, min_group: int, include_reranked: bool = True
+    windows: Sequence[DiagnosticInputs],
+    *,
+    min_group: int,
+    include_reranked: bool = True,
+    admit: Admit | None = None,
+    cutoffs: Sequence[float] | None = None,
 ) -> dict[str, object]:
-    """Release original filing first, then secondary points when jointly publishable."""
+    """Release original filing first, then secondary points when jointly publishable.
+
+    `admit` adds a check against releases outside this report. With fixed `cutoffs` there are
+    no cutoff targets, and both recorded points precede the curves, the reranked curve first.
+    """
     rows = [row for window in windows for row in window.evaluation]
-    publication = _Publication(frozenset(row.row_id for row in rows), min_group)
+    publication = _Publication(frozenset(row.row_id for row in rows), min_group, admit)
     report: dict[str, object] = {
         "tuning_scores": "unavailable",
         "curve_kind": "descriptive_test_scores",
         "intervals": "wilson_95_binomial_row_summary",
     }
     arms: tuple[Arm, ...] = ("original", "reranked") if include_reranked else ("original",)
-    for arm in arms:
-        recorded = _recorded(rows, arm, publication)
-        targets = _targets(windows, arm, publication)
+    # Fixed cutoffs: both recorded points come before either curve can narrow what is safe.
+    early = {} if cutoffs is None else {arm: _recorded(rows, arm, publication) for arm in arms}
+    for arm in arms if cutoffs is None else arms[::-1]:
+        recorded = early[arm] if arm in early else _recorded(rows, arm, publication)
+        chosen = {"targets": _targets(windows, arm, publication)} if cutoffs is None else {}
         scored = _scored(rows, arm)
         report[arm] = {
             "recorded": recorded,
-            "targets": targets,
+            **chosen,
             "curve": None
             if scored is None
             else [
-                point.publish(len(rows), include_accuracy=True)
-                for _, point in _curve(scored, arm)
+                ({} if cutoffs is None else {"cutoff": score})
+                | point.publish(len(rows), include_accuracy=True)
+                for score, point in (
+                    _curve(scored, arm) if cutoffs is None else _fixed(scored, arm, cutoffs)
+                )
                 if publication.admit(point.filed, point.right)
             ],
         }

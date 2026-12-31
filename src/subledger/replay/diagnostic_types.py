@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+type Answers = Mapping[str, tuple[int, bool]]  # row ID to a saved category and filing
+
 
 @dataclass(frozen=True, slots=True)
 class HistoryRow:
@@ -31,6 +33,7 @@ class EvaluationRow:
     reranked_filed: bool = False
     shortlist_hit: bool | None = None
     rerank_fitted: bool = False
+    reranked_threshold: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25, S-M3-26
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25, S-M3-26, S-M3-27
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -351,6 +351,76 @@ bound.
 These rules hold within one report. A later import or correction changes the rows, and `data carve`, `data import` and
 `data profile` give exact dataset totals. These rules do not cover what a comparison with those gives.
 
+### 1.13 Deferred predictions of the category evidence replay
+
+The tool of section 1.10 also reads a saved replay of section 1.11. `--original` names the
+replay's reference entry and `--reranked` an entry that sets both
+`category_intelligence: frozen_cosine_v1` and `rerank_history: rolling_logit_v1`. The two
+entries must match in everything else. Any other recipe and `--encoder` are refused. The tool
+reads neither `rerank.json`, which leaves these entries out, nor `experiment.json`, which an
+older run may hold with counts that section 1.11 now suppresses.
+
+This mode fixes the publication minimum at 5, because two outputs with different minimums can be
+subtracted. It refuses a run that holds more than one seed or more than one entry with both
+options, and a run with an entry of section 1.8 or 1.9, whose sidecar counts it does not account for.
+
+A supported run has no `rerank.json` or `confidence.json` in its replay folder. Code from commit
+d51daea on writes neither for a run that this mode accepts. Code at ae96a88 or 9532beb could put
+entries with category options into `rerank.json`, and the check does not count those figures. This
+mode therefore refuses a replay folder that holds either name, without reading it, and also when it
+cannot tell whether the file is there. Section 1.10 reads `rerank.json` as before.
+
+The membership, report count and label checks of section 1.10 apply, to every entry of the report,
+each over the months that it predicted. Every row of the combined
+entry has a route. A window has one threshold and one fit status, and each saved filing must
+follow from its confidence and threshold. Unlike section 1.10, a combined answer may differ from
+the reference answer without usable weights. A right answer may be outside the saved top five,
+which belongs to the head alone and not to the combined shortlist. Combined shortlist membership
+is therefore null.
+
+The score margin is the difference of the saved decimal values, so 0.79 against 0.8 is -0.01.
+
+The report pools the rows that the combined entry deferred. It counts right and wrong answers by:
+
+| Table | Values |
+|---|---|
+| score margin, confidence minus window threshold | from -0.01, -0.05, -0.10, -0.20 or -0.50 up to the next bound, below -0.50, no threshold |
+| label agreement | reference and combined labels agree or disagree |
+| train rows of the predicted category | 0, 1, 2-4, 5-9, 10+ |
+| merchant familiarity | payee key seen in train, unseen, no key |
+| text familiarity | exact text, case and spacing folded, seen in train, unseen, empty |
+
+Train means the outer train part of the row's own window. Tune and test rows are never evidence.
+It also gives the recorded filing of both entries and their descriptive coverage at the fixed
+confidence cutoffs 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95 and 0.99. It gives no cutoff
+targets, because no cutoff may be chosen on test rows. Both recorded points are released first,
+then the combined coverage, then the reference coverage. Each coverage point also keeps the check of
+section 1.10: the filed and correct groups of all released points, and their complements, hold 0 or
+at least 5 rows, whatever is already public.
+
+A count is published when it is 0 or at least 5. A value of a table with a smaller right or wrong
+count is null, and more values are withheld until the withheld rest is publishable. A table that
+cannot publish right and wrong counts gives row counts, or null.
+
+Each release is also checked against all the others at once. A reader is taken to know which
+combinations of the released and public groups are empty. Each published count is then a sum over
+the other combinations. A release is withheld when some set of one to four rows becomes a linear
+combination of published counts that was not one before. The check counts earlier releases of the
+same report.
+
+Every reader has the monthly counts by repeat payee that `report.json` states for every entry. The
+other readers each also have the counts that one version of section 1.11 writes to
+`experiment.json`, with its own suppression: the current version and the three before it, because an
+older run may hold their counts. A count that a version withholds is not taken as public for its
+reader. The check covers the reader with no `experiment.json` and each of these. All counts are
+computed from the aligned predictions, and the saved file is not read. It withholds a release when
+its check is too large to finish, and the report says that this happened.
+
+The label agreement table gives no right and wrong counts when a monthly paired correctness cell is
+small, as section 1.11 withholds transitions. The check covers linear reconstruction. It does not
+cover bounds from a cell being at least one, another replay run, or a comparison with a later
+import. All results are exploratory replay evidence, and a month read here counts as reused.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -392,6 +462,9 @@ These rules hold within one report. A later import or correction changes the row
 - **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
 - **REQ-016-45** `[M3 · S-M3-26]` For each month whose train part holds no withheld month, the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts; for every other month it MUST withhold the audit.
 - **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total or statistic that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
+- **REQ-016-47** `[M3 · S-M3-27]` For a category evidence replay the diagnostics MUST accept only the reference entry paired with the entry that sets both options, MUST refuse the runs, sidecar files and the other minimum that section 1.13 names, MUST verify alignment and saved filing as in section 1.13, and MUST report combined shortlist membership as null.
+- **REQ-016-48** `[M3 · S-M3-27]` The report MUST count the right and wrong deferred rows of the combined entry by the five tables of section 1.13, using only the train part of each row's window as evidence, and MUST give descriptive coverage without cutoff targets.
+- **REQ-016-49** `[M3 · S-M3-27]` The deferred report MUST withhold a count of one to four, its complement and any release that gives one back together with all public and earlier releases, of every entry, as section 1.13 says, and MUST hold no row ID, label, category name or text.
 
 ## 3 Acceptance
 
@@ -435,6 +508,9 @@ These rules hold within one report. A later import or correction changes the row
 - **AC-016-44** `[REQ-016-44]` `tests/replay/test_readiness.py::test_req_016_44_every_month_is_listed`
 - **AC-016-45** `[REQ-016-45]` `tests/replay/test_readiness.py::test_req_016_45_categories_by_earlier_history`
 - **AC-016-46** `[REQ-016-46]` `tests/replay/test_readiness.py::test_req_016_46_small_cells_and_names_are_withheld`
+- **AC-016-47** `[REQ-016-47]` `tests/replay/test_diagnostic_deferred.py::test_req_016_47_combined_recipe_and_alignment`
+- **AC-016-48** `[REQ-016-48]` `tests/replay/test_diagnostic_deferred.py::test_req_016_48_deferred_tables`
+- **AC-016-49** `[REQ-016-49]` `tests/replay/test_diagnostic_deferred.py::test_req_016_49_small_cells_across_releases`
 
 ## 4 Failure modes
 

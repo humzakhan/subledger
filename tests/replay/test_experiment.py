@@ -193,11 +193,9 @@ def _check_routes(rows: Sequence[dict[str, object]], names: Sequence[str]) -> No
             )
 
 
-def test_req_016_41_four_arms_eight_windows(
-    paired: LockedProject, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _check_rolling_splits()
-    _inline_cpu_jobs(monkeypatch, paired.root)
+def stand_in_backends(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    """Run the real replay on CPU stand-ins for the frozen encoder and its head."""
+    _inline_cpu_jobs(monkeypatch, root)
 
     def prepare(request: RunStartRequest) -> Prepared:
         assert request.seed == 1337
@@ -231,6 +229,34 @@ def test_req_016_41_four_arms_eight_windows(
     def encode(_predictor: _RankedBase, texts: Sequence[str]) -> NDArray[np.float64]:
         return np.array([[1.0, 0.0] if "circle" in text else [0.0, 1.0] for text in texts])
 
+    cpu_prepare = replay.prepare_run
+    cpu_train = replay.train_steps
+    monkeypatch.setattr(replay, "prepare_run", prepare)
+    monkeypatch.setattr(replay, "train_steps", train)
+    monkeypatch.setattr(replay_experiment, "load_ranked_predictor", load)
+    monkeypatch.setattr(_RankedBase, "encode_texts", encode, raising=False)
+
+
+def write_arms(root: Path, names: Sequence[str]) -> Path:
+    """A candidate file of the named arms of SPEC-016 section 1.11."""
+    options = {
+        "reference": {},
+        "category": _CATEGORY,
+        "pooled": _POOLED,
+        "combined": _CATEGORY | _POOLED,
+    }
+    file = root / "candidates.yaml"
+    runs = [_BASE | options[name] | {"name": name} for name in names]
+    file.write_text(json.dumps({"runs": runs}), encoding="utf-8")
+    return file
+
+
+def test_req_016_41_four_arms_eight_windows(
+    paired: LockedProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _check_rolling_splits()
+    stand_in_backends(monkeypatch, paired.root)
+
     calls: list[int] = []
     fit_sizes: list[int] = []
     choose = replay_experiment.select_threshold
@@ -244,31 +270,16 @@ def test_req_016_41_four_arms_eight_windows(
         fit_sizes.append(len(examples))
         return rerank(examples)
 
-    cpu_prepare = replay.prepare_run
-    cpu_train = replay.train_steps
-    monkeypatch.setattr(replay, "prepare_run", prepare)
-    monkeypatch.setattr(replay, "train_steps", train)
-    monkeypatch.setattr(replay_experiment, "load_ranked_predictor", load)
-    monkeypatch.setattr(_RankedBase, "encode_texts", encode, raising=False)
     monkeypatch.setattr(replay_experiment, "select_threshold", select)
     monkeypatch.setattr(replay, "fit_rerank", fit)
-    options = {
-        "reference": {},
-        "category": _CATEGORY,
-        "pooled": _POOLED,
-        "combined": _CATEGORY | _POOLED,
-    }
-    file = paired.root / "candidates.yaml"
-    file.write_text(
-        json.dumps({"runs": [_BASE | mode | {"name": name} for name, mode in options.items()]}),
-        encoding="utf-8",
-    )
+    names = ("reference", "category", "pooled", "combined")
+    write_arms(paired.root, names)
     report = _replay(paired, "--windows", "8", "--min-test", "1")
     assert report["failures"] == []
     assert len(report["months"]) == 8
     assert calls == [120] * 24  # every two-month outer tuning row, for each opt-in
     assert max(fit_sizes) > 60  # a single inner month has at most 60 rows
-    _check_routes(_rows(paired, report), tuple(options))
+    _check_routes(_rows(paired, report), names)
     folder = _folder(paired, report) / "replay"
     aggregate = (folder / "experiment.json").read_bytes()
     assert len(json.loads(aggregate)["comparisons"]) == 3
