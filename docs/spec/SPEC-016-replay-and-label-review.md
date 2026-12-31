@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25
+- Built by: S-M3-14, S-M3-18, S-M3-22, S-M3-23, S-M3-24, S-M3-25, S-M3-26
 
 A replay trains a pipeline on the past and scores it on the next month, several times. It answers "which model would have
 done better?" without a look at the holdout. A label review uses the stored predictions to list rows whose label may be wrong.
@@ -110,6 +110,7 @@ data/<task>/label_reviews/<review_id>.json    which rows are suspects, and the r
 | `replay.run` | `replay run --file PATH [--mode months\|payees] [--windows N] [--tune-months N] [--folds N] [--min-rows N] [--seeds N]` | `replay_run` | yes |
 | `replay.show` | `replay show --run ID` | `replay_show` | no |
 | `replay.compare` | `replay compare --run ID --against ID` | `replay_compare` | no |
+| `data.readiness` | `data readiness --task T` | none | no |
 | `data.review_labels` | `data review-labels --run ID [--rows N]` | `data_review_labels` | yes |
 | `data.review_apply` | `data review-apply --review ID` | `data_review_apply` | yes |
 
@@ -305,6 +306,51 @@ The experiment compares reference, category evidence only, pooling only and both
 on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: logreg`,
 `c_milli: 100000` and `lookup_first: true` in all arms.
 
+### 1.12 Dataset readiness
+
+`data readiness` says whether the visible rows of a `classify` task can support a monthly replay. It has no MCP tool and is
+not on the `subledger-guard` allowlist, so an agent session on an isolated install cannot run it. It reads the train and dev
+rows that `select_rows` returns for every dataset of the task, trains nothing and writes nothing. It never opens the holdout
+and never says how many rows it holds. It takes no option that changes a threshold, the tuning length or the row selection,
+because two reports that differ in one can give a withheld count back.
+
+| Part | Content |
+|---|---|
+| totals | visible, train and dev rows, and rows dropped for a label conflict |
+| fields | for each input field, the rows with and without a value |
+| provenance | `real`, `synthetic`, `mixed` or `unknown`, from the dataset manifests |
+| months | every calendar month from the first to the last visible one, gaps included |
+| record | the isolation tier and the scorer code hash |
+
+The project does not record whether a source file holds every transaction of a month, or whether an earlier decision read a
+month. Both are always `unknown`. A task without a `time` split has `unknown` chronology and no months.
+
+A month is judged with the window rule of section 1.2 with fixed settings: a tune part of 2 months, at least 50 rows in the
+test month and at least 100 in the tune and in the train part. The tune and train parts, their labels included, are judged on
+published months only, so a withheld month never counts toward a threshold. A month can so be reported unusable when
+`replay run` would use it. A month that fails stays in the list with its reason and is left out of `decision_months`. Each
+month also has its days with a row, the last month that its train part reaches, the months
+with rows in that part, and the rows of its train and tune parts.
+
+The category audit of a month counts the configured categories by their rows in the train part of that month, in the bins
+0, 1-4, 5-9 and 10+. The bins 1 and 2-4 of section 1.10 are one bin here, because each is a cell under five. A category
+with no row is **missing** and one with 1 to 4 rows is **rare**. The month lists both and counts its own rows in them.
+Categories are zero-based indices in configured order. Their names are added unless the task is `local_only`.
+
+When the train part of a month holds a withheld month, the month has no audit: its bins, both lists and both row counts
+are withheld. They would give the withheld count back beside the published months. They are not counted again from the
+published months alone, because a category of a withheld month would then look missing. So one small early month
+withholds the audit of every month that trains on it.
+
+A positive row count under five is withheld. A count whose complement is under five is withheld too. When any month count is
+withheld, the smallest month count of five or more is withheld as well. The visible, train and dev totals, both counts of
+every field and the count of conflict-dropped rows are then all withheld. The train and dev totals are also withheld when a
+month has from one to four train rows or dev rows. A sum over earlier months adds only published counts, so it is a lower
+bound.
+
+These rules hold within one report. A later import or correction changes the rows, and `data carve`, `data import` and
+`data profile` give exact dataset totals. These rules do not cover what a comparison with those gives.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -342,6 +388,10 @@ on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: log
 - **REQ-016-40** `[M3 · S-M3-25]` Category evidence MUST use only configured prototypes and training-prefix examples, and score configured categories without examples.
 - **REQ-016-41** `[M3 · S-M3-25]` Historical reranking MUST pool each model-routed fit row once from eligible earlier-only splits and use the existing threshold rule on all outer tune rows in the eight-window comparison.
 - **REQ-016-42** `[M3 · S-M3-25]` The aggregate comparison MUST use aligned rows and report suppressed anonymous confusion changes and unseen-category counts.
+- **REQ-016-43** `[M3 · S-M3-26]` `data readiness` MUST report the visible train and dev totals, field completeness and provenance of section 1.12 from train and dev rows only, MUST mark unrecorded facts `unknown`, and MUST name the isolation tier and scorer code hash.
+- **REQ-016-44** `[M3 · S-M3-26]` The readiness report MUST list every calendar month of the visible range with its coverage and, by the fixed window rule of section 1.12, whether it can be a test month, and MUST keep each month that cannot with its reason.
+- **REQ-016-45** `[M3 · S-M3-26]` For each month whose train part holds no withheld month, the readiness report MUST count the configured categories by their earlier rows and MUST list the missing and rare ones, using no row of that month or later for those counts; for every other month it MUST withhold the audit.
+- **REQ-016-46** `[M3 · S-M3-26]` The readiness report MUST withhold small row counts and every total or statistic that gives one back as section 1.12 says, MUST take no option that changes a threshold, the tuning length or the row selection, MUST leave out category names for a `local_only` task, and MUST hold no row ID, row text or field value.
 
 ## 3 Acceptance
 
@@ -381,6 +431,10 @@ on the same eight windows and seed 1337, with Qwen, `embedding_head`, `head: log
 - **AC-016-40** `[REQ-016-40]` `tests/replay/test_experiment.py::test_req_016_40_semantic_evidence_uses_config_and_prefix`
 - **AC-016-41** `[REQ-016-41]` `tests/replay/test_experiment.py::test_req_016_41_four_arms_eight_windows`
 - **AC-016-42** `[REQ-016-42]` `tests/replay/test_experiment.py::test_req_016_42_pooled_confusions_and_unseen`
+- **AC-016-43** `[REQ-016-43]` `tests/replay/test_readiness.py::test_req_016_43_visible_totals_and_unknown_provenance`
+- **AC-016-44** `[REQ-016-44]` `tests/replay/test_readiness.py::test_req_016_44_every_month_is_listed`
+- **AC-016-45** `[REQ-016-45]` `tests/replay/test_readiness.py::test_req_016_45_categories_by_earlier_history`
+- **AC-016-46** `[REQ-016-46]` `tests/replay/test_readiness.py::test_req_016_46_small_cells_and_names_are_withheld`
 
 ## 4 Failure modes
 

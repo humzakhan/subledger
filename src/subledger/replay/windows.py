@@ -60,7 +60,7 @@ class WindowPlan(BaseModel):
     passed_over: tuple[PassedMonth, ...]
 
 
-def _month_index(iso_date: str) -> int:
+def month_index(iso_date: str) -> int:
     """Return `year * 12 + month - 1` for an ISO date or date-time."""
     try:
         if len(iso_date) > _DATE_LENGTH and iso_date[_DATE_LENGTH] not in "T ":
@@ -71,9 +71,22 @@ def _month_index(iso_date: str) -> int:
     return day.year * 12 + day.month - 1
 
 
-def _month_name(index: int) -> str:
+def month_name(index: int) -> str:
     year, month = divmod(index, 12)
     return f"{year:04d}-{month + 1:02d}"
+
+
+def unusable_reason(
+    n_test: int, n_tune: int, n_train: int, n_labels: int, settings: WindowSettings
+) -> MonthReason | None:
+    """Return the first rule a test month fails, or None when it is usable."""
+    if n_test < settings.min_test:
+        return "too_few_test"
+    if n_tune < settings.min_tune:
+        return "too_few_tune"
+    if n_train < settings.min_train:
+        return "too_few_train"
+    return "one_label" if n_labels < _MIN_LABELS else None
 
 
 def build_windows(
@@ -90,7 +103,7 @@ def build_windows(
         raise ReplayError("Row ids must be unique.")
     by_month: dict[int, list[tuple[str, str]]] = {}
     for day, row_id, label in ordered:
-        by_month.setdefault(_month_index(day), []).append((row_id, label))
+        by_month.setdefault(month_index(day), []).append((row_id, label))
 
     found: list[Window] = []
     passed: list[PassedMonth] = []
@@ -104,19 +117,11 @@ def build_windows(
         tune = [row for m in range(tune_start, month) for row in by_month.get(m, [])]
         test = by_month.get(month, [])
         n_labels = len({label for _, label in train})
-        reason: MonthReason | None = None
-        if len(test) < used.min_test:
-            reason = "too_few_test"
-        elif len(tune) < used.min_tune:
-            reason = "too_few_tune"
-        elif len(train) < used.min_train:
-            reason = "too_few_train"
-        elif n_labels < _MIN_LABELS:
-            reason = "one_label"
+        reason = unusable_reason(len(test), len(tune), len(train), n_labels, used)
         if reason is None:
             found.append(
                 Window(
-                    month=_month_name(month),
+                    month=month_name(month),
                     train_ids=tuple(row_id for row_id, _ in train),
                     tune_ids=tuple(row_id for row_id, _ in tune),
                     test_ids=tuple(row_id for row_id, _ in test),
@@ -125,7 +130,7 @@ def build_windows(
         else:
             passed.append(
                 PassedMonth(
-                    month=_month_name(month),
+                    month=month_name(month),
                     reason=reason,
                     n_test=len(test),
                     n_tune=len(tune),

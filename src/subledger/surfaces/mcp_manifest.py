@@ -18,7 +18,14 @@ __all__ = [
 ]
 
 EXCLUDED_OPERATIONS: Final = frozenset(
-    {"model.promote", "approval.issue", "ledger.show", "data.import", "eval.compare"}
+    {
+        "model.promote",
+        "approval.issue",
+        "ledger.show",
+        "data.import",
+        "data.readiness",
+        "eval.compare",
+    }
 )
 # Not listed and not run when `mcp serve` starts in an agent session (REQ-013-45).
 REFUSED_UNDER_GUARD: Final = frozenset({"project_init"})
