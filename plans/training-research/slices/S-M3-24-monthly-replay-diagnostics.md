@@ -12,7 +12,7 @@ REQ-016-33, REQ-016-34, REQ-016-35, REQ-016-36, REQ-016-37, REQ-016-38.
 
 | Owner | Paths |
 |---|---|
-| Integration builder | SPEC-016 section 1.10 and its requirements, this slice, `tools/replay_diagnostics.py`, `src/subledger/replay/diagnostic_types.py`, `src/subledger/replay/diagnostics.py`, `src/subledger/replay/diagnostic_merchant.py`, `tests/replay/test_diagnostics.py` |
+| Integration builder | SPEC-016 section 1.10 and its requirements, this slice, `tools/replay_diagnostics.py`, `src/subledger/storage/project.py` (visible open), `src/subledger/replay/diagnostic_types.py`, `src/subledger/replay/diagnostics.py`, `src/subledger/replay/diagnostic_merchant.py`, `tests/replay/test_diagnostics.py` |
 | Label diagnostics builder | `src/subledger/replay/diagnostic_labels.py`, `tests/replay/test_diagnostic_labels.py` |
 | Neighbour diagnostics builder | `src/subledger/replay/diagnostic_neighbours.py`, `src/subledger/replay/diagnostic_embeddings.py`, `tests/replay/test_diagnostic_neighbours.py`, `tests/replay/test_diagnostic_embeddings.py` |
 

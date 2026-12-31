@@ -200,7 +200,9 @@ The owner runs `python -m tools.replay_diagnostics` on a completed, paired month
 The tool verifies its run configuration, task spec hash, dataset IDs and content hash, selected
 seed and entry pair, and the exact test membership and counts of both arms. It rebuilds the
 saved window plan from selected train and dev rows. Each test row uses only its own window's
-earlier train rows for evidence. The tool has no holdout or protected scorer access and
+earlier train rows for evidence. The visible project reader checks the public project
+configuration and its binding without opening the protected database. The tool has no
+holdout or protected scorer access and
 does no fitting. Reference means the visible stored label. Original means base top one
 on the model route and the saved answer on the lookup route.
 
@@ -211,7 +213,13 @@ without network access, to find the top 20 earlier neighbours by cosine. Vote ti
 lower anonymous category index.
 
 Pool diagnostics across windows before publication. Suppress cohorts smaller than five and
-complementary counts where totals reveal small groups. The published aggregate carries
+complementary counts where totals reveal small groups. Publish category confusion only for
+the model route, and filing only for the pooled population, so the lookup cohort cannot be
+reconstructed by subtracting published cohorts. Suppress the entire paired rerank transition
+family, including overlap signals and rates, if a positive transition cell is below the
+minimum. A rate needs a publishable numerator and denominator. For the two target families
+together, a published confirmation cut must have a publishable difference in both correct
+and incorrect filings from the other published confirmation cuts. The published aggregate carries
 anonymous category indices, counts and fixed descriptors. It carries no row IDs, labels,
 text, context values, masks or paths. Record caller-supplied isolation tier and scorer
 hash provenance. This is descriptive replay evidence.
@@ -227,11 +235,14 @@ hash provenance. This is descriptive replay evidence.
   collisions, ambiguous matches and replacements on model-routed rows.
 - Count anonymous category confusions and how much error the leading disclosed pairs explain.
   Count potential-fix intersections using in-memory masks only. State the reference arm.
-- Report rerank fit fallback, corrections among all and shortlist-reachable original errors,
+- Report rerank fit fallback by window count, pooled fit-example exposures by outcome,
+  corrections among all and shortlist-reachable original errors,
   and regressions among originally correct rows. Report recorded filing and tie-preserving
   descriptive coverage curves with Wilson intervals. Mark missing tune scores. If eight
   months are available, report exploratory cutoffs for fixed coverage targets from the
-  first five months and achieved coverage and accuracy on the last three. All such results
+  first five months and achieved coverage and accuracy on the last three. Coverage targets
+  are 60%, 70%, 80%, 90%, 95%, 99% and 99.6%. Accuracy targets are 98.5%, 99%, 99.5%
+  and 99.6%, taking maximum observed coverage at each target. All such results
   describe this replay, and the intervals ignore dependence. No cutoffs are selected
   from the final three months or used operationally.
 

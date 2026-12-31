@@ -123,8 +123,8 @@ def _find_root(start: Path) -> Path:
 class Project:
     """One bookkeeping entity's directory plus its protected store."""
 
-    def __init__(self, root: Path, config: ProjectConfig, store: ProtectedStore) -> None:
-        """Use `init` or `open`."""
+    def __init__(self, root: Path, config: ProjectConfig, store: ProtectedStore | None) -> None:
+        """Use `init`, `open` or `open_visible`."""
         self.root = root
         self.config = config
         self._store = store
@@ -184,6 +184,17 @@ class Project:
     @classmethod
     def open(cls, path: Path | None = None) -> "Project":
         """Search upward from `path`, else `SUBLEDGER_PROJECT`, else the working directory."""
+        root, config, binding = cls._locate(path)
+        return cls(root, config, ProtectedStore.open(binding))
+
+    @classmethod
+    def open_visible(cls, path: Path) -> "Project":
+        """Open the visible project for read-only replay diagnostics (REQ-016-33)."""
+        root, config, _ = cls._locate(path)
+        return cls(root, config, None)
+
+    @staticmethod
+    def _locate(path: Path | None) -> tuple[Path, ProjectConfig, StoreBinding]:
         from_env = os.environ.get("SUBLEDGER_PROJECT")
         start = path or (Path(from_env) if from_env else Path.cwd())
         root = _find_root(start)
@@ -191,10 +202,12 @@ class Project:
         binding = read_binding(root)
         if binding.project_id != config.project_id or binding.root != str(root):
             raise _invalid("project.toml and the binding record name different projects.")
-        return cls(root, config, ProtectedStore.open(binding))
+        return root, config, binding
 
     def paths(self) -> ProjectPaths:
         return ProjectPaths(self.root)
 
     def protected(self) -> ProtectedStore:
+        if self._store is None:
+            raise _invalid("Protected access is unavailable in this operation.")
         return self._store

@@ -1,0 +1,249 @@
+"""Synthetic acceptance tests for aggregate replay diagnostics."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from subledger.api import replay
+from subledger.replay.diagnostic_merchant import merchant_diagnostics
+from subledger.replay.diagnostic_types import DiagnosticInputs, EvaluationRow, HistoryRow
+from subledger.replay.diagnostics import confusion, coverage, overlap, rerank_summary
+from subledger.replay.errors import ReplayError
+from subledger.storage.parquet import parquet_bytes, read_parquet
+from subledger.storage.project import Project
+from tests.cli.conftest import LockedProject
+from tests.replay.test_rerank import paired  # noqa: F401 - reuse the synthetic project fixture
+from tests.replay.test_run import _replay
+from tools.replay_diagnostics import aligned_window, main
+
+
+def test_req_016_33_replay_alignment_and_redaction(
+    paired: LockedProject,  # noqa: F811 - pytest fixture
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Both arms must have exactly the expected visible test rows."""
+    reference = {"private-id": HistoryRow("private-id", "private-description", 1)}
+    original = {"private-id": {"label": "private-label", "confidence": "0.7", "filed": 1}}
+    rerank = {
+        "private-id": {
+            "original_label": "private-label",
+            "original_confidence": "0.7",
+            "label": "private-label",
+            "confidence": "0.7",
+            "filed": 1,
+            "route": "model",
+            "original_correct": 1,
+            "reranked_correct": 1,
+            "top5_correct": 1,
+            "rerank_status": "fitted",
+        }
+    }
+    categories = {"private-label": 1}
+    rows = aligned_window(reference, original, rerank, categories)
+    report = json.dumps(coverage((DiagnosticInputs((), rows),), min_group=1))
+    for secret in ("private-id", "private-description", "private-label"):
+        assert secret not in report
+    with pytest.raises(ReplayError):
+        aligned_window(reference, original, {**rerank, "unexpected": {}}, categories)
+    with pytest.raises(ReplayError):
+        aligned_window(reference, original, rerank, {"private-label": 0})
+
+    def saved_window(  # noqa: PLR0913, PLR0917 - matches the replay writer's signature
+        project: Project,
+        record: object,
+        selection: object,
+        rows: dict[str, replay._Row],
+        candidate: replay._Candidate,
+        window: replay.Window,
+    ) -> list[dict[str, object]]:
+        """Make the real replay writer persist stand-in answers without fitting anything."""
+        del project, record, selection
+        history = {rows[key].key for key in window.train_ids} - {""}
+        results = []
+        for key in window.test_ids:
+            truth = rows[key].truth
+            result = {
+                "row_id": key,
+                "entry": candidate.name,
+                "month": window.month,
+                "seed": candidate.entry.seed,
+                "label": truth,
+                "confidence": "0.75",
+                "filed": 1,
+                "is_repeat": int(rows[key].key in history),
+            }
+            if candidate.reranks:
+                result |= {
+                    "route": "model",
+                    "threshold": "0.6",
+                    "rerank_status": "fitted",
+                    "rerank_top1_right": 5,
+                    "rerank_top1_wrong": 5,
+                    "rerank_outside": 0,
+                    "original_label": truth,
+                    "original_confidence": "0.75",
+                    "original_correct": 1,
+                    "reranked_correct": 1,
+                    "top3_correct": 1,
+                    "top5_correct": 1,
+                }
+            results.append(result)
+        return results
+
+    monkeypatch.setattr(replay, "_run_window", saved_window)
+    report = _replay(paired)
+    run = report["run_id"]
+    args = [
+        "--project",
+        str(paired.root),
+        "--run",
+        run,
+        "--original",
+        "reference",
+        "--reranked",
+        "rerank",
+        "--seed",
+        "1337",
+    ]
+
+    def protected_access(*args: object) -> None:
+        pytest.fail("The diagnostics accessed the protected store.")
+
+    monkeypatch.setattr(Project, "protected", protected_access)
+    monkeypatch.setattr("subledger.storage.project.ProtectedStore.open", protected_access)
+    exit_code = main(args)
+    completed = capfd.readouterr()
+    assert exit_code == 0, completed.err
+    output = json.loads(completed.out)
+    assert output["evaluation_rows"] > 0
+    assert output["isolation_tier"] == output["scorer_code_hash"] == "unknown"
+    assert completed.err == ""
+    for secret in (
+        "row_id",
+        "alpha",
+        "bravo",
+        "regular ",
+        "reference_unseen_row_ids",
+        str(paired.root),
+    ):
+        assert secret not in completed.out
+
+    path: Path = paired.root / "runs" / run / "replay" / "predictions.parquet"
+    table = read_parquet(path)
+    path.write_bytes(parquet_bytes(replay._COLUMNS | replay.RERANK_COLUMNS, table.rows[1:]))
+    assert main(args) == 2
+    refused = capfd.readouterr()
+    assert refused.out == ""
+    assert "visible window membership" in refused.err
+
+
+def test_req_016_36_merchant_support_and_replacements() -> None:
+    """Support and candidate replacements use the matching earlier window only."""
+    history = (
+        HistoryRow("h1", "Beacon Bakery #1", 1),
+        HistoryRow("h2", "Beacon Bakery #2", 1),
+        HistoryRow("h3", "Coastal Hardware", 0),
+        HistoryRow("h4", "Union Store #3", 0),
+        HistoryRow("h5", "Union Store #4", 1),
+    )
+    test = (
+        EvaluationRow("a", "Beacon Bakery #5", 1, 0, 1, True),
+        EvaluationRow("b", "Beacon Bakery #6", 1, 0, 1, True),
+        EvaluationRow("c", "Coastal Hardwar", 1, 1, 0, True),
+        EvaluationRow("d", "Coastal Hardwar", 1, 1, 0, True),
+        EvaluationRow("e", "Union Store #7", 1, 0, 0, True),
+        EvaluationRow("f", "Union Store #8", 1, 0, 0, True),
+    )
+    result = merchant_diagnostics((DiagnosticInputs(history, test),), min_group=2)
+    assert result.masks["normalized_rescue_original"] == {"a", "b"}
+    assert result.masks["fuzzy_regression_original"] == {"c", "d"}
+    assert result.aggregates["normalized"] == {
+        "supported": 4,
+        "collisions": 4,
+        "ambiguous": 2,
+        "proposed": 2,
+        "correct": 2,
+        "wrong": 0,
+        "rescues_original": 2,
+        "regressions_original": 0,
+        "rescues_reranked": 0,
+        "regressions_reranked": 0,
+    }
+
+
+def test_req_016_37_anonymous_confusions_and_overlaps() -> None:
+    """Tiny confusion cells and intersections are suppressed."""
+    rows = tuple(
+        EvaluationRow(str(i), "synthetic", 1, 0 if i < 5 else 1, 1, True) for i in range(8)
+    )
+    assert confusion(rows, min_group=2)["original"]["errors"] == 5
+    masks = {
+        "rescue_a": frozenset({"0", "1", "2"}),
+        "rescue_b": frozenset({"0", "1", "3"}),
+    }
+    result = overlap(frozenset(str(i) for i in range(8)), masks, min_group=2)
+    assert result["intersections"]["rescue_a"]["rescue_b"] is None
+    assert '"0"' not in json.dumps(result)
+    flags = [(1, 1)] * 20 + [(1, 0)] * 10 + [(0, 1)] + [(0, 0)] * 69
+    paired_rows = tuple(
+        EvaluationRow(str(i), "", 0, before, after, True, shortlist_hit=i != 0)
+        for i, (before, after) in enumerate(flags)
+    )
+    summary, transitions = rerank_summary(paired_rows, min_group=5)
+    assert summary["original_wrong"] == 30
+    assert summary["original_wrong_shortlist_reachable"] is None
+    assert summary["rescues_per_reachable_original_wrong"] is None
+    assert summary["rescues"] is summary["regressions"] is None
+    assert not transitions
+
+
+def test_req_016_38_filing_ties_and_uncertainty() -> None:
+    """Equal scores enter as a block and the saved decisions remain distinct."""
+    rows = tuple(
+        EvaluationRow(
+            str(i),
+            "",
+            0,
+            int(i >= 4),
+            0,
+            True,
+            0.9 if i < 4 else 0.4,
+            0.7,
+            original_filed=i < 2,
+            reranked_filed=True,
+        )
+        for i in range(8)
+    )
+    result = coverage((DiagnosticInputs((), rows),), min_group=2)
+    original = result["original"]
+    assert original["recorded"]["n_filed"] == 2
+    assert [point["n_filed"] for point in original["curve"]] == [4, 8]
+    assert original["curve"][0]["accuracy"] == 1
+    assert original["curve"][0]["wilson_95"][0] < 1
+    assert result["tuning_scores"] == "unavailable"
+
+    # The first five windows each have 20 scores, with 12 high, 4 medium, 4 low.
+    # Scores at and above 0.5 are all right on selection. Confirmation adds one
+    # wrong filing at the 0.5 cut. Publishing both nested cuts would reveal it.
+    early = [(0.9, True)] * 12 + [(0.5, True)] * 4 + [(0.1, False)] * 4
+    late = [[(0.9, True)] * 16 + [(0.1, False)] * 3] * 2 + [
+        [(0.9, True)] * 17 + [(0.5, False)] + [(0.1, True)] * 5
+    ]
+    windows = tuple(
+        DiagnosticInputs(
+            (),
+            tuple(
+                EvaluationRow(f"{i}/{j}", "", 0, int(not right), 0, True, score, 0.8)
+                for j, (score, right) in enumerate(scores)
+            ),
+        )
+        for i, scores in enumerate([early] * 5 + late)
+    )
+    targets = coverage(windows, min_group=5)["original"]["targets"]
+    first = targets["coverage_targets"][0]
+    assert first["selection"]["n_filed"] == 60
+    assert first["confirmation"]["n_filed"] == 49
+    assert targets["coverage_targets"][2]["status"] == "suppressed"
+    assert targets["accuracy_targets"][0]["status"] == "suppressed"
