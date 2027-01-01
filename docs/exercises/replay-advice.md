@@ -72,11 +72,12 @@ rows with a value fitted on earlier months. It does not change any label, so it 
 wrong answer. It may file more rows, fewer rows or the same rows. The rules are in
 [SPEC-016 section 1.19](../spec/SPEC-016-replay-and-label-review.md#119-evidence-confidence-for-the-dedicated-reranker).
 
-**Do not run it on the months behind the advice.** The `right_but_deferred` stop rule says to
-change no setting and no threshold on those months, and the pair tries a new setting. Run it only
-when later months are labelled and no decision has read them. Until then, do the person step of
-the advice. A month that you or a decision has read, also in an exploratory replay, is never
-fresh.
+**Wait before you run it.** The `right_but_deferred` stop rule says to change no setting and no
+threshold on the months behind the advice. So change none of your original settings, and make no
+tuning choice, because of those months. The exercise compares a separate pair, fixed before it
+runs. Run it only when the months you declare for it are labelled and no decision has read them.
+Until then, do the person step of the advice. A month that you or a decision has read, also in an
+exploratory replay, is never fresh.
 
 You need a monthly Classify replay, an NVIDIA GPU that fits the 4B encoder and the 4B reranker,
 both models in the local cache, and the `train` and `cuda` extras. You do not need the owner
@@ -171,15 +172,24 @@ Compare only the months in your list, month by month and in total: filed rows, w
 and the error share against `max_accepted_error`. `data.entries[].windows` has these counts.
 Count the `fitted` months apart from the `fallback` months.
 
-The replay also covers older months, because its choice rule and the fit need them. Their counts
-are not fresh and decide nothing. `data.choice.winner` depends on them too, so a winner is not
-enough by itself. A replay never replaces the final holdout or promotion.
+The replay may also cover older months, including months behind the advice. Keep two questions
+apart:
+
+- **What the replay selects.** The older months, listed in `data.choice.choose_months`, **do**
+  decide whether `calibrated` qualifies. Only a qualified candidate is then checked on your list.
+  `data.choice.winner` needs both.
+- **What you may call fresh.** Only the counts of the months in your list, after step 4. The older
+  months are never fresh, and a winner alone is not a fresh result.
+
+Do not change the pair or your original settings because of what the older months show. A replay
+never replaces the final holdout or promotion.
 
 ### 7. Stop
 
 Stop and keep the baseline when any of these is true:
 
 - The result is inconclusive.
+- `data.choice.winner` is not `calibrated`.
 - Every month in your list fell back.
 - On those months the calibrated entry does not file more rows than the baseline.
 - On those months its wrong filed share is over `max_accepted_error`, or its filed accuracy is
