@@ -651,6 +651,78 @@ seed, split, label or transition counts. The Markdown uses the same disclosed
 values and fixed wording. These reports are development evidence only.
 Repeated testing on the visible rows can bias selection.
 
+### 1.18 In-memory Classify prediction evidence
+
+An opt-in Classify prediction can produce an immutable `PredictionEvidence` from
+signals available when the answer is made. The first producer is the model route of
+`qwen3_4b_fp16_v1`. It uses the existing head, reranker and outer train vectors in
+the same prediction pass. It leaves the prediction, lookup routing, threshold
+selection, gate, settings hashes, saved files and resume contract as before.
+
+The fields are numeric or boolean. Each field is null when its signal is unavailable.
+A null evidence record means the route has no evidence, as for lookup. Zero and false
+are measured values. Evidence contains no predicted label, target label, correctness
+flag, identifier or row text.
+
+| Field | Signal |
+|---|---|
+| `head_top_probability` | Original head top probability |
+| `head_top_gap` | Original head top probability minus runner-up, null for a single candidate |
+| `chosen_head_probability` | Original head probability of the final winner |
+| `chosen_log_yes` | Reranker's two-token log yes probability of the final winner |
+| `head_agrees` | Whether the head and reranker chose the same top label |
+| `final_confidence` | Final confidence from section 1.15 |
+| `final_margin` | Final confidence minus runner-up confidence on the same shortlist mass scale, null for a single candidate |
+| `nearest_train_similarity` | Cosine similarity to the nearest earlier outer train row |
+| `neighbour_agreement` | Fraction of up to three closest earlier outer train rows labelled as the final winner, ties in train order |
+| `train_support` | Number of earlier outer train rows labelled as the final winner |
+
+An owner-operated Python caller may pass `evidence=ReplayEvidenceCapture(entry_index)`
+to `run_replay` for one dedicated entry by its one-based position in the candidate file.
+The caller gets the completed capture in `capture.result`. It contains only selection
+windows, in chronological order, with separate tune and test tuples, including null slots
+for lookup. Tune tuples are in row-ID order and test tuples in test input order. It refuses
+resume, incomplete replays, missing evidence, agent mode and remote backends. It
+refuses any entry using experiment, agreement, fitted confidence or legacy rerank
+options whose sidecar aggregates are outside the disclosure check. The dedicated
+reranker remains supported. An ordinary call does not collect evidence. Evidence is
+never written to disk or returned through the CLI or MCP replay operation.
+
+`python -m tools.replay_prediction_evidence --project PROJECT --task TASK --dataset DATASET
+--file FILE --entry-index N` runs a fresh monthly replay with this capture and prints one
+local JSON object. On an incomplete replay the tool may print the newly created
+local run ID to stderr for the owner to find the ordinary replay report.
+Use `--help` for the ordinary window settings. The object identifies
+the isolation tier and scorer code hash and holds exploratory selection diagnostics only.
+It gives pooled deferred right and wrong counts for the entry across both routes.
+It withholds both counts when a pooled filed or deferred outcome cell is from one to
+four or when the joint disclosure check refuses the release.
+
+For model-routed deferred rows, the diagnostic measures whether higher values distinguish
+right from wrong on the same rows as final confidence. It reports coarse AUC bands using
+only within-month pairs, pooled by pair count, and half credit for a tie. It compares
+each signal in the table against final confidence using prespecified bins. Probabilities,
+gaps, agreements and margins use quarters of the unit interval. Cosine similarity first
+maps from minus one through one to the unit interval. Log yes is converted to a probability
+for binning. Train support uses 0, 1 to 4, 5 to 9 and 10 or more. A band is the lower
+tenth of the binned AUC, with 1.0 reserved for an AUC of one. A comparison is withheld
+if a signal is missing on any deferred model row, there are no right/wrong pairs, or
+any underlying nonempty month, bin and outcome cell is smaller than five.
+
+Use the joint disclosure check of section 1.13 with the per-window filing and correctness
+counts by repeat payee of every entry as known groups. Check the deferred counts and the
+underlying within-month histograms of each comparison together with earlier releases.
+Withhold a release when the check refuses it and set `disclosure_limited` when any
+joint check exceeds its search limit. The `discrimination_status` is `unavailable`
+when all AUC comparisons are withheld and `available` otherwise. A withheld
+comparison gives only null. Fixed bins can group distinct scores together, and
+sparse months can withhold every comparison even when pooled counts are available.
+The disclosure check validates row groups. It does not validate disclosures from
+unbinned pair counts. The result contains no per-window figures, labels, row values
+or identifiers. The check covers linear reconstruction within one replay release.
+Confirmation and tune rows do not contribute to the diagnostic. The diagnostic fits
+no model, chooses no feature and sets no threshold.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -709,6 +781,9 @@ Repeated testing on the visible rows can bias selection.
 - **REQ-016-67** `[M3 · S-M3-33]` The local replay export MUST write deterministic JSON v1 and Markdown with aggregate metrics, fingerprints and the selection outcome as in section 1.17.
 - **REQ-016-68** `[M3 · S-M3-33]` The export MUST withhold small cells and their complements and disclose only the fields of section 1.17.
 - **REQ-016-69** `[M3 · S-M3-33]` The export MUST refuse incomplete or invalid visible replay inputs and existing destinations as in section 1.17.
+- **REQ-016-70** `[M3 · S-M3-34]` The dedicated predictor MUST capture the optional Classify signals of section 1.18 during prediction without changing its answers.
+- **REQ-016-71** `[M3 · S-M3-34]` Replay MUST expose evidence only through the complete, fresh, local selection capture of section 1.18.
+- **REQ-016-72** `[M3 · S-M3-34]` The local diagnostic MUST release only selection aggregates that pass the disclosure rules of section 1.18.
 
 ## 3 Acceptance
 
@@ -769,6 +844,9 @@ Repeated testing on the visible rows can bias selection.
 - **AC-016-67** `[REQ-016-67]` `tests/replay/test_export.py::test_req_016_67_exports_deterministic_reports`
 - **AC-016-68** `[REQ-016-68]` `tests/replay/test_export.py::test_req_016_68_withholds_reconstructible_cells`
 - **AC-016-69** `[REQ-016-69]` `tests/replay/test_export.py::test_req_016_69_refuses_invalid_input_and_existing_output`
+- **AC-016-70** `[REQ-016-70]` `tests/replay/test_prediction_evidence.py::test_req_016_70_captures_prediction_signals`
+- **AC-016-71** `[REQ-016-71]` `tests/replay/test_prediction_evidence.py::test_req_016_71_captures_complete_selection_in_memory`
+- **AC-016-72** `[REQ-016-72]` `tests/replay/test_prediction_evidence.py::test_req_016_72_limits_aggregate_disclosure`
 
 ## 4 Failure modes
 
