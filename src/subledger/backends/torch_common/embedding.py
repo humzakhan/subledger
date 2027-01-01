@@ -170,8 +170,11 @@ class _HeadClassifier:
         )
 
     def _probabilities(self, rows: Sequence[Mapping[str, JsonValue]]) -> Dynamic:
-        np = load_ml("numpy")
         vectors = self.encode_texts(row_texts(rows, self._config.text_fields))
+        return self._vector_probabilities(vectors)
+
+    def _vector_probabilities(self, vectors: Dynamic) -> Dynamic:
+        np = load_ml("numpy")
         scores = vectors.astype(np.float64) @ self._coef.astype(np.float64).T
         scores += self._intercept.astype(np.float64)
         exp = np.exp(scores - scores.max(axis=1, keepdims=True))
@@ -186,14 +189,21 @@ class _HeadClassifier:
         ]
 
     def classify_ranked(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[RankedPrediction]:
+        return self.rank_with_vectors(rows)[0] if rows else []
+
+    def rank_with_vectors(
+        self, rows: Sequence[Mapping[str, JsonValue]]
+    ) -> tuple[list[RankedPrediction], Dynamic]:
+        vectors = self.encode_texts(row_texts(rows, self._config.text_fields))
         if not rows:
-            return []
+            return [], vectors
         np = load_ml("numpy")
-        probabilities = self._probabilities(rows)
+        probabilities = self._vector_probabilities(vectors)
         order = np.argsort(-probabilities, axis=1, kind="stable")[:, :5]
         found: list[RankedPrediction] = []
         for row, ranked in zip(probabilities, order, strict=True):
-            first, second = float(row[ranked[0]]), float(row[ranked[1]])
+            first = float(row[ranked[0]])
+            second = float(row[ranked[1]]) if len(ranked) > 1 else 0.0
             found.append(
                 RankedPrediction(
                     labels=tuple(self._config.classes[int(index)] for index in ranked),
@@ -202,7 +212,7 @@ class _HeadClassifier:
                     scores=tuple(finite_confidence(float(row[index])) for index in ranked),
                 )
             )
-        return found
+        return found, vectors
 
 
 class _NeighboursClassifier:

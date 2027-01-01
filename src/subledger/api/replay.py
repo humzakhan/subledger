@@ -44,6 +44,11 @@ from subledger.api.replay_confidence import (
     predict_window,
     tune_threshold,
 )
+from subledger.api.replay_dedicated_rerank import (
+    DEDICATED_COLUMNS,
+    plan_dedicated_reranker,
+    predict_dedicated_window,
+)
 from subledger.api.replay_experiment import ExperimentWindow
 from subledger.api.replay_rerank import (
     RERANK_COLUMNS,
@@ -63,10 +68,12 @@ from subledger.api.run import (
 )
 from subledger.backends.category_evidence import CategoryEvidence
 from subledger.backends.confidence import CorrectnessFit
+from subledger.backends.dedicated_rerank import RERANK_OPTION
 from subledger.backends.local_cpu.train import require_sklearn
 from subledger.backends.lookup_first import PAYEE_LOOKUP
 from subledger.backends.registry import load_predictor
 from subledger.backends.rerank import ExampleIndex, RerankExample, RerankFit, fit_rerank
+from subledger.backends.rows import LabelledRow
 from subledger.backends.threshold import decide, load_decision
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
 from subledger.core.fsio import atomic_write_bytes, atomic_write_text
@@ -76,6 +83,7 @@ from subledger.core.operation import OpResult
 from subledger.core.types import JsonValue
 from subledger.data.materialize import materialize, select_rows, selected_rows
 from subledger.data.models import Selection
+from subledger.registry.models import ModelEntry
 from subledger.replay import (
     Choice,
     PassedMonth,
@@ -222,6 +230,7 @@ class _Candidate:
         default_factory=dict[InnerSplit, list[RerankExample]]
     )
     companion: Step | None = None  # the second model of an agreement entry
+    dedicated: ModelEntry | None = None  # the optional dedicated reranker
     heads: HeadStore | None = None  # set by `--keep-heads`
 
     @property
@@ -230,7 +239,7 @@ class _Candidate:
 
     @property
     def reranks(self) -> bool:
-        return self.entry.category_rerank is not None
+        return self.entry.category_rerank == "top5_neighbour_logit_v1"
 
     @property
     def head_folders(self) -> list[str]:
@@ -246,10 +255,13 @@ class _Candidate:
             | (CONFIDENCE_COLUMNS if self.calibrates else {})
             | (RERANK_COLUMNS if self.reranks or self.entry.experiments else {})
             | (AGREEMENT_COLUMNS if self.companion else {})
+            | (DEDICATED_COLUMNS if self.dedicated else {})
         )
 
 
-def _entry_config(entry: RunEntry, model: Step | None = None) -> dict[str, JsonValue]:
+def _entry_config(
+    entry: RunEntry, model: Step | None = None, dedicated: ModelEntry | None = None
+) -> dict[str, JsonValue]:
     # Old runs recorded all of the other defaults, including their null values.
     excluded = {key for key in REPLAY_ONLY if getattr(entry, key) is None}
     config: dict[str, JsonValue] = entry.model_dump(mode="json", exclude=excluded)
@@ -258,6 +270,12 @@ def _entry_config(entry: RunEntry, model: Step | None = None) -> dict[str, JsonV
             "id": model.base_model,
             "revision": model.params["encoder_revision"],
             "dtype": model.params["encoder_dtype"],
+        }
+    if dedicated is not None:
+        config["reranker"] = {
+            "id": dedicated.id,
+            "revision": dedicated.revision,
+            "dtype": "float16",
         }
     return config
 
@@ -322,10 +340,18 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
         name = entry.name or f"entry-{index}"
         ask = entry_request(entry, request.project, request.task, request.dataset)
         benchmark = is_embedding_benchmark(entry.rung, entry.params)
-        if benchmark and any(getattr(entry, key) is not None for key in REPLAY_ONLY):
+        dedicated = entry.category_rerank == RERANK_OPTION
+        if dedicated and not benchmark:
+            raise _invalid("The dedicated reranker needs the 4B embedding benchmark.")
+        if benchmark and any(
+            getattr(entry, key) is not None
+            for key in REPLAY_ONLY
+            if not (dedicated and key == "category_rerank")
+        ):
             raise _invalid("The embedding benchmark cannot use another replay option.")
         ready = prepare_run(ask, replay=True) if benchmark else prepare_run(ask)
-        settings = settings_hash(_entry_config(entry, ready.models[0]))
+        reranker = plan_dedicated_reranker(entry, ready) if dedicated else None
+        settings = settings_hash(_entry_config(entry, ready.models[0], reranker))
         if named.setdefault(name, settings) != settings or (name, entry.seed) in seeds:
             raise _invalid("Entries that share a name must differ in their seed only.")
         seeds.add((name, entry.seed))
@@ -361,7 +387,9 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
             ready, companion = with_companion(
                 entry, ready, request.project, request.task, request.dataset
             )
-        found.append(_Candidate(index, name, entry, ready, settings, companion=companion))
+        found.append(
+            _Candidate(index, name, entry, ready, settings, companion=companion, dedicated=reranker)
+        )
     return found
 
 
@@ -593,6 +621,13 @@ def _window_outputs(  # noqa: PLR0913, PLR0917 - the trained parts of one window
         outputs, threshold, extras = _experiment_predictions(
             experiment, dev_path, limit, rank, inputs, truths
         )
+    elif candidate.dedicated is not None:
+        outputs, threshold, extras = predict_dedicated_window(
+            artifacts / model, dev_path, limit, candidate.dedicated,
+            [LabelledRow(i, rows[i].inputs, rows[i].truth) for i in window.train_ids],
+            inputs,
+            str(task_params(ready.spec)["text_fields"]).split(","),
+        )  # fmt: skip
     elif rank is not None:
         later = (*window.tune_ids, *window.test_ids)
         index = _evidence(ready.spec, rows, window.train_ids, later)
@@ -825,7 +860,9 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
             "confirm_months": request.confirm_months,
             "reference": reference,
         },
-        "entries": [_entry_config(item.entry, item.ready.models[0]) for item in candidates],
+        "entries": [
+            _entry_config(item.entry, item.ready.models[0], item.dedicated) for item in candidates
+        ],
         "settings_hashes": [item.settings for item in candidates],
         "file_sha256": file_sha256,
     }

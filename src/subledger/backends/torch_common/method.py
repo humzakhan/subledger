@@ -99,6 +99,13 @@ class _FrozenTextClassifier(Protocol):
     def encode_texts(self, texts: Sequence[str]) -> Dynamic: ...
 
 
+@runtime_checkable
+class _VectorRanking(Protocol):
+    def rank_with_vectors(
+        self, rows: Sequence[Mapping[str, JsonValue]]
+    ) -> tuple[list[RankedPrediction], Dynamic]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Method:
     """One training method of a torch backend."""
@@ -159,6 +166,14 @@ class ClassifierPredictor:
         if not isinstance(self._classifier, _RankedClassifier):
             raise SubledgerError(ErrorCode.E_VALIDATION, "The embedding head cannot rank labels.")
         return self._classifier.classify_ranked(inputs)
+
+    def rank_with_vectors(
+        self, rows: Sequence[Mapping[str, JsonValue]]
+    ) -> tuple[list[RankedPrediction], Dynamic]:
+        """Run the frozen head once and keep its CPU input vectors."""
+        if not isinstance(self._classifier, _VectorRanking):
+            raise SubledgerError(ErrorCode.E_VALIDATION, "The classifier cannot rank with vectors.")
+        return self._classifier.rank_with_vectors(rows)
 
     def encode_texts(self, texts: Sequence[str]) -> Dynamic:
         """Reuse the loaded, verified frozen encoder for replay category evidence."""

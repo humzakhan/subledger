@@ -12,6 +12,7 @@ _VERIFIED = {
     "qwen3.5-2b",
     "qwen3.5-4b",
     "qwen3-reranker-0.6b",  # REQ-010-18
+    "qwen3-reranker-4b",  # REQ-016-64
     "modernbert-base",  # REQ-017-22
 }
 _CANDIDATES = {
@@ -19,7 +20,6 @@ _CANDIDATES = {
     "paddleocr-vl",
     "lightonocr-2-1b",
     "gte-reranker-modernbert-base",
-    "qwen3-reranker-4b",
     "classical-lightgbm",
 }
 
