@@ -28,7 +28,13 @@ from subledger.api.batch import (
     entry_request,
     read_entries,
 )
-from subledger.api.context import bound_controls, load_task, open_project, run_of_task
+from subledger.api.context import (
+    bound_controls,
+    isolation_tier,
+    load_task,
+    open_project,
+    run_of_task,
+)
 from subledger.api.replay_agreement import (
     AGREEMENT_COLUMNS,
     AgreementPrediction,
@@ -130,6 +136,7 @@ from subledger.shapes.enums import Shape
 from subledger.shapes.registry import require_implemented
 from subledger.storage.parquet import ColumnKind, parquet_bytes, read_parquet
 from subledger.storage.project import Project
+from subledger.storage.records import FrozenControls
 from subledger.storage.runs import RunRecord, RunStore
 from subledger.taskspec.loader import spec_hash
 from subledger.taskspec.models import TaskSpec
@@ -952,6 +959,14 @@ def _record(
     return record
 
 
+def _bind(
+    project: Project, spec: TaskSpec, dataset_ids: Sequence[str]
+) -> tuple[FrozenControls, str]:
+    """The binding check, then the one tier that every summary of this replay names."""
+    frozen = bound_controls(project, spec, dataset_ids)
+    return frozen, isolation_tier(project, spec.name)
+
+
 def run_replay(
     request: ReplayRunRequest, *, evidence: ReplayEvidenceCapture | None = None
 ) -> OpResult[BaseModel]:
@@ -960,7 +975,7 @@ def run_replay(
     project = open_project(request.project)
     spec = load_task(project, request.task)
     require_implemented(spec.shape)  # before the candidate file is read (REQ-004-04)
-    frozen = bound_controls(project, spec, request.dataset)
+    frozen, tier = _bind(project, spec, request.dataset)
     if spec.split.method != "time" or spec.split.time_field is None:
         raise _invalid("A replay needs a task with a time split.")
     candidates = _candidates(request, project)
@@ -1068,6 +1083,7 @@ def run_replay(
     _write_predictions(folder, candidates, predictions)
     _write_aggregates(
         folder,
+        tier,
         frozen.scorer_hash,
         prepared,
         plan.windows,
@@ -1080,7 +1096,7 @@ def run_replay(
     if evidence is not None:
         evidence.result = _complete_capture(
             report, capture, evidence.entry_index, candidates, plan.windows, predictions, rows,
-            frozen.scorer_hash,
+            tier, frozen.scorer_hash,
         )  # fmt: skip
     warnings = [] if heads is None else heads.warnings()
     return OpResult[BaseModel](data=report, warnings=warnings, run_id=record.run_id)
@@ -1150,6 +1166,7 @@ def _complete_capture(  # noqa: PLR0913, PLR0917 - align the completed replay's 
     windows: Sequence[Window],
     predictions: Sequence[dict[str, object]],
     rows: dict[str, _Row],
+    tier: str,
     scorer_hash: str,
 ) -> CapturedReplayEvidence:
     if report.failures:
@@ -1189,11 +1206,13 @@ def _complete_capture(  # noqa: PLR0913, PLR0917 - align the completed replay's 
                     correct = item["label"] == rows[str(item["row_id"])].truth
                     tested.append(DiagnosticRow(bool(item["filed"]), correct, signal))
         diagnostics.append((tested, known))
-    return CapturedReplayEvidence(tuple(selection), diagnose_selection(diagnostics), scorer_hash)
+    diagnostic = diagnose_selection(diagnostics)
+    return CapturedReplayEvidence(tuple(selection), diagnostic, scorer_hash, tier)
 
 
 def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay
     folder: Path,
+    tier: str,
     scorer_hash: str,
     candidates: Sequence[_Candidate],
     windows: Sequence[Window],
@@ -1202,8 +1221,8 @@ def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay
     reference: str,
     choice: Choice,
 ) -> None:
-    """The local summaries of the replay-only options, each under the bound, sealed task."""
-    record = {"isolation_tier": "T1", "scorer_code_hash": scorer_hash}
+    """The local summaries of the replay-only options, each under the bound task."""
+    record = {"isolation_tier": tier, "scorer_code_hash": scorer_hash}
     statuses = [
         {"entry": item.name, "seed": item.entry.seed, "month": month, "status": status}
         for item in candidates

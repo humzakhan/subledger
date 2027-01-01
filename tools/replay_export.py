@@ -38,6 +38,17 @@ _MIN_WINDOWS = 2
 _RUN_ID = re.compile(r"run_[0-9a-f]{16}")
 _OUTPUT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _OBJECT = TypeAdapter(dict[str, JsonValue])
+# Options that fit or add a step in the replay that no retained model weights hold.
+_UNRETAINED = (
+    "fallback_confidence",
+    "rerank_confidence",
+    "category_intelligence",
+    "rerank_history",
+)
+_REPLAY_ONLY_NOTE = (
+    "is replay-only: fitted or added in the replay and not kept. "
+    "It is not a model to import or serve."
+)
 _METRICS = (
     "evaluated",
     "filed",
@@ -210,6 +221,12 @@ def _group_entries(
     return groups
 
 
+def _replay_only(raw: dict[str, JsonValue]) -> bool:
+    return any(raw.get(key) is not None for key in _UNRETAINED) or (
+        raw.get("category_rerank") == "top5_neighbour_logit_v1"
+    )
+
+
 def _publishable(counts: Counts) -> bool:
     filed_correct = counts.n_filed - counts.filed_errors
     deferred_correct = counts.n_correct - filed_correct
@@ -237,7 +254,7 @@ def _metrics(counts: Counts, visible: bool) -> dict[str, JsonValue]:
 
 
 def _export_candidates(
-    report: ReplayReport, config: _Config, spec: TaskSpec
+    report: ReplayReport, config: _Config, spec: TaskSpec, version: int
 ) -> tuple[list[dict[str, JsonValue]], dict[str, JsonValue]]:
     groups = _group_entries(report, config)
     windows: dict[str, list[WindowCounts]] = {
@@ -273,16 +290,17 @@ def _export_candidates(
             gate = "reference"
         elif verdict.totals is not None:
             gate = "qualified" if verdict.qualified else "not_qualified"
-        candidates.append(
-            {
-                "index": indices[name],
-                "role": "reference" if verdict.is_reference else "candidate",
-                "candidate_fingerprint": first.settings_hash,
-                "model_fingerprint": model,
-                "gate": gate,
-                "metrics": _metrics(counts, visible),
-            }
-        )
+        candidate: dict[str, JsonValue] = {
+            "index": indices[name],
+            "role": "reference" if verdict.is_reference else "candidate",
+            "candidate_fingerprint": first.settings_hash,
+            "model_fingerprint": model,
+            "gate": gate,
+            "metrics": _metrics(counts, visible),
+        }
+        if version > 1 and _replay_only(config.entries[first.index - 1]):
+            candidate |= {"replay_only": True, "model_fingerprint": "unknown"}
+        candidates.append(candidate)
     return candidates, {
         "reason": choice.reason,
         "chosen_index": None if choice.chosen is None else indices[choice.chosen],
@@ -290,7 +308,15 @@ def _export_candidates(
     }
 
 
+def _schema_version(config: _Config, asked: int | None) -> int:
+    """Version 1 cannot mark an evidence confidence, so such a run has version 2 only."""
+    fitted = any(raw.get("rerank_confidence") is not None for raw in config.entries)
+    _require(not (fitted and asked == 1))
+    return asked or (2 if fitted else 1)
+
+
 def _markdown(
+    version: int,
     candidates: list[dict[str, JsonValue]],
     selection: dict[str, JsonValue],
     source: str,
@@ -299,7 +325,7 @@ def _markdown(
     lines = [
         "# Visible classification replay",
         "",
-        "Schema version 1 · Local only",
+        f"Schema version {version} · Local only",
         "",
         f"- Source SHA-256 `{source}`",
         f"- Config SHA-256 `{config}`",
@@ -324,11 +350,16 @@ def _markdown(
         f"model `{row['model_fingerprint']}`"
         for row in candidates
     )
+    lines.extend(
+        f"- Candidate {row['index']} {_REPLAY_ONLY_NOTE}"
+        for row in candidates
+        if "replay_only" in row
+    )
     lines.extend(("", *(f"- {caveat}" for caveat in _CAVEATS), ""))
     return "\n".join(lines).encode("utf-8")
 
 
-def _read(project: Project, run: str) -> tuple[bytes, bytes]:
+def _read(project: Project, run: str, asked: int | None) -> tuple[bytes, bytes]:
     directory = project.paths().run_dir(run)
     meta = _Meta.model_validate(
         _json_object(_read_visible(directory / "record.json", project.root))
@@ -343,10 +374,12 @@ def _read(project: Project, run: str) -> tuple[bytes, bytes]:
         canonical_json(_json_object(report_bytes)) == canonical_json(report.model_dump(mode="json"))
     )
     _check_identity(report, config, run)
-    candidates, selection = _export_candidates(report, config, _saved_task(project, config))
+    version = _schema_version(config, asked)
+    spec = _saved_task(project, config)
+    candidates, selection = _export_candidates(report, config, spec, version)
     source, config_hash = sha256_bytes(report_bytes), sha256_bytes(config_bytes)
     payload: dict[str, JsonValue] = {
-        "schema_version": 1,
+        "schema_version": version,
         "evidence": "visible_classification_replay",
         "privacy_class": "local_only",
         "source_sha256": source,
@@ -357,7 +390,8 @@ def _read(project: Project, run: str) -> tuple[bytes, bytes]:
         "selection": selection,
         "caveats": list(_CAVEATS),
     }
-    return canonical_json(payload) + b"\n", _markdown(candidates, selection, source, config_hash)
+    markdown = _markdown(version, candidates, selection, source, config_hash)
+    return canonical_json(payload) + b"\n", markdown
 
 
 def _write(output: Path, machine: bytes, markdown: bytes) -> None:
@@ -382,12 +416,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--run", required=True)
     parser.add_argument("--output-dir", required=True, metavar="NAME")
+    parser.add_argument(
+        "--schema-version", type=int, choices=(1, 2),
+        help="Default 2 for a run with rerank_confidence, which has no version 1, else 1.",
+    )  # fmt: skip
     args = parser.parse_args(argv)
     try:
         _require(_RUN_ID.fullmatch(args.run) is not None)
         _require(_OUTPUT_NAME.fullmatch(args.output_dir) is not None)
         project = Project.open_visible(args.project)
-        machine, markdown = _read(project, args.run)
+        machine, markdown = _read(project, args.run, args.schema_version)
         _write(project.root / args.output_dir, machine, markdown)
     except (OSError, ValueError, SubledgerError, RecursionError):
         sys.stderr.write(

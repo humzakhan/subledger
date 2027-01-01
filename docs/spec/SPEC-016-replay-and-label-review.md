@@ -79,6 +79,13 @@ Seeds are `seed`, `seed + 1` and so on, for `--seeds N` (default 1, at most 10).
 The job store ties each job to a run. So a replay owns exactly one run record, with `purpose` `"replay"`. The record exists to hold its jobs.
 It has no frozen chain, and every operation that scores, promotes or serves a run refuses it. A run config without `purpose` is a normal run.
 
+A replay reads the isolation tier of its task once, right after the binding check
+([ADR-017](../adr/ADR-017-isolation-tiers.md)). It is `T1` when the sealed source copy has the
+recorded digest, and `T0` when that copy is missing or altered. The local summaries that name a
+tier (`experiment.json`, `agreement.json` and `rerank_confidence.json`) and the captured
+evidence of section 1.18 name this one value. The tier changes no prediction, count, threshold,
+binding check or scorer code hash. `report.json` holds no tier.
+
 ### 1.5 Compare two replays
 
 Both replays must have the same task, `dataset_hash`, mode, settings and seeds. For each window and seed, the first replay **wins** when it files
@@ -592,7 +599,7 @@ refusals contain no row content or labels. The output is exploratory evidence.
 Run the following command from the repository:
 
 ```sh
-uv run python -m tools.replay_export --project PROJECT --run RUN_ID --output-dir NAME
+uv run python -m tools.replay_export --project PROJECT --run RUN_ID --output-dir NAME [--schema-version 1|2]
 ```
 
 `NAME` is a new directory directly inside the visible project. The tool writes
@@ -609,11 +616,11 @@ candidate pooling and choice against the saved inputs. A completed replay can
 have fewer usable months than requested and no winner. Missing, unsupported
 or inconsistent inputs are refused before writing either report.
 
-JSON schema version 1 has these fields:
+The JSON report has these fields:
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Integer `1`. |
+| `schema_version` | Integer `1` or `2`, chosen as below. |
 | `evidence` | `visible_classification_replay`. |
 | `privacy_class` | `local_only`. |
 | `source_sha256`, `config_sha256` | SHA-256 of the saved aggregate report and run config bytes respectively. |
@@ -632,6 +639,28 @@ the saved encoder and optional reranker pins. It is `unknown` when the saved
 settings do not pin every model, and it identifies a configuration rather
 than a trained artifact. The gate is the replay selection status
 (`reference`, `qualified`, `not_qualified` or `not_evaluated`).
+
+The schema version follows the run and `--schema-version`:
+
+| Run | No option | `--schema-version 1` | `--schema-version 2` |
+|---|---|---|---|
+| An entry sets `rerank_confidence` | 2 | refused | 2 |
+| Every other run | 1 | 1 | 2 |
+
+Version 1 has the fields above and exactly the six candidate fields, as before version 2
+existed. An older pipeline with a step fitted or added during the replay keeps this output, so
+its `model_fingerprint` does not tell such a candidate from the plain pinned models. Use
+version 2 to tell them apart. A `rerank_confidence` run has no version 1 output.
+
+In version 2 a candidate is replay-only when its entry sets `fallback_confidence`,
+`rerank_confidence`, `category_rerank: top5_neighbour_logit_v1`, `category_intelligence` or
+`rerank_history`. Each of these fits or adds a step during the replay that is not kept with any
+model weights. Such a candidate has a seventh field, `replay_only`, with the value `true`, and
+its `model_fingerprint` is `unknown`: the pinned models do not give its results. Its
+`candidate_fingerprint` still identifies the configuration. The Markdown marks it too. It is
+not a model to import or serve. Every other candidate has the six fields of version 1,
+including a dedicated reranker entry of section 1.15 without `rerank_confidence`. A reader of
+version 1 must refuse version 2.
 
 Metrics pool all test months and seeds. The same visible row can count once per seed.
 `evaluated` counts decisions, `filed` counts accepted decisions, `errors`
@@ -848,7 +877,7 @@ opted-in result is replay evidence only.
 - **REQ-016-64** `[M3 · S-M3-32]` Replay MUST check opt-in dedicated reranker selection and bind both model identities for resume as in section 1.15.
 - **REQ-016-65** `[M3 · S-M3-32]` Dedicated reranker replay MUST preserve ordinary lookup decisions and use only the candidates, earlier evidence and tune rows of section 1.15.
 - **REQ-016-66** `[M3 · S-M3-32]` Dedicated reranker scoring MUST verify the pinned answer tokens, load at FP16 batch one and release each CUDA model before loading the next as in section 1.15.
-- **REQ-016-67** `[M3 · S-M3-33]` The local replay export MUST write deterministic JSON v1 and Markdown with aggregate metrics, fingerprints and the selection outcome as in section 1.17.
+- **REQ-016-67** `[M3 · S-M3-33]` The local replay export MUST write deterministic JSON and Markdown with aggregate metrics, fingerprints and the selection outcome as in section 1.17.
 - **REQ-016-68** `[M3 · S-M3-33]` The export MUST withhold small cells and their complements and disclose only the fields of section 1.17.
 - **REQ-016-69** `[M3 · S-M3-33]` The export MUST refuse incomplete or invalid visible replay inputs and existing destinations as in section 1.17.
 - **REQ-016-70** `[M3 · S-M3-34]` The dedicated predictor MUST capture the optional Classify signals of section 1.18 during prediction without changing its answers.
@@ -857,6 +886,8 @@ opted-in result is replay evidence only.
 - **REQ-016-73** `[M3 · S-M3-35]` The monthly replay MUST accept `rerank_confidence: evidence_logistic_v1` only on a dedicated reranker entry as section 1.19 says, MUST refuse it in `run batch` and in owner evidence capture, and MUST keep the settings hash and config of entries that do not set it.
 - **REQ-016-74** `[M3 · S-M3-35]` The evidence confidence MUST be fitted only on out-of-sample model-routed predictions of the history months of section 1.19, MUST keep lookup decisions and labels, MUST decide between fit and fallback and choose the threshold from history and outer tune rows only, MUST refuse an incomplete fitted window and miscounted or misplaced predictions or signals with `E_CHECK_FAILED`, and without a usable fit MUST give exactly the results of section 1.15.
 - **REQ-016-75** `[M3 · S-M3-35]` Replay MUST answer each needed history month once in a process, MUST report only `fitted` or `fallback`, and only for a window whose checkpoint was written or read back, MUST give the same results after a resume and MUST write no signal or new prediction column.
+- **REQ-016-76** `[M3 · S-M3-36]` Replay MUST read the isolation tier once after the binding check and MUST name that tier in its local summaries and captured evidence as section 1.4 says.
+- **REQ-016-77** `[M3 · S-M3-36]` The export MUST write schema version 1 with its six candidate fields by default, MUST write version 2 on request, and by default for a run with `rerank_confidence`, which it MUST refuse as version 1, and MUST mark replay-only candidates in version 2 only, as section 1.17 says.
 
 ## 3 Acceptance
 
@@ -923,6 +954,8 @@ opted-in result is replay evidence only.
 - **AC-016-73** `[REQ-016-73]` `tests/replay/test_rerank_confidence.py::test_req_016_73_option_identity_and_refusals`
 - **AC-016-74** `[REQ-016-74]` `tests/replay/test_rerank_confidence.py::test_req_016_74_earlier_fit_and_exact_fallback`, `tests/replay/test_rerank_confidence.py::test_req_016_74_test_rows_never_change_the_decision`, `tests/replay/test_rerank_confidence.py::test_req_016_74_miscounted_predictions_are_refused`, `tests/replay/test_rerank_confidence.py::test_req_016_74_tied_rows_cannot_change_places`
 - **AC-016-75** `[REQ-016-75]` `tests/replay/test_rerank_confidence.py::test_req_016_75_history_once_status_and_resume`, `tests/replay/test_rerank_confidence.py::test_req_016_75_failed_checkpoint_is_not_reported`
+- **AC-016-76** `[REQ-016-76]` `tests/replay/test_isolation_tier.py::test_req_016_76_names_the_bound_tier`
+- **AC-016-77** `[REQ-016-77]` `tests/replay/test_export.py::test_req_016_77_marks_replay_only_candidates`
 
 ## 4 Failure modes
 
