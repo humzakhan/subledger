@@ -852,12 +852,15 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
             if path.is_file():  # finished before a resume
                 if candidate.fitted is not None:
                     candidate.fitted.restore(status, window.month)
-                stored.extend(read_parquet(path, list(columns)).rows)
-                continue
-            found = _run_window(project, record, selection, rows, candidate, window)
+                found = read_parquet(path, list(columns)).rows
+            else:
+                found = _run_window(project, record, selection, rows, candidate, window)
+                if candidate.fitted is not None:
+                    candidate.fitted.save(status, window.month)
+                data = parquet_bytes(columns, found, required=columns == _COLUMNS)
+                atomic_write_bytes(path, data)
             if candidate.fitted is not None:
-                candidate.fitted.save(status, window.month)
-            atomic_write_bytes(path, parquet_bytes(columns, found, required=columns == _COLUMNS))
+                candidate.fitted.finish(window.month)
             stored.extend(found)
         except Exception as err:  # noqa: BLE001 - its text may hold row content
             failure = ReplayFailure(

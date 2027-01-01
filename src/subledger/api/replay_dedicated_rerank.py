@@ -7,7 +7,7 @@ from pathlib import Path
 from subledger.api.batch import RunEntry
 from subledger.api.replay_prediction_evidence import WindowPredictionEvidence
 from subledger.api.replay_rerank import RerankPrediction
-from subledger.api.replay_rerank_confidence import Calibrate
+from subledger.api.replay_rerank_confidence import Calibrate, Scorer
 from subledger.api.run import Prepared
 from subledger.backends.dedicated_rerank import (
     ENCODER_ID,
@@ -78,8 +78,8 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
 ) -> tuple[list[RerankPrediction], float | None, list[dict[str, object]]]:
     """Keep lookup answers and choose the dedicated model cut using eligible tune rows.
 
-    Without `dev_path` it answers the test rows only and chooses no cut. `calibrate` may give
-    the model-routed rows new confidences, before the cut is chosen.
+    Without `dev_path` it answers the test rows only and chooses no cut. `calibrate` sees the
+    model-routed tune rows only. Its choice and the cut are fixed before any test row is scored.
     """
     lookup = model_dir.parent / PAYEE_LOOKUP
     dev, lookup_cut = [], None
@@ -103,21 +103,25 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
             model_dir, text_fields, [row.inputs for row in train], [row.label for row in train],
             [row.inputs for row in tune], [test[i] for i in rest], signals,
         )  # fmt: skip
-        reranked = iter(score_window(work.prepare, reranker))
-        for row in tune:
-            _, label, confidence = next(reranked)
-            tuned.append((confidence, label == row.label))
-        for position, (answer, label, confidence) in zip(rest, reranked, strict=True):
-            results[position] = RerankPrediction(label, confidence, answer)
-    if signals is not None and len(signals) != len(tune) + len(rest):
-        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay evidence is incomplete.")
+        reranked = score_window(work.prepare, reranker)  # the tune rows first, then the test
+    else:
+        reranked = []
+    _check_counts(len(tune) + len(rest), reranked, signals)
+    for row, (_, label, confidence) in zip(tune, reranked[: len(tune)], strict=True):
+        tuned.append((confidence, label == row.label))
+    for position, (answer, label, confidence) in zip(rest, reranked[len(tune) :], strict=True):
+        results[position] = RerankPrediction(label, confidence, answer)
+    scorer = None
     if calibrate is not None and signals is not None:
-        scores = calibrate(signals)  # the tune rows first, then the test rows
-        if scores is not None:
-            tuned = [(s, right) for s, (_, right) in zip(scores, tuned, strict=False)]
-            for position, score in zip(rest, scores[len(tune) :], strict=True):
-                results[position] = replace(results[position], confidence=score)
+        scorer = calibrate(signals[: len(tune)])
+    if scorer is not None and signals is not None:
+        scores = _complete(scorer, signals[: len(tune)])
+        tuned = [(score, right) for score, (_, right) in zip(scores, tuned, strict=True)]
     threshold = None if dev_path is None else select_threshold(eligible + tuned, limit)
+    if scorer is not None and signals is not None:  # the cut is fixed before this
+        scores = _complete(scorer, signals[len(tune) :])
+        for position, score in zip(rest, scores, strict=True):
+            results[position] = replace(results[position], confidence=score)
     extras: list[dict[str, object]] = [
         {
             "route": "lookup" if result.answer is None else "model",
@@ -136,6 +140,34 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
         )
         capture(WindowPredictionEvidence(tune_evidence, test_evidence))
     return results, threshold, extras
+
+
+def _check_counts(
+    rows: int,
+    reranked: Sequence[tuple[object, str, float]],
+    signals: Sequence[PredictionEvidence] | None,
+) -> None:
+    """One prediction for each row and, when captured, its own signals in the same order."""
+    if len(reranked) != rows or (
+        signals is not None
+        and (
+            len(signals) != rows
+            or any(
+                signal.final_confidence != confidence
+                for signal, (_, _, confidence) in zip(signals, reranked, strict=True)
+            )
+        )
+    ):
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay predictions do not align.")
+
+
+def _complete(scorer: Scorer, signals: Sequence[PredictionEvidence]) -> list[float]:
+    scores = scorer(signals)
+    if scores is None:  # never impute, and never change the cut after the tune rows fixed it
+        raise SubledgerError(
+            ErrorCode.E_CHECK_FAILED, "A model-routed row of a fitted window lacks a signal."
+        )
+    return scores
 
 
 def _threshold_text(value: float | None) -> str | None:

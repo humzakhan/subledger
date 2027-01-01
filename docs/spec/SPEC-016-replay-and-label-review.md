@@ -760,19 +760,30 @@ It has seven unscaled features, in this order: the natural logarithm of
 `neighbour_agreement`.
 
 The fit needs at least two history months with a model-routed row, at least 50 model-routed
-rows in them, both outcomes and every feature present and finite on every such row. The scored
-window's model-routed tune and test rows need every feature too. Otherwise the window falls
-back: its confidences, threshold and filing are exactly those of section 1.15. Predictions and
-signals that do not match in number or route fail the window with `E_CHECK_FAILED`. When the
-confidence is fitted, the selector of section 1.15 runs on the same eligible outer tune rows
-with the fitted values and the same task limit. Test rows never enter the fit or the threshold.
+rows in them, both outcomes and every feature present and finite on every such row. Only the
+history months and the scored window's tune rows decide between a fit and a fallback. A window
+is fitted when the history supports a fit and every model-routed tune row has every feature.
+Otherwise it falls back: its confidences, threshold and filing are exactly those of section
+1.15, and its test rows need no feature.
+
+When a window is fitted, the selector of section 1.15 runs on the same eligible outer tune rows
+with the fitted values and the same task limit. The fit, the decision and the threshold are
+frozen before the fit is applied to any test row. A fitted window with a model-routed test row
+that lacks a feature is incomplete and fails with `E_CHECK_FAILED`. No value is imputed and the
+threshold does not change. Lookup rows have no signals and need none. Test rows never enter the
+fit, the decision or the threshold.
+
+A dedicated reranker window fails with `E_CHECK_FAILED` when the predictions or the signals do
+not match its model-routed rows in number or route, or when a signal's final confidence is not
+that of its prediction.
 
 `replay/rerank_confidence.json` holds the isolation tier, the scorer code hash and, for each
 finished window of each such entry, the entry name, seed, month and `status`: `fitted` or
-`fallback`. It holds no reason, count, score or row value. A status file beside each window
-checkpoint keeps the word across a resume, and a finished window without it is refused. No
-signal, feature, weight or new prediction column is written. The existing `confidence` column
-holds the fitted value.
+`fallback`. It holds no reason, count, score or row value. A window is finished when its
+checkpoint has been written, or read back on a resume, so a failed window is not listed. A
+status file is written beside each window checkpoint, before it, and keeps the word across a
+resume. A checkpoint without it is refused. No signal, feature, weight or new prediction column
+is written. The existing `confidence` column holds the fitted value.
 
 With `--keep-heads`, only the linear head of each scored window is kept. History heads and the
 fitted regression are not kept, so a kept head does not reproduce the fitted confidence. The
@@ -840,8 +851,8 @@ opted-in result is replay evidence only.
 - **REQ-016-71** `[M3 · S-M3-34]` Replay MUST expose evidence only through the complete, fresh, local selection capture of section 1.18.
 - **REQ-016-72** `[M3 · S-M3-34]` The local diagnostic MUST release only selection aggregates that pass the disclosure rules of section 1.18.
 - **REQ-016-73** `[M3 · S-M3-35]` The monthly replay MUST accept `rerank_confidence: evidence_logistic_v1` only on a dedicated reranker entry as section 1.19 says, MUST refuse it in `run batch` and in owner evidence capture, and MUST keep the settings hash and config of entries that do not set it.
-- **REQ-016-74** `[M3 · S-M3-35]` The evidence confidence MUST be fitted only on out-of-sample model-routed predictions of the history months of section 1.19, MUST keep lookup decisions and labels, MUST choose the threshold on outer tune rows only, and without a usable fit MUST give exactly the results of section 1.15.
-- **REQ-016-75** `[M3 · S-M3-35]` Replay MUST answer each needed history month once in a process, MUST report only `fitted` or `fallback` for each window, MUST give the same results after a resume and MUST write no signal or new prediction column.
+- **REQ-016-74** `[M3 · S-M3-35]` The evidence confidence MUST be fitted only on out-of-sample model-routed predictions of the history months of section 1.19, MUST keep lookup decisions and labels, MUST decide between fit and fallback and choose the threshold from history and outer tune rows only, MUST refuse an incomplete fitted window and miscounted predictions or signals with `E_CHECK_FAILED`, and without a usable fit MUST give exactly the results of section 1.15.
+- **REQ-016-75** `[M3 · S-M3-35]` Replay MUST answer each needed history month once in a process, MUST report only `fitted` or `fallback`, and only for a window whose checkpoint was written or read back, MUST give the same results after a resume and MUST write no signal or new prediction column.
 
 ## 3 Acceptance
 
@@ -906,8 +917,8 @@ opted-in result is replay evidence only.
 - **AC-016-71** `[REQ-016-71]` `tests/replay/test_prediction_evidence.py::test_req_016_71_captures_complete_selection_in_memory`
 - **AC-016-72** `[REQ-016-72]` `tests/replay/test_prediction_evidence.py::test_req_016_72_limits_aggregate_disclosure`
 - **AC-016-73** `[REQ-016-73]` `tests/replay/test_rerank_confidence.py::test_req_016_73_option_identity_and_refusals`
-- **AC-016-74** `[REQ-016-74]` `tests/replay/test_rerank_confidence.py::test_req_016_74_earlier_fit_and_exact_fallback`
-- **AC-016-75** `[REQ-016-75]` `tests/replay/test_rerank_confidence.py::test_req_016_75_history_once_status_and_resume`
+- **AC-016-74** `[REQ-016-74]` `tests/replay/test_rerank_confidence.py::test_req_016_74_earlier_fit_and_exact_fallback`, `tests/replay/test_rerank_confidence.py::test_req_016_74_test_rows_never_change_the_decision`, `tests/replay/test_rerank_confidence.py::test_req_016_74_miscounted_predictions_are_refused`
+- **AC-016-75** `[REQ-016-75]` `tests/replay/test_rerank_confidence.py::test_req_016_75_history_once_status_and_resume`, `tests/replay/test_rerank_confidence.py::test_req_016_75_failed_checkpoint_is_not_reported`
 
 ## 4 Failure modes
 

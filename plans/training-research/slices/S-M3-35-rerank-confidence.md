@@ -13,6 +13,7 @@ REQ-016-73, REQ-016-74 and REQ-016-75.
 
 - This slice and its contract, requirements and acceptance lines in SPEC-016
 - `src/subledger/backends/rerank_confidence.py`
+- `src/subledger/backends/dedicated_rerank.py` (the row count checks only)
 - `src/subledger/replay/confidence.py`
 - `src/subledger/api/batch.py`, `src/subledger/api/replay.py`,
   `src/subledger/api/replay_dedicated_rerank.py` and

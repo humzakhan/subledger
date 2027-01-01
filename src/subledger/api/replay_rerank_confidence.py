@@ -11,13 +11,15 @@ from subledger.core import ErrorCode, SubledgerError, atomic_write_text
 from subledger.replay import Window
 from subledger.replay.confidence import history_months
 
-__all__ = ["Calibrate", "EvidenceConfidence", "evidence_examples"]
+__all__ = ["Calibrate", "EvidenceConfidence", "Scorer", "evidence_examples"]
 
 _MIN_HISTORY = 2
 _STATUSES = ("fitted", "fallback")
 
-# One confidence for each model-routed row, or None to keep those of section 1.15.
-type Calibrate = Callable[[Sequence[PredictionEvidence]], list[float] | None]
+# One confidence for each model-routed row, or None when a row lacks a feature.
+type Scorer = Callable[[Sequence[PredictionEvidence]], list[float] | None]
+# Takes the tune rows alone and freezes the choice: the fitted scorer, or None for section 1.15.
+type Calibrate = Callable[[Sequence[PredictionEvidence]], Scorer | None]
 
 
 def evidence_examples(
@@ -64,20 +66,23 @@ class EvidenceConfidence:
                     self.answered[window.month] = answer(window)
             fit = fit_evidence([self.answered[window.month] for window in needed])
 
-        def calibrate(signals: Sequence[PredictionEvidence]) -> list[float] | None:
-            scores = None if fit is None else fit.scores(signals)
-            self._latest[month] = "fallback" if scores is None else "fitted"
-            return scores
+        def calibrate(tune: Sequence[PredictionEvidence]) -> Scorer | None:
+            scorer = None if fit is None or fit.scores(tune) is None else fit.scores
+            self._latest[month] = "fallback" if scorer is None else "fitted"
+            return scorer
 
         return calibrate
 
     def save(self, path: Path, month: str) -> None:
         """Write the status before the window's checkpoint, so that a resume finds it."""
         atomic_write_text(path, self._latest[month])
-        self.finished[month] = self._latest[month]
 
     def restore(self, path: Path, month: str) -> None:
         status = path.read_text(encoding="utf-8") if path.is_file() else ""
         if status not in _STATUSES:
             raise SubledgerError(ErrorCode.E_CHECK_FAILED, "A finished window has no status.")
-        self.finished[month] = status
+        self._latest[month] = status
+
+    def finish(self, month: str) -> None:
+        """List the window, once its checkpoint is written or read back."""
+        self.finished[month] = self._latest[month]

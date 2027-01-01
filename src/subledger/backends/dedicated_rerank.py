@@ -133,6 +133,7 @@ class _PreparedPairs:
     def rank(self, score: PairScorer) -> list[tuple[RankedPrediction, str, float]]:
         np = load_ml("numpy")
         found: list[tuple[RankedPrediction, str, float]] = []
+        _same_count(len(self._queries), self._window.answers, self._window.query_vectors)
         for query, vector, answer in zip(
             self._queries, self._window.query_vectors, self._window.answers, strict=True
         ):
@@ -148,6 +149,7 @@ class _PreparedPairs:
                 document = json.dumps({"category": label, "examples": examples}, ensure_ascii=False)
                 pairs.append({"query": quoted, "document": document})
             log_yes = score(pairs)
+            _same_count(len(pairs), log_yes)
             winner, confidence, margin = _combine(
                 answer, log_yes, capture=self._capture is not None
             )
@@ -180,6 +182,11 @@ class _PreparedPairs:
         nearest = max(-1.0, min(1.0, float(similarity[positions[0]])))
         agreement = sum(self._labels[int(i)] == label for i in positions) / len(positions)
         return nearest, agreement
+
+
+def _same_count(count: int, *found: Dynamic) -> None:
+    if any(len(part) != count for part in found):
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay reranker lost a row.")
 
 
 def require_cuda_memory(entry: ModelEntry) -> None:
