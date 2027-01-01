@@ -587,6 +587,70 @@ It withholds the whole count block if any of the disjoint model rank buckets or
 lookup correct and incorrect buckets contains one to four rows. The output and
 refusals contain no row content or labels. The output is exploratory evidence.
 
+### 1.17 Local aggregate experiment report
+
+Run the following command from the repository:
+
+```sh
+uv run python -m tools.replay_export --project PROJECT --run RUN_ID --output-dir NAME
+```
+
+`NAME` is a new directory directly inside the visible project. The tool writes
+`report.json` and `report.md` there. Both are local-only. An existing destination
+is refused. The tool reads the saved run record, config and aggregate report.
+It verifies the Classify task and the saved choice against the matching visible
+task spec. It uses the recorded task version and accepts a current task spec
+only if its hash matches the recorded hash. Linked replay and task files are
+refused. The tool opens no protected store, prediction, dataset or model file.
+
+A complete replay has every planned month for every configured entry and seed,
+with no failed entries. The tool checks the report's identity, settings, counts,
+candidate pooling and choice against the saved inputs. A completed replay can
+have fewer usable months than requested and no winner. Missing, unsupported
+or inconsistent inputs are refused before writing either report.
+
+JSON schema version 1 has these fields:
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Integer `1`. |
+| `evidence` | `visible_classification_replay`. |
+| `privacy_class` | `local_only`. |
+| `source_sha256`, `config_sha256` | SHA-256 of the saved aggregate report and run config bytes respectively. |
+| `provenance` | `isolation_tier` and `scorer_code_hash`. Both are `unknown` in the supported source layout. |
+| `min_group` | The disclosure minimum of 5. |
+| `candidates` | One record per named group, ordered by first appearance, including the reference. |
+| `selection` | The saved choice `reason` and one-based `chosen_index` and `winner_index` or null. |
+| `caveats` | Fixed statements about evidence, pooling and disclosure. |
+
+Each candidate has a one-based `index`, `role` (`reference` or `candidate`),
+`candidate_fingerprint`, `model_fingerprint`, `metrics` and `gate`. The
+candidate fingerprint is the saved and verified settings SHA-256, independent
+of candidate name and seed. Use source SHA-256 and index to distinguish two
+entries with the same fingerprint in one report. The model fingerprint hashes
+the saved encoder and optional reranker pins. It is `unknown` when the saved
+settings do not pin every model, and it identifies a configuration rather
+than a trained artifact. The gate is the replay selection status
+(`reference`, `qualified`, `not_qualified` or `not_evaluated`).
+
+Metrics pool all test months and seeds. The same visible row can count once per seed.
+`evaluated` counts decisions, `filed` counts accepted decisions, `errors`
+counts wrong filed decisions and `correct` counts correct top-1 labels across
+all evaluated decisions, including deferred decisions. `filing_rate` is
+`filed / evaluated`, `filed_error_rate` is `errors / filed`, and `accuracy` is
+`correct / evaluated`. Filed accuracy is `1 - filed_error_rate` when defined.
+A rate with a zero denominator is null.
+
+The tool withholds the entire metric bundle when the evaluated count is below
+five or any of the four filed/deferred by correct/incorrect cells has one to
+four decisions. It applies the same withholding when pooling across seeds would
+hide a cell that small in a whole-seed total. All seven fields are null when
+withheld. The tool also withholds all metric bundles if two evaluated totals
+would disclose a positive difference below five. It publishes no other window,
+seed, split, label or transition counts. The Markdown uses the same disclosed
+values and fixed wording. These reports are development evidence only.
+Repeated testing on the visible rows can bias selection.
+
 ## 2 Requirements
 
 - **REQ-016-01** `[M3 · S-M3-14]` `replay.run` in mode `months` MUST build the windows of section 1.2, and no train or tune row MUST be dated in or after its test month.
@@ -642,6 +706,9 @@ refusals contain no row content or labels. The output is exploratory evidence.
 - **REQ-016-64** `[M3 · S-M3-32]` Replay MUST check opt-in dedicated reranker selection and bind both model identities for resume as in section 1.15.
 - **REQ-016-65** `[M3 · S-M3-32]` Dedicated reranker replay MUST preserve ordinary lookup decisions and use only the candidates, earlier evidence and tune rows of section 1.15.
 - **REQ-016-66** `[M3 · S-M3-32]` Dedicated reranker scoring MUST verify the pinned answer tokens, load at FP16 batch one and release each CUDA model before loading the next as in section 1.15.
+- **REQ-016-67** `[M3 · S-M3-33]` The local replay export MUST write deterministic JSON v1 and Markdown with aggregate metrics, fingerprints and the selection outcome as in section 1.17.
+- **REQ-016-68** `[M3 · S-M3-33]` The export MUST withhold small cells and their complements and disclose only the fields of section 1.17.
+- **REQ-016-69** `[M3 · S-M3-33]` The export MUST refuse incomplete or invalid visible replay inputs and existing destinations as in section 1.17.
 
 ## 3 Acceptance
 
@@ -699,6 +766,9 @@ refusals contain no row content or labels. The output is exploratory evidence.
 - **AC-016-64** `[REQ-016-64]` `tests/replay/test_dedicated_rerank.py::test_req_016_64_binds_opt_in_model_identity`
 - **AC-016-65** `[REQ-016-65]` `tests/replay/test_dedicated_rerank.py::test_req_016_65_preserves_lookup_and_respects_window`
 - **AC-016-66** `[REQ-016-66]` `tests/replay/test_dedicated_rerank.py::test_req_016_66_separates_cuda_models_and_checks_answer_tokens`
+- **AC-016-67** `[REQ-016-67]` `tests/replay/test_export.py::test_req_016_67_exports_deterministic_reports`
+- **AC-016-68** `[REQ-016-68]` `tests/replay/test_export.py::test_req_016_68_withholds_reconstructible_cells`
+- **AC-016-69** `[REQ-016-69]` `tests/replay/test_export.py::test_req_016_69_refuses_invalid_input_and_existing_output`
 
 ## 4 Failure modes
 
