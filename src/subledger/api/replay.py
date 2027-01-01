@@ -68,6 +68,11 @@ from subledger.api.replay_rerank import (
     rerank_counts,
     tune_rerank_threshold,
 )
+from subledger.api.replay_rerank_confidence import (
+    Calibrate,
+    EvidenceConfidence,
+    evidence_examples,
+)
 from subledger.api.run import (
     Prepared,
     Step,
@@ -83,6 +88,7 @@ from subledger.backends.local_cpu.train import require_sklearn
 from subledger.backends.lookup_first import PAYEE_LOOKUP
 from subledger.backends.registry import load_predictor
 from subledger.backends.rerank import ExampleIndex, RerankExample, RerankFit, fit_rerank
+from subledger.backends.rerank_confidence import EvidenceExample
 from subledger.backends.rows import LabelledRow
 from subledger.backends.threshold import decide, load_decision
 from subledger.core.errors import ErrorCode, OpFailure, SubledgerError
@@ -110,7 +116,12 @@ from subledger.replay import (
     pooled_counts,
     settings_hash,
 )
-from subledger.replay.confidence import InnerSplit, inner_split, rolling_splits
+from subledger.replay.confidence import (
+    InnerSplit,
+    history_windows,
+    inner_split,
+    rolling_splits,
+)
 from subledger.replay.diagnostic_disclosure import Group
 from subledger.replay.experiment import PredictionPair, compare_experiment
 from subledger.shapes.classify import payee_key
@@ -245,6 +256,7 @@ class _Candidate:
     dedicated: ModelEntry | None = None  # the optional dedicated reranker
     heads: HeadStore | None = None  # set by `--keep-heads`
     evidence: dict[str, WindowPredictionEvidence | None] | None = None
+    fitted: EvidenceConfidence | None = None  # set for `rerank_confidence`
 
     @property
     def calibrates(self) -> bool:
@@ -359,7 +371,7 @@ def _candidates(request: ReplayRunRequest, project: Project) -> list[_Candidate]
         if benchmark and any(
             getattr(entry, key) is not None
             for key in REPLAY_ONLY
-            if not (dedicated and key == "category_rerank")
+            if not (dedicated and key in ("category_rerank", "rerank_confidence"))
         ):
             raise _invalid("The embedding benchmark cannot use another replay option.")
         ready = prepare_run(ask, replay=True) if benchmark else prepare_run(ask)
@@ -566,6 +578,63 @@ def _fit_history(  # noqa: PLR0913, PLR0917 - one chronological stack
     return fit_rerank(examples)
 
 
+def _dedicated_history(  # noqa: PLR0913, PLR0917 - one chronological history month
+    candidate: _Candidate,
+    record: RunRecord,
+    outer: Selection,
+    rows: dict[str, _Row],
+    steps: Sequence[Step],
+    work: Path,
+    artifacts: Path,
+    window: Window,
+) -> list[EvidenceExample]:
+    """Train before one history month and answer its test rows, out of sample."""
+    reranker = candidate.dedicated
+    assert reranker is not None  # noqa: S101 - the entry validator requires the reranker
+
+    def answer(inner: InnerSplit) -> list[EvidenceExample]:
+        signals: list[WindowPredictionEvidence] = []
+        results, _, _ = predict_dedicated_window(
+            artifacts / candidate.ready.models[0].folder, None,
+            str(candidate.ready.spec.gate.max_accepted_error), reranker,
+            [LabelledRow(i, rows[i].inputs, rows[i].truth) for i in inner.train_ids],
+            [rows[i].inputs for i in inner.fit_ids],
+            str(task_params(candidate.ready.spec)["text_fields"]).split(","),
+            capture=signals.append,
+        )  # fmt: skip
+        truths = [rows[i].truth for i in inner.fit_ids]
+        return evidence_examples(results, signals[0].test, truths)
+
+    split = InnerSplit(window.train_ids, window.tune_ids, window.test_ids)
+    return _train_inner(candidate.ready, record, outer, steps, work, artifacts, split, answer)
+
+
+def _fitted_outputs(  # noqa: PLR0913, PLR0917 - one dedicated window with its fit
+    candidate: _Candidate,
+    window: Window,
+    rows: dict[str, _Row],
+    artifacts: Path,
+    dev_path: Path,
+    calibrate: Calibrate,
+) -> tuple[list[RerankPrediction], float | None, list[dict[str, object]]]:
+    """The dedicated window with fitted confidences. Its test month can be later history."""
+    reranker, state = candidate.dedicated, candidate.fitted
+    assert reranker is not None  # noqa: S101 - the entry validator requires the reranker
+    assert state is not None  # noqa: S101 - `calibrate` comes from it
+    signals: list[WindowPredictionEvidence] = []
+    results, threshold, extras = predict_dedicated_window(
+        artifacts / candidate.ready.models[0].folder, dev_path,
+        str(candidate.ready.spec.gate.max_accepted_error), reranker,
+        [LabelledRow(i, rows[i].inputs, rows[i].truth) for i in window.train_ids],
+        [rows[i].inputs for i in window.test_ids],
+        str(task_params(candidate.ready.spec)["text_fields"]).split(","),
+        capture=signals.append, calibrate=calibrate,
+    )  # fmt: skip
+    truths = [rows[i].truth for i in window.test_ids]
+    state.answered[window.month] = evidence_examples(results, signals[0].test, truths)
+    return results, threshold, extras
+
+
 def _ordinary_predictions(
     served: Path, inputs: Sequence[dict[str, JsonValue]]
 ) -> tuple[list[ConfidencePrediction], float | None]:
@@ -606,6 +675,7 @@ def _window_outputs(  # noqa: PLR0913, PLR0917 - the trained parts of one window
     dev_path: Path,
     fit: CorrectnessFit | None,
     rank: RerankFit | None,
+    calibrate: Calibrate | None,
 ) -> tuple[
     Sequence[ConfidencePrediction | RerankPrediction | AgreementPrediction],
     float | None,
@@ -633,6 +703,10 @@ def _window_outputs(  # noqa: PLR0913, PLR0917 - the trained parts of one window
         )
         outputs, threshold, extras = _experiment_predictions(
             experiment, dev_path, limit, rank, inputs, truths
+        )
+    elif calibrate is not None:
+        outputs, threshold, extras = _fitted_outputs(
+            candidate, window, rows, artifacts, dev_path, calibrate
         )
     elif candidate.dedicated is not None:
         capture = None
@@ -724,10 +798,16 @@ def _run_window(  # noqa: PLR0913, PLR0917 - the parts of one window
             ) or RerankFit(None, "insufficient_history")
         if candidate.entry.rerank_history:
             rank = _fit_history(candidate, record, part, rows, steps, work, artifacts)
+        calibrate: Calibrate | None = None
+        if candidate.fitted is not None:
+            answer = partial(
+                _dedicated_history, candidate, record, part, rows, steps, work, artifacts
+            )
+            calibrate = candidate.fitted.calibrator(window.month, answer)
         sets = materialize(project, part, work / "inputs")
         train_steps(ready, record, steps, sets, artifacts)
         outputs, threshold, extras = _window_outputs(
-            candidate, window, rows, artifacts, sets.dev_path, fit, rank
+            candidate, window, rows, artifacts, sets.dev_path, fit, rank, calibrate
         )
         _release_model()
         if candidate.heads is not None:
@@ -767,11 +847,16 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
     columns = candidate.columns
     for window in windows:
         path = record.run_dir / "replay" / "windows" / f"e{candidate.index}-{window.month}.parquet"
+        status = path.with_suffix(".status")
         try:
             if path.is_file():  # finished before a resume
+                if candidate.fitted is not None:
+                    candidate.fitted.restore(status, window.month)
                 stored.extend(read_parquet(path, list(columns)).rows)
                 continue
             found = _run_window(project, record, selection, rows, candidate, window)
+            if candidate.fitted is not None:
+                candidate.fitted.save(status, window.month)
             atomic_write_bytes(path, parquet_bytes(columns, found, required=columns == _COLUMNS))
             stored.extend(found)
         except Exception as err:  # noqa: BLE001 - its text may hold row content
@@ -925,12 +1010,17 @@ def run_replay(
         _clear_experiment_aggregates(folder)
 
     heads = HeadStore(folder / "heads") if request.keep_heads else None
+    past: dict[str, Window] = {}
+    if any(candidate.entry.rerank_confidence for candidate in candidates):
+        past = history_windows([(i, row.day, row.truth) for i, row in rows.items()], settings)
     prepared = [
         replace(
             candidate,
             heads=heads,
             evidence=capture if evidence is not None and candidate.index == evidence.entry_index
             else None,
+            fitted=EvidenceConfidence(past, settings.tune_months)
+            if candidate.entry.rerank_confidence else None,
         )
         for candidate in candidates
     ]  # fmt: skip
@@ -976,7 +1066,7 @@ def run_replay(
     _write_aggregates(
         folder,
         frozen.scorer_hash,
-        candidates,
+        prepared,
         plan.windows,
         rows,
         predictions,
@@ -1017,7 +1107,11 @@ def _capture_windows(
     ):
         raise _invalid("Replay evidence needs the position of a dedicated reranker entry.")
     if any(
-        item.entry.experiments or item.companion or item.calibrates or item.reranks
+        item.entry.experiments
+        or item.companion
+        or item.calibrates
+        or item.reranks
+        or item.entry.rerank_confidence
         for item in candidates
     ):
         raise _invalid("Replay evidence does not support experiment or legacy replay sidecars.")
@@ -1107,6 +1201,15 @@ def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay
 ) -> None:
     """The local summaries of the replay-only options, each under the bound, sealed task."""
     record = {"isolation_tier": "T1", "scorer_code_hash": scorer_hash}
+    statuses = [
+        {"entry": item.name, "seed": item.entry.seed, "month": month, "status": status}
+        for item in candidates
+        if item.fitted is not None
+        for month, status in item.fitted.finished.items()
+    ]
+    if any(candidate.fitted is not None for candidate in candidates):
+        content = record | {"windows": statuses}
+        atomic_write_text(folder / "rerank_confidence.json", json.dumps(content, indent=2) + "\n")
     if any(candidate.entry.experiments for candidate in candidates):
         experiment = record | _experiment_summary(candidates, windows, rows, predictions, reference)
         atomic_write_text(folder / "experiment.json", json.dumps(experiment, indent=2) + "\n")

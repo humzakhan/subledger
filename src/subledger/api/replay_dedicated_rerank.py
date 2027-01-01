@@ -1,11 +1,13 @@
 """The dedicated reranker in a lookup-first monthly replay window."""
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from subledger.api.batch import RunEntry
 from subledger.api.replay_prediction_evidence import WindowPredictionEvidence
 from subledger.api.replay_rerank import RerankPrediction
+from subledger.api.replay_rerank_confidence import Calibrate
 from subledger.api.run import Prepared
 from subledger.backends.dedicated_rerank import (
     ENCODER_ID,
@@ -64,7 +66,7 @@ def plan_dedicated_reranker(entry: RunEntry, ready: Prepared) -> ModelEntry:
 
 def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     model_dir: Path,
-    dev_path: Path,
+    dev_path: Path | None,
     limit: str,
     reranker: ModelEntry,
     train: Sequence[LabelledRow],
@@ -72,21 +74,30 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     text_fields: Sequence[str],
     *,
     capture: Callable[[WindowPredictionEvidence], None] | None = None,
+    calibrate: Calibrate | None = None,
 ) -> tuple[list[RerankPrediction], float | None, list[dict[str, object]]]:
-    """Keep lookup answers and choose the dedicated model cut using eligible tune rows."""
+    """Keep lookup answers and choose the dedicated model cut using eligible tune rows.
+
+    Without `dev_path` it answers the test rows only and chooses no cut. `calibrate` may give
+    the model-routed rows new confidences, before the cut is chosen.
+    """
     lookup = model_dir.parent / PAYEE_LOOKUP
-    lookup_cut = load_decision(model_dir.parent / LOOKUP_FIRST).threshold
+    dev, lookup_cut = [], None
+    if dev_path is not None:
+        lookup_cut = load_decision(model_dir.parent / LOOKUP_FIRST).threshold
+        dev = lookup_first_dev(lookup, model_dir, dev_path)
     lookup_filed = decide(LOOKUP_CONFIDENCE, lookup_cut)
-    dev = lookup_first_dev(lookup, model_dir, dev_path)
     outputs, rest = route_lookup(test, load_predictor(lookup), load_decision(lookup).threshold)
     results = [RerankPrediction(str(item["label"]), LOOKUP_CONFIDENCE, None) for item in outputs]
-    signals: list[PredictionEvidence] | None = [] if capture is not None else None
+    wanted = capture is not None or calibrate is not None
+    signals: list[PredictionEvidence] | None = [] if wanted else None
 
     tune = [row for row, _, by_lookup in dev if not by_lookup]
     eligible = [
         (p.confidence, p.label == row.label) for row, p, by_lookup in dev
         if by_lookup and lookup_filed
     ]  # fmt: skip
+    tuned: list[tuple[float, bool]] = []  # the model-routed tune rows
     if tune or rest:
         work = WindowEvidence(
             model_dir, text_fields, [row.inputs for row in train], [row.label for row in train],
@@ -95,10 +106,18 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
         reranked = iter(score_window(work.prepare, reranker))
         for row in tune:
             _, label, confidence = next(reranked)
-            eligible.append((confidence, label == row.label))
+            tuned.append((confidence, label == row.label))
         for position, (answer, label, confidence) in zip(rest, reranked, strict=True):
             results[position] = RerankPrediction(label, confidence, answer)
-    threshold = select_threshold(eligible, limit)
+    if signals is not None and len(signals) != len(tune) + len(rest):
+        raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay evidence is incomplete.")
+    if calibrate is not None and signals is not None:
+        scores = calibrate(signals)  # the tune rows first, then the test rows
+        if scores is not None:
+            tuned = [(s, right) for s, (_, right) in zip(scores, tuned, strict=False)]
+            for position, score in zip(rest, scores[len(tune) :], strict=True):
+                results[position] = replace(results[position], confidence=score)
+    threshold = None if dev_path is None else select_threshold(eligible + tuned, limit)
     extras: list[dict[str, object]] = [
         {
             "route": "lookup" if result.answer is None else "model",
@@ -110,8 +129,6 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
         for result in results
     ]
     if capture is not None and signals is not None:
-        if len(signals) != len(tune) + len(rest):
-            raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay evidence is incomplete.")
         ordered = iter(signals)
         tune_evidence = tuple(None if by_lookup else next(ordered) for _, _, by_lookup in dev)
         test_evidence = tuple(
