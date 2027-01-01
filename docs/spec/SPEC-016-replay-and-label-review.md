@@ -688,6 +688,11 @@ options whose sidecar aggregates are outside the disclosure check. The dedicated
 reranker remains supported. An ordinary call does not collect evidence. Evidence is
 never written to disk or returned through the CLI or MCP replay operation.
 
+These limits concern what leaves the replay. Section 1.19 makes the replay read the same
+signals itself, in memory, to fit a confidence. That internal use gives no caller a record
+and is not a capture. The owner capture refuses a file with an entry of section 1.19, as a
+fitted confidence.
+
 `python -m tools.replay_prediction_evidence --project PROJECT --task TASK --dataset DATASET
 --file FILE --entry-index N` runs a fresh monthly replay with this capture and prints one
 local JSON object. On an incomplete replay the tool may print the newly created
@@ -722,6 +727,71 @@ unbinned pair counts. The result contains no per-window figures, labels, row val
 or identifiers. The check covers linear reconstruction within one replay release.
 Confirmation and tune rows do not contribute to the diagnostic. The diagnostic fits
 no model, chooses no feature and sets no threshold.
+
+### 1.19 Evidence confidence for the dedicated reranker
+
+A dedicated reranker entry of section 1.15 may set `rerank_confidence: evidence_logistic_v1`.
+It is a replay-only option and needs `category_rerank: qwen3_4b_fp16_v1`. It is part of the
+settings hash when set, and `run batch` refuses it. An entry that omits it keeps its config,
+hash and results. The option replaces the confidence of model-routed rows by a fitted
+probability that the final top label is right. Lookup answers, lookup filing and every label
+stay as in section 1.15.
+
+For a scored month whose first tune month is `f`, the history months are the four calendar
+months `f-4` to `f-1`. With 2 tune months and scored month `m` they are `m-6` to `m-3`. A
+history month is planned by the window rule of section 1.2 with a test minimum of 1 row. The
+train and tune minimums, the tuning length and the two-label rule are unchanged. A month that
+is empty or not eligible is left out. No earlier month takes its place.
+
+A history month is answered out of sample, as a window of its own. The lookup and the head
+train on the rows before its tune months, which serve as their dev rows. Its model-routed rows
+are reranked with the signals of section 1.18 and examples from its own train rows. Its tune
+rows are not reranked. A history month that is also a scored window of this replay takes that
+window's test predictions, which are the same computation. Each needed month is answered once
+for each entry and process. The results stay in memory and are computed again after a resume.
+No row of the scored month or of its tune months enters the fit. When fewer than two history
+months are eligible, none is answered.
+
+The fit is a CPU logistic regression with an intercept, an L2 penalty with `C=1`, the lbfgs
+solver and seed 1337. Its target is whether the unchanged final label equals the visible label.
+It has seven unscaled features, in this order: the natural logarithm of
+`chosen_head_probability` (a probability of 0 is missing, with no floor), `chosen_log_yes`,
+`head_top_gap`, `final_margin`, `head_agrees` as 0 or 1, `nearest_train_similarity` and
+`neighbour_agreement`.
+
+The fit needs at least two history months with a model-routed row, at least 50 model-routed
+rows in them, both outcomes and every feature present and finite on every such row. Only the
+history months and the scored window's tune rows decide between a fit and a fallback. A window
+is fitted when the history supports a fit and every model-routed tune row has every feature.
+Otherwise it falls back: its confidences, threshold and filing are exactly those of section
+1.15, and its test rows need no feature.
+
+When a window is fitted, the selector of section 1.15 runs on the same eligible outer tune rows
+with the fitted values and the same task limit. The fit, the decision and the threshold are
+frozen before the fit is applied to any test row. A fitted window with a model-routed test row
+that lacks a feature is incomplete and fails with `E_CHECK_FAILED`. No value is imputed and the
+threshold does not change. Lookup rows have no signals and need none. Test rows never enter the
+fit, the decision or the threshold.
+
+The scorer stamps each prediction and each set of signals with the input position it scored,
+the model-routed tune rows first and then the model-routed test rows. A dedicated reranker
+window takes the one at a position only for the row at that position. It fails with
+`E_CHECK_FAILED` when either list is short, long or out of order, also when the rows that changed
+places have equal values. No value of a row identifies it. Positions stay in memory and are
+neither written nor reported. A history row whose signals do not match its route fails the same
+way.
+
+`replay/rerank_confidence.json` holds the isolation tier, the scorer code hash and, for each
+finished window of each such entry, the entry name, seed, month and `status`: `fitted` or
+`fallback`. It holds no reason, count, score or row value. A window is finished when its
+checkpoint has been written, or read back on a resume, so a failed window is not listed. A
+status file is written beside each window checkpoint, before it, and keeps the word across a
+resume. A checkpoint without it is refused. No signal, feature, weight or new prediction column
+is written. The existing `confidence` column holds the fitted value.
+
+With `--keep-heads`, only the linear head of each scored window is kept. History heads and the
+fitted regression are not kept, so a kept head does not reproduce the fitted confidence. The
+opted-in result is replay evidence only.
 
 ## 2 Requirements
 
@@ -784,6 +854,9 @@ no model, chooses no feature and sets no threshold.
 - **REQ-016-70** `[M3 · S-M3-34]` The dedicated predictor MUST capture the optional Classify signals of section 1.18 during prediction without changing its answers.
 - **REQ-016-71** `[M3 · S-M3-34]` Replay MUST expose evidence only through the complete, fresh, local selection capture of section 1.18.
 - **REQ-016-72** `[M3 · S-M3-34]` The local diagnostic MUST release only selection aggregates that pass the disclosure rules of section 1.18.
+- **REQ-016-73** `[M3 · S-M3-35]` The monthly replay MUST accept `rerank_confidence: evidence_logistic_v1` only on a dedicated reranker entry as section 1.19 says, MUST refuse it in `run batch` and in owner evidence capture, and MUST keep the settings hash and config of entries that do not set it.
+- **REQ-016-74** `[M3 · S-M3-35]` The evidence confidence MUST be fitted only on out-of-sample model-routed predictions of the history months of section 1.19, MUST keep lookup decisions and labels, MUST decide between fit and fallback and choose the threshold from history and outer tune rows only, MUST refuse an incomplete fitted window and miscounted or misplaced predictions or signals with `E_CHECK_FAILED`, and without a usable fit MUST give exactly the results of section 1.15.
+- **REQ-016-75** `[M3 · S-M3-35]` Replay MUST answer each needed history month once in a process, MUST report only `fitted` or `fallback`, and only for a window whose checkpoint was written or read back, MUST give the same results after a resume and MUST write no signal or new prediction column.
 
 ## 3 Acceptance
 
@@ -847,6 +920,9 @@ no model, chooses no feature and sets no threshold.
 - **AC-016-70** `[REQ-016-70]` `tests/replay/test_prediction_evidence.py::test_req_016_70_captures_prediction_signals`
 - **AC-016-71** `[REQ-016-71]` `tests/replay/test_prediction_evidence.py::test_req_016_71_captures_complete_selection_in_memory`
 - **AC-016-72** `[REQ-016-72]` `tests/replay/test_prediction_evidence.py::test_req_016_72_limits_aggregate_disclosure`
+- **AC-016-73** `[REQ-016-73]` `tests/replay/test_rerank_confidence.py::test_req_016_73_option_identity_and_refusals`
+- **AC-016-74** `[REQ-016-74]` `tests/replay/test_rerank_confidence.py::test_req_016_74_earlier_fit_and_exact_fallback`, `tests/replay/test_rerank_confidence.py::test_req_016_74_test_rows_never_change_the_decision`, `tests/replay/test_rerank_confidence.py::test_req_016_74_miscounted_predictions_are_refused`, `tests/replay/test_rerank_confidence.py::test_req_016_74_tied_rows_cannot_change_places`
+- **AC-016-75** `[REQ-016-75]` `tests/replay/test_rerank_confidence.py::test_req_016_75_history_once_status_and_resume`, `tests/replay/test_rerank_confidence.py::test_req_016_75_failed_checkpoint_is_not_reported`
 
 ## 4 Failure modes
 
@@ -858,7 +934,9 @@ no model, chooses no feature and sets no threshold.
 ## 5 Out of scope
 
 - Replays of Match pipelines. A case is not one row in one month.
-- Fitting a model on the predictions of another model outside the replay-only exception in section 1.8.
+- Fitting a model on the predictions of another model outside the replay-only exception in section 1.8
+  and the evidence confidence of section 1.19. The latter fits one correctness score on the signals of
+  section 1.18 and changes no label.
 - Automatic label changes and automatic row removal.
 - Background replays. They can use the driver of S-M3-03 later.
 

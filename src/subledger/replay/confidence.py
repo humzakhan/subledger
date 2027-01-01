@@ -1,10 +1,18 @@
-"""Chronological inner split for a replay correctness fit (SPEC-016 1.8)."""
+"""Chronological splits for the replay correctness fits (SPEC-016 1.8, 1.11 and 1.19)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-__all__ = ["InnerSplit", "inner_split", "rolling_splits"]
+from subledger.replay.windows import (
+    Window,
+    WindowSettings,
+    build_windows,
+    month_index,
+    month_name,
+)
+
+__all__ = ["InnerSplit", "history_months", "history_windows", "inner_split", "rolling_splits"]
 
 _HISTORY_MONTHS = 4
 _MIN_LABELS = 2
@@ -64,3 +72,20 @@ def rolling_splits(rows: Sequence[tuple[str, str, str]]) -> tuple[InnerSplit, ..
         if len(found) == _HISTORY_MONTHS:
             break
     return tuple(reversed(found))
+
+
+def history_windows(
+    rows: Sequence[tuple[str, str, str]], settings: WindowSettings
+) -> dict[str, Window]:
+    """Every month of (row ID, day, label) rows that can serve as history (SPEC-016 1.19).
+
+    It is the ordinary window rule with a test minimum of one row.
+    """
+    every = settings.model_copy(update={"windows": max(len(rows), 2), "min_test": 1})
+    return {window.month: window for window in build_windows(rows, every).windows}
+
+
+def history_months(month: str, tune_months: int) -> tuple[str, ...]:
+    """The four calendar months before the first tune month of the scored `month`."""
+    first_tune = month_index(f"{month}-01") - tune_months
+    return tuple(month_name(i) for i in range(first_tune - _HISTORY_MONTHS, first_tune))

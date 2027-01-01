@@ -33,6 +33,7 @@ AGREEMENT_OPTIONS = ("agreement", "companion")
 REPLAY_ONLY = (
     "fallback_confidence",
     "category_rerank",
+    "rerank_confidence",
     *EXPERIMENT_OPTIONS,
     *AGREEMENT_OPTIONS,
 )
@@ -70,6 +71,7 @@ class RunEntry(BaseModel):
     category_rerank: Literal["top5_neighbour_logit_v1", "qwen3_4b_fp16_v1"] | None = (
         None  # replay only
     )
+    rerank_confidence: Literal["evidence_logistic_v1"] | None = None  # replay only
     category_intelligence: Literal["frozen_cosine_v1"] | None = None  # replay only
     category_definitions: dict[str, str] | None = None  # replay only
     rerank_history: Literal["rolling_logit_v1"] | None = None  # replay only
@@ -82,6 +84,9 @@ class RunEntry(BaseModel):
 
     @model_validator(mode="after")
     def _one_mode(self) -> "RunEntry":
+        if self.rerank_confidence is not None and self.category_rerank != "qwen3_4b_fp16_v1":
+            msg = "rerank_confidence needs category_rerank: qwen3_4b_fp16_v1."
+            raise ValueError(msg)
         if self.fallback_confidence is not None and self.category_rerank is not None:
             msg = "Set fallback_confidence or category_rerank, not both."
             raise ValueError(msg)

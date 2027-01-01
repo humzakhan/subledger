@@ -58,7 +58,8 @@ FEATURE = Feature(
                     "fallback_confidence: top_gap_logistic_v1 or "
                     "category_rerank: top5_neighbour_logit_v1. On the 4B FP16 embedding "
                     "benchmark, use category_rerank: qwen3_4b_fp16_v1 for the dedicated CUDA "
-                    "reranker. Or set agreement: top1_v1 with a "
+                    "reranker, and add rerank_confidence: evidence_logistic_v1 to fit its "
+                    "confidence on earlier months. Or set agreement: top1_v1 with a "
                     "companion model.",
                     required=True,
                 ),
