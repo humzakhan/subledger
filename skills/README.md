@@ -5,7 +5,7 @@ instructions that a coding agent loads for one kind of task. This file lists the
 only. None is written yet. Each is written when the work it supports starts, and
 each cites the IDs it relies on.
 
-The skills that builders and reviewers use while building Subledger live in `.claude/skills/` (AGENTS.md section 14): `subledger-build-slice` (replaces `subledger-pick-up-slice`) and `subledger-review` are written, with four more for Python style, structure, efficiency and course correction. The rest of this table lists the skills still planned.
+The skills that builders and reviewers use while building Subledger live in `.claude/skills/` (AGENTS.md section 14): `subledger-build-slice` (replaces `subledger-pick-up-slice`) and `subledger-review` are written, with four more for Python style, structure, efficiency and course correction. The rest of this table lists the skills still planned. The folder also holds `subledger-improve`, which helps with the next step for a finished run or replay.
 
 The skills below are for agents using or building Subledger. They never grant
 authority: holdout, scorer, budget increases and promotion stay out of reach of any

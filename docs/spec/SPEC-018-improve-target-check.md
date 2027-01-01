@@ -4,7 +4,7 @@
 - Status: draft
 - Serves: [OUT-03](../01-outcomes.md#out-03), [OUT-04](../01-outcomes.md#out-04)
 - Milestone: M3
-- Built by: S-M3-29 (section 1.6). Sections 1.1 to 1.5 describe code that was already on `main`.
+- Built by: S-M3-29 and S-M3-37 (section 1.6). Sections 1.1 to 1.5 describe code that was already on `main`.
 
 `improve diagnose` says whether a finished run meets the dev target and what a person or an agent may try next. For a replay
 run it gives development advice from the counts of the replay. It trains nothing and writes nothing.
@@ -104,6 +104,12 @@ A step names only commands that exist.
 The advice states counts. It does not say why a count is as it is, and it never asks for a change of a setting or a
 threshold on these months.
 
+**Guide pointer.** The `right_but_deferred` item holds `guide`, the fixed text
+`docs/exercises/replay-advice.md#paired-replay-with-evidence-confidence`, when every run config entry of the selected name
+sets `category_rerank: qwen3_4b_fp16_v1` and none sets `rerank_confidence`. It names a document for a person. It is not a
+step, it asks for no change on these months and it claims no gain. The field is left out in every other case: another entry,
+another item, a withheld `held_right` table or `cannot_tell`. It changes no count, option, stop rule or sentence.
+
 **Small counts.** With `s` seeds the floor is `5 * s`, because one row is counted once for each seed. A count is shown when
 it and its complement are each 0 or at least the floor:
 
@@ -136,6 +142,7 @@ is withheld too.
 - **REQ-018-12** `[M3 · S-M3-29]` Replay advice MUST hold for each item the counts, a stop rule and one person step of the menu that says how to find its rows in local files, MUST label repeat and new rows as group keys and not as the lookup route, MUST give the tier and scorer hash as current and those of the replay as `unavailable`, and MUST NOT claim that the target is met.
 - **REQ-018-13** `[M3 · S-M3-29]` Replay advice MUST withhold the tables of section 1.6 under the floor of 5 rows for each seed, with their complements, and no rule MUST fire on a withheld table.
 - **REQ-018-14** `[M3 · S-M3-29]` Replay advice MUST give `cannot_tell` with no item when a seed lacks a month or failed, and MUST refuse a missing or inconsistent report, or one whose run, data, reference, entry names, seeds or settings hashes differ from the run config.
+- **REQ-018-15** `[M3 · S-M3-37]` Replay advice MUST give the fixed `guide` of section 1.6 on the `right_but_deferred` item only, only when that item fires and the selected entry sets `category_rerank: qwen3_4b_fp16_v1` without `rerank_confidence`, and MUST change no other part of the result.
 
 ## 3 Acceptance
 
@@ -150,6 +157,7 @@ is withheld too.
 - **AC-018-12** `[REQ-018-12]` `tests/improve/test_replay_advice.py::test_req_018_12_items_have_a_person_step_and_no_target_claim`
 - **AC-018-13** `[REQ-018-13]` `tests/improve/test_replay_advice.py::test_req_018_13_small_tables_are_withheld`
 - **AC-018-14** `[REQ-018-14]` `tests/improve/test_replay_advice.py::test_req_018_14_missing_evidence_fails_closed`
+- **AC-018-15** `[REQ-018-15]` `tests/improve/test_replay_advice.py::test_req_018_15_guide_only_for_an_uncalibrated_dedicated_rerank`
 
 ## 4 Failure modes
 

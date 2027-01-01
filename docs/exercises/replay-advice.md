@@ -51,6 +51,8 @@ summary.
 - `repeat` and `new` say whether the group key was in train. They do not say whether the lookup
   or the model answered.
 - The counts do not say why an answer was wrong or held. The person finds that out.
+- `right_but_deferred` may hold `guide`, a pointer to the exercise below. It appears only for a
+  dedicated reranker entry without `rerank_confidence`. It is not a step and claims no gain.
 - Each option `summary` says how to find its rows. `RUN_ID` is `replay.run_id`, "this entry" is
   `replay.entry`, and the dataset ids are in `runs/RUN_ID/config.json`. Read the rows on the machine
   that holds the project, and copy none of them out.
@@ -60,3 +62,111 @@ summary.
   A missing item is then not a pass. `replay show` still gives the exact counts.
 
 The rules are in [SPEC-018 section 1.6](../spec/SPEC-018-improve-target-check.md).
+
+## Paired replay with evidence confidence
+
+This exercise compares a dedicated reranker entry with the same entry plus
+`rerank_confidence: evidence_logistic_v1`. The option replaces the confidence of model-answered
+rows with a value fitted on earlier months. It does not change any label, so it cannot fix a
+wrong answer. It may file more rows, fewer rows or the same rows. The rules are in
+[SPEC-016 section 1.19](../spec/SPEC-016-replay-and-label-review.md#119-evidence-confidence-for-the-dedicated-reranker).
+
+You need a monthly Classify replay, an NVIDIA GPU that fits the 4B encoder and the 4B reranker,
+both models in the local cache, and the `train` and `cuda` extras. You do not need the owner
+diagnostics.
+
+### 1. Write the pair
+
+Save this as `candidates.yaml` inside the project. The two entries differ only in the name and
+the last line. The first entry is the reference.
+
+```yaml
+runs:
+- name: baseline
+  rung: qwen3-embedding-4b
+  backend: local-cuda
+  seed: 1337
+  lookup_first: true
+  params: {encoder_dtype: float16, batch_size: 2, max_length: 256, c_milli: 100000}
+  category_rerank: qwen3_4b_fp16_v1
+- name: calibrated
+  rung: qwen3-embedding-4b
+  backend: local-cuda
+  seed: 1337
+  lookup_first: true
+  params: {encoder_dtype: float16, batch_size: 2, max_length: 256, c_milli: 100000}
+  category_rerank: qwen3_4b_fp16_v1
+  rerank_confidence: evidence_logistic_v1
+```
+
+If your baseline uses other settings, copy them into both entries. Keep the labels, the lookup
+route, the task's `max_accepted_error`, the dataset, the seeds and the replay flags the same.
+Write down before the run what result would make you keep the option.
+
+### 2. Run it
+
+```bash
+uv run --locked --no-dev --extra train --extra cuda subledger replay run --task TASK --dataset DATASET_ID --file PROJECT/candidates.yaml --project PROJECT --json
+uv run --locked --no-dev subledger replay show --run RUN_ID --project PROJECT --json
+```
+
+### 3. Check that the option was used
+
+Open `runs/RUN_ID/replay/rerank_confidence.json` in the project. Each window of the
+`calibrated` entry says `fitted` or `fallback`.
+
+- **History.** With 2 tune months, the fit for scored month `m` uses months `m-6` to `m-3`.
+  They are answered by models trained on still earlier rows. A missing month is not replaced.
+- **Fallback.** A window without enough history keeps the baseline confidences, threshold and
+  filing exactly. It needs, among other things, two history months and 50 model-answered rows
+  with both right and wrong answers.
+- A fitted window that lacks a signal on a test row fails with `E_CHECK_FAILED`.
+
+If every window says `fallback`, the pair tells you nothing about the option. Stop, or come back
+with more months of history.
+
+### 4. Compare
+
+Compare the two entries month by month and in total: filed rows, wrong filed rows and the error
+share against `max_accepted_error`. Count the `fitted` months apart from the `fallback` months.
+`replay show` also gives the replay's choice.
+
+**Reused months** are months that you, or a decision, have already read. That includes any month
+behind the advice that sent you here. A result on them is development evidence only. It is not a
+pass, even when the replay names a winner.
+
+**Fresh evaluation** uses later months that no decision has read. Freeze the file, run the same
+pair again when those months are labelled, and judge only those months. Set `--confirm-months`
+to the number of fresh months so that the confirmation check reads nothing older. The final
+holdout and promotion stay separate: a replay does neither.
+
+### 5. Stop
+
+Stop and keep the baseline when any of these is true:
+
+- Every window fell back.
+- The calibrated entry does not file more rows than the baseline.
+- Its wrong filed share is over `max_accepted_error`, or its filed accuracy is lower than the
+  baseline's.
+- It does not pass on the fresh months.
+
+Do not try more variants on the same months to get a better number.
+
+### Limits
+
+- The option works in monthly replay only. `run batch` refuses it.
+- The fitted confidence is not saved with any model, also with `--keep-heads`. The calibrated
+  entry is not a model to import or serve.
+- The fit uses little data and may not hold in later months.
+
+### Export the result
+
+From the checkout, write the aggregate report into a new directory inside the project:
+
+```bash
+uv run --locked --no-dev python -m tools.replay_export --project PROJECT --run RUN_ID --output-dir NAME
+```
+
+A run with `rerank_confidence` is written as schema version 2, with the calibrated candidate
+marked `replay_only`. Version 1 is refused. The report is `local_only`: keep it on your machine.
+See [SPEC-016 section 1.17](../spec/SPEC-016-replay-and-label-review.md#117-local-aggregate-experiment-report).

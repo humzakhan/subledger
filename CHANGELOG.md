@@ -14,5 +14,7 @@
   batch prediction and human-confirmed promotion.
 - `improve diagnose` also reads a monthly replay and gives steps for a person, as
   development evidence only.
+- Replay advice can point to a paired replay exercise for reranker confidence,
+  and a `subledger-improve` agent skill covers the next steps.
 - A synthetic CPU quickstart and owner-operated runbooks for Bash and
   PowerShell.

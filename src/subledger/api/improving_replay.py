@@ -51,6 +51,8 @@ class _Configured(BaseModel):
     name: str | None = None
     rung: str
     seed: int
+    category_rerank: str | None = None
+    rerank_confidence: str | None = None
 
 
 class _Settings(BaseModel):
@@ -132,6 +134,8 @@ def replay_advice(
         for item in seeds
     )
     windows = [window for item in seeds for window in item.windows]
+    configured = _Config.model_validate(record.config).entries  # `_matches` accepted it
+    chosen = [configured[item.index - 1] for item in seeds]
     try:
         for window in windows:
             check_counts(window)
@@ -148,6 +152,10 @@ def replay_advice(
                 coverage=spec.gate.coverage,
                 current_isolation_tier=isolation_tier(project, spec.name),
                 current_scorer_hash=scorer_hash(),
+                uncalibrated_rerank=all(
+                    item.category_rerank == "qwen3_4b_fp16_v1" and item.rerank_confidence is None
+                    for item in chosen
+                ),
             )
         )
     except ValueError:

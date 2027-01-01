@@ -194,6 +194,7 @@ this file disagree, this file wins and the skill is a bug to report.
 | `subledger-efficiency` | You touch data or need repeatable output: DuckDB, ordering, seeds |
 | `subledger-course-correct` | Work drifts or surprises you: stop triggers, lessons log |
 | `subledger-review` | You review a slice: checklist, findings, approval |
+| `subledger-improve` | Someone asks what to try next for a finished run or replay |
 
 ### Rule files to read on demand
 

@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from subledger.api.context import load_task
+from subledger.api.improving_replay import replay_advice
 from subledger.backends.conformance import WORKER_GROUP
 from subledger.improve.menu import load_menu, parse_menu
 from subledger.improve.models import Improve
@@ -249,3 +251,67 @@ def test_req_018_14_missing_evidence_fails_closed(months_project: LockedProject)
     path.unlink()
     none = months_project.run("improve", "diagnose", "--task", TASK, "--run", run_id)
     assert none.error_code == "E_JOB_NOT_FINISHED"
+
+
+def test_req_018_15_guide_only_for_an_uncalibrated_dedicated_rerank(
+    months_project: LockedProject,
+) -> None:
+    """REQ-018-15: one fixed guide pointer, from the run config, and nothing else changes."""
+    run_id = _replay(months_project)
+    project = Project.open(months_project.root)
+    spec = load_task(project, TASK)
+    record = RunStore(project).get(run_id)
+    path = record.run_dir / "replay" / "report.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+
+    def advice(
+        options: dict[str, str],
+        *,
+        filed: int = 20,
+        right: int = 55,
+        last: int | None = None,
+        short: bool = False,
+    ) -> Improve:
+        """The reference entry with these config options and synthetic counts in each month."""
+        changed = json.loads(json.dumps(report))
+        for window in changed["entries"][0]["windows"]:
+            counts = {"n_rows": 60, "n_filed": filed, "filed_errors": 0, "n_correct": right}
+            window.update(counts, repeat=counts, new=dict.fromkeys(counts, 0))
+        if last is not None:
+            window = changed["entries"][0]["windows"][-1]
+            window["n_correct"] = window["repeat"]["n_correct"] = last
+        if short:
+            changed["entries"][0]["windows"].pop()
+        path.write_text(json.dumps(changed), encoding="utf-8")
+        entries: Any = json.loads(json.dumps(record.config["entries"]))
+        entries[0].update(options)
+        config = record.config | {"entries": entries}
+        return replay_advice(project, spec, replace(record, config=config), None)
+
+    def guides(result: Improve) -> dict[str, str]:
+        return {item.id: item.guide for item in result.symptoms if item.guide is not None}
+
+    dedicated = {"category_rerank": "qwen3_4b_fp16_v1"}
+    guide = "docs/exercises/replay-advice.md#paired-replay-with-evidence-confidence"
+    pointed = advice(dedicated)
+    assert guides(pointed) == {"right_but_deferred": guide}
+    plain = advice({})
+    assert "guide" not in plain.model_dump_json()
+    data = pointed.model_dump(mode="json")
+    for item in data["symptoms"]:
+        item.pop("guide", None)
+    assert data == plain.model_dump(mode="json")
+
+    assert _ids(plain) == ["right_but_deferred"]
+    for unsupported in (
+        {"category_rerank": "top5_neighbour_logit_v1"},
+        dedicated | {"rerank_confidence": "evidence_logistic_v1"},
+    ):
+        assert guides(advice(unsupported)) == {}
+    withheld = advice(dedicated, right=60, last=58)  # 2 wrong held rows: the table is hidden
+    assert withheld.replay is not None
+    assert "held_right" in withheld.replay.withheld
+    covered = advice(dedicated, filed=50, right=58)  # held rows are right, coverage is met
+    unfinished = advice(dedicated, short=True)
+    assert unfinished.state == "cannot_tell"
+    assert [guides(item) for item in (withheld, covered, unfinished)] == [{}, {}, {}]
