@@ -1,6 +1,7 @@
 """Synthetic aggregate replay inputs. No replay jobs or prediction files are needed."""
 
 import os
+from collections.abc import Sequence
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal
@@ -37,6 +38,7 @@ def _save(
     tmp_path: Path,
     *,
     scenario: Literal["ordinary", "complement", "seed_cell", "total_difference"] = "ordinary",
+    extra: Sequence[RunEntry] = (),
 ) -> tuple[Path, str]:
     project = make_project(tmp_path, name="synthetic-export")
     root = project.root
@@ -50,9 +52,14 @@ def _save(
     ]
     if scenario in {"seed_cell", "total_difference"}:
         configured.append(configured[1].model_copy(update={"seed": 1338}))
+    configured.extend(extra)
     inputs = [entry.model_dump(mode="json") for entry in configured]
     for candidate in inputs[1:]:
         candidate["encoder"] = {"id": "synthetic-encoder", "revision": "a" * 40, "dtype": "float16"}
+        if candidate["category_rerank"] == "qwen3_4b_fp16_v1":
+            candidate["reranker"] = {
+                "id": "synthetic-reranker", "revision": "c" * 40, "dtype": "float16",
+            }  # fmt: skip
     hashes = [settings_hash(item) for item in inputs]
     config: dict[str, JsonValue] = {
         "task": TASK,
@@ -119,7 +126,7 @@ def _save(
         passed_over=[],
         entries=entries,
         failures=[],
-        n_settings_tried=2,
+        n_settings_tried=len(hashes),
         candidates=[
             ReplayCandidate(name=name, windows=pool_seeds(windows), pooled=pooled_counts(windows))
             for name, windows in grouped.items()
@@ -250,3 +257,63 @@ def test_req_016_69_refuses_invalid_input_and_existing_output(
     captured = capsys.readouterr()
     assert _PRIVATE not in captured.err
     assert not captured.out
+
+
+_ORDINARY_FIELDS = {
+    "index", "role", "candidate_fingerprint", "model_fingerprint", "gate", "metrics",
+}  # fmt: skip
+
+
+def _exported(root: Path) -> dict[int, dict[str, JsonValue]]:
+    data = _JSON.validate_json((root / "export" / "report.json").read_bytes())
+    assert data["schema_version"] == 1
+    candidates = data["candidates"]
+    assert isinstance(candidates, list)
+    found = [_JSON.validate_python(candidate) for candidate in candidates]
+    return {int(str(candidate["index"])): candidate for candidate in found}
+
+
+def test_req_016_77_marks_replay_only_candidates(tmp_path: Path) -> None:
+    """The export MUST mark a replay-only candidate and give it an `unknown` model fingerprint,
+    and MUST leave every other candidate as before."""
+    plain = RunEntry(lookup_first=True)
+    dedicated = plain.model_copy(update={"category_rerank": "qwen3_4b_fp16_v1"})
+    fitted = (
+        plain.model_copy(update={"fallback_confidence": "top_gap_logistic_v1"}),
+        plain.model_copy(update={"category_rerank": "top5_neighbour_logit_v1"}),
+        plain.model_copy(update={"category_intelligence": "frozen_cosine_v1"}),
+        plain.model_copy(update={"rerank_history": "rolling_logit_v1"}),
+        dedicated.model_copy(update={"rerank_confidence": "evidence_logistic_v1"}),
+    )
+    extra = [
+        entry.model_copy(update={"name": f"extra-{number}"})
+        for number, entry in enumerate((dedicated, *fitted))
+    ]
+
+    root, run = _save(tmp_path / "ordinary", extra=extra[:1])
+    assert _export(root, run) == 0
+    before = _exported(root)
+    assert all(set(candidate) == _ORDINARY_FIELDS for candidate in before.values())
+    assert before[2]["model_fingerprint"] != "unknown" != before[3]["model_fingerprint"]
+    assert "replay-only" not in (root / "export" / "report.md").read_text(encoding="utf-8")
+
+    root, run = _save(tmp_path / "fitted", extra=extra)
+    assert _export(root, run) == 0
+    after = _exported(root)
+    for index in (1, 2, 3):
+        assert set(after[index]) == _ORDINARY_FIELDS
+        assert after[index]["model_fingerprint"] == before[index]["model_fingerprint"]
+        assert after[index]["candidate_fingerprint"] == before[index]["candidate_fingerprint"]
+    marked = [after[index] for index in range(4, 9)]
+    for candidate in marked:
+        assert set(candidate) == _ORDINARY_FIELDS | {"replay_only"}
+        assert candidate["replay_only"] is True
+        assert candidate["model_fingerprint"] == "unknown"
+    assert len({str(candidate["candidate_fingerprint"]) for candidate in after.values()}) == 8
+    markdown = (root / "export" / "report.md").read_text(encoding="utf-8")
+    assert [line for line in markdown.splitlines() if "replay-only" in line] == [
+        f"- Candidate {index} is replay-only: fitted or added in the replay and not kept. "
+        "It is not a model to import or serve."
+        for index, candidate in after.items()
+        if "replay_only" in candidate
+    ]

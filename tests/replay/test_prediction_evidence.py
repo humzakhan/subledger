@@ -263,7 +263,7 @@ def test_req_016_72_limits_aggregate_disclosure(
 
     def fresh(_request: replay.ReplayRunRequest, *, evidence: ReplayEvidenceCapture) -> None:
         assert evidence.entry_index == 2
-        evidence.result = CapturedReplayEvidence((), safe, "0" * 64)
+        evidence.result = CapturedReplayEvidence((), safe, "0" * 64, "T1")
 
     monkeypatch.setattr(evidence_tool, "run_replay", fresh)
     args = [
@@ -288,7 +288,7 @@ def test_req_016_72_limits_aggregate_disclosure(
     monkeypatch.setattr(
         evidence_tool, "run_replay",
         lambda _request, *, evidence: setattr(
-            evidence, "result", CapturedReplayEvidence((), over_limit, "0" * 64)
+            evidence, "result", CapturedReplayEvidence((), over_limit, "0" * 64, "T1")
         ),
     )  # fmt: skip
     assert evidence_tool.main(args) == 0

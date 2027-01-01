@@ -38,6 +38,17 @@ _MIN_WINDOWS = 2
 _RUN_ID = re.compile(r"run_[0-9a-f]{16}")
 _OUTPUT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _OBJECT = TypeAdapter(dict[str, JsonValue])
+# Options that fit or add a step in the replay that no retained model weights hold.
+_UNRETAINED = (
+    "fallback_confidence",
+    "rerank_confidence",
+    "category_intelligence",
+    "rerank_history",
+)
+_REPLAY_ONLY_NOTE = (
+    "is replay-only: fitted or added in the replay and not kept. "
+    "It is not a model to import or serve."
+)
 _METRICS = (
     "evaluated",
     "filed",
@@ -210,6 +221,12 @@ def _group_entries(
     return groups
 
 
+def _replay_only(raw: dict[str, JsonValue]) -> bool:
+    return any(raw.get(key) is not None for key in _UNRETAINED) or (
+        raw.get("category_rerank") == "top5_neighbour_logit_v1"
+    )
+
+
 def _publishable(counts: Counts) -> bool:
     filed_correct = counts.n_filed - counts.filed_errors
     deferred_correct = counts.n_correct - filed_correct
@@ -273,16 +290,17 @@ def _export_candidates(
             gate = "reference"
         elif verdict.totals is not None:
             gate = "qualified" if verdict.qualified else "not_qualified"
-        candidates.append(
-            {
-                "index": indices[name],
-                "role": "reference" if verdict.is_reference else "candidate",
-                "candidate_fingerprint": first.settings_hash,
-                "model_fingerprint": model,
-                "gate": gate,
-                "metrics": _metrics(counts, visible),
-            }
-        )
+        candidate: dict[str, JsonValue] = {
+            "index": indices[name],
+            "role": "reference" if verdict.is_reference else "candidate",
+            "candidate_fingerprint": first.settings_hash,
+            "model_fingerprint": model,
+            "gate": gate,
+            "metrics": _metrics(counts, visible),
+        }
+        if _replay_only(config.entries[first.index - 1]):
+            candidate |= {"replay_only": True, "model_fingerprint": "unknown"}
+        candidates.append(candidate)
     return candidates, {
         "reason": choice.reason,
         "chosen_index": None if choice.chosen is None else indices[choice.chosen],
@@ -323,6 +341,11 @@ def _markdown(
         f"- Candidate {row['index']} settings `{row['candidate_fingerprint']}`, "
         f"model `{row['model_fingerprint']}`"
         for row in candidates
+    )
+    lines.extend(
+        f"- Candidate {row['index']} {_REPLAY_ONLY_NOTE}"
+        for row in candidates
+        if "replay_only" in row
     )
     lines.extend(("", *(f"- {caveat}" for caveat in _CAVEATS), ""))
     return "\n".join(lines).encode("utf-8")

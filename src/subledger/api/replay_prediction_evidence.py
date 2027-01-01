@@ -4,7 +4,6 @@ import math
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
 
 from subledger.backends.prediction_evidence import PredictionEvidence
 from subledger.replay.diagnostic_disclosure import Disclosure, Group
@@ -47,7 +46,7 @@ class CapturedReplayEvidence:
     windows: tuple[tuple[str, WindowPredictionEvidence], ...] = field(repr=False)
     diagnostic: SelectionDiagnostic
     scorer_code_hash: str
-    isolation_tier: Literal["T1"] = "T1"
+    isolation_tier: str  # read once by the replay (ADR-017)
 
 
 @dataclass(slots=True)
