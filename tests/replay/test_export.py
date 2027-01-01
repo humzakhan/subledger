@@ -3,6 +3,7 @@
 import os
 from fractions import Fraction
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from pydantic import TypeAdapter
@@ -32,17 +33,26 @@ def visible_export_project(tmp_path: Path) -> tuple[Path, str]:
     return _save(tmp_path)
 
 
-def _save(tmp_path: Path, *, sparse: bool = False) -> tuple[Path, str]:
+def _save(
+    tmp_path: Path,
+    *,
+    scenario: Literal["ordinary", "complement", "seed_cell", "total_difference"] = "ordinary",
+) -> tuple[Path, str]:
     project = make_project(tmp_path, name="synthetic-export")
     root = project.root
     write_task(root, ("alpha", "bravo"), "local_only")
     spec = load_task_bytes((project.paths().task_dir(TASK) / "task.yaml").read_bytes(), TASK)
-    settings = WindowSettings(windows=2)
-    inputs = [
-        RunEntry(name=_PRIVATE).model_dump(mode="json"),
-        RunEntry(name="candidate-synthetic", lookup_first=True).model_dump(mode="json"),
+    min_test = 2 if scenario == "total_difference" else 50
+    settings = WindowSettings(windows=2, min_test=min_test)
+    configured = [
+        RunEntry(name=_PRIVATE),
+        RunEntry(name="candidate-synthetic", lookup_first=True),
     ]
-    inputs[1]["encoder"] = {"id": "synthetic-encoder", "revision": "a" * 40, "dtype": "float16"}
+    if scenario in {"seed_cell", "total_difference"}:
+        configured.append(configured[1].model_copy(update={"seed": 1338}))
+    inputs = [entry.model_dump(mode="json") for entry in configured]
+    for candidate in inputs[1:]:
+        candidate["encoder"] = {"id": "synthetic-encoder", "revision": "a" * 40, "dtype": "float16"}
     hashes = [settings_hash(item) for item in inputs]
     config: dict[str, JsonValue] = {
         "task": TASK,
@@ -64,33 +74,58 @@ def _save(tmp_path: Path, *, sparse: bool = False) -> tuple[Path, str]:
     }
     record = RunStore(project).create(TASK, config, None)
     entries: list[ReplayEntry] = []
-    for index, (name, digest) in enumerate(
-        zip((_PRIVATE, "candidate-synthetic"), hashes, strict=True), 1
-    ):
-        filed, correct = (30, 45) if index == 1 else (50, 46 if sparse else 45)
-        counts = Counts(n_rows=60, n_filed=filed, filed_errors=5, n_correct=correct)
+    for index, (entry, digest) in enumerate(zip(configured, hashes, strict=True), 1):
+        if scenario == "total_difference":
+            counts = Counts(n_rows=2, n_filed=2, filed_errors=0, n_correct=2)
+        elif index == 1:
+            counts = Counts(n_rows=60, n_filed=30, filed_errors=5, n_correct=45)
+        else:
+            # The deferred correct cell is one per month at the first seed.
+            correct = 46 if scenario in {"complement", "seed_cell"} else 45
+            if index == 3:
+                correct = 50
+            counts = Counts(n_rows=60, n_filed=50, filed_errors=5, n_correct=correct)
+        assert entry.name is not None
         entries.append(
             ReplayEntry(
-                index=index, name=name, rung="tfidf_logreg", seed=1337, settings_hash=digest,
-                state="succeeded", error_code=None,
+                index=index,
+                name=entry.name,
+                rung=entry.rung,
+                seed=entry.seed,
+                settings_hash=digest,
+                state="succeeded",
+                error_code=None,
                 windows=[
-                    WindowCounts(month=month, seed=1337, **counts.model_dump(), new=counts)
+                    WindowCounts(month=month, seed=entry.seed, **counts.model_dump(), new=counts)
                     for month in _MONTHS
                 ],
             )
-        )  # fmt: skip
-    grouped = {entry.name: entry.windows for entry in entries}
+        )
+    grouped: dict[str, list[WindowCounts]] = {}
+    for entry in entries:
+        grouped.setdefault(entry.name, []).extend(entry.windows)
     report = ReplayReport(
-        run_id=record.run_id, task=TASK, dataset_ids=["ds_0123456789abcdef"],
-        dataset_hash=_DATASET_HASH, file_sha256="b" * 64, reference=_PRIVATE,
-        windows=2, tune_months=2, min_test=50, confirm_months=1, months=_MONTHS, passed_over=[],
-        entries=entries, failures=[], n_settings_tried=2,
+        run_id=record.run_id,
+        task=TASK,
+        dataset_ids=["ds_0123456789abcdef"],
+        dataset_hash=_DATASET_HASH,
+        file_sha256="b" * 64,
+        reference=_PRIVATE,
+        windows=2,
+        tune_months=2,
+        min_test=min_test,
+        confirm_months=1,
+        months=_MONTHS,
+        passed_over=[],
+        entries=entries,
+        failures=[],
+        n_settings_tried=2,
         candidates=[
             ReplayCandidate(name=name, windows=pool_seeds(windows), pooled=pooled_counts(windows))
             for name, windows in grouped.items()
         ],
         choice=choose(grouped, _PRIVATE, Fraction("0.1"), 1, planned=_MONTHS, wanted=2),
-    )  # fmt: skip
+    )
     folder = record.run_dir / "replay"
     folder.mkdir()
     (folder / "report.json").write_text(report.model_dump_json() + "\n", encoding="utf-8")
@@ -145,22 +180,40 @@ def test_req_016_67_exports_deterministic_reports(
 
 def test_req_016_68_withholds_reconstructible_cells(tmp_path: Path) -> None:
     """Withhold a metric bundle when its totals would reveal a small complement."""
-    root, run = _save(tmp_path, sparse=True)
+    root, run = _save(tmp_path / "complement", scenario="complement")
     assert _export(root, run) == 0
     for filename in ("report.json", "report.md"):
         output = (root / "export" / filename).read_text(encoding="utf-8")
         for private in (_PRIVATE, "candidate-synthetic", "synthetic-encoder", "2024-04", run, TASK):
             assert private not in output
+    assert _exported_evaluated(root) == [120, None]
+    assert "withheld" in (root / "export" / "report.md").read_text(encoding="utf-8")
+
+    # Pooled cells are all zero or >=5, but the first seed has two deferred correct decisions.
+    root, run = _save(tmp_path / "seed-cell", scenario="seed_cell")
+    assert _export(root, run) == 0
+    assert _exported_evaluated(root) == [120, None]
+
+    # The candidate has eight decisions, four more than the reference.
+    root, run = _save(tmp_path / "total-difference", scenario="total_difference")
+    assert _export(root, run) == 0
+    assert _exported_evaluated(root) == [None, None]
+
+
+def _exported_evaluated(root: Path) -> list[JsonValue]:
     data = _JSON.validate_json((root / "export" / "report.json").read_bytes())
     candidates = data["candidates"]
     assert isinstance(candidates, list)
-    candidate = candidates[1]
-    assert isinstance(candidate, dict)
-    metrics = candidate["metrics"]
-    assert isinstance(metrics, dict)
-    assert len(metrics) == 7
-    assert set(metrics.values()) == {None}
-    assert "withheld" in (root / "export" / "report.md").read_text(encoding="utf-8")
+    evaluated: list[JsonValue] = []
+    for candidate in candidates:
+        assert isinstance(candidate, dict)
+        metrics = candidate["metrics"]
+        assert isinstance(metrics, dict)
+        assert len(metrics) == 7
+        if metrics["evaluated"] is None:
+            assert set(metrics.values()) == {None}
+        evaluated.append(metrics["evaluated"])
+    return evaluated
 
 
 def test_req_016_69_refuses_invalid_input_and_existing_output(
