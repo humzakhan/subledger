@@ -42,4 +42,4 @@ One builder. The coordinator arranges independent review.
 
 - [ ] The synthetic acceptance tests pass offline.
 - [ ] The Windows offline locked all-extras sync and full check run with CUDA hidden.
-- [ ] R-41 has the local implementation commit for independent review.
+- [x] R-41 has the local implementation commit for independent review.
