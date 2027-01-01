@@ -135,10 +135,25 @@ share against `max_accepted_error`. Count the `fitted` months apart from the `fa
 behind the advice that sent you here. A result on them is development evidence only. It is not a
 pass, even when the replay names a winner.
 
-**Fresh evaluation** uses later months that no decision has read. Freeze the file, run the same
-pair again when those months are labelled, and judge only those months. Set `--confirm-months`
-to the number of fresh months so that the confirmation check reads nothing older. The final
-holdout and promotion stay separate: a replay does neither.
+**Fresh evaluation** uses later months that no decision has read. The final holdout and
+promotion stay separate: a replay does neither.
+
+1. Before the run, freeze the file and write down the exact fresh months, such as `2027-03`.
+2. When they are labelled, run the same pair again. Set `--confirm-months` to the number of
+   months you wrote down.
+3. Before you call the result fresh, run `replay show --run RUN_ID --project PROJECT --json`.
+   `data.choice.confirm_months` must match your list exactly, and both entries must have every
+   month in it. Then judge only those months.
+
+`--confirm-months N` takes the last `N` usable months of the replay, not the months you have in
+mind. A skipped month can bring in an older month that was already read. On any mismatch the
+result is inconclusive, even when the replay names a winner. Do not change your list or `N`
+afterwards to make them match.
+
+Example with invented months: you write down `2027-03`, `2027-04` and `2027-05`, and set
+`--confirm-months 3`. April has too few rows, so the replay skips it and lists it in
+`data.passed_over`. `data.choice.confirm_months` is `["2027-02", "2027-03", "2027-05"]`.
+February was already read, so the result is inconclusive.
 
 ### 5. Stop
 
@@ -148,7 +163,7 @@ Stop and keep the baseline when any of these is true:
 - The calibrated entry does not file more rows than the baseline.
 - Its wrong filed share is over `max_accepted_error`, or its filed accuracy is lower than the
   baseline's.
-- It does not pass on the fresh months.
+- It does not pass on the fresh months. An inconclusive result is not a pass.
 
 Do not try more variants on the same months to get a better number.
 

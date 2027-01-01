@@ -18,7 +18,10 @@ This skill is for helping with a user's project. It grants no authority.
    person: do not open their rows for them. Every step of replay advice is one of these.
 4. If a symptom has `guide`, point the person to that section of
    [replay advice](../../../docs/exercises/replay-advice.md). Run its paired replay only when
-   they ask. Follow its stop rules and its split between reused and fresh months.
+   they ask. Follow its stop rules and its split between reused and fresh months. Have the
+   exact fresh months written down before the run. Call the result fresh only when
+   `data.choice.confirm_months` of `replay show --json` matches them exactly. A mismatch is
+   inconclusive, even with a winner.
 
 Never promise a gain. Never read the holdout or promote a model. For a `local_only` task, keep
 rows, labels and reports on the project machine, out of chats and logs.
