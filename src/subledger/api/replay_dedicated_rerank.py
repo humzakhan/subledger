@@ -12,6 +12,8 @@ from subledger.api.run import Prepared
 from subledger.backends.dedicated_rerank import (
     ENCODER_ID,
     RERANKER_ID,
+    Ranked,
+    RankedEvidence,
     WindowEvidence,
     score_window,
 )
@@ -90,7 +92,7 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     outputs, rest = route_lookup(test, load_predictor(lookup), load_decision(lookup).threshold)
     results = [RerankPrediction(str(item["label"]), LOOKUP_CONFIDENCE, None) for item in outputs]
     wanted = capture is not None or calibrate is not None
-    signals: list[PredictionEvidence] | None = [] if wanted else None
+    captured: list[RankedEvidence] | None = [] if wanted else None
 
     tune = [row for row, _, by_lookup in dev if not by_lookup]
     eligible = [
@@ -101,15 +103,15 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     if tune or rest:
         work = WindowEvidence(
             model_dir, text_fields, [row.inputs for row in train], [row.label for row in train],
-            [row.inputs for row in tune], [test[i] for i in rest], signals,
+            [row.inputs for row in tune], [test[i] for i in rest], captured,
         )  # fmt: skip
         reranked = score_window(work.prepare, reranker)  # the tune rows first, then the test
     else:
         reranked = []
-    _check_counts(len(tune) + len(rest), reranked, signals)
-    for row, (_, label, confidence) in zip(tune, reranked[: len(tune)], strict=True):
+    signals = _check_positions(len(tune) + len(rest), reranked, captured)
+    for row, (_, _, label, confidence) in zip(tune, reranked[: len(tune)], strict=True):
         tuned.append((confidence, label == row.label))
-    for position, (answer, label, confidence) in zip(rest, reranked[len(tune) :], strict=True):
+    for position, (_, answer, label, confidence) in zip(rest, reranked[len(tune) :], strict=True):
         results[position] = RerankPrediction(label, confidence, answer)
     scorer = None
     if calibrate is not None and signals is not None:
@@ -142,23 +144,16 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     return results, threshold, extras
 
 
-def _check_counts(
-    rows: int,
-    reranked: Sequence[tuple[object, str, float]],
-    signals: Sequence[PredictionEvidence] | None,
-) -> None:
-    """One prediction for each row and, when captured, its own signals in the same order."""
-    if len(reranked) != rows or (
-        signals is not None
-        and (
-            len(signals) != rows
-            or any(
-                signal.final_confidence != confidence
-                for signal, (_, _, confidence) in zip(signals, reranked, strict=True)
-            )
-        )
+def _check_positions(
+    rows: int, reranked: Sequence[Ranked], captured: Sequence[RankedEvidence] | None
+) -> list[PredictionEvidence] | None:
+    """One prediction and, when captured, one evidence record at each input position, in order."""
+    expected = list(range(rows))
+    if [item[0] for item in reranked] != expected or (
+        captured is not None and [position for position, _ in captured] != expected
     ):
         raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay predictions do not align.")
+    return None if captured is None else [signal for _, signal in captured]
 
 
 def _complete(scorer: Scorer, signals: Sequence[PredictionEvidence]) -> list[float]:

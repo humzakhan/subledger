@@ -235,7 +235,9 @@ def _direct(  # noqa: PLR0913, PLR0917 - one synthetic window
             RankedPrediction(("a", "b"), p, 2 * p - 1, (p, 1 - p))
             for p in (0.55 + 0.05 * int(name[-1]) for name in names)
         ]
-        vectors = [[math.nan] * 2 if name.startswith("gap") else [0.0, 1.0] for name in names]
+        # Rows that end in one digit have equal confidences. A `u` row has other signals.
+        shapes = {"g": [math.nan] * 2, "u": [0.6, 0.8]}
+        vectors = [shapes.get(name[0], [0.0, 1.0]) for name in names]
         return dedicated_rerank.EncodedWindow(
             tuple(texts), np.array([[0.0, 1.0]] * len(texts)), answers, np.array(vectors)
         )
@@ -325,13 +327,20 @@ def test_req_016_74_test_rows_never_change_the_decision(
     assert status.read_text(encoding="utf-8") == "fallback"
 
 
-type _Found = list[tuple[RankedPrediction, str, float]]
+type _Found = list[tuple[int, RankedPrediction, str, float]]
+type _Signals = list[tuple[int, PredictionEvidence]]
+type _Damage = Callable[[_Found, _Signals], object]
 
 
-def test_req_016_74_miscounted_predictions_are_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _damaged(
+    folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    damage: _Damage,
+    names: tuple[Sequence[str], Sequence[str]],
+    *,
+    wanted: bool,
 ) -> None:
-    """Short, long or misaligned predictions and signals must fail with a check error."""
+    """Score a window and let `damage` change its predictions and signals before use."""
     made: list[dedicated_rerank.WindowEvidence] = []
     build = dedicated_rerank.WindowEvidence
 
@@ -339,26 +348,70 @@ def test_req_016_74_miscounted_predictions_are_refused(
         made.append(build(*args))  # pyright: ignore[reportArgumentType]
         return made[-1]
 
-    monkeypatch.setattr(replay_dedicated_rerank, "WindowEvidence", recorded)
+    def score(
+        prepare: Callable[[], Callable[[dedicated_rerank.PairScorer], _Found]], _: object
+    ) -> _Found:
+        found = prepare()(lambda pairs: [-0.1, -3.0][: len(pairs)])
+        signals = made[-1].capture
+        damage(found, [] if signals is None else signals)
+        return found
 
-    def refused(
-        damage: Callable[[_Found, list[PredictionEvidence]], object], *, wanted: bool
-    ) -> None:
-        def score(
-            prepare: Callable[[], Callable[[dedicated_rerank.PairScorer], _Found]], _: object
-        ) -> _Found:
-            found = prepare()(lambda pairs: [-0.1, -3.0][: len(pairs)])
-            signals = made[-1].capture
-            damage(found, [] if signals is None else signals)
-            return found
-
-        monkeypatch.setattr(replay_dedicated_rerank, "score_window", score)
+    with monkeypatch.context() as patched:
+        patched.setattr(replay_dedicated_rerank, "WindowEvidence", recorded)
+        patched.setattr(replay_dedicated_rerank, "score_window", score)
         capture: Callable[[WindowPredictionEvidence], None] | None = (
             (lambda _: None) if wanted else None
         )
-        with pytest.raises(SubledgerError) as error:
-            _direct(tmp_path, monkeypatch, ["t0", "t1"], ["q2", "q3"], capture=capture)
-        assert error.value.code is ErrorCode.E_CHECK_FAILED
+        _direct(folder, patched, *names, capture=capture)
+
+
+def _refused(
+    folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    damage: _Damage,
+    names: tuple[Sequence[str], Sequence[str]],
+    *,
+    wanted: bool,
+) -> None:
+    with pytest.raises(SubledgerError) as error:
+        _damaged(folder, monkeypatch, damage, names, wanted=wanted)
+    assert error.value.code is ErrorCode.E_CHECK_FAILED
+
+
+def _swap[T](items: list[T], first: int) -> None:
+    items[first], items[first + 1] = items[first + 1], items[first]
+
+
+def test_req_016_74_tied_rows_cannot_change_places(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Equal confidences must not let a prediction or its signals take another row's place."""
+    names = (["t0", "u0"], ["q0", "u10"])
+    seen: list[object] = []
+    _damaged(
+        tmp_path, monkeypatch,
+        lambda found, signals: seen.extend([{row[-1] for row in found}, [*signals]]),
+        names, wanted=True,
+    )  # fmt: skip
+    confidences, signals = seen
+    assert isinstance(confidences, set)
+    assert len(confidences) == 1  # all four rows tie
+    assert isinstance(signals, list)
+    assert signals[0] != signals[1]
+    # Within tune, across the tune and test boundary, and within test.
+    for first in range(3):
+        _refused(tmp_path, monkeypatch, lambda _, s, i=first: _swap(s, i), names, wanted=True)
+        for wanted in (False, True):
+            _refused(tmp_path, monkeypatch, lambda f, _, i=first: _swap(f, i), names, wanted=wanted)
+
+
+def test_req_016_74_miscounted_predictions_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Short, long or misaligned predictions and signals must fail with a check error."""
+
+    def refused(damage: _Damage, *, wanted: bool) -> None:
+        _refused(tmp_path, monkeypatch, damage, (["t0", "t1"], ["q2", "q3"]), wanted=wanted)
 
     for wanted in (False, True):
         refused(lambda found, _: found.pop(), wanted=wanted)

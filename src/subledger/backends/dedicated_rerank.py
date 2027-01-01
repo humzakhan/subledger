@@ -40,6 +40,9 @@ _INSTRUCTION: Final = (
 _EXAMPLES: Final = 3
 
 type PairScorer = Callable[[Sequence[Mapping[str, JsonValue]]], list[float]]
+# Each result starts with the input position it was scored at: the tune rows, then the test rows.
+type Ranked = tuple[int, RankedPrediction, str, float]
+type RankedEvidence = tuple[int, PredictionEvidence]
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,9 +104,9 @@ class WindowEvidence:
     train_labels: Sequence[str]
     tune: Sequence[Mapping[str, JsonValue]]
     test: Sequence[Mapping[str, JsonValue]]
-    capture: list[PredictionEvidence] | None = None
+    capture: list[RankedEvidence] | None = None
 
-    def prepare(self) -> Callable[[PairScorer], list[tuple[RankedPrediction, str, float]]]:
+    def prepare(self) -> Callable[[PairScorer], list[Ranked]]:
         history = row_texts(self.train, self.text_fields)
         queries = row_texts(self.tune, self.text_fields) + row_texts(self.test, self.text_fields)
         window = _encode_window(self.model_dir, history, self.tune, self.test)
@@ -116,7 +119,7 @@ class _PreparedPairs:
         window: EncodedWindow,
         labels: Sequence[str],
         queries: Sequence[str],
-        capture: list[PredictionEvidence] | None,
+        capture: list[RankedEvidence] | None,
     ) -> None:
         self._window = window
         self._queries = queries
@@ -130,12 +133,12 @@ class _PreparedPairs:
             for label, positions in grouped.items()
         }
 
-    def rank(self, score: PairScorer) -> list[tuple[RankedPrediction, str, float]]:
+    def rank(self, score: PairScorer) -> list[Ranked]:
         np = load_ml("numpy")
-        found: list[tuple[RankedPrediction, str, float]] = []
+        found: list[Ranked] = []
         _same_count(len(self._queries), self._window.answers, self._window.query_vectors)
-        for query, vector, answer in zip(
-            self._queries, self._window.query_vectors, self._window.answers, strict=True
+        for position, (query, vector, answer) in enumerate(
+            zip(self._queries, self._window.query_vectors, self._window.answers, strict=True)
         ):
             # A JSON string keeps embedded newlines out of the fixed prompt's field boundaries.
             quoted = json.dumps(query, ensure_ascii=False)
@@ -156,7 +159,7 @@ class _PreparedPairs:
             label = answer.labels[winner]
             if self._capture is not None:
                 nearest, agreement = self._neighbours(vector, label)
-                self._capture.append(PredictionEvidence(
+                self._capture.append((position, PredictionEvidence(
                     head_top_probability=answer.confidence,
                     head_top_gap=answer.gap if len(answer.labels) > 1 else None,
                     chosen_head_probability=answer.scores[winner],
@@ -167,8 +170,8 @@ class _PreparedPairs:
                     nearest_train_similarity=nearest,
                     neighbour_agreement=agreement,
                     train_support=len(self._history[label][0]) if label in self._history else 0,
-                ))  # fmt: skip
-            found.append((answer, label, confidence))
+                )))  # fmt: skip
+            found.append((position, answer, label, confidence))
         return found
 
     def _neighbours(self, vector: Dynamic, label: str) -> tuple[float | None, float | None]:
