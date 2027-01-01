@@ -52,7 +52,8 @@ summary.
   or the model answered.
 - The counts do not say why an answer was wrong or held. The person finds that out.
 - `right_but_deferred` may hold `guide`, a pointer to the exercise below. It appears only for a
-  dedicated reranker entry without `rerank_confidence`. It is not a step and claims no gain.
+  dedicated reranker entry without `rerank_confidence`. It is not a step and claims no gain. The
+  exercise waits for fresh months. It does not change the stop rule of the item.
 - Each option `summary` says how to find its rows. `RUN_ID` is `replay.run_id`, "this entry" is
   `replay.entry`, and the dataset ids are in `runs/RUN_ID/config.json`. Read the rows on the machine
   that holds the project, and copy none of them out.
@@ -71,14 +72,29 @@ rows with a value fitted on earlier months. It does not change any label, so it 
 wrong answer. It may file more rows, fewer rows or the same rows. The rules are in
 [SPEC-016 section 1.19](../spec/SPEC-016-replay-and-label-review.md#119-evidence-confidence-for-the-dedicated-reranker).
 
+**Do not run it on the months behind the advice.** The `right_but_deferred` stop rule says to
+change no setting and no threshold on those months, and the pair tries a new setting. Run it only
+when later months are labelled and no decision has read them. Until then, do the person step of
+the advice. A month that you or a decision has read, also in an exploratory replay, is never
+fresh.
+
 You need a monthly Classify replay, an NVIDIA GPU that fits the 4B encoder and the 4B reranker,
 both models in the local cache, and the `train` and `cuda` extras. You do not need the owner
 diagnostics.
 
-### 1. Write the pair
+### 1. Declare the fresh months
 
-Save this as `candidates.yaml` inside the project. The two entries differ only in the name and
-the last line. The first entry is the reference.
+Before the run, and before anyone reads a result for them, write down:
+
+- the exact fresh months, such as `2027-03`, and their number `N`,
+- what result on those months would make you keep the option.
+
+If you have no such labelled month, stop here.
+
+### 2. Write the pair
+
+Save this as `candidates.yaml` inside the project and do not change it afterwards. The two entries
+differ only in the name and the last line. The first entry is the reference.
 
 ```yaml
 runs:
@@ -99,51 +115,31 @@ runs:
   rerank_confidence: evidence_logistic_v1
 ```
 
-If your baseline uses other settings, copy them into both entries. Keep the labels, the lookup
-route, the task's `max_accepted_error`, the dataset, the seeds and the replay flags the same.
-Write down before the run what result would make you keep the option.
+If your baseline uses other settings, copy them into both entries. Both run in one replay, so they
+share the data, the months and the flags. Keep the labels, the lookup route, the task's
+`max_accepted_error` and the seeds the same.
 
-### 2. Run it
+**Settings count.** `rerank_confidence` is part of the settings hash, and the name and seed are
+not. So the two entries have different hashes. `n_settings_tried` counts the different hashes in
+all replays of the task, also unfinished ones. The first replay of the calibrated setting raises
+it by one for that entry, and by one more if the baseline settings are new to the task. Running
+the same settings again does not raise it. A higher count means more tries on the task's data.
+
+### 3. Run it
+
+`N` must be smaller than `--windows`, which is 8 by default.
 
 ```bash
-uv run --locked --no-dev --extra train --extra cuda subledger replay run --task TASK --dataset DATASET_ID --file PROJECT/candidates.yaml --project PROJECT --json
+uv run --locked --no-dev --extra train --extra cuda subledger replay run --task TASK --dataset DATASET_ID --file PROJECT/candidates.yaml --confirm-months N --project PROJECT --json
 uv run --locked --no-dev subledger replay show --run RUN_ID --project PROJECT --json
 ```
 
-### 3. Check that the option was used
+### 4. Check that the result is fresh
 
-Open `runs/RUN_ID/replay/rerank_confidence.json` in the project. Each window of the
-`calibrated` entry says `fitted` or `fallback`.
+Do this before you read any count as fresh:
 
-- **History.** With 2 tune months, the fit for scored month `m` uses months `m-6` to `m-3`.
-  They are answered by models trained on still earlier rows. A missing month is not replaced.
-- **Fallback.** A window without enough history keeps the baseline confidences, threshold and
-  filing exactly. It needs, among other things, two history months and 50 model-answered rows
-  with both right and wrong answers.
-- A fitted window that lacks a signal on a test row fails with `E_CHECK_FAILED`.
-
-If every window says `fallback`, the pair tells you nothing about the option. Stop, or come back
-with more months of history.
-
-### 4. Compare
-
-Compare the two entries month by month and in total: filed rows, wrong filed rows and the error
-share against `max_accepted_error`. Count the `fitted` months apart from the `fallback` months.
-`replay show` also gives the replay's choice.
-
-**Reused months** are months that you, or a decision, have already read. That includes any month
-behind the advice that sent you here. A result on them is development evidence only. It is not a
-pass, even when the replay names a winner.
-
-**Fresh evaluation** uses later months that no decision has read. The final holdout and
-promotion stay separate: a replay does neither.
-
-1. Before the run, freeze the file and write down the exact fresh months, such as `2027-03`.
-2. When they are labelled, run the same pair again. Set `--confirm-months` to the number of
-   months you wrote down.
-3. Before you call the result fresh, run `replay show --run RUN_ID --project PROJECT --json`.
-   `data.choice.confirm_months` must match your list exactly, and both entries must have every
-   month in it. Then judge only those months.
+- `data.choice.confirm_months` must match your list exactly.
+- Both entries must be complete: every month in your list, for every seed, with no failure.
 
 `--confirm-months N` takes the last `N` usable months of the replay, not the months you have in
 mind. A skipped month can bring in an older month that was already read. On any mismatch the
@@ -155,15 +151,39 @@ Example with invented months: you write down `2027-03`, `2027-04` and `2027-05`,
 `data.passed_over`. `data.choice.confirm_months` is `["2027-02", "2027-03", "2027-05"]`.
 February was already read, so the result is inconclusive.
 
-### 5. Stop
+### 5. Check that the option was used
+
+Open `runs/RUN_ID/replay/rerank_confidence.json` in the project. Each window of the
+`calibrated` entry says `fitted` or `fallback`.
+
+- **History.** With 2 tune months, the fit for scored month `m` uses months `m-6` to `m-3`.
+  They are answered by models trained on still earlier rows. A missing month is not replaced.
+- **Fallback.** A window without enough history keeps the baseline confidences, threshold and
+  filing exactly. It needs, among other things, two history months and 50 model-answered rows
+  with both right and wrong answers.
+- A fitted window that lacks a signal on a test row fails with `E_CHECK_FAILED`.
+
+If every month in your list says `fallback`, the pair tells you nothing about the option.
+
+### 6. Compare
+
+Compare only the months in your list, month by month and in total: filed rows, wrong filed rows
+and the error share against `max_accepted_error`. `data.entries[].windows` has these counts.
+Count the `fitted` months apart from the `fallback` months.
+
+The replay also covers older months, because its choice rule and the fit need them. Their counts
+are not fresh and decide nothing. `data.choice.winner` depends on them too, so a winner is not
+enough by itself. A replay never replaces the final holdout or promotion.
+
+### 7. Stop
 
 Stop and keep the baseline when any of these is true:
 
-- Every window fell back.
-- The calibrated entry does not file more rows than the baseline.
-- Its wrong filed share is over `max_accepted_error`, or its filed accuracy is lower than the
-  baseline's.
-- It does not pass on the fresh months. An inconclusive result is not a pass.
+- The result is inconclusive.
+- Every month in your list fell back.
+- On those months the calibrated entry does not file more rows than the baseline.
+- On those months its wrong filed share is over `max_accepted_error`, or its filed accuracy is
+  lower than the baseline's.
 
 Do not try more variants on the same months to get a better number.
 

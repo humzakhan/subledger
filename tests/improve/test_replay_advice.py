@@ -265,18 +265,13 @@ def test_req_018_15_guide_only_for_an_uncalibrated_dedicated_rerank(
     report = json.loads(path.read_text(encoding="utf-8"))
 
     def advice(
-        options: dict[str, str],
-        *,
-        filed: int = 20,
-        right: int = 55,
-        last: int | None = None,
-        short: bool = False,
+        options: dict[str, str], *, last: int | None = None, short: bool = False, **monthly: int
     ) -> Improve:
         """The reference entry with these config options and synthetic counts in each month."""
         changed = json.loads(json.dumps(report))
+        counts = {"n_rows": 60, "n_filed": 20, "filed_errors": 0, "n_correct": 55} | monthly
         for window in changed["entries"][0]["windows"]:
-            counts = {"n_rows": 60, "n_filed": filed, "filed_errors": 0, "n_correct": right}
-            window.update(counts, repeat=counts, new=dict.fromkeys(counts, 0))
+            window.update(counts, repeat=dict(counts), new=dict.fromkeys(counts, 0))
         if last is not None:
             window = changed["entries"][0]["windows"][-1]
             window["n_correct"] = window["repeat"]["n_correct"] = last
@@ -303,15 +298,18 @@ def test_req_018_15_guide_only_for_an_uncalibrated_dedicated_rerank(
     assert data == plain.model_dump(mode="json")
 
     assert _ids(plain) == ["right_but_deferred"]
+    both = advice(dedicated, filed_errors=5)  # a second item fires with it and gets no guide
+    assert _ids(both) == ["filed_errors_over_limit", "right_but_deferred"]
+    assert [item.guide for item in both.symptoms] == [None, guide]
     for unsupported in (
         {"category_rerank": "top5_neighbour_logit_v1"},
         dedicated | {"rerank_confidence": "evidence_logistic_v1"},
     ):
         assert guides(advice(unsupported)) == {}
-    withheld = advice(dedicated, right=60, last=58)  # 2 wrong held rows: the table is hidden
+    withheld = advice(dedicated, n_correct=60, last=58)  # 2 wrong held rows: the table is hidden
     assert withheld.replay is not None
     assert "held_right" in withheld.replay.withheld
-    covered = advice(dedicated, filed=50, right=58)  # held rows are right, coverage is met
+    covered = advice(dedicated, n_filed=50, n_correct=58)  # held rows are right, coverage is met
     unfinished = advice(dedicated, short=True)
     assert unfinished.state == "cannot_tell"
     assert [guides(item) for item in (withheld, covered, unfinished)] == [{}, {}, {}]

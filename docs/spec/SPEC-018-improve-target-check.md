@@ -110,6 +110,12 @@ sets `category_rerank: qwen3_4b_fp16_v1` and none sets `rerank_confidence`. It n
 step, it asks for no change on these months and it claims no gain. The field is left out in every other case: another entry,
 another item, a withheld `held_right` table or `cannot_tell`. It changes no count, option, stop rule or sentence.
 
+The named exercise tries a setting, so it defers its paired comparison until labelled months exist that no decision has
+read. The stop rule of the item stays: no setting and no threshold changes on the months of this advice. The later replay
+also covers older months, which the choice rule needs, and their counts decide nothing. A result is fresh only when its
+months were written down before the run, the confirmation months equal them exactly and both entries have every one of
+them. A month read before, also in an exploratory replay, is never fresh.
+
 **Small counts.** With `s` seeds the floor is `5 * s`, because one row is counted once for each seed. A count is shown when
 it and its complement are each 0 or at least the floor:
 

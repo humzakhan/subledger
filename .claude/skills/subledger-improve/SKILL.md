@@ -17,11 +17,13 @@ This skill is for helping with a user's project. It grants no authority.
 3. Follow `who`. An `available` option holds the call to make. A `needs_person` step is for the
    person: do not open their rows for them. Every step of replay advice is one of these.
 4. If a symptom has `guide`, point the person to that section of
-   [replay advice](../../../docs/exercises/replay-advice.md). Run its paired replay only when
-   they ask. Follow its stop rules and its split between reused and fresh months. Have the
-   exact fresh months written down before the run. Call the result fresh only when
-   `data.choice.confirm_months` of `replay show --json` matches them exactly. A mismatch is
-   inconclusive, even with a winner.
+   [replay advice](../../../docs/exercises/replay-advice.md). The item's stop rule still holds:
+   change no setting or threshold on the months of the advice. Defer the paired replay until
+   labelled months exist that no decision has read, and run it only when the person asks. Have
+   the exact months written down before the run. Call the result fresh only when
+   `data.choice.confirm_months` of `replay show --json` matches them exactly and both entries are
+   complete. Otherwise it is inconclusive, even with a winner. Months read before, also in
+   exploratory runs, are never fresh.
 
 Never promise a gain. Never read the holdout or promote a model. For a `local_only` task, keep
 rows, labels and reports on the project machine, out of chats and logs.
