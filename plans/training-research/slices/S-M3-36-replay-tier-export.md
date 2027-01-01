@@ -1,9 +1,9 @@
 # S-M3-36 Replay isolation tier and replay-only export
 
 - Milestone: M3
-- Status: in build
+- Status: reviewed
 - Sensitive: yes (replay evidence and reporting)
-- Independent review reserved: R-43
+- Independent review: [R-43](../../../reviews/R-43-s-m3-36.md)
 
 ## Builds
 
@@ -45,4 +45,4 @@ option, algorithm or check. No real data run.
 
 - [x] The synthetic acceptance tests pass offline.
 - [x] The Windows offline locked all-extras sync and full check run with CUDA hidden.
-- [ ] R-43 has the local implementation commit for independent review.
+- [x] R-43 has the local implementation commit for independent review.
