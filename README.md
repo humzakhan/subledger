@@ -54,6 +54,8 @@ owner-operated trial on your own books, follow the
   accepted errors and coverage together. Promotion requires real gate
   evidence and a person at the terminal. Synthetic results carry the
   `smoke` label.
+- **Export a monthly replay.** Save a finished Classify replay as local
+  aggregate JSON and Markdown. [Replay export command and schema](docs/spec/SPEC-016-replay-and-label-review.md#117-local-aggregate-experiment-report)
 - **Run locally.** CPU baselines use scikit-learn. Optional CUDA and MLX
   backends train supported accelerator rungs. The registry caps every model
   at 9B total parameters. Use `subledger hardware show` and `subledger preset list`
