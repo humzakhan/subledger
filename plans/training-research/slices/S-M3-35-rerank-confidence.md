@@ -1,9 +1,9 @@
 # S-M3-35 Evidence confidence for the dedicated reranker
 
 - Milestone: M3
-- Status: in build
+- Status: reviewed
 - Sensitive: yes (replay evidence and privacy)
-- Independent review reserved: R-42
+- Independent review: [R-42](../../../reviews/R-42-s-m3-35.md)
 
 ## Builds
 
@@ -48,4 +48,4 @@ The reporting-tier fix, which is a later slice. No real data run.
 
 - [x] The synthetic acceptance tests pass offline.
 - [x] The Windows offline locked all-extras sync and full check run with CUDA hidden.
-- [ ] R-42 has the local implementation commit for independent review.
+- [x] R-42 has the local implementation commit for independent review.
