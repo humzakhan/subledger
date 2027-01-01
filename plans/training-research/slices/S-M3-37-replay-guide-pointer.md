@@ -1,9 +1,9 @@
 # S-M3-37 Guide pointer for replay advice
 
 - Milestone: M3
-- Status: in build
+- Status: reviewed
 - Sensitive: yes (replay advice)
-- Independent review: R-44, not yet written
+- Independent review: [R-44](../../../reviews/R-44-s-m3-37.md)
 
 ## Builds
 
