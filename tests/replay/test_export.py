@@ -139,8 +139,9 @@ def _save(
     return root, record.run_id
 
 
-def _export(root: Path, run: str, name: str = "export") -> int:
-    return main(["--project", str(root), "--run", run, "--output-dir", name])
+def _export(root: Path, run: str, name: str = "export", version: int | None = None) -> int:
+    option = [] if version is None else ["--schema-version", str(version)]
+    return main(["--project", str(root), "--run", run, "--output-dir", name, *option])
 
 
 def test_req_016_67_exports_deterministic_reports(
@@ -264,56 +265,83 @@ _ORDINARY_FIELDS = {
 }  # fmt: skip
 
 
-def _exported(root: Path) -> dict[int, dict[str, JsonValue]]:
-    data = _JSON.validate_json((root / "export" / "report.json").read_bytes())
-    assert data["schema_version"] == 1
+def _exported(root: Path, name: str) -> tuple[JsonValue, dict[int, dict[str, JsonValue]], str]:
+    data = _JSON.validate_json((root / name / "report.json").read_bytes())
     candidates = data["candidates"]
     assert isinstance(candidates, list)
     found = [_JSON.validate_python(candidate) for candidate in candidates]
-    return {int(str(candidate["index"])): candidate for candidate in found}
+    indexed = {int(str(candidate["index"])): candidate for candidate in found}
+    markdown = (root / name / "report.md").read_text(encoding="utf-8")
+    assert f"Schema version {data['schema_version']} " in markdown
+    return data["schema_version"], indexed, markdown
+
+
+def _marked_lines(markdown: str) -> list[str]:
+    return [line for line in markdown.splitlines() if "replay-only" in line]
 
 
 def test_req_016_77_marks_replay_only_candidates(tmp_path: Path) -> None:
-    """The export MUST mark a replay-only candidate and give it an `unknown` model fingerprint,
-    and MUST leave every other candidate as before."""
+    """The export MUST write schema version 1 with its six candidate fields by default, MUST
+    write version 2 on request, and by default for a run with `rerank_confidence`, which it MUST
+    refuse as version 1, and MUST mark replay-only candidates in version 2 only."""
     plain = RunEntry(lookup_first=True)
     dedicated = plain.model_copy(update={"category_rerank": "qwen3_4b_fp16_v1"})
-    fitted = (
+    older = (
         plain.model_copy(update={"fallback_confidence": "top_gap_logistic_v1"}),
         plain.model_copy(update={"category_rerank": "top5_neighbour_logit_v1"}),
         plain.model_copy(update={"category_intelligence": "frozen_cosine_v1"}),
         plain.model_copy(update={"rerank_history": "rolling_logit_v1"}),
-        dedicated.model_copy(update={"rerank_confidence": "evidence_logistic_v1"}),
     )
+    fitted = dedicated.model_copy(update={"rerank_confidence": "evidence_logistic_v1"})
     extra = [
         entry.model_copy(update={"name": f"extra-{number}"})
-        for number, entry in enumerate((dedicated, *fitted))
+        for number, entry in enumerate((dedicated, *older, fitted))
     ]
 
-    root, run = _save(tmp_path / "ordinary", extra=extra[:1])
-    assert _export(root, run) == 0
-    before = _exported(root)
-    assert all(set(candidate) == _ORDINARY_FIELDS for candidate in before.values())
-    assert before[2]["model_fingerprint"] != "unknown" != before[3]["model_fingerprint"]
-    assert "replay-only" not in (root / "export" / "report.md").read_text(encoding="utf-8")
+    # Plain pipelines: version 1 by default, and version 2 adds no field to them.
+    root, run = _save(tmp_path / "plain", extra=extra[:1])
+    assert _export(root, run) == _export(root, run, "one", 1) == _export(root, run, "two", 2) == 0
+    for filename in ("report.json", "report.md"):
+        assert (root / "export" / filename).read_bytes() == (root / "one" / filename).read_bytes()
+    version, plain_one, markdown = _exported(root, "export")
+    assert version == 1
+    assert all(set(candidate) == _ORDINARY_FIELDS for candidate in plain_one.values())
+    assert plain_one[2]["model_fingerprint"] != "unknown" != plain_one[3]["model_fingerprint"]
+    assert not _marked_lines(markdown)
+    version, plain_two, markdown = _exported(root, "two")
+    assert (version, plain_two) == (2, plain_one)
+    assert not _marked_lines(markdown)
 
-    root, run = _save(tmp_path / "fitted", extra=extra)
-    assert _export(root, run) == 0
-    after = _exported(root)
+    # Older replay-fitted pipelines keep the six fields and the pinned fingerprint by default.
+    root, run = _save(tmp_path / "older", extra=extra[:5])
+    assert _export(root, run) == _export(root, run, "two", 2) == 0
+    version, legacy, markdown = _exported(root, "export")
+    assert version == 1
+    assert all(set(candidate) == _ORDINARY_FIELDS for candidate in legacy.values())
+    assert {legacy[i]["model_fingerprint"] for i in range(4, 8)} == {legacy[2]["model_fingerprint"]}
+    assert not _marked_lines(markdown)
+
+    # A mixed report with the new option is version 2 by default and has no version 1.
+    root, run = _save(tmp_path / "mixed", extra=extra)
+    assert _export(root, run, "one", 1) == 2
+    assert not (root / "one").exists()
+    assert _export(root, run) == _export(root, run, "two", 2) == 0
+    for filename in ("report.json", "report.md"):
+        assert (root / "export" / filename).read_bytes() == (root / "two" / filename).read_bytes()
+    version, mixed, markdown = _exported(root, "export")
+    assert version == 2
     for index in (1, 2, 3):
-        assert set(after[index]) == _ORDINARY_FIELDS
-        assert after[index]["model_fingerprint"] == before[index]["model_fingerprint"]
-        assert after[index]["candidate_fingerprint"] == before[index]["candidate_fingerprint"]
-    marked = [after[index] for index in range(4, 9)]
-    for candidate in marked:
-        assert set(candidate) == _ORDINARY_FIELDS | {"replay_only"}
-        assert candidate["replay_only"] is True
-        assert candidate["model_fingerprint"] == "unknown"
-    assert len({str(candidate["candidate_fingerprint"]) for candidate in after.values()}) == 8
-    markdown = (root / "export" / "report.md").read_text(encoding="utf-8")
-    assert [line for line in markdown.splitlines() if "replay-only" in line] == [
+        assert set(mixed[index]) == _ORDINARY_FIELDS
+        assert mixed[index]["model_fingerprint"] == plain_one[index]["model_fingerprint"]
+        assert mixed[index]["candidate_fingerprint"] == plain_one[index]["candidate_fingerprint"]
+    for index in range(4, 9):
+        assert set(mixed[index]) == _ORDINARY_FIELDS | {"replay_only"}
+        assert mixed[index]["replay_only"] is True
+        assert mixed[index]["model_fingerprint"] == "unknown"
+    assert len({str(candidate["candidate_fingerprint"]) for candidate in mixed.values()}) == 8
+    assert _marked_lines(markdown) == [
         f"- Candidate {index} is replay-only: fitted or added in the replay and not kept. "
         "It is not a model to import or serve."
-        for index, candidate in after.items()
+        for index, candidate in mixed.items()
         if "replay_only" in candidate
     ]
