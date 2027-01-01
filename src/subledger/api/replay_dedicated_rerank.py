@@ -1,9 +1,10 @@
 """The dedicated reranker in a lookup-first monthly replay window."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from subledger.api.batch import RunEntry
+from subledger.api.replay_prediction_evidence import WindowPredictionEvidence
 from subledger.api.replay_rerank import RerankPrediction
 from subledger.api.run import Prepared
 from subledger.backends.dedicated_rerank import (
@@ -19,6 +20,7 @@ from subledger.backends.lookup_first import (
     lookup_first_dev,
     route_lookup,
 )
+from subledger.backends.prediction_evidence import PredictionEvidence
 from subledger.backends.registry import load_predictor
 from subledger.backends.rows import LabelledRow
 from subledger.backends.threshold import decide, load_decision, select_threshold
@@ -68,6 +70,8 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     train: Sequence[LabelledRow],
     test: Sequence[Mapping[str, JsonValue]],
     text_fields: Sequence[str],
+    *,
+    capture: Callable[[WindowPredictionEvidence], None] | None = None,
 ) -> tuple[list[RerankPrediction], float | None, list[dict[str, object]]]:
     """Keep lookup answers and choose the dedicated model cut using eligible tune rows."""
     lookup = model_dir.parent / PAYEE_LOOKUP
@@ -76,6 +80,7 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     dev = lookup_first_dev(lookup, model_dir, dev_path)
     outputs, rest = route_lookup(test, load_predictor(lookup), load_decision(lookup).threshold)
     results = [RerankPrediction(str(item["label"]), LOOKUP_CONFIDENCE, None) for item in outputs]
+    signals: list[PredictionEvidence] | None = [] if capture is not None else None
 
     tune = [row for row, _, by_lookup in dev if not by_lookup]
     eligible = [
@@ -85,7 +90,7 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
     if tune or rest:
         work = WindowEvidence(
             model_dir, text_fields, [row.inputs for row in train], [row.label for row in train],
-            [row.inputs for row in tune], [test[i] for i in rest],
+            [row.inputs for row in tune], [test[i] for i in rest], signals,
         )  # fmt: skip
         reranked = iter(score_window(work.prepare, reranker))
         for row in tune:
@@ -104,6 +109,15 @@ def predict_dedicated_window(  # noqa: PLR0913, PLR0917 - one replay window
         }
         for result in results
     ]
+    if capture is not None and signals is not None:
+        if len(signals) != len(tune) + len(rest):
+            raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The replay evidence is incomplete.")
+        ordered = iter(signals)
+        tune_evidence = tuple(None if by_lookup else next(ordered) for _, _, by_lookup in dev)
+        test_evidence = tuple(
+            None if result.answer is None else next(ordered) for result in results
+        )
+        capture(WindowPredictionEvidence(tune_evidence, test_evidence))
     return results, threshold, extras
 
 

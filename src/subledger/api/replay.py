@@ -6,12 +6,15 @@ functions of `subledger.replay`. The result holds counts, names and ids only, ne
 
 import gc
 import json
+import os
 import shutil
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +53,13 @@ from subledger.api.replay_dedicated_rerank import (
     predict_dedicated_window,
 )
 from subledger.api.replay_experiment import ExperimentWindow
+from subledger.api.replay_prediction_evidence import (
+    CapturedReplayEvidence,
+    DiagnosticRow,
+    ReplayEvidenceCapture,
+    WindowPredictionEvidence,
+    diagnose_selection,
+)
 from subledger.api.replay_rerank import (
     RERANK_COLUMNS,
     RerankPrediction,
@@ -101,6 +111,7 @@ from subledger.replay import (
     settings_hash,
 )
 from subledger.replay.confidence import InnerSplit, inner_split, rolling_splits
+from subledger.replay.diagnostic_disclosure import Group
 from subledger.replay.experiment import PredictionPair, compare_experiment
 from subledger.shapes.classify import payee_key
 from subledger.shapes.configs import strings
@@ -115,6 +126,7 @@ from subledger.taskspec.models import TaskSpec
 __all__ = [
     "ReplayCandidate",
     "ReplayEntry",
+    "ReplayEvidenceCapture",
     "ReplayFailure",
     "ReplayReport",
     "ReplayRunRequest",
@@ -232,6 +244,7 @@ class _Candidate:
     companion: Step | None = None  # the second model of an agreement entry
     dedicated: ModelEntry | None = None  # the optional dedicated reranker
     heads: HeadStore | None = None  # set by `--keep-heads`
+    evidence: dict[str, WindowPredictionEvidence | None] | None = None
 
     @property
     def calibrates(self) -> bool:
@@ -622,11 +635,15 @@ def _window_outputs(  # noqa: PLR0913, PLR0917 - the trained parts of one window
             experiment, dev_path, limit, rank, inputs, truths
         )
     elif candidate.dedicated is not None:
+        capture = None
+        if candidate.evidence is not None and window.month in candidate.evidence:
+            capture = partial(candidate.evidence.__setitem__, window.month)
         outputs, threshold, extras = predict_dedicated_window(
             artifacts / model, dev_path, limit, candidate.dedicated,
             [LabelledRow(i, rows[i].inputs, rows[i].truth) for i in window.train_ids],
             inputs,
             str(task_params(ready.spec)["text_fields"]).split(","),
+            capture=capture,
         )  # fmt: skip
     elif rank is not None:
         later = (*window.tune_ids, *window.test_ids)
@@ -768,6 +785,37 @@ def _run_candidate(  # noqa: PLR0913, PLR0917 - the parts of one candidate
     return stored, None
 
 
+def _run_entries(  # noqa: PLR0913, PLR0917 - the inputs shared by all entries
+    project: Project,
+    record: RunRecord,
+    selection: Selection,
+    rows: dict[str, _Row],
+    candidates: Sequence[_Candidate],
+    windows: Sequence[Window],
+) -> tuple[list[ReplayEntry], list[ReplayFailure], list[dict[str, object]]]:
+    entries: list[ReplayEntry] = []
+    failures: list[ReplayFailure] = []
+    predictions: list[dict[str, object]] = []
+    for candidate in candidates:
+        stored, failure = _run_candidate(project, record, selection, rows, candidate, windows)
+        predictions.extend(stored)
+        if failure is not None:
+            failures.append(failure)
+        entries.append(
+            ReplayEntry(
+                index=candidate.index,
+                name=candidate.name,
+                rung=candidate.entry.rung,
+                seed=candidate.entry.seed,
+                settings_hash=candidate.settings,
+                state="succeeded" if failure is None else "failed",
+                error_code=None if failure is None else failure.error_code,
+                windows=count_rows(_records(stored, rows)),
+            )
+        )
+    return entries, failures, predictions
+
+
 def _records(stored: Sequence[dict[str, object]], rows: dict[str, _Row]) -> list[RowRecord]:
     return [
         RowRecord(
@@ -816,8 +864,11 @@ def _record(
     return record
 
 
-def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
+def run_replay(
+    request: ReplayRunRequest, *, evidence: ReplayEvidenceCapture | None = None
+) -> OpResult[BaseModel]:
     """`replay.run`: returns `ReplayReport`. A failed entry does not stop the next one."""
+    _validate_evidence_request(request, evidence)
     project = open_project(request.project)
     spec = load_task(project, request.task)
     require_implemented(spec.shape)  # before the candidate file is read (REQ-004-04)
@@ -845,6 +896,7 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         plan = build_windows([(i, row.day, row.truth) for i, row in rows.items()], settings)
     except ReplayError as err:
         raise _invalid(str(err)) from None
+    capture = _capture_windows(evidence, request, candidates, plan.windows)
 
     config: dict[str, JsonValue] = {
         "task": spec.name,
@@ -872,34 +924,19 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
     if any(candidate.entry.experiments for candidate in candidates):
         _clear_experiment_aggregates(folder)
 
-    entries: list[ReplayEntry] = []
-    failures: list[ReplayFailure] = []
-    predictions: list[dict[str, object]] = []
     heads = HeadStore(folder / "heads") if request.keep_heads else None
-    for candidate in candidates:
-        stored, failure = _run_candidate(
-            project,
-            record,
-            selection,
-            rows,
-            replace(candidate, heads=heads),
-            plan.windows,
+    prepared = [
+        replace(
+            candidate,
+            heads=heads,
+            evidence=capture if evidence is not None and candidate.index == evidence.entry_index
+            else None,
         )
-        predictions.extend(stored)
-        if failure is not None:
-            failures.append(failure)
-        entries.append(
-            ReplayEntry(
-                index=candidate.index,
-                name=candidate.name,
-                rung=candidate.entry.rung,
-                seed=candidate.entry.seed,
-                settings_hash=candidate.settings,
-                state="succeeded" if failure is None else "failed",
-                error_code=None if failure is None else failure.error_code,
-                windows=count_rows(_records(stored, rows)),
-            )
-        )
+        for candidate in candidates
+    ]  # fmt: skip
+    entries, failures, predictions = _run_entries(
+        project, record, selection, rows, prepared, plan.windows
+    )
 
     pooled = _pooled(candidates, entries)
     try:
@@ -947,8 +984,115 @@ def run_replay(request: ReplayRunRequest) -> OpResult[BaseModel]:
         choice,
     )
     atomic_write_text(folder / "report.json", report.model_dump_json() + "\n")
+    if evidence is not None:
+        evidence.result = _complete_capture(
+            report, capture, evidence.entry_index, candidates, plan.windows, predictions, rows,
+            frozen.scorer_hash,
+        )  # fmt: skip
     warnings = [] if heads is None else heads.warnings()
     return OpResult[BaseModel](data=report, warnings=warnings, run_id=record.run_id)
+
+
+def _validate_evidence_request(
+    request: ReplayRunRequest, evidence: ReplayEvidenceCapture | None
+) -> None:
+    if evidence is not None:
+        if "SUBLEDGER_AGENT" in os.environ:
+            raise _invalid("Replay evidence is for local owner use.")
+        if request.resume is not None or evidence.result is not None:
+            raise _invalid("Replay evidence needs a fresh capture and replay.")
+
+
+def _capture_windows(
+    evidence: ReplayEvidenceCapture | None,
+    request: ReplayRunRequest,
+    candidates: Sequence[_Candidate],
+    windows: Sequence[Window],
+) -> dict[str, WindowPredictionEvidence | None]:
+    if evidence is None:
+        return {}
+    if (
+        not 1 <= evidence.entry_index <= len(candidates)
+        or candidates[evidence.entry_index - 1].dedicated is None
+    ):
+        raise _invalid("Replay evidence needs the position of a dedicated reranker entry.")
+    if any(
+        item.entry.experiments or item.companion or item.calibrates or item.reranks
+        for item in candidates
+    ):
+        raise _invalid("Replay evidence does not support experiment or legacy replay sidecars.")
+    if any(
+        item.ready.backends[step.backend].capabilities().data_leaves_machine
+        for item in candidates
+        for step in item.ready.steps
+    ):
+        raise SubledgerError(ErrorCode.E_PRIVACY_REFUSED, "Replay evidence uses local backends.")
+    selection = windows[: -request.confirm_months]
+    if len(windows) != request.windows or not selection:
+        raise _invalid("Replay evidence needs complete selection and confirmation windows.")
+    return dict.fromkeys(window.month for window in selection)
+
+
+def _public_groups(decided: Sequence[dict[str, object]], rows: dict[str, _Row]) -> list[Group]:
+    groups: defaultdict[tuple[bool, bool, bool], set[int]] = defaultdict(set)
+    for position, item in enumerate(decided):
+        correct = item["label"] == rows[str(item["row_id"])].truth
+        groups[bool(item["filed"]), correct, bool(item["is_repeat"])].add(position)
+    return [frozenset(group) for group in groups.values()]
+
+
+def _incomplete_capture(run_id: str) -> OpFailure:
+    return OpFailure([_invalid("The replay evidence is incomplete.").to_item()], run_id=run_id)
+
+
+def _complete_capture(  # noqa: PLR0913, PLR0917 - align the completed replay's selection windows
+    report: ReplayReport,
+    capture: dict[str, WindowPredictionEvidence | None],
+    entry_index: int,
+    candidates: Sequence[_Candidate],
+    windows: Sequence[Window],
+    predictions: Sequence[dict[str, object]],
+    rows: dict[str, _Row],
+    scorer_hash: str,
+) -> CapturedReplayEvidence:
+    if report.failures:
+        raise _incomplete_capture(report.run_id)
+    found = {
+        (item["entry"], item["seed"], item["row_id"]): item
+        for item in predictions
+        if str(item["month"]) in capture
+    }
+    selection: list[tuple[str, WindowPredictionEvidence]] = []
+    diagnostics: list[tuple[list[DiagnosticRow], list[Group]]] = []
+    for window in windows:
+        if window.month not in capture:
+            continue
+        evidence = capture[window.month]
+        if (
+            evidence is None
+            or len(evidence.test) != len(window.test_ids)
+            or len(evidence.tune) != len(window.tune_ids)
+        ):
+            raise _incomplete_capture(report.run_id)
+        selection.append((window.month, evidence))
+        known: list[Group] = []
+        tested: list[DiagnosticRow] = []
+        for candidate in candidates:
+            decided = [
+                found.get((candidate.name, candidate.entry.seed, i)) for i in window.test_ids
+            ]
+            if any(item is None for item in decided):
+                raise _incomplete_capture(report.run_id)
+            complete = [item for item in decided if item is not None]
+            known.extend(_public_groups(complete, rows))
+            if candidate.index == entry_index:
+                for item, signal in zip(complete, evidence.test, strict=True):
+                    if item.get("route") != ("lookup" if signal is None else "model"):
+                        raise _incomplete_capture(report.run_id)
+                    correct = item["label"] == rows[str(item["row_id"])].truth
+                    tested.append(DiagnosticRow(bool(item["filed"]), correct, signal))
+        diagnostics.append((tested, known))
+    return CapturedReplayEvidence(tuple(selection), diagnose_selection(diagnostics), scorer_hash)
 
 
 def _write_aggregates(  # noqa: PLR0913, PLR0917 - the parts of one replay

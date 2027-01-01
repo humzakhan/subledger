@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Final
 
 from subledger.backends.confidence import RankedPrediction, load_ranked_predictor
+from subledger.backends.prediction_evidence import PredictionEvidence
 from subledger.backends.proc import hold_lock
 from subledger.backends.torch_common.device import device_lock_path, limit_vram, make_deterministic
 from subledger.backends.torch_common.method import ClassifierPredictor, row_texts
@@ -70,6 +71,13 @@ def _encode_window(
 
 def combine(answer: RankedPrediction, log_yes: Sequence[float]) -> tuple[str, float]:
     """Rank the head's shortlist and keep its share of the original probability mass."""
+    winner, confidence, _ = _combine(answer, log_yes, capture=False)
+    return answer.labels[winner], confidence
+
+
+def _combine(
+    answer: RankedPrediction, log_yes: Sequence[float], *, capture: bool
+) -> tuple[int, float, float | None]:
     scores = [
         math.log(prior) + evidence if prior > 0.0 else -math.inf
         for prior, evidence in zip(answer.scores, log_yes, strict=True)
@@ -77,7 +85,12 @@ def combine(answer: RankedPrediction, log_yes: Sequence[float]) -> tuple[str, fl
     winner = scores.index(max(scores))  # index keeps the head's first candidate on a tie
     peak = scores[winner]
     mass = min(1.0, math.fsum(answer.scores))
-    return answer.labels[winner], mass / math.fsum(math.exp(score - peak) for score in scores)
+    confidence = mass / math.fsum(math.exp(score - peak) for score in scores)
+    margin = None
+    if capture and len(scores) > 1:
+        second = max(score for index, score in enumerate(scores) if index != winner)
+        margin = confidence - confidence * math.exp(second - peak)
+    return winner, confidence, margin
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,20 +101,27 @@ class WindowEvidence:
     train_labels: Sequence[str]
     tune: Sequence[Mapping[str, JsonValue]]
     test: Sequence[Mapping[str, JsonValue]]
+    capture: list[PredictionEvidence] | None = None
 
     def prepare(self) -> Callable[[PairScorer], list[tuple[RankedPrediction, str, float]]]:
         history = row_texts(self.train, self.text_fields)
         queries = row_texts(self.tune, self.text_fields) + row_texts(self.test, self.text_fields)
         window = _encode_window(self.model_dir, history, self.tune, self.test)
-        return _PreparedPairs(window, self.train_labels, queries).rank
+        return _PreparedPairs(window, self.train_labels, queries, self.capture).rank
 
 
 class _PreparedPairs:
     def __init__(
-        self, window: EncodedWindow, labels: Sequence[str], queries: Sequence[str]
+        self,
+        window: EncodedWindow,
+        labels: Sequence[str],
+        queries: Sequence[str],
+        capture: list[PredictionEvidence] | None,
     ) -> None:
         self._window = window
         self._queries = queries
+        self._labels = labels
+        self._capture = capture
         grouped: dict[str, list[int]] = {}
         for index, label in enumerate(labels):
             grouped.setdefault(label, []).append(index)
@@ -127,9 +147,39 @@ class _PreparedPairs:
                     examples = [self._window.history[positions[i]] for i in order]
                 document = json.dumps({"category": label, "examples": examples}, ensure_ascii=False)
                 pairs.append({"query": quoted, "document": document})
-            label, confidence = combine(answer, score(pairs))
+            log_yes = score(pairs)
+            winner, confidence, margin = _combine(
+                answer, log_yes, capture=self._capture is not None
+            )
+            label = answer.labels[winner]
+            if self._capture is not None:
+                nearest, agreement = self._neighbours(vector, label)
+                self._capture.append(PredictionEvidence(
+                    head_top_probability=answer.confidence,
+                    head_top_gap=answer.gap if len(answer.labels) > 1 else None,
+                    chosen_head_probability=answer.scores[winner],
+                    chosen_log_yes=log_yes[winner] if math.isfinite(log_yes[winner]) else None,
+                    head_agrees=winner == 0,
+                    final_confidence=confidence,
+                    final_margin=margin,
+                    nearest_train_similarity=nearest,
+                    neighbour_agreement=agreement,
+                    train_support=len(self._history[label][0]) if label in self._history else 0,
+                ))  # fmt: skip
             found.append((answer, label, confidence))
         return found
+
+    def _neighbours(self, vector: Dynamic, label: str) -> tuple[float | None, float | None]:
+        if not self._labels:
+            return None, None
+        np = load_ml("numpy")
+        similarity = self._window.earlier_vectors @ vector
+        if not bool(np.isfinite(similarity).all()):
+            return None, None
+        positions = np.argsort(-similarity, kind="stable")[:_EXAMPLES]
+        nearest = max(-1.0, min(1.0, float(similarity[positions[0]])))
+        agreement = sum(self._labels[int(i)] == label for i in positions) / len(positions)
+        return nearest, agreement
 
 
 def require_cuda_memory(entry: ModelEntry) -> None:
