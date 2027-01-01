@@ -33,6 +33,7 @@ class Symptom(_Frozen):
     rows_at_stake: int
     options: list[str]
     stop: str | None = Field(default=None, exclude_if=_unset)  # fixed text of a replay item
+    guide: str | None = Field(default=None, exclude_if=_unset)  # a fixed document path
 
 
 class NextOption(_Frozen):

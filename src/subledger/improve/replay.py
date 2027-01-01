@@ -17,6 +17,7 @@ from subledger.replay.report import Counts, PooledCounts
 __all__ = ["ReplayFacts", "advise", "check_counts"]
 
 _SMALL: Final = 5
+_GUIDE: Final = "docs/exercises/replay-advice.md#paired-replay-with-evidence-confidence"
 _NEXT: Final = (
     "These months are read, so this is development evidence only. Take the first step, and check "
     "any fix on a later month that no decision has read."
@@ -47,6 +48,7 @@ class ReplayFacts:
     coverage: float
     current_isolation_tier: str  # now, not at the replay: the report records neither
     current_scorer_hash: str
+    uncalibrated_rerank: bool = False  # a dedicated reranker entry without `rerank_confidence`
 
 
 def _cells(counts: Counts) -> tuple[int, int, int, int]:
@@ -150,6 +152,9 @@ def _items(facts: ReplayFacts, menu: Menu, withheld: list[str]) -> list[Symptom]
                 rows_at_stake=rows,
                 options=[rule.option],
                 stop=rule.stop,
+                guide=_GUIDE
+                if name == "right_but_deferred" and facts.uncalibrated_rerank
+                else None,
             )
         )
     return items
