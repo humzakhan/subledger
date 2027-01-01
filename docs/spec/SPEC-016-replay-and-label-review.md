@@ -506,7 +506,7 @@ entries. Each sets `lookup_first: true`, `backend: local-cuda` and
 or `rung: qwen3-embedding-0.6b`. The larger candidate names `rung: qwen3-embedding-4b`.
 Both use the same logreg head and accept the existing encoder batch size and length settings.
 These entries use the ordinary lookup-first route and threshold rule. A blend, companion,
-or another replay option is refused on a benchmark entry. The standard reference omits
+or another replay option is refused except for the dedicated reranker below. The standard reference omits
 `encoder_dtype` and retains the existing 0.6B float32 behavior.
 
 Planning checks the chosen registry entry at `fp16` with the existing hardware headroom
@@ -517,6 +517,41 @@ The chosen model ID, revision and dtype enter the benchmark settings hash and th
 config checked by resume. The worker refuses a revision that differs from the plan.
 `improve diagnose` checks the reported benchmark identity against the stored config as
 SPEC-018 section 1.6 requires. Existing entries retain their settings hash and config.
+
+#### Dedicated 4B reranker
+
+A lookup-first Classify entry on the explicit `qwen3-embedding-4b` benchmark may
+set `category_rerank: qwen3_4b_fp16_v1`. This is a replay-only option and may
+not be combined with another replay option or a blend. Its first pilot uses
+seed 1337 and encoder params `encoder_dtype: float16`, `batch_size: 2`,
+`max_length: 256` and `c_milli: 100000`. The same option supports other valid
+benchmark head settings. The selected verified `qwen3-reranker-4b` at FP16
+must fit the task limits and hardware separately from the encoder. Both pinned
+model identities and precisions enter the settings hash and resume config.
+Keep-heads retains only the fitted linear head.
+
+Use the ordinary lookup route and preserve its labels, confidences and filing
+from the ordinary candidate`s tune threshold. For model-routed tune and test
+rows, cache the ordered head shortlist, probabilities and CPU vectors. Only
+earlier outer train rows may be used as examples. For each of the head`s up to
+five labels, use the row text as Query and the category plus up to three
+nearest same-category train examples by cosine similarity as Document.
+Resolve equal similarities by train order. Use the fixed PairPrompt with
+untrusted text in the Query and Document data positions only.
+
+Release the encoder and its unused CUDA allocations before loading the
+verified cached reranker, under the local CUDA device lock and free-memory
+checks. Run the reranker at FP16, one pair at a time, using logits at the last
+position for yes (9693) and no (2152), as verified against the pinned tokenizer.
+Release both models on every exit. The candidate score is log of the head
+probability plus log of the reranker`s two-token yes probability. Ties keep
+head order. Confidence is the head shortlist probability mass, capped at one,
+times the winner`s softmax probability over the shortlist.
+
+Use the existing threshold selector on the chronological outer tune rows that
+are model-routed or would be filed by the ordinary lookup path. Only the model
+rows use the resulting threshold. Keep the existing replay choice and win
+rules. Model data and per-row diagnostics stay local.
 
 ### 1.16 Retained shortlist diagnostic
 
@@ -602,6 +637,9 @@ refusals contain no row content or labels. The output is exploratory evidence.
 - **REQ-016-61** `[M3 · S-M3-30]` Benchmark settings and resume MUST bind the encoder ID, revision and dtype while legacy entries keep their config and settings hash.
 - **REQ-016-62** `[M3 · S-M3-31]` The shortlist diagnostic MUST validate the saved replay, reconstructed lookup and retained head against the five selection windows as in section 1.16.
 - **REQ-016-63** `[M3 · S-M3-31]` The shortlist diagnostic MUST report only the pooled exploratory counts and apply the suppression rule in section 1.16.
+- **REQ-016-64** `[M3 · S-M3-32]` Replay MUST check opt-in dedicated reranker selection and bind both model identities for resume as in section 1.15.
+- **REQ-016-65** `[M3 · S-M3-32]` Dedicated reranker replay MUST preserve ordinary lookup decisions and use only the candidates, earlier evidence and tune rows of section 1.15.
+- **REQ-016-66** `[M3 · S-M3-32]` Dedicated reranker scoring MUST verify the pinned answer tokens, load at FP16 batch one and release each CUDA model before loading the next as in section 1.15.
 
 ## 3 Acceptance
 
@@ -656,6 +694,9 @@ refusals contain no row content or labels. The output is exploratory evidence.
 - **AC-016-61** `[REQ-016-61]` `tests/replay/test_embedding_benchmark.py::test_req_016_61_binds_encoder_identity_on_resume`
 - **AC-016-62** `[REQ-016-62]` `tests/replay/test_shortlist.py::test_req_016_62_validates_selection_and_retained_predictions`
 - **AC-016-63** `[REQ-016-63]` `tests/replay/test_shortlist.py::test_req_016_63_pools_and_suppresses_counts`
+- **AC-016-64** `[REQ-016-64]` `tests/replay/test_dedicated_rerank.py::test_req_016_64_binds_opt_in_model_identity`
+- **AC-016-65** `[REQ-016-65]` `tests/replay/test_dedicated_rerank.py::test_req_016_65_preserves_lookup_and_respects_window`
+- **AC-016-66** `[REQ-016-66]` `tests/replay/test_dedicated_rerank.py::test_req_016_66_separates_cuda_models_and_checks_answer_tokens`
 
 ## 4 Failure modes
 

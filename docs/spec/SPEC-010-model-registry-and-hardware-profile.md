@@ -77,7 +77,8 @@ Verified (code in this repository, no download):
 
 Unverified candidates (names from the planning brief; each has `verified: false`, `params_total: null`, `licence: unverified`, `revision: null`, `source: unverified`):
 `glm-ocr-0.9b`, `paddleocr-vl`, `lightonocr-2-1b`, `qwen3-embedding-0.6b`, `modernbert-base`,
-`gte-reranker-modernbert-base`, `qwen3-reranker-0.6b` (verified in M3, REQ-010-18), `qwen3-reranker-4b`,
+`gte-reranker-modernbert-base`, `qwen3-reranker-0.6b` (verified in M3, REQ-010-18),
+`qwen3-reranker-4b` (verified in M3 for the explicit benchmark in SPEC-016 section 1.15),
 `qwen3.5-0.8b`, `qwen3.5-2b`, `qwen3.5-4b`, `classical-lightgbm`.
 The `shapes` of each follow the ladder table in SPEC-004 section 1.2.
 

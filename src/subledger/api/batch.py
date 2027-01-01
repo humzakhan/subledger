@@ -67,7 +67,9 @@ class RunEntry(BaseModel):
     name: str | None = None  # a label for reports; changes nothing
     blend: BlendEntry | None = None
     fallback_confidence: Literal["top_gap_logistic_v1"] | None = None  # replay only
-    category_rerank: Literal["top5_neighbour_logit_v1"] | None = None  # replay only
+    category_rerank: Literal["top5_neighbour_logit_v1", "qwen3_4b_fp16_v1"] | None = (
+        None  # replay only
+    )
     category_intelligence: Literal["frozen_cosine_v1"] | None = None  # replay only
     category_definitions: dict[str, str] | None = None  # replay only
     rerank_history: Literal["rolling_logit_v1"] | None = None  # replay only

@@ -16,6 +16,7 @@ Nothing is padded: rows are grouped by equal token length, as `lora` does.
 """
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
@@ -44,7 +45,7 @@ from subledger.backends.torch_common.weights import Weights
 from subledger.core import ErrorCode, JsonValue, SubledgerError
 from subledger.registry.models import ModelEntry, ModelKind, Quant
 
-__all__ = ["PAIR_RERANKER", "PairPrompt", "StockReranker"]
+__all__ = ["PAIR_RERANKER", "Fp16PairReranker", "PairPrompt", "StockReranker"]
 
 # The fixed text of the model page: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
 _PREFIX: Final = (
@@ -185,6 +186,31 @@ class StockReranker:
             batch_size=self._batch_size,
             device=self._device,
         )
+
+
+class Fp16PairReranker:
+    """Score one dedicated replay pair at a time with the pinned answer tokens."""
+
+    def __init__(self, weights: Weights, instruction: str) -> None:
+        self._prompt = _load_prompt(weights.directory, instruction, max_length=256)
+        if (self._prompt.yes_id, self._prompt.no_id) != (9693, 2152):
+            raise SubledgerError(ErrorCode.E_CHECK_FAILED, "The reranker answer tokens changed.")
+        self._model = load_base(weights.directory, "cuda", "float16", four_bit=False).eval()
+
+    def log_yes(self, rows: Sequence[Mapping[str, JsonValue]]) -> list[float]:
+        """Return FP32 log-softmax values from the FP16 model's final-token logits."""
+        torch = load_ml("torch")
+        scores: list[float] = []
+        with torch.inference_mode():
+            for ids, _ in self._prompt.rows(rows):
+                logits = _answer_logits(self._model, self._prompt, [ids], "cuda")
+                score = float(logits.float().log_softmax(dim=1)[0, 1].item())
+                if not math.isfinite(score):
+                    raise SubledgerError(
+                        ErrorCode.E_CHECK_FAILED, "The reranker gave a non-finite score."
+                    )
+                scores.append(score)
+        return scores
 
 
 def _train(job: TrainJob) -> dict[str, int]:
