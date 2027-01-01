@@ -92,6 +92,9 @@ a model is added to the registry with a check of its name, size and licence.
 | Transform | `template`: None, later → `lora`: qwen3.5-2b, later → `lora`: qwen3.5-4b, later |
 | Explain | `template`: None, later → `lora`: qwen3.5-4b, later |
 
+Classify also uses `qwen3-reranker-4b` in the explicit monthly replay benchmark
+of SPEC-016 section 1.15. The benchmark is outside the Classify ladder.
+
 The four M0 Classify rungs are majority class, keyword rules, a train-only recurring-payee lookup and TF-IDF with logistic
 regression (ADR-019, D16). The **candidate** is the serving rung `tfidf_logreg`, chosen before any scoring and
 recorded in the run config. The other three are the **comparators** a report judges it against; the candidate is

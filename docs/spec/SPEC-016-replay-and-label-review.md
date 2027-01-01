@@ -537,7 +537,9 @@ earlier outer train rows may be used as examples. For each of the head`s up to
 five labels, use the row text as Query and the category plus up to three
 nearest same-category train examples by cosine similarity as Document.
 Resolve equal similarities by train order. Use the fixed PairPrompt with
-untrusted text in the Query and Document data positions only.
+untrusted text in the Query and Document data positions only. PairPrompt cuts
+the Query and Document separately to 256 tokens each. Long examples may be
+truncated or omitted when the Document reaches that limit.
 
 Release the encoder and its unused CUDA allocations before loading the
 verified cached reranker, under the local CUDA device lock and free-memory

@@ -12,10 +12,13 @@ REQ-016-64, REQ-016-65 and REQ-016-66.
 ## Owns
 
 - This slice and the dedicated reranker contract and acceptance lines in SPEC-016 section 1.15
+- The Classify replay exception in SPEC-004 section 1.2
 - The Qwen3-Reranker-4B entries in SPEC-010 section 1.2 and `src/subledger/registry/models.yaml`
 - `src/subledger/api/batch.py`, `src/subledger/api/replay.py`, `src/subledger/api/replay_dedicated_rerank.py` and `src/subledger/api/features/replay.py`
 - `src/subledger/backends/dedicated_rerank.py` and `src/subledger/backends/torch_common/{embedding,method,reranker}.py`
 - `tests/replay/test_dedicated_rerank.py` and the affected packaged registry assertions in `tests/registry/test_models_yaml.py`
+
+- Builder responses in [R-39](../../../reviews/R-39-s-m3-32.md)
 
 ## Reads
 
